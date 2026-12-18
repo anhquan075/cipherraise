@@ -76,13 +76,16 @@ export function SiteFooter() {
               30-second judge sandbox
             </Link>
             <Link to={`/raise/${VERIFIED_E2E_RUN1.launcher}`} className="footer-link">
-              Verified live raise run
+              Raise page, verified live run
             </Link>
             <Link to="/create" className="footer-link">
               Create a confidential raise
             </Link>
             <Link to="/visible" className="footer-link">
               What stays visible
+            </Link>
+            <Link to="/proof" className="footer-link">
+              Proof: shown and not shown
             </Link>
           </nav>
 

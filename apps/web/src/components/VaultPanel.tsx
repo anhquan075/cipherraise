@@ -6,6 +6,9 @@ import { bscTestnet } from "wagmi/chains";
 import { BSC_TESTNET_CHAIN_ID, VAULT_ABI, addressUrl, shortHex, txUrl } from "../lib/contracts";
 import { formatUnits6 } from "../lib/zama";
 import { describeError } from "../lib/friendly-error";
+import { waitForSuccess } from "../lib/wait-for-success";
+import { claimTypedData } from "../lib/claim-typed-data";
+import { LEGACY_SIGNED_CLAIM_NOTE, VAULT_BOUND_RELAYER_MAJOR, majorVersion } from "../lib/contract-version";
 
 interface VaultState {
   version: string;
@@ -23,8 +26,10 @@ export function VaultPanel({ taxVault, quoteSymbol }: { taxVault: Address; quote
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
 
   const [vaultState, setVaultState] = useState<VaultState | null>(null);
+  // Signed claims that name a relayer exist from vault v2; until the version is read, none is offered.
+  const canSignClaims = vaultState !== null && majorVersion(vaultState.version) >= VAULT_BOUND_RELAYER_MAJOR;
   const [recipient, setRecipient] = useState("");
-  const [feeBps, setFeeBps] = useState("200");
+  const [relayerInput, setRelayerInput] = useState("");
   const [voucherJson, setVoucherJson] = useState("");
   const [status, setStatus] = useState("");
   const [lastHash, setLastHash] = useState<string | null>(null);
@@ -87,7 +92,7 @@ export function VaultPanel({ taxVault, quoteSymbol }: { taxVault: Address; quote
         gas: 3_000_000n,
       });
       setLastHash(hash);
-      await publicClient.waitForTransactionReceipt({ hash });
+      await waitForSuccess(publicClient, hash);
       await refreshVault();
       setStatus("Synced vault revenue cleanly.");
     } catch (err) {
@@ -117,7 +122,7 @@ export function VaultPanel({ taxVault, quoteSymbol }: { taxVault: Address; quote
         gas: 3_500_000n,
       });
       setLastHash(hash);
-      await publicClient.waitForTransactionReceipt({ hash });
+      await waitForSuccess(publicClient, hash);
       await refreshVault();
       setStatus(`Encrypted c${quoteSymbol} tax dividends sent to ${dest}.`);
     } catch (err) {
@@ -134,9 +139,9 @@ export function VaultPanel({ taxVault, quoteSymbol }: { taxVault: Address; quote
       setStatus("Enter a valid recipient address.");
       return;
     }
-    const bpsNum = Number(feeBps);
-    if (!Number.isInteger(bpsNum) || bpsNum < 0 || bpsNum > 500) {
-      setStatus("Relayer tip must be between 0 and 500 bps.");
+    const relayer = relayerInput.trim();
+    if (!isAddress(relayer)) {
+      setStatus("Enter the address of the wallet that will submit the voucher. Only that wallet can use it.");
       return;
     }
     setBusy(true);
@@ -150,38 +155,25 @@ export function VaultPanel({ taxVault, quoteSymbol }: { taxVault: Address; quote
       const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
       const signature = await walletClient.signTypedData({
         account: address,
-        domain: {
-          name: "CipherRaiseTaxVault",
-          version: "1",
+        ...claimTypedData({
+          kind: "vault",
           chainId: BSC_TESTNET_CHAIN_ID,
           verifyingContract: taxVault,
-        },
-        types: {
-          ClaimTo: [
-            { name: "contributor", type: "address" },
-            { name: "recipient", type: "address" },
-            { name: "relayerFeeBps", type: "uint16" },
-            { name: "nonce", type: "uint256" },
-            { name: "deadline", type: "uint256" },
-          ],
-        },
-        primaryType: "ClaimTo",
-        message: {
           contributor: address,
           recipient: dest,
-          relayerFeeBps: bpsNum,
+          relayer,
           nonce,
           deadline,
-        },
+        }),
       });
       setVoucherJson(
         JSON.stringify(
-          { contributor: address, recipient: dest, relayerFeeBps: bpsNum, deadline: deadline.toString(), signature },
+          { contributor: address, recipient: dest, relayer, deadline: deadline.toString(), signature },
           null,
           2
         )
       );
-      setStatus("Signed CrowdTaxVault EIP-712 claim voucher.");
+      setStatus(`Signed CrowdTaxVault EIP-712 claim voucher. Only ${relayer} can submit it, and that wallet pays the gas.`);
     } catch (err) {
       setStatus(describeError(err, "Vault signature failed"));
     } finally {
@@ -196,21 +188,25 @@ export function VaultPanel({ taxVault, quoteSymbol }: { taxVault: Address; quote
       const parsed = JSON.parse(voucherJson) as {
         contributor: Address;
         recipient: Address;
-        relayerFeeBps: number;
+        relayer: Address;
         deadline: string;
         signature: Hex;
       };
+      if (parsed.relayer.toLowerCase() !== address.toLowerCase()) {
+        setStatus(`This voucher can only be submitted by ${parsed.relayer}. Connect that wallet to relay it.`);
+        return;
+      }
       const hash = await walletClient.writeContract({
         address: taxVault,
         abi: VAULT_ABI,
         functionName: "claimToWithSig",
-        args: [parsed.contributor, parsed.recipient, parsed.relayerFeeBps, BigInt(parsed.deadline), parsed.signature],
+        args: [parsed.contributor, parsed.recipient, parsed.relayer, BigInt(parsed.deadline), parsed.signature],
         account: address,
         chain: bscTestnet,
         gas: 4_000_000n,
       });
       setLastHash(hash);
-      await publicClient.waitForTransactionReceipt({ hash });
+      await waitForSuccess(publicClient, hash);
       await refreshVault();
       setStatus("Relayed vault tax dividend claim succeeded cleanly.");
     } catch (err) {
@@ -282,22 +278,31 @@ export function VaultPanel({ taxVault, quoteSymbol }: { taxVault: Address; quote
                 onChange={(e) => setRecipient(e.target.value)}
               />
             </div>
+            {canSignClaims && (
             <div className="field-group">
-              <label htmlFor="vault-fee" className="meta-txt">
-                Relayer tip (bps, 0 to 500)
+              <label htmlFor="vault-relayer" className="meta-txt">
+                Relayer wallet (the only address that can submit the voucher)
               </label>
               <input
-                id="vault-fee"
-                type="number"
-                min={0}
-                max={500}
+                id="vault-relayer"
+                type="text"
                 className="input num"
-                value={feeBps}
-                onChange={(e) => setFeeBps(e.target.value)}
+                placeholder="0x..."
+                value={relayerInput}
+                onChange={(e) => setRelayerInput(e.target.value)}
               />
             </div>
+            )}
           </div>
 
+          {vaultState && !canSignClaims && (
+            <p className="meta-txt" data-testid="legacy-vault-signed-claim-note">
+              {LEGACY_SIGNED_CLAIM_NOTE}
+            </p>
+          )}
+
+          {canSignClaims && (
+          <>
           <div className="row-wrap">
             <button
               type="button"
@@ -325,6 +330,8 @@ export function VaultPanel({ taxVault, quoteSymbol }: { taxVault: Address; quote
                 </button>
               </div>
             </div>
+          )}
+          </>
           )}
         </div>
       </details>

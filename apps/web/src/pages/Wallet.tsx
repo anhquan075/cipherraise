@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, Eye, Unlock, Shield } from "lucide-react";
+import { AlertTriangle, Coins, Eye, Lock, Unlock, Shield } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, parseEther, type Address } from "viem";
 import { bscTestnet } from "wagmi/chains";
@@ -16,8 +16,14 @@ import {
 import { decryptPublicHandleWithRetry, decryptUserHandle, formatUnits6, parseUnits6 } from "../lib/zama";
 import { describeError } from "../lib/friendly-error";
 import { ConnectPrompt } from "../components/ConnectPrompt";
+import { usePageMeta } from "../lib/use-page-meta";
+import { waitForSuccess } from "../lib/wait-for-success";
 
 export function Wallet() {
+  usePageMeta(
+    "Confidential token wallet",
+    "Wrap public tokens into confidential cQUOTE, decrypt your own balance, or unwrap cTOKEN shares on BSC Testnet. Balances are encrypted; only your wallet can read them.",
+  );
   const { address } = useAccount();
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
@@ -54,7 +60,7 @@ export function Wallet() {
         gas: 200_000n,
       });
       setLastHash(hash);
-      await publicClient.waitForTransactionReceipt({ hash });
+      await waitForSuccess(publicClient, hash);
       setStatus("Minted 2,000 test USD cleanly.");
     } catch (err) {
       setStatus(describeError(err, "Mint failed"));
@@ -85,7 +91,7 @@ export function Wallet() {
           gas: 120_000n,
         });
         setLastHash(dHash);
-        await publicClient.waitForTransactionReceipt({ hash: dHash });
+        await waitForSuccess(publicClient, dHash);
       }
       const allowance = await publicClient.readContract({
         address: underlying,
@@ -105,7 +111,7 @@ export function Wallet() {
           gas: 120_000n,
         });
         setLastHash(aHash);
-        await publicClient.waitForTransactionReceipt({ hash: aHash });
+        await waitForSuccess(publicClient, aHash);
       }
       setStatus("Wrapping public tokens into confidential ERC-7984 units...");
       const wHash = await walletClient.writeContract({
@@ -118,7 +124,7 @@ export function Wallet() {
         gas: 1_500_000n,
       });
       setLastHash(wHash);
-      await publicClient.waitForTransactionReceipt({ hash: wHash });
+      await waitForSuccess(publicClient, wHash);
       setStatus("Wrapped cleanly.");
     } catch (err) {
       setStatus(describeError(err, "Wrap failed"));
@@ -168,7 +174,7 @@ export function Wallet() {
         gas: 2_000_000n,
       });
       setLastHash(reqHash);
-      const rcpt = await publicClient.waitForTransactionReceipt({ hash: reqHash });
+      const rcpt = await waitForSuccess(publicClient, reqHash);
       // Find UnwrapRequested log topic if needed or search latest request log
       const unwrapTopic = rcpt.logs.find((l) => l.address.toLowerCase() === activeConfidentialToken.toLowerCase() && l.topics.length >= 2)?.topics[1];
       if (!unwrapTopic) {
@@ -192,7 +198,7 @@ export function Wallet() {
         gas: 1_500_000n,
       });
       setLastHash(finHash);
-      await publicClient.waitForTransactionReceipt({ hash: finHash });
+      await waitForSuccess(publicClient, finHash);
       setStatus(`Unwrapped ${formatUnits6(clearValue)} back to plain ERC-20 tokens.`);
     } catch (err) {
       setStatus(describeError(err, "Unwrap failed"));
@@ -200,6 +206,16 @@ export function Wallet() {
       setBusy(false);
     }
   };
+
+  const cannotAct = busy || !address || !activeConfidentialToken;
+  // Says why the buttons are off, in words next to them, because a disabled button cannot explain itself.
+  const actionHint = !address
+    ? "Connect a wallet to turn these on."
+    : !activeConfidentialToken
+      ? "Paste a valid cTOKEN address above to turn these on."
+      : busy
+        ? "Working on it. The buttons come back when the transaction settles."
+        : null;
 
   return (
     <div className="section-pad-tight">
@@ -209,128 +225,168 @@ export function Wallet() {
           <p className="lead">Wrap public tokens into cQUOTE, decrypt your ERC-7984 balance, or unwrap cTOKEN shares.</p>
         </div>
 
-        <div className="well stack-md" data-testid="wallet-workbench">
-          <div className="row-wrap">
-            <span className="label-txt">Confidential asset</span>
-            <div className="seg-group">
-              <button
-                type="button"
-                className="seg-btn"
-                aria-pressed={assetMode === "cusd"}
-                onClick={() => setAssetMode("cusd")}
-              >
-                cUSD (BSC Testnet USD)
-              </button>
-              <button
-                type="button"
-                className="seg-btn"
-                aria-pressed={assetMode === "cwbnb"}
-                onClick={() => setAssetMode("cwbnb")}
-              >
-                cWBNB (Wrapped BNB)
-              </button>
-              <button
-                type="button"
-                className="seg-btn"
-                aria-pressed={assetMode === "custom"}
-                onClick={() => setAssetMode("custom")}
-              >
-                Custom cTOKEN
-              </button>
-            </div>
-          </div>
-
-          {assetMode === "custom" && (
-            <div className="field-group">
-              <label htmlFor="wallet-custom-token" className="meta-txt">
-                Share wrapper address (cTOKEN from a launched raise)
-              </label>
-              <input
-                id="wallet-custom-token"
-                type="text"
-                className="input num"
-                placeholder="0x..."
-                value={customToken}
-                onChange={(e) => setCustomToken(e.target.value)}
-              />
-            </div>
-          )}
-
-          <ConnectPrompt>Connect a BSC Testnet wallet to mint, wrap, decrypt or unwrap. You can look around without one.</ConnectPrompt>
-
-          <div className="grid-2">
-            <div className="field-group">
-              <label htmlFor="wallet-amount" className="meta-txt">
-                Amount, as a plain number such as 100 (up to 6 decimals)
-              </label>
-              <input
-                id="wallet-amount"
-                type="text"
-                className="input num"
-                value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
-              />
-            </div>
-            <div className="stack-xs">
-              <span className="label-txt">My confidential balance</span>
-              <span className="fig fig--stat num">{balanceDisplay ?? (address ? "Encrypted" : "Not connected")}</span>
-            </div>
-          </div>
-
-          <div className="row-wrap">
-            {assetMode === "cusd" && (
-              <button type="button" className="btn btn--secondary btn--sm" disabled={busy || !address} onClick={handleMintUsd}>
-                Mint 2,000 test USD
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn btn--primary btn--sm"
-              disabled={busy || !address || !activeConfidentialToken}
-              onClick={handleWrap}
-            >
-              <Shield size={14} aria-hidden="true" />
-              <span>Wrap to confidential</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn--secondary btn--sm"
-              disabled={busy || !address || !activeConfidentialToken}
-              onClick={handleDecryptBalance}
-            >
-              <Eye size={14} aria-hidden="true" />
-              <span>Decrypt my balance</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn--secondary btn--sm"
-              disabled={busy || !address || !activeConfidentialToken}
-              onClick={handleUnwrapTwoStep}
-            >
-              <Unlock size={14} aria-hidden="true" />
-              <span>Two-step unwrap</span>
-            </button>
-          </div>
-
-          <div className="notice-band notice-band--warn row-wrap">
-            <AlertTriangle size={16} aria-hidden="true" />
-            <p className="meta-txt">
-              Privacy note: converting your entire cTOKEN share back to plain tokens in one transaction shows its size,
-              and with it your original raise contribution. Partial unwraps reveal only a lower bound.
-            </p>
-          </div>
-
-          {pendingReqId && <p className="meta-txt num">Latest unwrap handle: {pendingReqId}</p>}
-          {status && (
-            <div className="stack-xs">
-              <p className="meta-txt" role="status">{status}</p>
-              {lastHash && (
-                <a href={txUrl(lastHash)} target="_blank" rel="noreferrer" className="accent-link meta-txt num">
-                  View transaction {lastHash}
-                </a>
+        <div className="wb-layout" data-rail-first data-testid="wallet-workbench">
+          <div className="wb-main">
+            <section className="wb-section" aria-labelledby="wallet-sec-asset">
+              <header className="wb-section__head">
+                <span className="wb-section__num num" aria-hidden="true">1</span>
+                <div>
+                  <h2 id="wallet-sec-asset" className="wb-section__title">Choose an asset</h2>
+                  <p className="meta-txt">Everything below acts on this confidential token.</p>
+                </div>
+              </header>
+              <div className="seg-group" role="group" aria-label="Confidential asset">
+                <button type="button" className="seg-btn" aria-pressed={assetMode === "cusd"} onClick={() => setAssetMode("cusd")}>
+                  cUSD (BSC Testnet USD)
+                </button>
+                <button type="button" className="seg-btn" aria-pressed={assetMode === "cwbnb"} onClick={() => setAssetMode("cwbnb")}>
+                  cWBNB (Wrapped BNB)
+                </button>
+                <button type="button" className="seg-btn" aria-pressed={assetMode === "custom"} onClick={() => setAssetMode("custom")}>
+                  Custom cTOKEN
+                </button>
+              </div>
+              {assetMode === "custom" && (
+                <div className="field-group">
+                  <label htmlFor="wallet-custom-token" className="meta-txt">
+                    Share wrapper address (cTOKEN from a launched raise)
+                  </label>
+                  <input
+                    id="wallet-custom-token"
+                    type="text"
+                    className="input num"
+                    placeholder="0x..."
+                    value={customToken}
+                    onChange={(e) => setCustomToken(e.target.value)}
+                  />
+                </div>
               )}
+            </section>
+
+            <section className="wb-section" aria-labelledby="wallet-sec-balance">
+              <header className="wb-section__head">
+                <span className="wb-section__num num" aria-hidden="true">2</span>
+                <div>
+                  <h2 id="wallet-sec-balance" className="wb-section__title">Amount and balance</h2>
+                  <p className="meta-txt">Your balance is encrypted. Only your wallet can read it.</p>
+                </div>
+              </header>
+              <div className="wb-balance">
+                <div className="field-group">
+                  <label htmlFor="wallet-amount" className="meta-txt">
+                    Amount, as a plain number such as 100 (up to 6 decimals)
+                  </label>
+                  <input
+                    id="wallet-amount"
+                    type="text"
+                    className="input num"
+                    value={amountInput}
+                    onChange={(e) => setAmountInput(e.target.value)}
+                  />
+                </div>
+                <div className="stack-xs">
+                  <span className="label-txt">
+                    My confidential balance{" "}
+                    <span className="privacy-chip" data-access="locked">
+                      <Lock size={12} aria-hidden="true" />
+                      Locked
+                    </span>
+                  </span>
+                  <p className="fig wb-balance__num num" aria-live="polite">{balanceDisplay ?? (address ? "Encrypted" : "Not connected")}</p>
+                </div>
+              </div>
+            </section>
+
+            <section className="wb-section" aria-labelledby="wallet-sec-actions">
+              <header className="wb-section__head">
+                <span className="wb-section__num num" aria-hidden="true">3</span>
+                <div>
+                  <h2 id="wallet-sec-actions" className="wb-section__title">What do you want to do?</h2>
+                  <p className="meta-txt" id="wallet-action-hint" aria-live="polite">
+                    {actionHint ?? "Each action says what it does before you press it."}
+                  </p>
+                </div>
+              </header>
+              <div className="wb-actions">
+                {assetMode === "cusd" && (
+                  <div className="wb-action">
+                    <h3 className="wb-action__title">
+                      <Coins size={16} aria-hidden="true" />
+                      Get test USD
+                    </h3>
+                    <p className="meta-txt">Free testnet USD from the faucet, so you have something to wrap.</p>
+                    <button type="button" className="btn btn--secondary btn--sm" disabled={busy || !address} onClick={handleMintUsd}>
+                      Mint 2,000 test USD
+                    </button>
+                  </div>
+                )}
+                <div className="wb-action">
+                  <h3 className="wb-action__title">
+                    <Shield size={16} aria-hidden="true" />
+                    Wrap
+                  </h3>
+                  <p className="meta-txt">Turns the amount above into an encrypted balance. The wrapped amount itself is public on chain.</p>
+                  <button type="button" className="btn btn--primary btn--sm" disabled={cannotAct} onClick={handleWrap}>
+                    <Shield size={14} aria-hidden="true" />
+                    <span>Wrap to confidential</span>
+                  </button>
+                </div>
+                <div className="wb-action">
+                  <h3 className="wb-action__title">
+                    <Eye size={16} aria-hidden="true" />
+                    Decrypt
+                  </h3>
+                  <p className="meta-txt">Reads your own encrypted balance and shows it here. Nobody else sees it.</p>
+                  <button type="button" className="btn btn--secondary btn--sm" disabled={cannotAct} onClick={handleDecryptBalance}>
+                    <Eye size={14} aria-hidden="true" />
+                    <span>Decrypt my balance</span>
+                  </button>
+                </div>
+                <div className="wb-action">
+                  <h3 className="wb-action__title">
+                    <Unlock size={16} aria-hidden="true" />
+                    Unwrap
+                  </h3>
+                  <p className="meta-txt">Turns encrypted tokens back into plain ones, in two transactions.</p>
+                  <button type="button" className="btn btn--secondary btn--sm" disabled={cannotAct} onClick={handleUnwrapTwoStep}>
+                    <Unlock size={14} aria-hidden="true" />
+                    <span>Two-step unwrap</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <aside className="wb-rail" aria-label="Connection, privacy note and result">
+            <ConnectPrompt>Connect a BSC Testnet wallet to mint, wrap, decrypt or unwrap. You can look around without one.</ConnectPrompt>
+
+            <div className="notice-band notice-band--warn row-wrap">
+              <AlertTriangle size={16} aria-hidden="true" />
+              <p className="meta-txt">
+                Privacy note: converting your entire cTOKEN share back to plain tokens in one transaction shows its size,
+                and with it your original raise contribution. Partial unwraps reveal only a lower bound.
+              </p>
             </div>
-          )}
+
+            {(status || pendingReqId) && (
+              <section className="raise-card">
+                <h2 className="raise-card__title">Latest result</h2>
+                <div className="raise-card__body stack-xs">
+                  {pendingReqId && <p className="meta-txt num">Latest unwrap handle: {pendingReqId}</p>}
+                  {status && (
+                    <p className="meta-txt" role="status">
+                      {status}
+                    </p>
+                  )}
+                  {lastHash && (
+                    <a href={txUrl(lastHash)} target="_blank" rel="noreferrer" className="accent-link meta-txt num">
+                      View transaction {lastHash}
+                    </a>
+                  )}
+                </div>
+              </section>
+            )}
+          </aside>
         </div>
       </div>
     </div>

@@ -42,6 +42,7 @@ export const PORTAL_ABI = parseAbi([
   "function featureFlags() view returns (uint256)",
   "function newLauncher(address launcherFactory, bytes data) payable returns (address launcher)",
   "function getLaunchVault(address token) view returns (address vault, address vaultFactory)",
+  "function launcherFactoryMultiplier(address factory) view returns (bool enabled, uint16 multiplierBps)",
 ]);
 
 export const LAUNCHER_FACTORY_ABI = parseAbi([
@@ -89,6 +90,10 @@ export const LAUNCHER_ABI = parseAbi([
   "function shareToken() view returns (address)",
   "function taxVault() view returns (address)",
   "function reservedUnits() view returns (uint64)",
+  "function vestingWallet() view returns (address)",
+  "function creatorBps() view returns (uint16)",
+  "function vestingDuration() view returns (uint32)",
+  "function creatorTranche() view returns (uint256)",
   "function contributions(address) view returns (bytes32)",
   "function claimed(address) view returns (bool)",
   "function refunded(address) view returns (bool)",
@@ -100,8 +105,18 @@ export const LAUNCHER_ABI = parseAbi([
   "function abortStalledClose()",
   "function claim()",
   "function claimTo(address recipient)",
-  "function claimToWithSig(address contributor, address recipient, uint16 relayerFeeBps, uint256 deadline, bytes signature)",
+  "function claimToWithSig(address contributor, address recipient, address relayer, uint256 deadline, bytes signature)",
   "function refund()",
+]);
+
+/** OpenZeppelin VestingWallet, which holds the creator share. `release(address)` is the ERC-20 overload; `release()` pays out BNB. */
+export const VESTING_WALLET_ABI = parseAbi([
+  "function owner() view returns (address)",
+  "function start() view returns (uint256)",
+  "function duration() view returns (uint256)",
+  "function released(address token) view returns (uint256)",
+  "function releasable(address token) view returns (uint256)",
+  "function release(address token)",
 ]);
 
 export const VAULT_ABI = parseAbi([
@@ -121,7 +136,7 @@ export const VAULT_ABI = parseAbi([
   "function syncRevenue() returns (uint64)",
   "function claim()",
   "function claimTo(address recipient)",
-  "function claimToWithSig(address contributor, address recipient, uint16 relayerFeeBps, uint256 deadline, bytes signature)",
+  "function claimToWithSig(address contributor, address recipient, address relayer, uint256 deadline, bytes signature)",
 ]);
 
 export const ADAPTER_ABI = parseAbi([
@@ -181,7 +196,9 @@ export const FALLBACK_LAUNCHER_SCHEMA: LauncherFieldSchema[] = [
   { name: "saleDuration", fieldType: "uint32", description: "Raise duration in seconds", decimals: 0 },
   { name: "quoteAdapter", fieldType: "address", description: "Whitelisted IQuoteAdapter address", decimals: 0 },
   { name: "vaultFactory", fieldType: "address", description: "Optional CrowdTaxVaultFactory", decimals: 0 },
-  { name: "auditor", fieldType: "address", description: "Optional auditor wallet that can decrypt each wallet's credited amount, never shares or dividends. Contributors see it before they send, and it is fixed once the first wallet sends. Zero for none.", decimals: 0 },
+  { name: "auditor", fieldType: "address", description: "Optional auditor wallet that can decrypt each wallet's credited amount, never shares or dividends. Contributors see it before they send, and it is final once the raise is created. Zero for none.", decimals: 0 },
+  { name: "creatorBps", fieldType: "uint16", description: "Creator share of the distributed supply in basis points (0 to 2000), public and vested. 0 for none.", decimals: 0 },
+  { name: "vestingDuration", fieldType: "uint32", description: "Vesting length of the creator share in seconds (30 days to 4 years). 0 when there is no creator share.", decimals: 0 },
 ];
 
 export const VERIFIED_E2E_RUN1 = deploymentsJson.cipherraise.livePhase3E2E.run1;

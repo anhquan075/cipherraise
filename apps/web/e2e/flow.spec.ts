@@ -103,14 +103,22 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     await expect(page.getByTestId("vault-panel")).toContainText("CrowdTaxVault", { timeout: 15_000 });
     await expect(page.getByTestId("vault-panel")).toContainText("123.745406");
 
-    // 3D vault prism inspector
-    await page.getByRole("button", { name: "Inspect 3D vault prism" }).click();
-    await expect(page.getByRole("dialog", { name: "3D vault prism inspector" })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "3D vault prism inspector" })).toBeHidden();
+    // The privacy map shows what is locked and what is public
+    await expect(page.getByTestId("privacy-map")).toBeVisible();
+    await expect(page.getByTestId("privacy-cell-total")).toContainText("Public");
+    await expect(page.getByTestId("privacy-cell-total")).toContainText("2,000");
+    await expect(page.getByTestId("privacy-cell-amount")).toContainText("Locked");
+    await expect(page.getByTestId("privacy-cell-amount")).not.toContainText("1,250");
 
     await page.getByRole("tab", { name: "Flap launcher card" }).click();
     await expect(page.getByTestId("flap-launcher-card")).toContainText("Confidential Crowd Raise");
+
+    // This raise predates relayer-bound claims: the page explains it and offers no signed-claim relay.
+    await page.getByRole("tab", { name: "Raise", exact: true }).click();
+    await expect(page.getByTestId("creator-share-row")).toContainText("None");
+    await page.getByText("Another address or voucher").first().click();
+    await expect(page.getByTestId("legacy-signed-claim-note")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Relay claimToWithSig" })).toHaveCount(0);
 
     expect(errors).toEqual([]);
   });
@@ -122,6 +130,17 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/create");
     await expect(page.getByTestId("create-raise-form")).toBeVisible();
+    // The summary rail follows the form, and the header links to the raise page
+    await expect(page.getByTestId("create-summary")).toContainText("2000 cUSD");
+    await page.locator("#create-minRaise").fill("2500");
+    await expect(page.getByTestId("create-summary")).toContainText("2500 cUSD");
+    // On a phone the page links sit behind the menu button, and the hero is a full screen tall
+    const primaryNav = page.getByRole("navigation", { name: "Primary navigation" });
+    await expect(primaryNav).toBeHidden();
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await expect(primaryNav.getByRole("link", { name: "Raise" })).toBeVisible();
+    await page.getByRole("button", { name: "Close menu" }).click();
+    await expect(primaryNav).toBeHidden();
 
     await page.goto("/wallet");
     await expect(page.getByTestId("wallet-workbench")).toBeVisible();

@@ -175,12 +175,33 @@
   border-radius: var(--radius-card);
 }
 
+/* Tablets: the hero is not a full screen there, so the cue has nothing to point at and would sit on the buttons. */
+@media (min-width: 40.01rem) and (max-width: 60rem) {
+  .scroll-cue {
+    display: none;
+  }
+}
+
 .scroll-cue__line {
   position: relative;
   width: var(--rule-hair);
   height: var(--space-2xl);
   background: var(--color-rule-2);
   overflow: hidden;
+}
+
+/* Phones: a shorter line, so the cue fits under the hero buttons on small screens and clear of Pause motion. */
+@media (max-width: 40rem) {
+  .scroll-cue__line {
+    height: var(--space-xl);
+  }
+}
+
+/* Very small phones: no room beside the Pause motion button, so the cue steps aside. */
+@media (max-width: 22rem) {
+  .scroll-cue {
+    display: none;
+  }
 }
 
 /* The light is a taller strip slid down the line, so only transform moves. */
@@ -231,13 +252,62 @@
 /* ---------- Observer and wallet: the lens card sits above the encrypted / public split ---------- */
 .home-lens-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  /* The same two equal columns and gap as the split below, so the card lines up with "Stays public". */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-xl) var(--gap-columns);
   align-items: center;
+}
+
+/* The card fills its column; the table runs the full inner width instead of stopping at the shared 34rem cap. */
+.home-lens {
+  display: grid;
+  gap: var(--space-md);
+  align-content: start;
+}
+
+.home-lens .lens {
+  max-width: none;
 }
 
 @media (max-width: 64rem) {
   .home-lens-row {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---------- Check the chain: heading with the BNB Chain lockup and one highlighted word ---------- */
+.chain-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-xl);
+}
+
+.chain-head__title {
+  max-width: none;
+  margin: 0;
+}
+
+/* The highlight is a gold marker band behind the word; the word stays ink on gold, which clears 3:1 either way. */
+.chain-head__mark {
+  padding: 0 0.18em;
+  border-radius: var(--radius-card);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.chain-head__on {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0;
+  color: var(--color-ink-2);
+  font-size: var(--text-label);
+}
+
+.chain-head__logo {
+  display: block;
+  height: 1.75rem;
+  width: auto;
 }

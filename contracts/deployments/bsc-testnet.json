@@ -141,6 +141,69 @@
         "run2_finalize": "406325",
         "run2_refund": "507706"
       }
+    },
+    "verification": {
+      "verifier": "sourcify",
+      "checkedOn": "2026-12-18",
+      "matchType": "match",
+      "note": "Runtime bytecode matches the repository source. The stronger exact_match (metadata hash) was not reached. Beacon and implementation addresses have no creation-bytecode match. BscScan was not submitted.",
+      "contracts": {
+        "confidentialQuoteToken": {
+          "contract": "ConfidentialQuoteToken",
+          "address": "0x50199c649fDAc8368A04761B9c9Ba6FA0569aC33",
+          "url": "https://repo.sourcify.dev/97/0x50199c649fDAc8368A04761B9c9Ba6FA0569aC33"
+        },
+        "erc20QuoteAdapter": {
+          "contract": "Erc20QuoteAdapter",
+          "address": "0xA19dC75388615D48BD209E032D6Fa85F0F2e52E0",
+          "url": "https://repo.sourcify.dev/97/0xA19dC75388615D48BD209E032D6Fa85F0F2e52E0"
+        },
+        "confidentialWbnbToken": {
+          "contract": "ConfidentialQuoteToken",
+          "address": "0x627285B92420760AeC996141FBf3a0Bf19E6673d",
+          "url": "https://repo.sourcify.dev/97/0x627285B92420760AeC996141FBf3a0Bf19E6673d"
+        },
+        "nativeQuoteAdapter": {
+          "contract": "NativeQuoteAdapter",
+          "address": "0x07E344feC1A87015C9531B8852743fBFB1575337",
+          "url": "https://repo.sourcify.dev/97/0x07E344feC1A87015C9531B8852743fBFB1575337"
+        },
+        "shareTokenDeployer": {
+          "contract": "ShareTokenDeployer",
+          "address": "0x1e80b6008e929D623c289eD805F59266cF1161B0",
+          "url": "https://repo.sourcify.dev/97/0x1e80b6008e929D623c289eD805F59266cF1161B0"
+        },
+        "crowdTaxVaultFactory": {
+          "contract": "CrowdTaxVaultFactory",
+          "address": "0x61c1BE8Cef4A128e81CE5E5f59640F2b2E36b62c",
+          "url": "https://repo.sourcify.dev/97/0x61c1BE8Cef4A128e81CE5E5f59640F2b2E36b62c"
+        },
+        "vaultBeacon": {
+          "contract": "UpgradeableBeacon",
+          "address": "0x95de69502bF1Cc6e1B7567340d3AFD00a98CA298",
+          "url": "https://repo.sourcify.dev/97/0x95de69502bF1Cc6e1B7567340d3AFD00a98CA298"
+        },
+        "launcherFactory": {
+          "contract": "ConfidentialCrowdLauncherFactory",
+          "address": "0xa5aAF0987d22aF3288cEa4ccb9D55Fa7ED79A798",
+          "url": "https://repo.sourcify.dev/97/0xa5aAF0987d22aF3288cEa4ccb9D55Fa7ED79A798"
+        },
+        "launcherBeacon": {
+          "contract": "UpgradeableBeacon",
+          "address": "0x06a02F89d367651a7ed657D7989C709ed3201985",
+          "url": "https://repo.sourcify.dev/97/0x06a02F89d367651a7ed657D7989C709ed3201985"
+        },
+        "launcherImplementation": {
+          "contract": "ConfidentialCrowdLauncher",
+          "address": "0x3B15d0b59683c1a6dacCa900191eF6d2a414C660",
+          "url": "https://repo.sourcify.dev/97/0x3B15d0b59683c1a6dacCa900191eF6d2a414C660"
+        },
+        "vaultImplementation": {
+          "contract": "CrowdTaxVault",
+          "address": "0xB66C2252e352306d7F11623Dc0d8D24a51bbA693",
+          "url": "https://repo.sourcify.dev/97/0xB66C2252e352306d7F11623Dc0d8D24a51bbA693"
+        }
+      }
     }
   },
   "previousDeployments": {
