@@ -201,6 +201,11 @@ export const FALLBACK_LAUNCHER_SCHEMA: LauncherFieldSchema[] = [
   { name: "vestingDuration", fieldType: "uint32", description: "Vesting length of the creator share in seconds (30 days to 4 years). 0 when there is no creator share.", decimals: 0 },
 ];
 
-export const VERIFIED_E2E_RUN1 = deploymentsJson.cipherraise.livePhase3E2E.run1;
-export const VERIFIED_E2E_RUN2 = deploymentsJson.cipherraise.livePhase3E2E.run2;
+/**
+ * The live end-to-end runs and the source verification belong to the 18 Dec launcher, v2.0.0. The v3.0.0 deployment
+ * has not had its own run yet; switch this to `deploymentsJson.cipherraise` once it has.
+ */
+export const EVIDENCE_DEPLOYMENT = deploymentsJson.previousDeployments.v2_0_0;
+export const VERIFIED_E2E_RUN1 = EVIDENCE_DEPLOYMENT.livePhase3E2E.run1;
+export const VERIFIED_E2E_RUN2 = EVIDENCE_DEPLOYMENT.livePhase3E2E.run2;
 export const ZERO_HANDLE = "0x0000000000000000000000000000000000000000000000000000000000000000" as Hex;

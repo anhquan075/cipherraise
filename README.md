@@ -17,9 +17,27 @@ Zama hides amounts, not addresses. This is not wallet anonymity.
 
 The web app lists who can do what on the Visibility page (`/visible`) and separates proven claims from untested ones on the proof page (`/proof`).
 
-## A verified run on testnet
+## Current deployment (v3.0.0)
 
-One raise on BSC testnet went from open to launched through the live Flap Portal at `0x000042108465206185A077Edc3F3fd2b49060000`, with two wallets contributing and claiming. The pool total revealed was 2,000 cUSD. No per-wallet amount was published, but with only two wallets each could work out the other's from the total.
+Deployed on BSC Testnet on 18 Dec 2026. The confidential cUSD and cWBNB tokens and their quote adapters are the ones already live from the first deployment; only the launcher side is new. Source for the five contracts below matches on Sourcify. This deployment has not had its own end-to-end run yet.
+
+| | Address |
+|---|---|
+| Launcher factory | `0x0E1265A330C048B074a93E33Ee24273F33f01342` |
+| Launcher beacon | `0xC45750eec31a07E1A060683F7605FB2bba082861` |
+| Vault factory | `0x0F9BAD6BDE288D3a101a624c99031E860bb183f2` |
+| Vault beacon | `0xf9357be4A6507ccb7fb3E78832438f5546529D93` |
+| Share token deployer | `0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384` |
+| Launcher implementation | `0x7B7cB65d224Bf345B9a0aa6c4aDA8264a8B4f829` |
+| Vault implementation | `0xF32c88D5d7dFC40741c822a08Ee2E6Ae77D264e4` |
+| Confidential cUSD (reused) | `0x50199c649fDAc8368A04761B9c9Ba6FA0569aC33` |
+| Confidential cWBNB (reused) | `0x627285B92420760AeC996141FBf3a0Bf19E6673d` |
+
+Flap's Portal lists the new factory as not enabled with a 1x multiplier, which is how the 18 Dec factory was listed when it launched live. Zama's own registry for BSC Testnet holds only a mock USDC pair, so there is no official wrapper to use for Flap's quote tokens or for WBNB; the cUSD and cWBNB above are this project's own.
+
+## A verified run on testnet (launcher v2.0.0)
+
+One raise on BSC testnet, on the 18 Dec launcher, went from open to launched through the live Flap Portal at `0x000042108465206185A077Edc3F3fd2b49060000`, with two wallets contributing and claiming. The pool total revealed was 2,000 cUSD. No per-wallet amount was published, but with only two wallets each could work out the other's from the total.
 
 | | Address |
 |---|---|
@@ -33,7 +51,7 @@ A second raise ended in a refund. Every address and recorded gas figure is in [`
 
 ## Verified source
 
-The nine deployed contracts, and the launcher and vault implementations behind the two beacons, match their published source on [Sourcify](https://sourcify.dev) (checked 18 Dec 2026). The match is on runtime bytecode (`match`), not the stricter `exact_match` that also compares the metadata hash. Links are under `cipherraise.verification` in [`apps/web/src/data/bsc-testnet.json`](apps/web/src/data/bsc-testnet.json). Nothing was submitted to BscScan.
+The nine contracts of the first deployment, and the launcher and vault implementations behind its two beacons, match their published source on [Sourcify](https://sourcify.dev) (checked 18 Dec 2026). So do the five new contracts of the v3.0.0 deployment (same day). The match is on runtime bytecode (`match`), not the stricter `exact_match` that also compares the metadata hash. Links are under `cipherraise.verification` in [`apps/web/src/data/bsc-testnet.json`](apps/web/src/data/bsc-testnet.json). Nothing was submitted to BscScan.
 
 ## What the creator gets
 

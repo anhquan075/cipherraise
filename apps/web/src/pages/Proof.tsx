@@ -1,8 +1,8 @@
 import { usePageMeta } from "../lib/use-page-meta";
-import { DEPLOYMENTS, shortHex, txUrl } from "../lib/contracts";
+import { EVIDENCE_DEPLOYMENT, shortHex, txUrl } from "../lib/contracts";
 import { buildProofRows, type ProofRow, type ProofStatus } from "../lib/proof-ledger";
 
-const ROWS = buildProofRows(DEPLOYMENTS.cipherraise.livePhase3E2E.txHashes, undefined, DEPLOYMENTS.cipherraise.verification);
+const ROWS = buildProofRows(EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes, undefined, EVIDENCE_DEPLOYMENT.verification);
 
 const SECTIONS: { status: ProofStatus; title: string; lead: string }[] = [
   {
@@ -72,6 +72,11 @@ export function Proof() {
         <div className="stack-xs">
           <h1>Proof</h1>
           <p className="lead">What has been shown, what has only been tested, and what has not been shown yet.</p>
+          <p className="meta-txt" data-testid="proof-deployment-note">
+            The transactions below come from the 18 Dec 2026 launcher, v{EVIDENCE_DEPLOYMENT.version.replace(/^v/, "")}. The v3.0.0
+            launcher, with the creator share and relayer-bound claims, is deployed and its source is covered by tests and fork
+            runs, but it has not had its own live run yet.
+          </p>
         </div>
 
         {SECTIONS.map((section) => {
