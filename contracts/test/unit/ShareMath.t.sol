@@ -25,13 +25,6 @@ contract ShareMathHarness {
     {
         return ShareMath.computeShare(contribution, reservedUnits, revealedTotal);
     }
-
-    function splitRelayerTip(euint64 grossShare, uint16 relayerFeeBps)
-        external
-        returns (euint64 recipientAmount, euint64 relayerAmount)
-    {
-        return ShareMath.splitRelayerTip(grossShare, relayerFeeBps);
-    }
 }
 
 contract ShareMathTest is BaseUnitTest {
@@ -82,26 +75,5 @@ contract ShareMathTest is BaseUnitTest {
         assertEq(clearB, (uint256(b) * uint256(reservedUnits)) / uint256(total));
         assertLe(clearA + clearB, reservedUnits, "sum of shares must never exceed reserve");
         assertLe(reservedUnits - (clearA + clearB), 2, "rounding loss must be under 1 unit per claimant");
-    }
-
-    function testFuzz_relayerTipSplitConservationAndBound(uint64 gross, uint16 feeBps) public {
-        gross = uint64(bound(gross, 0, type(uint64).max / 10_000));
-        feeBps = uint16(bound(feeBps, 0, 500));
-
-        euint64 encGross = FHE.asEuint64(gross);
-        FHE.allowTransient(encGross, address(harness));
-        (euint64 recipientAmt, euint64 relayerAmt) = harness.splitRelayerTip(encGross, feeBps);
-
-        uint256 clearRec = executor.clearValue(euint64.unwrap(recipientAmt));
-        uint256 clearRel = executor.clearValue(euint64.unwrap(relayerAmt));
-        assertEq(clearRec + clearRel, gross, "split must conserve gross amount");
-        assertEq(clearRel, (uint256(gross) * uint256(feeBps)) / 10_000);
-    }
-
-    function test_relayerTipAbove500BpsReverts() public {
-        euint64 encGross = FHE.asEuint64(1000e6);
-        FHE.allowTransient(encGross, address(harness));
-        vm.expectRevert(abi.encodeWithSelector(ShareMath.RelayerFeeTooHigh.selector, uint16(501)));
-        harness.splitRelayerTip(encGross, 501);
     }
 }

@@ -1,0 +1,84 @@
+# CipherRaise gas by wallet count
+
+- **Date:** 2026-12-18
+- **What this answers:** does the cost of a raise grow with the number of wallets that join it?
+- **Short answer:** in the test below it does not. The rows for 10, 50 and 100 wallets agree to within 25 gas on every step, and the 1-wallet row differs only in `claim` (about 40,000 gas lower, cause not investigated). The contract never loops over contributors. The one thing that grows with the crowd is the number of contribution transactions, and each of those is paid by the wallet that sends it.
+- **What this does not answer:** what 100 wallets cost on the live Zama service. Only one- and two-wallet raises have run live. See [what the mock leaves out](#what-the-mock-leaves-out).
+
+## The test run
+
+The numbers come from `contracts/test/gas/GasByWalletCount.t.sol`, which runs a whole raise (contribute, close, finalize, unwrap, launch, claim) at 1, 10, 50 and 100 wallets and asserts that each raise reached `Launched`.
+
+```bash
+./scripts/gas-table.sh
+```
+
+The script runs Foundry 1.5.1 with `--isolate`, which makes every top-level call its own transaction. Without it all steps share one warm transaction, and storage the setup already touched looks cheaper than it would on chain. With `--isolate`, `close` measured 86,397 gas instead of 29,233, so the flag matters.
+
+Each figure is the `gasleft()` difference around one call. It is close to the transaction's gas, not exact.
+
+### Foundry mock (not live)
+
+FHE runs on the mock coprocessor in `contracts/test/mocks/FheMocks.sol`. The Portal is also a mock.
+
+| Wallets | contribute (first) | contribute (last) | close | finalize | finalizeUnwrap | launch | claim | claimTo |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 3,387,305 | 3,387,305 | 86,397 | 1,096,889 | 92,324 | 4,460,629 | 1,705,048 | n/a |
+| 10 | 3,387,315 | 3,243,562 | 86,397 | 1,096,890 | 92,337 | 4,460,629 | 1,744,848 | 1,779,504 |
+| 50 | 3,387,315 | 3,243,565 | 86,397 | 1,096,906 | 92,342 | 4,460,629 | 1,744,848 | 1,779,504 |
+| 100 | 3,387,316 | 3,243,567 | 86,397 | 1,096,913 | 92,349 | 4,460,629 | 1,744,848 | 1,779,504 |
+
+- `claimTo` is `n/a` at one wallet because a single wallet has no second claimant to redirect, so that path is not run.
+- The first contribution costs about 144,000 gas more than later ones in the mock, and about 61,000 more in the live run below. Why was not investigated.
+- `finalize` rises by 24 gas from 1 to 100 wallets and `finalizeUnwrap` by 25. The revealed total differs between rows (10 to 1,000 in 6-decimal units), and the cause was not investigated.
+- `claim` is about 40,000 gas lower at one wallet than at 10 or more. Cause not investigated.
+
+### Live on BSC testnet
+
+Recorded by `scripts/e2e-testnet.ts` against the live Portal and the live Zama service. Source: `cipherraise.livePhase3E2E.gasUsed` in [`apps/web/src/data/bsc-testnet.json`](../apps/web/src/data/bsc-testnet.json). The transactions are in the same file under `txHashes` and on the proof page (`/proof` in the app).
+
+Recorded on 19 Dec 2026 on the `v3.0.0` launcher. The relayer-bound `claimToWithSig` cost 560,889 gas here, against 979,758 for the relayed claim on the 18 Dec `v2.0.0` launcher; the cause of the difference was not investigated. Run 1 had two contributing wallets and launched. Run 2 had one contributing wallet, missed its minimum and refunded.
+
+| Step | Gas |
+|---|---|
+| Create the raise (`newLauncher`), run 1, with a creator share | 972,819 |
+| Contribute, first wallet | 1,298,249 |
+| Contribute, second wallet | 1,237,380 |
+| Contribute over the wallet cap (refused, nothing credited) | 1,223,871 |
+| `close` | 98,275 |
+| `finalize` (launch path) | 800,226 |
+| `finalizeUnwrap` | 396,664 |
+| `launch`, with a 10% creator share | 8,492,335 |
+| Creator releases from the vesting wallet | 173,555 |
+| `claimTo` | 528,914 |
+| `claimToWithSig` (relayer-bound) | 560,889 |
+| `syncRevenue` on the tax vault | 622,994 |
+| Vault dividend `claimTo` | 738,528 |
+| `finalize` (refund path), run 2 | 406,315 |
+| `refund` | 507,706 |
+
+## What the numbers show
+
+- **No step depends on the crowd.** The contract keeps one encrypted total and one encrypted amount per wallet. It never walks a list of wallets, so there is no step whose cost multiplies by the wallet count.
+- **The largest single transaction is `launch`.** It cost 8,492,335 gas live on the deployed `v3.0.0` launcher with a 10% creator share; the 18 Dec `v2.0.0` launcher, which had no creator share, used 7,867,633. A fork run of the `v3.0.0` source against the real Portal used 8,160,668 gas without a creator share and 8,752,673 with one, because a vesting wallet is deployed. The keeper and the web app now send `launch` with a 12,000,000 gas limit. Anyone can send it, and the [keeper](./keeper.md) does so when nobody else has.
+- **A contributor pays for their own contribution, and for their own claim unless they sign it for a named relayer to send, who then pays the gas and receives nothing from the contract.** Neither the creator nor the keeper pays per wallet.
+- **A refused contribution costs about as much as an accepted one** (1,223,871 against 1,237,380 live). This is by design: the contract does not branch on whether a contribution was over the cap, so the cost does not reveal the outcome.
+
+## What the mock leaves out
+
+The mock figures and the live figures differ, in both directions, so the mock is not an estimate of live cost.
+
+| Step | Mock, 1 to 100 wallets | Live | Reading |
+|---|---|---|---|
+| contribute | 3.2 to 3.4 million | 1.2 to 1.3 million | the mock charges about 2.6 times more |
+| `claimTo` | 1.8 million | 0.53 million | the mock charges about 3.3 times more |
+| `launch` | 4.5 million | 8.5 million | the mock charges less: `PortalMock` derives the pool address from a hash and never creates a pool or deploys the token (`test/mocks/PortalMock.sol:72,82`) |
+| `finalizeUnwrap` | 92,000 | 397,000 | the mock charges less. It checks one signer's signature; the live check and the wrapper's live work were not compared |
+
+Three things are not measured at all:
+
+- **Live cost at more than two wallets.** No live raise has had more.
+- **The live coprocessor's own limits.** The Zama service limits how much encrypted work one transaction or block may carry. The mock does not model this, and this document states no figure for it.
+- **Block space.** Whether many contributions in the same block would crowd each other out was not tested.
+
+Closing these gaps needs live raises with more wallets. The proof page lists that as not yet shown.

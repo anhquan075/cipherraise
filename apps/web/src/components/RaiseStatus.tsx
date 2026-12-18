@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, ExternalLink } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { RAISE_STATE_LABELS, addressUrl, shortHex } from "../lib/contracts";
 import { formatUnits6 } from "../lib/zama";
+import { formatDuration } from "../lib/raise-form-validation";
 import { RaiseMeter } from "./RaiseMeter";
 import { RaiseTimeline } from "./RaiseTimeline";
 
@@ -29,44 +30,51 @@ export interface RaiseSnapshot {
   shareToken: `0x${string}`;
   taxVault: `0x${string}`;
   reservedUnits: bigint;
+  /** What the launcher reports from `version()`, for example "v3.0.0". */
+  launcherVersion: string;
+  /** Public creator share in basis points of the distributed supply, 0 when none. */
+  creatorBps: number;
+  /** Seconds the creator share vests over, 0 when none. */
+  vestingDuration: number;
+  /** The vesting wallet that holds the creator share once launched, or the zero address. */
+  vestingWallet: `0x${string}`;
   vaultFactory: `0x${string}`;
 }
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 /**
- * The raise as one stage: its name and state, the revealed pool total set as the largest figure on the page,
- * the lifecycle as a strip and two plain figures. `aside` is the object behind the total (the vault prism) and
- * `actions` the step the raise can take next.
+ * The raise as a summary card: its name and state, the revealed pool total as the largest figure, where it sits
+ * between the minimum and the cap, the lifecycle as a strip and two plain figures. Actions live in the rail.
  */
-export function RaiseStatus({ data, aside, actions }: { data: RaiseSnapshot; aside?: ReactNode; actions?: ReactNode }) {
+export function RaiseStatus({ data }: { data: RaiseSnapshot }) {
   const stateLabel = RAISE_STATE_LABELS[data.state] ?? `State ${data.state}`;
   const revealed = data.state >= 2 && data.revealedTotal > 0n;
 
   return (
     <section className="raise-head" data-testid="raise-status">
-      <div className="raise-head__main">
-        <header className="raise-head__title">
-          <div className="raise-head__name">
-            <h2>
-              {data.name} ({data.symbol})
-            </h2>
-            <span className="state-pill" data-state={data.state}>
-              {stateLabel}
-            </span>
-          </div>
-          <a
-            href={addressUrl(data.address)}
-            target="_blank"
-            rel="noreferrer"
-            className="accent-link meta-txt raise-mono row-wrap"
-            aria-label={`Launcher ${data.address}`}
-          >
-            <span>{shortHex(data.address)}</span>
-            <ExternalLink size={12} aria-hidden="true" />
-          </a>
-        </header>
+      <header className="raise-head__title">
+        <div className="raise-head__name">
+          <h2>
+            {data.name} ({data.symbol})
+          </h2>
+          <span className="state-pill" data-state={data.state}>
+            {stateLabel}
+          </span>
+        </div>
+        <a
+          href={addressUrl(data.address)}
+          target="_blank"
+          rel="noreferrer"
+          className="accent-link meta-txt raise-mono row-wrap"
+          aria-label={`Launcher ${data.address}`}
+        >
+          <span>{shortHex(data.address)}</span>
+          <ExternalLink size={12} aria-hidden="true" />
+        </a>
+      </header>
 
+      <div className="raise-head__body">
         <div className="raise-total">
           <span className="label-txt">Revealed total</span>
           <p className="raise-total__num num">
@@ -78,34 +86,21 @@ export function RaiseStatus({ data, aside, actions }: { data: RaiseSnapshot; asi
           )}
         </div>
 
-        <div className="raise-head__foot">
-          <RaiseTimeline state={data.state} />
-
-          <dl className="raise-facts">
-            <div>
-              <dt className="meta-txt">Wallets that tried</dt>
-              <dd className="num">{data.contributorCount.toString()}</dd>
-            </div>
-            <div>
-              <dt className="meta-txt">Wallet cap</dt>
-              <dd className="num">
-                {formatUnits6(data.walletCap)} <span>{data.quoteSymbol}</span>
-              </dd>
-            </div>
-          </dl>
-
-          {data.state === 3 && data.launchedToken === ZERO && (
-            <div className="notice-band row-wrap" role="note">
-              <AlertTriangle size={16} aria-hidden="true" />
-              <p className="meta-txt">Waiting for Zama to release the pooled cUSD. The launch can be aborted after 24 hours.</p>
-            </div>
-          )}
-
-          {actions}
-        </div>
+        <dl className="raise-facts">
+          <div>
+            <dt className="meta-txt">Wallets that tried</dt>
+            <dd className="num">{data.contributorCount.toString()}</dd>
+          </div>
+          <div>
+            <dt className="meta-txt">Wallet cap</dt>
+            <dd className="num">
+              {formatUnits6(data.walletCap)} <span>{data.quoteSymbol}</span>
+            </dd>
+          </div>
+        </dl>
       </div>
 
-      {aside && <div className="raise-head__aside">{aside}</div>}
+      <RaiseTimeline state={data.state} />
     </section>
   );
 }
@@ -159,6 +154,17 @@ export function RaiseDetails({ data }: { data: RaiseSnapshot }) {
         <div className="fact-row">
           <span className="label-txt">Creator</span>
           {link(data.creator)}
+        </div>
+        <div className="fact-row" data-testid="creator-share-row">
+          <span className="label-txt">Creator share</span>
+          {data.creatorBps === 0 ? (
+            <span>None</span>
+          ) : (
+            <span className="num raise-mono">
+              {data.creatorBps / 100}% vesting over {formatDuration(data.vestingDuration)}, public
+              {data.vestingWallet !== ZERO && <>, held in {link(data.vestingWallet, "this wallet")}</>}
+            </span>
+          )}
         </div>
         {data.launchedToken !== ZERO && (
           <>

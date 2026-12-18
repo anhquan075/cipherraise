@@ -2,10 +2,10 @@ import * as THREE from "three";
 import type { AmbientShared } from "./chain-backdrop-ambient-layers";
 
 /**
- * Layers that belong to the block chain itself: a floor grid that slides with the chain and a warm halo behind the
- * head block. Both are analytic shaders in the same WebGL scene, driven by the shared time, pulse and colour
- * uniforms, so a still frame (reduced motion) is simply the same scene at a fixed time. The halo carries no
- * amounts: it is a generic mark.
+ * Layers that belong to the block chain itself: a floor grid that slides with the chain. It is an analytic shader in
+ * the same WebGL scene, driven by the shared time, pulse and colour uniforms, so a still frame (reduced motion) is
+ * simply the same scene at a fixed time. There is no glow disc behind the head block: a round light that swelled with
+ * the confirmation pulse read as a bouncing circle, so the head is marked by its own gold edges alone.
  */
 
 export interface ChainShape {
@@ -33,15 +33,6 @@ export function chainPathGlsl({ blocks, spacing }: ChainShape): string {
       return vec3((t - N * 0.5) * ${spacing.toFixed(2)}, -3.5 + sin(t * 0.55) * 0.45, cos(t * 0.3) * 1.3 - 1.2);
     }
   `;
-}
-
-/** The same curve in JS, for the one thing that needs its position before the shader runs (the halo). */
-function chainAt(shape: ChainShape, t: number): THREE.Vector3 {
-  return new THREE.Vector3(
-    (t - shape.blocks * 0.5) * shape.spacing,
-    -3.5 + Math.sin(t * 0.55) * 0.45,
-    Math.cos(t * 0.3) * 1.3 - 1.2,
-  );
 }
 
 const FLOOR_Y = -5.05;
@@ -82,39 +73,6 @@ function floorMaterial(shape: ChainShape, uniforms: ChainLayerUniforms): THREE.S
   });
 }
 
-function haloMaterial(uniforms: ChainLayerUniforms, anchor: THREE.Vector3): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    uniforms: { ...(uniforms as unknown as Record<string, THREE.IUniform>), uAnchor: { value: anchor } },
-    vertexShader: /* glsl */ `
-      uniform vec3 uAnchor;
-      uniform float uBoost;
-      uniform float uTime;
-      varying vec2 vPos;
-      void main() {
-        vPos = position.xy;
-        // A camera-facing quad: the anchor is projected, then the quad is grown in view space.
-        float breathe = 1.0 + 0.06 * sin(uTime * 0.9);
-        vec4 mv = modelViewMatrix * vec4(uAnchor, 1.0);
-        mv.xy += position.xy * (3.2 + 1.6 * uBoost) * breathe;
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uBoost;
-      uniform vec3 uAccent;
-      varying vec2 vPos;
-      void main() {
-        float d = length(vPos);
-        float glow = pow(clamp(1.0 - d, 0.0, 1.0), 2.4);
-        gl_FragColor = vec4(uAccent, glow * (0.1 + 0.2 * uBoost));
-      }
-    `,
-  });
-}
-
 export function createChainLayers(shape: ChainShape, uniforms: ChainLayerUniforms): ChainLayers {
   const floorGeometry = new THREE.PlaneGeometry(44, 30);
   floorGeometry.rotateX(-Math.PI / 2);
@@ -124,19 +82,11 @@ export function createChainLayers(shape: ChainShape, uniforms: ChainLayerUniform
   floor.renderOrder = -2;
   floor.frustumCulled = false;
 
-  const haloGeometry = new THREE.PlaneGeometry(2, 2);
-  const haloMat = haloMaterial(uniforms, chainAt(shape, shape.headStation));
-  const halo = new THREE.Mesh(haloGeometry, haloMat);
-  halo.renderOrder = -0.5;
-  halo.frustumCulled = false;
-
   return {
-    objects: [floor, halo],
+    objects: [floor],
     dispose: () => {
       floorGeometry.dispose();
       floorMat.dispose();
-      haloGeometry.dispose();
-      haloMat.dispose();
     },
   };
 }

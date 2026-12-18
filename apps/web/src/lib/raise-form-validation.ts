@@ -3,6 +3,10 @@ import { isAddress } from "viem";
 /** Limits enforced by ConfidentialCrowdLauncher.initialize; keeping them here lets the form say so before a transaction is sent. */
 export const MIN_SALE_SECONDS = 60;
 export const MAX_SALE_SECONDS = 30 * 24 * 60 * 60;
+/** Creator tranche limits, as enforced by `initialize`: up to 20% of the distributed supply, vesting over 30 days to 4 years. */
+export const MAX_CREATOR_BPS = 2_000;
+export const MIN_VESTING_SECONDS = 30 * 24 * 60 * 60;
+export const MAX_VESTING_SECONDS = 4 * 365 * 24 * 60 * 60;
 const MAX_NAME_BYTES = 64;
 const MAX_SYMBOL_BYTES = 32;
 
@@ -51,6 +55,21 @@ export function validateRaiseForm(form: Record<string, string>): Record<string, 
   const seconds = /^\d+$/.test(duration) ? Number(duration) : NaN;
   if (!(seconds >= MIN_SALE_SECONDS && seconds <= MAX_SALE_SECONDS)) {
     errors.saleDuration = `Enter whole seconds between ${MIN_SALE_SECONDS} (1 minute) and ${MAX_SALE_SECONDS.toLocaleString("en-US")} (30 days).`;
+  }
+
+  // An empty field means none. A share needs a schedule, and a schedule needs a share, as `initialize` requires.
+  const shareText = get("creatorBps") || "0";
+  const scheduleText = get("vestingDuration") || "0";
+  const share = /^\d+$/.test(shareText) ? Number(shareText) : NaN;
+  const schedule = /^\d+$/.test(scheduleText) ? Number(scheduleText) : NaN;
+  if (Number.isNaN(share) || share > MAX_CREATOR_BPS) {
+    errors.creatorBps = `Enter a whole number of basis points from 0 to ${MAX_CREATOR_BPS} (${MAX_CREATOR_BPS / 100}% at most). 0 means no creator share.`;
+  } else if (share === 0 && schedule !== 0) {
+    errors.vestingDuration = "A vesting period needs a creator share above 0. Set both to 0 for no creator share.";
+  } else if (share > 0 && !(schedule >= MIN_VESTING_SECONDS && schedule <= MAX_VESTING_SECONDS)) {
+    errors.vestingDuration = `Enter whole seconds between ${MIN_VESTING_SECONDS.toLocaleString("en-US")} (30 days) and ${MAX_VESTING_SECONDS.toLocaleString("en-US")} (4 years).`;
+  } else if (Number.isNaN(schedule)) {
+    errors.vestingDuration = "Enter whole seconds, or 0 for none.";
   }
 
   if (!isAddress(get("quoteAdapter"))) errors.quoteAdapter = "Enter a valid contract address.";

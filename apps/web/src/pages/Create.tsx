@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Cpu, Rocket } from "lucide-react";
+import { Check, Circle, Cpu, Lock, LockOpen, Rocket } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { decodeEventLog, encodeAbiParameters, isAddress, parseAbiParameters, zeroAddress } from "viem";
 import { bscTestnet } from "wagmi/chains";
@@ -19,9 +19,51 @@ import {
 import { parseUnits6 } from "../lib/zama";
 import { describeError } from "../lib/friendly-error";
 import { formatDuration, validateRaiseForm } from "../lib/raise-form-validation";
+import { checkMinimumRaise } from "../lib/creation-floor";
 import { ConnectPrompt } from "../components/ConnectPrompt";
+import { usePageMeta } from "../lib/use-page-meta";
+import { waitForSuccess } from "../lib/wait-for-success";
+
+/** The factory's fields, grouped by what they decide. A field the factory adds later lands in the last group. */
+const GROUPS = [
+  {
+    key: "token",
+    title: "Token",
+    hint: "What contributors will hold once the raise launches.",
+    names: ["name", "symbol", "meta"],
+  },
+  {
+    key: "terms",
+    title: "Raise terms",
+    hint: "How much to raise, how much one wallet may put in, and for how long.",
+    names: ["minRaise", "hardCap", "walletCap", "saleDuration"],
+  },
+  {
+    key: "launch",
+    title: "Launch setup",
+    hint: "A salt gives the token its 0x7777 address. The contract addresses default to the verified deployment.",
+    names: ["salt", "quoteAdapter", "vaultFactory", "auditor"],
+  },
+  {
+    key: "creator",
+    title: "Creator share",
+    hint: "Optional. A public share of the supply that vests to the wallet creating the raise.",
+    names: ["creatorBps", "vestingDuration"],
+  },
+] as const;
+
+/** Long values that need the whole row. */
+const WIDE_FIELDS = new Set(["meta", "salt", "quoteAdapter", "vaultFactory", "auditor"]);
+
+function groupOf(name: string): (typeof GROUPS)[number]["key"] {
+  return GROUPS.find((g) => (g.names as readonly string[]).includes(name))?.key ?? "launch";
+}
 
 export function Create() {
+  usePageMeta(
+    "Create a confidential raise",
+    "Set the token, the raise terms and the launch salt, then deploy a confidential raise on BSC Testnet. Each wallet's amount stays encrypted; the pool total is revealed once at close.",
+  );
   const navigate = useNavigate();
   const { address } = useAccount();
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
@@ -37,13 +79,15 @@ export function Create() {
     symbol: "CIPHER",
     meta: "ipfs://cipherraise-raise",
     salt: "",
-    minRaise: "1600",
+    minRaise: "2000",
     hardCap: "3000",
     walletCap: "1500",
     saleDuration: "300",
     quoteAdapter: ERC20_ADAPTER_ADDRESS,
     vaultFactory: VAULT_FACTORY_ADDRESS,
     auditor: zeroAddress,
+    creatorBps: "0",
+    vestingDuration: "0",
   });
 
   const [mining, setMining] = useState(false);
@@ -51,6 +95,26 @@ export function Create() {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
   const [status, setStatus] = useState("");
+  // Flap scales its creation floor by this factor for our factory; 10,000 is no discount.
+  const [floorMultiplierBps, setFloorMultiplierBps] = useState(10_000);
+
+  useEffect(() => {
+    if (!publicClient) return;
+    publicClient
+      .readContract({
+        address: PORTAL_ADDRESS,
+        abi: PORTAL_ABI,
+        functionName: "launcherFactoryMultiplier",
+        args: [LAUNCHER_FACTORY_ADDRESS],
+      })
+      .then(([enabled, multiplierBps]) => {
+        // A factory that is not enabled is treated as 1x by the Portal.
+        setFloorMultiplierBps(enabled ? Number(multiplierBps) : 10_000);
+      })
+      .catch(() => {
+        // Keep the full multiplier: the stricter check is the safe default.
+      });
+  }, [publicClient]);
 
   useEffect(() => {
     if (!publicClient) return;
@@ -95,6 +159,11 @@ export function Create() {
   };
 
   const errors = validateRaiseForm(form);
+  // The measured floor is in USD, so the check only applies to the USD quote adapter, whose price is $1.
+  if (!errors.minRaise && form.quoteAdapter.trim().toLowerCase() === ERC20_ADAPTER_ADDRESS.toLowerCase()) {
+    const floor = checkMinimumRaise(parseUnits6(form.minRaise.trim()), floorMultiplierBps);
+    if (!floor.ok) errors.minRaise = floor.message;
+  }
 
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
@@ -127,7 +196,7 @@ export function Create() {
       });
       const encoded = encodeAbiParameters(
         parseAbiParameters(
-          "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor)"
+          "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration)"
         ),
         [
           {
@@ -142,6 +211,8 @@ export function Create() {
             quoteAdapter: form.quoteAdapter as `0x${string}`,
             vaultFactory: (form.vaultFactory.trim() || zeroAddress) as `0x${string}`,
             auditor: (form.auditor.trim() || zeroAddress) as `0x${string}`,
+            creatorBps: Number(form.creatorBps.trim() || "0"),
+            vestingDuration: Number(form.vestingDuration.trim() || "0"),
           },
         ]
       );
@@ -156,7 +227,7 @@ export function Create() {
         chain: bscTestnet,
         gas: 1_800_000n,
       });
-      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      const receipt = await waitForSuccess(publicClient, hash);
       let created: string | undefined;
       for (const log of receipt.logs) {
         if (log.address.toLowerCase() === LAUNCHER_FACTORY_ADDRESS.toLowerCase()) {
@@ -188,6 +259,68 @@ export function Create() {
     }
   };
 
+  const isNative = form.quoteAdapter.toLowerCase() === NATIVE_ADAPTER_ADDRESS.toLowerCase();
+  const quoteSymbol = isNative ? "cWBNB" : "cUSD";
+  const termsOk = !errors.minRaise && !errors.hardCap && !errors.walletCap && !errors.saleDuration;
+  const checks = [
+    { label: "Token name and symbol", ok: !errors.name && !errors.symbol },
+    { label: "Raise terms", ok: termsOk },
+    { label: "0x7777 salt mined", ok: !errors.salt },
+    { label: "Contract addresses", ok: !errors.quoteAdapter && !errors.vaultFactory && !errors.auditor },
+    { label: "Creator share", ok: !errors.creatorBps && !errors.vestingDuration },
+  ];
+  const readyCount = checks.filter((c) => c.ok).length;
+  const duration = Number(form.saleDuration);
+  const creatorShareBps = Number(form.creatorBps.trim() || "0");
+  const vestingSeconds = Number(form.vestingDuration.trim() || "0");
+
+  const renderField = (field: LauncherFieldSchema) => {
+    const error = touched[field.name] || submitted ? errors[field.name] : undefined;
+    const hint =
+      field.name === "saleDuration" && !errors.saleDuration
+        ? `That is ${formatDuration(duration)}.`
+        : field.name === "creatorBps" && !errors.creatorBps && creatorShareBps > 0
+          ? `That is ${creatorShareBps / 100}% of the tokens distributed at launch.`
+          : field.name === "vestingDuration" && !errors.vestingDuration && vestingSeconds > 0
+            ? `That is ${formatDuration(vestingSeconds)}, released a little at a time from the launch.`
+            : field.name === "salt" && !form.salt
+          ? "Required before deploying. Press “Mine 0x7777 salt” to create one."
+          : null;
+    const helpId = `create-${field.name}-help`;
+    return (
+      <div key={field.name} className={`field-group${WIDE_FIELDS.has(field.name) ? " wb-field--wide" : ""}${field.name === "salt" ? " wb-field--salt" : ""}`}>
+        <label htmlFor={`create-${field.name}`} className="label-txt">
+          {field.description || field.name}
+        </label>
+        <div className="row-wrap">
+          <input
+            id={`create-${field.name}`}
+            type="text"
+            className="input num"
+            value={form[field.name] ?? ""}
+            onChange={(e) => setForm((p) => ({ ...p, [field.name]: e.target.value }))}
+            onBlur={() => setTouched((t) => ({ ...t, [field.name]: true }))}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error || hint ? helpId : undefined}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          {field.name === "salt" && (
+            <button type="button" className="btn btn--secondary btn--sm" onClick={mineSalt} disabled={mining}>
+              <Cpu size={14} aria-hidden="true" />
+              <span>{mining ? "Mining" : "Mine 0x7777 salt"}</span>
+            </button>
+          )}
+        </div>
+        {(error || hint) && (
+          <p id={helpId} className={`meta-txt${error ? " err-txt" : ""}`}>
+            {error ?? hint}
+          </p>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="section-pad-tight">
       <div className="container stack-lg">
@@ -196,88 +329,157 @@ export function Create() {
           <p className="lead">{schemaDesc}</p>
         </div>
 
-        <form className="well stack-md" onSubmit={handleSubmit} data-testid="create-raise-form">
-          <div className="row-wrap">
-            <span className="label-txt">Quote preset</span>
-            <div className="seg-group">
-              <button
-                type="button"
-                className="seg-btn"
-                aria-pressed={form.quoteAdapter.toLowerCase() === ERC20_ADAPTER_ADDRESS.toLowerCase()}
-                onClick={() => setForm((p) => ({ ...p, quoteAdapter: ERC20_ADAPTER_ADDRESS, minRaise: "1600", hardCap: "3000", walletCap: "1500" }))}
-              >
-                cUSD (mintable testnet USD)
-              </button>
-              <button
-                type="button"
-                className="seg-btn"
-                aria-pressed={form.quoteAdapter.toLowerCase() === NATIVE_ADAPTER_ADDRESS.toLowerCase()}
-                onClick={() => setForm((p) => ({ ...p, quoteAdapter: NATIVE_ADAPTER_ADDRESS, minRaise: "3.5", hardCap: "10", walletCap: "5" }))}
-              >
-                cWBNB (native BNB pool)
-              </button>
-            </div>
-          </div>
+        <form className="wb-layout" onSubmit={handleSubmit} data-testid="create-raise-form">
+          <div className="wb-main">
+            {GROUPS.map((group, i) => (
+              <section key={group.key} className="wb-section" aria-labelledby={`create-sec-${group.key}`}>
+                <header className="wb-section__head">
+                  <span className="wb-section__num num" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  <div>
+                    <h2 id={`create-sec-${group.key}`} className="wb-section__title">
+                      {group.title}
+                    </h2>
+                    <p className="meta-txt">{group.hint}</p>
+                  </div>
+                </header>
 
-          <div className="grid-2">
-            {fields.map((field) => {
-              const error = touched[field.name] || submitted ? errors[field.name] : undefined;
-              const duration = Number(form.saleDuration);
-              const hint =
-                field.name === "saleDuration" && !errors.saleDuration
-                  ? `That is ${formatDuration(duration)}.`
-                  : field.name === "salt" && !form.salt
-                    ? "Required before deploying. Press “Mine 0x7777 salt” to create one."
-                    : null;
-              const helpId = `create-${field.name}-help`;
-              return (
-              <div key={field.name} className="field-group">
-                <label htmlFor={`create-${field.name}`} className="label-txt">
-                  {field.description || field.name}
-                </label>
-                <div className="row-wrap">
-                  <input
-                    id={`create-${field.name}`}
-                    type="text"
-                    className="input num"
-                    value={form[field.name] ?? ""}
-                    onChange={(e) => setForm((p) => ({ ...p, [field.name]: e.target.value }))}
-                    onBlur={() => setTouched((t) => ({ ...t, [field.name]: true }))}
-                    aria-invalid={error ? true : undefined}
-                    aria-describedby={error || hint ? helpId : undefined}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                  {field.name === "salt" && (
-                    <button type="button" className="btn btn--secondary btn--sm" onClick={mineSalt} disabled={mining}>
-                      <Cpu size={14} aria-hidden="true" />
-                      <span>{mining ? "Mining" : "Mine 0x7777 salt"}</span>
-                    </button>
-                  )}
-                </div>
-                {(error || hint) && (
-                  <p id={helpId} className={`meta-txt${error ? " err-txt" : ""}`}>
-                    {error ?? hint}
+                {group.key === "terms" && (
+                  <div className="stack-xs">
+                  <div className="row-wrap">
+                    <span className="label-txt">Quote preset</span>
+                    <div className="seg-group">
+                      <button
+                        type="button"
+                        className="seg-btn"
+                        aria-pressed={!isNative}
+                        onClick={() =>
+                          setForm((p) => ({ ...p, quoteAdapter: ERC20_ADAPTER_ADDRESS, minRaise: "2000", hardCap: "3000", walletCap: "1500" }))
+                        }
+                      >
+                        cUSD (mintable testnet USD)
+                      </button>
+                      <button
+                        type="button"
+                        className="seg-btn"
+                        aria-pressed={isNative}
+                        onClick={() =>
+                          setForm((p) => ({ ...p, quoteAdapter: NATIVE_ADAPTER_ADDRESS, minRaise: "3.5", hardCap: "10", walletCap: "5" }))
+                        }
+                      >
+                        cWBNB (native BNB pool)
+                      </button>
+                    </div>
+                  </div>
+                  <p className="meta-txt">Choosing a preset fills in the minimum, maximum and per-wallet amounts. You can change them afterwards.</p>
+                  </div>
+                )}
+
+                <div className="wb-fields">{fields.filter((f) => groupOf(f.name) === group.key).map(renderField)}</div>
+
+                {group.key === "creator" && (
+                  <p className="meta-txt" data-testid="creator-share-disclosure">
+                    The creator share is not private. It is paid in tokens to the wallet that creates the raise, so create the raise from the
+                    wallet that should receive it. Anyone can see its size and schedule. That wallet can hand the right to its
+                    vested tokens to another address, but cannot speed the schedule up. Contributors share the rest of the supply,
+                    and that part is unchanged. Leave both fields at 0 for no creator share.
                   </p>
                 )}
-              </div>
-              );
-            })}
+              </section>
+            ))}
           </div>
 
-          <ConnectPrompt>Connect a BSC Testnet wallet to deploy. You can fill in the form first.</ConnectPrompt>
-
-          <div className="row-between">
-            <span className="meta-txt">
-              Factory schema fields: {fields.length}. Salt mining runs locally in a browser Web Worker.
-            </span>
-            <button type="submit" className="btn btn--primary" disabled={busy || !address}>
+          {/* Phones: the summary sits below the long form, so the way to deploy stays pinned to the bottom edge. */}
+          <div className="wb-bar" data-testid="create-action-bar">
+            <p className="wb-bar__text" aria-live="polite">
+              <span>
+                <span className="num">{readyCount} of {checks.length}</span> ready
+              </span>
+              {status ? (
+                <span className="wb-bar__status" role="status">{status}</span>
+              ) : !address ? (
+                <span className="wb-bar__status">Connect a wallet to deploy.</span>
+              ) : null}
+            </p>
+            <button type="submit" className="btn btn--primary btn--sm" disabled={busy || !address}>
               <Rocket size={14} aria-hidden="true" />
-              <span>{busy ? "Creating launcher" : "Deploy via Flap Portal"}</span>
+              <span>{busy ? "Creating launcher" : "Deploy"}</span>
             </button>
           </div>
 
-          {status && <p className="meta-txt" role="status">{status}</p>}
+          <aside className="wb-rail" aria-label="Summary and deploy">
+            <section className="raise-card" data-testid="create-summary">
+              <h2 className="raise-card__title">Your raise</h2>
+              <div className="raise-card__body stack-md">
+                <p className="wb-summary__name">
+                  {form.name.trim() || "Unnamed token"} <span className="meta-txt">({form.symbol.trim() || "SYMBOL"})</span>
+                </p>
+                <dl className="wb-facts">
+                  <div className="wb-facts__row">
+                    <dt>Raised in</dt>
+                    <dd>{quoteSymbol}</dd>
+                  </div>
+                  <div className="wb-facts__row">
+                    <dt>Minimum to launch</dt>
+                    <dd className="num">{errors.minRaise ? "Needs a number" : `${form.minRaise.trim()} ${quoteSymbol}`}</dd>
+                  </div>
+                  <div className="wb-facts__row">
+                    <dt>Maximum raise</dt>
+                    <dd className="num">{errors.hardCap ? "Needs a number" : `${form.hardCap.trim()} ${quoteSymbol}`}</dd>
+                  </div>
+                  <div className="wb-facts__row">
+                    <dt>Per wallet, up to</dt>
+                    <dd className="num">{errors.walletCap ? "Needs a number" : `${form.walletCap.trim()} ${quoteSymbol}`}</dd>
+                  </div>
+                  <div className="wb-facts__row">
+                    <dt>Open for</dt>
+                    <dd>{errors.saleDuration ? "Needs a duration" : formatDuration(duration)}</dd>
+                  </div>
+                </dl>
+                <ul className="wb-checks" aria-label="Before you deploy">
+                  {checks.map((c) => (
+                    <li key={c.label} data-ok={c.ok}>
+                      {c.ok ? <Check size={14} aria-hidden="true" /> : <Circle size={14} aria-hidden="true" />}
+                      <span>
+                        {c.label}
+                        <span className="visually-hidden">{c.ok ? ", done" : ", still to do"}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <ConnectPrompt>Connect a BSC Testnet wallet to deploy. You can fill in the form first.</ConnectPrompt>
+                <button type="submit" className="btn btn--primary" disabled={busy || !address}>
+                  <Rocket size={14} aria-hidden="true" />
+                  <span>{busy ? "Creating launcher" : "Deploy via Flap Portal"}</span>
+                </button>
+                {status && (
+                  <p className="meta-txt" role="status">
+                    {status}
+                  </p>
+                )}
+                <p className="meta-txt">Factory schema fields: {fields.length}. Salt mining runs locally in a browser Web Worker.</p>
+              </div>
+            </section>
+
+            <section className="raise-card">
+              <h2 className="raise-card__title">What this keeps private</h2>
+              <ul className="wb-checks raise-card__body">
+                <li data-ok="true">
+                  <Lock size={14} aria-hidden="true" />
+                  <span>Each wallet&apos;s amount stays encrypted</span>
+                </li>
+                <li data-ok="true">
+                  <LockOpen size={14} aria-hidden="true" />
+                  <span>Wallet addresses stay public</span>
+                </li>
+                <li data-ok="true">
+                  <LockOpen size={14} aria-hidden="true" />
+                  <span>The pool total is revealed once, at close</span>
+                </li>
+              </ul>
+            </section>
+          </aside>
         </form>
       </div>
     </div>
