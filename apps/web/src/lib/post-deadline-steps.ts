@@ -1,6 +1,7 @@
 import type { Address, Hex, PublicClient, WalletClient } from "viem";
 import { ADAPTER_ABI, CQUOTE_ABI, ERC20_ABI, LAUNCHER_ABI } from "./contracts";
 import { decryptPublicHandleWithRetry } from "./zama";
+import { waitForSuccess } from "./wait-for-success";
 
 export type PostDeadlineActionKind =
   | "wait-deadline"
@@ -146,7 +147,7 @@ export async function runAllPostDeadlineSteps(params: {
         gas: 1_200_000n,
       });
       onStatus("Submitted close(); waiting for confirmation...", hash);
-      await publicClient.waitForTransactionReceipt({ hash });
+      await waitForSuccess(publicClient, hash);
       continue;
     }
 
@@ -177,7 +178,7 @@ export async function runAllPostDeadlineSteps(params: {
         gas: 2_200_000n,
       });
       onStatus(`Submitted finalize(${clearValue}); waiting for confirmation...`, hash);
-      await publicClient.waitForTransactionReceipt({ hash });
+      await waitForSuccess(publicClient, hash);
       continue;
     }
 
@@ -207,7 +208,7 @@ export async function runAllPostDeadlineSteps(params: {
         gas: 1_500_000n,
       });
       onStatus("Submitted finalizeUnwrap(); waiting for quote arrival...", hash);
-      await publicClient.waitForTransactionReceipt({ hash });
+      await waitForSuccess(publicClient, hash);
       continue;
     }
 
@@ -218,10 +219,10 @@ export async function runAllPostDeadlineSteps(params: {
         functionName: "launch",
         account: acct,
         chain: walletClient.chain,
-        gas: 10_000_000n,
+        gas: 12_000_000n,
       });
       onStatus("Launching 0x7777 token + PancakeSwap V2 pool + CrowdTaxVault...", hash);
-      await publicClient.waitForTransactionReceipt({ hash });
+      await waitForSuccess(publicClient, hash);
       return inspectLauncherStep(publicClient, launcher);
     }
   }

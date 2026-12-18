@@ -6,6 +6,8 @@ import { ArrowRight, Play } from "lucide-react";
 import { createPublicClient, http, parseAbiItem, type Address } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import { ChainBackdrop } from "../components/ChainBackdrop";
+import { HeroGrid } from "../components/HeroGrid";
+import { HeroReadout } from "../components/HeroReadout";
 import { PortalTelemetry } from "../components/PortalTelemetry";
 import { ContainerScroll } from "../components/ContainerScroll";
 import { LeakComparator } from "../components/LeakComparator";
@@ -155,6 +157,7 @@ export function Home() {
     <div ref={pageRef}>
       <section className="hero-stage">
         <ChainBackdrop />
+        <HeroGrid />
         <div className="container">
           <div className="hero-copy settle">
             <h1>
@@ -178,6 +181,7 @@ export function Home() {
             </div>
           </div>
         </div>
+        <HeroReadout />
         <button type="button" className="scroll-cue" onClick={scrollToBody} aria-label="Scroll to how it works">
           <span className="scroll-cue__label">Scroll</span>
           <span className="scroll-cue__line" aria-hidden="true" />
@@ -228,7 +232,21 @@ export function Home() {
 
       <section className="band-2" data-reveal>
         <div className="container stack-lg">
-          <h2>Check the chain</h2>
+          <div className="chain-head">
+            <h2 className="chain-head__title">
+              Check the <mark className="chain-head__mark">chain</mark>
+            </h2>
+            <p className="chain-head__on">
+              <span>Building on</span>
+              <img
+                src="/partners/bnb-chain-logo-yellow.svg"
+                alt="BNB Chain"
+                width={319}
+                height={56}
+                className="chain-head__logo"
+              />
+            </p>
+          </div>
           <PortalTelemetry />
         </div>
       </section>

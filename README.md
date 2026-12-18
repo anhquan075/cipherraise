@@ -1,0 +1,81 @@
+# CipherRaise
+
+A confidential crowd-raise launcher for [Flap](https://docs.flap.sh) Pool Launch on BNB Chain, built with Zama FHE. Each contribution amount is encrypted on chain and the contract never reveals it. It adds the encrypted amounts, reveals only the total, launches the token through Flap's live Portal with that total as pool liquidity, and pays each contributor their share as an encrypted balance. Contributors also receive their part of the trading tax as an encrypted dividend.
+
+CipherRaise runs on **BSC testnet only**. It has not been audited by a third party. See [what blocks mainnet](docs/mainnet-readiness.md).
+
+## What stays public
+
+Zama hides amounts, not addresses. This is not wallet anonymity.
+
+- Which wallets sent to a raise, and when. Who claims to whom, even when a claim is redirected with `claimTo` or relayed.
+- The amount each wallet wraps into the confidential quote token. Wrap in a round amount, or more than you contribute.
+- The total raised, the launch, and all trading after it.
+- Any amount a holder unwraps from the confidential share token back to the plain token. Unwrapping a whole share reveals the share, and from it the contribution.
+- With few contributors the total gives amounts away: whoever controls all the other wallets can work out the last one's amount.
+- Zama's key holders, acting together, can decrypt. That is a trust assumption, not a mathematical guarantee.
+
+The web app lists who can do what on the Visibility page (`/visible`) and separates proven claims from untested ones on the proof page (`/proof`).
+
+## A verified run on testnet
+
+One raise on BSC testnet went from open to launched through the live Flap Portal at `0x000042108465206185A077Edc3F3fd2b49060000`, with two wallets contributing and claiming. The pool total revealed was 2,000 cUSD. No per-wallet amount was published, but with only two wallets each could work out the other's from the total.
+
+| | Address |
+|---|---|
+| Launcher | `0xA379fB1eD945acd2859D83678e77009dC05D7bFa` |
+| Launched token | `0xca4E86b47D9f07eae01D779B68E752a041b77777` |
+| Pool | `0x5b8D17337AF3792D6fdf788ffa5E2F57CE881cC5` |
+| Tax vault | `0xe9fD886c5DFF06667849C9F9602D05A090619434` |
+| Share token (cTOKEN) | `0xC26dF8B77B44E2b127BE6cC6d9e8a6B8660ABC32` |
+
+A second raise ended in a refund. Every address and recorded gas figure is in [`apps/web/src/data/bsc-testnet.json`](apps/web/src/data/bsc-testnet.json). Gas by step and by wallet count, with what the mock does and does not show, is in [docs/gas-table.md](docs/gas-table.md). The launch's liquidity is burned by Flap: all LP supply of this pool sits at the dead address (read on 18 Dec 2026).
+
+## Verified source
+
+The nine deployed contracts, and the launcher and vault implementations behind the two beacons, match their published source on [Sourcify](https://sourcify.dev) (checked 18 Dec 2026). The match is on runtime bytecode (`match`), not the stricter `exact_match` that also compares the metadata hash. Links are under `cipherraise.verification` in [`apps/web/src/data/bsc-testnet.json`](apps/web/src/data/bsc-testnet.json). Nothing was submitted to BscScan.
+
+## What the creator gets
+
+**The deployment above (launcher `v2.0.0`) gives the creator nothing.** It gives no tokens and no share of the tax (`commissionReceiver` is unset and `creatorBuyQuote` is 0 in `_buildParams`). The trading tax goes 80% to the contributors' vault and 20% is burned.
+
+**The source in this repository (launcher `v3.0.0`, not yet deployed) lets the creator set an optional public share.** At creation the creator may choose up to 20% of the tokens distributed at launch and a vesting period between 30 days and 4 years. The share is paid to an OpenZeppelin `VestingWallet` owned by the wallet that created the raise, so that is the wallet that must create it. It is public, not private: anyone can read its size and schedule. Its owner can hand the right to the vested tokens to another address but cannot speed the schedule up. Contributors share the rest of the supply, and the creator share earns no tax dividend. With both fields at 0 there is no creator share and no vesting wallet. A fork run against the real Portal checked the split, the schedule and that the creator's sells are taxed like anyone else's (`FlapLaunchForkBase.sol`). A creator who wants a private stake can still contribute to their own raise on the same terms as any wallet.
+
+`v3.0.0` also changes relayed claims. A signed claim now names the one relayer allowed to submit it, and the contracts pay a relayer nothing, so the old tip is gone. The auditor is fixed when the raise is created.
+
+## Run it
+
+Needs Node 22.18 or later (the unit tests run TypeScript directly), pnpm and Foundry.
+
+```bash
+pnpm install
+pnpm web:dev                                  # the web app
+pnpm contracts:build                          # compile
+pnpm contracts:test                           # unit and fuzz tests on the FHE mock
+pnpm --filter @cipherraise/web test:unit      # web unit tests
+pnpm --filter @cipherraise/web typecheck
+```
+
+End-to-end browser tests are in `apps/web/e2e`. The live testnet script is `scripts/e2e-testnet.ts`; it needs a funded testnet key, which must never be committed. The keeper that moves raises forward is described in [docs/keeper.md](docs/keeper.md).
+
+## Layout
+
+| Path | What it holds |
+|---|---|
+| `contracts/src/` | The launcher, its factory, the confidential quote token and adapters, the tax vault and its factory |
+| `contracts/src/flap/` | Flap's base contracts, copied unchanged from `flap-sh/FlapPoolLaunchVaultExample` at commit `29334f689774f6b3a39720b3fc802ab0d6a61718`. Do not edit |
+| `contracts/test/` | Unit and fuzz tests, a fork suite for BSC mainnet and testnet, Echidna properties, gas measurement |
+| `apps/web/` | The web app: create a raise, contribute, claim, a 30-second sandbox, the Visibility page |
+| `scripts/` | The keeper, the testnet run script, the vanity-salt miner, the gas table script |
+| `docs/` | Audit notes, the keeper guide, the gas table, and the mainnet readiness page |
+
+## Limits
+
+- Testnet only. Zama's mainnet on BNB Chain is not live, and Flap must enable a launcher factory before it can launch on mainnet.
+- Internal reviews and static analysis only. See [audit-phase2](docs/audit-phase2.md), [audit-phase3](docs/audit-phase3.md) and [audit-phase4](docs/audit-phase4.md).
+- If Zama's service never completes the unwrap after close, launch and abort both revert and the funds wait in the launcher. There is no on-chain exit. This is disclosed in [audit-phase3](docs/audit-phase3.md).
+- Flap's Guardian can upgrade the launcher and vault implementations, so contributors trust it as well as the code.
+
+## Credits
+
+Flap's Pool Launch base contracts (MIT), OpenZeppelin Contracts and Confidential Contracts, Zama's FHEVM Solidity library and SDK, and Solady. Licensed under the [MIT License](LICENSE).

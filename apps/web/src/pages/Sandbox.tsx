@@ -137,6 +137,7 @@ export function Sandbox() {
               <button
                 type="button"
                 className="transport__reset"
+                aria-label="Reset the walkthrough"
                 onClick={() => {
                   setAutoPlaying(false);
                   goStep(0);

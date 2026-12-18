@@ -7,6 +7,7 @@
 
 /* ---------- Stage tabs: a numbered row under one hairline, the open one underlined in gold ---------- */
 .cmp__tabs {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   border-bottom: var(--rule-hair) solid var(--color-rule-2);
@@ -53,11 +54,27 @@
 
 .cmp__tab[aria-selected="true"] {
   color: var(--color-ink);
-  border-bottom-color: var(--color-accent);
+}
+
+/* One gold line that glides between tabs: a 1px element placed with translateX and stretched with scaleX. */
+.cmp__indicator {
+  position: absolute;
+  left: 0;
+  bottom: calc(-1 * var(--rule-hair));
+  width: 1px;
+  height: 2px;
+  background: var(--color-accent);
+  transform: translateX(var(--ind-x, 0px)) scaleX(var(--ind-w, 0));
+  transform-origin: left center;
+  pointer-events: none;
 }
 
 .cmp__tab[aria-selected="true"] .cmp__tab-num {
   color: var(--color-accent);
+}
+
+.cmp__tab-num {
+  transition: color var(--dur-short) var(--ease-out);
 }
 
 /* ---------- The three designs: the same four rows in every column, aligned across them ---------- */
@@ -223,16 +240,31 @@
   max-width: none;
 }
 
-/* A new stage settles in, not snaps: opacity only, and only when motion is welcome. */
+/* A new stage moves in from the side you are heading toward, and the three designs follow one after another.
+   Opacity and transform only, only when motion is welcome; the first paint and reduced motion show it still. */
 @media (prefers-reduced-motion: no-preference) {
-  .cmp__cols {
-    animation: cmp-in var(--dur-short) var(--ease-out);
+  .cmp__tabs[data-ready="true"] .cmp__indicator {
+    transition: transform var(--dur-long) var(--ease-out);
+  }
+
+  .cmp__cols[data-dir] .cmp__col {
+    animation: cmp-in var(--dur-long) var(--ease-out) backwards;
+    animation-delay: calc(var(--col, 0) * 70ms);
+  }
+
+  .cmp__cols[data-dir="1"] {
+    --cmp-from: 28px;
+  }
+
+  .cmp__cols[data-dir="-1"] {
+    --cmp-from: -28px;
   }
 }
 
 @keyframes cmp-in {
   from {
     opacity: 0;
+    transform: translateX(var(--cmp-from, 0px));
   }
 }
 
@@ -253,7 +285,7 @@
   .cmp__tabs {
     grid-template-columns: none;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(9rem, 1fr);
+    grid-auto-columns: minmax(9rem, max-content);
     overflow-x: auto;
     scrollbar-width: thin;
   }

@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Web app"
-status: pending
+status: in-progress
 priority: P1
 effort: "10d half time (29 Dec-7 Jan), role Y"
 dependencies: [2]
@@ -22,10 +22,18 @@ A web app that lets a person create a raise, contribute an encrypted amount, see
 - Functional: the unwrap screen says that converting a whole share to plain tokens shows its size, and from it the contribution.
 - Functional: raise page: state, deadline, number of contributors, minimum raise, and after the reveal the total. Never an individual amount.
 - Functional: after the deadline, one "Close and launch" button runs the same steps as the keeper, for anyone.
-- Functional: claim, then "My share" (decrypt), then unwrap part or all of it, supporting `claimTo(recipient)` and EIP-712 gasless relayed claim signing (`0-500 bps` relayer tip) to a fresh recipient address, plus a `CrowdTaxVault` dividend panel (reads `vaultUISchema()`, decrypts claimable `cQUOTE` dividends, and executes `claimTo` / EIP-712 relay). On the ledger path (Phase 3) there is no claim step: "My share" reads the launcher's ledger and the unwrap screen runs the two-step withdrawal instead.
+- Functional: claim, then "My share" (decrypt), then unwrap part or all of it, supporting `claimTo(recipient)` and EIP-712 gasless relayed claim signing (no tip; the signature names the address allowed to submit it, Phase 10) to a fresh recipient address, plus a `CrowdTaxVault` dividend panel (reads `vaultUISchema()`, decrypts claimable `cQUOTE` dividends, and executes `claimTo` / EIP-712 relay). On the ledger path (Phase 3) there is no claim step: "My share" reads the launcher's ledger and the unwrap screen runs the two-step withdrawal instead.
 - Functional: 30-second Judge Sandbox (zero-wallet interactive walkthrough): simulates commit/contribute/reveal/launch/claim without needing wallet funds, runs live dual-chain (`56` & `97`) Flap Portal `eth_call` telemetry (`version()`, `SALT_LOCK_FEE()`, `featureFlags()`), exposes the in-browser `0x7777` CREATE2 salt miner & EIP-712 front-run tamper tester, and renders a side-by-side **Privacy Leak Comparator** (Plaintext Presale vs Commit-Reveal like ShadowFlap/SealedFlap vs CipherRaise Zama FHE calldata/events).
 <!-- Updated: Validation Session 1 - Added claimTo/EIP-712, CrowdTaxVault panel, and 30s Judge Sandbox -->
-- Functional: Flap's `Launcher` component from Flap's UI template, so the raise renders on a Flap-style launch page.
+- Functional (added 18 Dec, done by 2 Jan): the Create page reads Flap's current minimum liquidity for the chosen quote asset and refuses a minimum raise below that figure plus 30%, with the reason shown. Nothing on chain enforces this (`ConfidentialCrowdLauncher.sol:230`), so the page says the check is the app's, not the contract's. No Portal view returns the floor in quote units, so the figure is the base measured in spike F1 ($1,500 at a 50% pool share, `spike/f1-flap-launch/NOTES.md:24-26`) times the live `launcherFactoryMultiplier` for our factory (`IPortal.sol:235`), shown with its date. The page's own preset must change with the check: it sets a minimum of 1,600 (`apps/web/src/pages/Create.tsx:74`), which the check would refuse at 1,950. The Phase 5 abort run needs a total below the floor, so it is created by script, not through this form.<!-- Updated: Red Team Session 3 - Where the floor figure comes from; the preset must pass the check -->
+- Functional (added 18 Dec, done by 2 Jan): the Create page warns when the wallet limit is close to the hard cap. The contract allows them to be equal (`:230`), and then one wallet's accepted or refused contribution tells it the running total. The copy names a ratio as guidance, never as a guarantee.
+- Functional (changed 18 Dec, done with the 3 Jan redeploy): the relayed-claim panels (`ClaimPanel.tsx`, `VaultPanel.tsx`) have no tip field. The owner chose to remove the tip from the contracts (Phase 10), so the typed data drops `relayerFeeBps` and names the submitting address, and the panel says that nothing on chain pays the relayer.<!-- Updated: Validation Session 4 - Tip removed, replacing the zero-default task -->
+- Functional (added 18 Dec, done with the 3 Jan redeploy): the Create page has the two creator-vesting fields (`creatorBps`, at most 20%, and `vestingDuration`). The Create and Raise pages say, before anyone contributes, what share of the reserved tokens goes to the creator, over what period, and that contributors fund it.<!-- Updated: Validation Session 4 - Creator vesting fields and disclosure -->
+- Functional (added 18 Dec): the Create and Raise pages show the auditor as final. It can no longer be changed after the raise is created (Phase 10).<!-- Updated: Validation Session 4 - Auditor fixed at creation -->
+<!-- Updated: Red Team Session 2 - Three Create and claim tasks added -->
+- Functional (added 18 Dec, done before the first recorded run): no screen reports success for a reverted transaction. Today the app waits for a receipt at 23 places in `apps/web/src` and reads its status at none, so a revert prints "completed" (`apps/web/src/pages/Raise.tsx:211-212`, `apps/web/src/lib/post-deadline-steps.ts:223-225`). One wait helper that throws on a reverted receipt, used at every one of those places, with a unit test for the revert case. `scripts/e2e-testnet.ts:219-221` already checks.
+<!-- Updated: Red Team Session 3 - Reverted transactions were shown as success -->
+- Functional: a launch page in the style of Flap's launcher. As built this is our own component (`apps/web/src/components/FlapLauncher.tsx:1-9` imports only our libraries), not code from Flap's template; every document calls it ours.<!-- Updated: Red Team Session 3 - The component is ours, not Flap's -->
 - Functional: a "What stays visible" page with the text from the architecture document.
 - Non-functional: BSC testnet only; the app refuses other chains.
 - Non-functional: no backend. Static hosting. The Zama SDK uses the `bscTestnet` preset and the hosted testnet relayer.
@@ -53,7 +61,7 @@ The app holds no secret. A reload reads the launcher's state from the chain and 
 
 - Create: `apps/web/src/lib/zama.ts` (SDK config, encrypt, user decrypt, public decrypt)
 - Create: `apps/web/src/lib/contracts.ts` (ABIs and addresses from `contracts/deployments/bsc-testnet.json`)
-- Create: `apps/web/src/lib/post-deadline-steps.ts` (shared with `scripts/keeper.ts`)
+- Create: `apps/web/src/lib/post-deadline-steps.ts`. It is not shared with `scripts/keeper.ts`, which imports `keeper-decision.ts` (`keeper.ts:16`). The two files reach the same decision for the abort case (`post-deadline-steps.ts:83-99`, `keeper-decision.ts:49-51`); they are separate code, so a change to one must be made in the other.<!-- Updated: Red Team Session 2 - Not shared with the keeper --><!-- Updated: Red Team Session 3 - They agree; the earlier note said they differ -->
 - Create: `apps/web/src/workers/salt.worker.ts`
 - Create: `apps/web/src/pages/{Home,Sandbox,Create,Raise,Wallet,Visible}.tsx`
 - Create: `apps/web/src/components/{ContributeSteps,MyAmount,RaiseStatus,ClaimPanel,VaultPanel,PortalTelemetry,LeakComparator,FlapLauncher}.tsx`
@@ -65,7 +73,7 @@ The app holds no secret. A reload reads the launcher's state from the chain and 
 1. **29-30 Dec.** Scaffold; wallet connection; chain guard; SDK config. Prove one encrypt and one user decrypt against the Phase 2 testnet deployment from the browser.
 2. **31 Dec-1 Jan.** Wallet page: wrap, unwrap, confidential balance. Contribute steps on the Raise page. "My contribution".
 3. **2 Jan.** Create page: schema-driven form, salt worker, `newLauncher`. Home list from events.
-4. **3-4 Jan.** Post-deadline steps shared with the keeper; "Close and launch" button with progress and resume, including the abort-and-refund case.
+4. **3-4 Jan.** Post-deadline steps (the same decisions as the keeper, in separate code); "Close and launch" button with progress and resume, including the abort-and-refund case.
 5. **5 Jan, scope checkpoint (X and Y).** Confirm `CrowdTaxVault` + EIP-712 UI wiring and Judge Sandbox polish, and decide Phase 7 (Four.meme) go or no-go. Re-read Flap's track page for final requirements. Search HackQuest for new Flap and Zama entries.
 6. **5-6 Jan.** Claim (`claimTo` & EIP-712 relay), `CrowdTaxVault` dividend panel, Judge Sandbox (live dual-chain Portal telemetry + Privacy Leak Comparator), and "My share" against the Phase 3 deployment (ready 4 Jan). Flap's `Launcher` component from the template branch Flap confirmed; "What stays visible" page; empty, loading and error states; copy pass.
 <!-- Updated: Validation Session 1 - Standalone checkpoint + Sandbox & Vault UI integration -->
@@ -77,9 +85,14 @@ The app holds no secret. A reload reads the launcher's state from the chain and 
 - [ ] "My contribution" and "My share" show the right values to their owner and nothing to anyone else.
 - [ ] No screen, network request or console log shows another wallet's amount.
 - [ ] A reload during any waiting state resumes correctly.
-- [ ] The raise renders in Flap's launcher component.
+- [ ] The raise renders in our Flap-style launcher component.
 - [ ] Judge Sandbox runs the end-to-end simulation, live dual-chain (`56` & `97`) Portal telemetry, `0x7777` salt miner, and Privacy Leak Comparator cleanly in under 30 seconds with zero wallet connected.
 - [ ] `claimTo(recipient)` and EIP-712 gasless `claimToWithSig()` work for both token shares and `CrowdTaxVault` tax dividends.
+- [ ] Create page refuses a minimum raise below Flap's floor plus 30%, and warns when the wallet limit is close to the hard cap.
+- [ ] Relayed claim has no tip field, and a signature submitted by any address other than the one it names fails.
+- [ ] A raise with a creator tranche shows the percentage, the vesting period and who pays for it before the contribute step.
+- [ ] A reverted transaction shows an error on every screen that sends one; a unit test covers the wait helper.
+- [ ] The Create page's own preset passes its floor check.
 - [ ] The Playwright flow passes twice in a row.<!-- Updated: Validation Session 1 - Added Sandbox & Vault/EIP-712 success criteria -->
 
 ## Risk Assessment
@@ -90,6 +103,7 @@ The app holds no secret. A reload reads the launcher's state from the chain and 
 | Wallets reject or mangle the decryption signature request | User decrypt fails on one wallet | Support and test two wallets (MetaMask, Rabby); document the rest as untested |
 | Flap's UI template branch is unclear or changes | No answer from Flap by 2 Jan | Use the branch named in Flap's November track; keep our own page as the primary UI |
 | Wrap-then-contribute confuses users | The cold tester stalls | One guided panel with both steps; wrap stays a separate transaction on purpose, with the reason shown |
+| The floor cannot be read from the Portal in the quote asset's units | No view function returns it | Use the base measured in spike F1 times the live `launcherFactoryMultiplier`, show its date, and say it may have moved |
 | Judge Sandbox claims look synthetic | Judge confuses sandbox with live chain | Label Sandbox mode clearly (`SIMULATED`), link directly to live BSC Testnet explorer hashes and live dual-chain Portal `eth_call` telemetry |
 <!-- Updated: Validation Session 1 - Replaced parallel-project staffing risk with Judge Sandbox clarity risk -->
 

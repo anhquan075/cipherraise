@@ -59,7 +59,7 @@ On Flap the launcher is created by the Portal, so the OpenFour venue cannot live
 
 1. **5 Jan, decision (X and Y).** Go only if: Phase 3's live run (including `CrowdTaxVault` & dual-chain fork suite) is done, Phase 4 (including Judge Sandbox) is on schedule, either two tracks per project are allowed or the team accepts filing a separate entry, and someone other than X can carry Phase 5's review and evidence run. This phase and Phase 5 fall on the same days; X cannot do both.<!-- Updated: Validation Session 1 - Removed parallel-project dependency from Phase 7 gate -->
 2. **6 Jan.** Run OpenFour's fork deployment on BSC testnet; register the starter preset; create a token and buy by hand to learn the argument encoding and the signature format.
-3. **7-8 Jan.** Extract `ILaunchVenue` from the Phase 3 launch code without changing Flap behaviour (Flap tests must stay green). Write the OpenFour adapter and its tests.
+3. **7-8 Jan.** Write the OpenFour adapter and its tests as separate contracts. The plan used to extract `ILaunchVenue` from the Phase 3 launch code here. That would change `ConfidentialCrowdLauncher.sol` after the 4 Jan contract freeze, so the source would no longer match the verified deployment the Flap and Zama evidence rests on. After 4 Jan this phase may add files under `contracts/src/adapters/` and may not edit the launcher, its factory or the vault.<!-- Updated: Red Team Session 2 - Phase 7 may not change frozen contracts -->
 4. **9 Jan.** Standalone factory; fork test; one script-driven run on testnet with three wallets.
 5. **10-11 Jan.** Evidence folder, write-up with every simulated part labelled, tests listed, misuse risks, next milestone, prior work. Fill OpenFour's partner submission form.
 

@@ -11,7 +11,7 @@ dependencies: [1]
 
 ## Overview
 
-Build the raise itself: encrypted contributions, the encrypted per-wallet limit and hard cap, closing, the reveal of the total, and the refund path. The launch through Flap comes in Phase 3; here the contract ends in a state that is ready to launch or ready to refund.
+Build the raise itself: encrypted contributions, the per-wallet limit and hard cap checked under encryption (the limit values themselves are public), closing, the reveal of the total, and the refund path.<!-- Updated: Red Team Session 2 - The limit values are public; the check is encrypted --> The launch through Flap comes in Phase 3; here the contract ends in a state that is ready to launch or ready to refund.
 
 ## Requirements
 

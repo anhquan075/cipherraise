@@ -53,12 +53,12 @@ All in this repository root (`ciperraise/`).
 - Create: `spike/f3-tax-token-wrapper/`, `NOTES.md`
 - Create: `spike/f4-toolchain/foundry.toml`, `NOTES.md`
 - Create: `docs/decisions/2026-12-20-go-no-go.md`
-- Create: repo skeleton: `foundry.toml`, `package.json`, `pnpm-workspace.yaml`, `LICENSE`, `README.md`
+- Create: repo skeleton: `foundry.toml`, `package.json`, `pnpm-workspace.yaml`, `LICENSE`, `README.md`<!-- Updated: Validation Session 2 - README.md was not created; Phase 9 creates it -->
 
 ## Implementation Steps
 
 1. **Day 1 admin (X).** Initialize project scaffolding in `ciperraise` and create the HackQuest entry. Start collecting testnet BNB with every team wallet. Post to Flap: who we are, the factory address once deployed, the request to enable it on testnet, and which UI template branch to use. Ask the Hackathon organisers about entering both Flap and Zama with one project.
-2. **F1 (days 1-2).** Clone `flap-sh/FlapPoolLaunchVaultExample`, run its fork tests against BSC testnet. Verify exact `factorySpecVersion()` (`lf-v1` vs `pl-v1`, `[UNVERIFIED]`) against the live Portal `0x000042108465206185A077Edc3F3fd2b49060000`. Deploy its `MintLauncher` factory to live testnet, mine a salt, create a launcher with `Portal.newLauncher`, and drive it to launch. Record: every revert and its error name, the quote asset the floor required, gas. Then read the Portal's quote configuration: is native BNB enabled, is the test token a November entry used (`0x190C989D5665a0e404B444b53CAE9AbCfb600157`) an enabled, mintable quote, and is Zama's `USDCMock` enabled? If `USDCMock` is not, ask Flap to enable it on testnet: it can be minted freely and already has an official confidential wrapper, which removes both the testnet BNB problem and our own quote wrapper. Try pool shares of 50% and 80% and note the floor for each. Note how the salt maps to the token address, and whether it depends on the launcher's own address (which is not known before creation).
+2. **F1 (days 1-2).** Clone `flap-sh/FlapPoolLaunchVaultExample`, run its fork tests against BSC testnet. Verify exact `factorySpecVersion()` (`lf-v1` vs `pl-v1`; resolved from source on 18 Dec: `lf-v1` for the launcher factory, `LauncherFactoryBase.sol:88`, and `pl-v1` for the vault factory, `DirectLaunchVaultFactoryBase.sol:147`) against the live Portal `0x000042108465206185A077Edc3F3fd2b49060000`. Deploy its `MintLauncher` factory to live testnet, mine a salt, create a launcher with `Portal.newLauncher`, and drive it to launch. Record: every revert and its error name, the quote asset the floor required, gas. Then read the Portal's quote configuration: is native BNB enabled, is the test token a November entry used (`0x190C989D5665a0e404B444b53CAE9AbCfb600157`) an enabled, mintable quote, and is Zama's `USDCMock` enabled? If `USDCMock` is not, ask Flap to enable it on testnet: it can be minted freely and already has an official confidential wrapper, which removes both the testnet BNB problem and our own quote wrapper. Try pool shares of 50% and 80% and note the floor for each. Note how the salt maps to the token address, and whether it depends on the launcher's own address (which is not known before creation).
 <!-- Updated: Validation Session 1 - Standalone admin & Spike F1 factorySpecVersion check -->
 3. **F2 (days 1-3).** One small contract, deployed behind a beacon proxy as Flap requires, and one script:
    - in `initialize`, set the FHE library up with `FHE.setCoprocessor` and the BSC testnet addresses; find out whether Zama's config library knows chain 97 or the addresses must be taken from Zama's address list;
@@ -75,6 +75,8 @@ All in this repository root (`ciperraise/`).
 7. **Gate (X with the team, 20 Dec evening).** Fill the decision record: each spike's verdict with its number, the chosen quote asset and pool share, pinned versions, answers received from Flap and the organisers, and one of: go, go with a reduced claim, no-go.
 
 ## Success Criteria
+
+Note, 18 Dec: this phase is marked done because Phases 2 and 3 were built and run live on its results, but the six boxes below were never ticked and the decision record `docs/decisions/2026-12-20-go-no-go.md` does not exist. The boxes stay unticked until someone checks each against the spike notes under `spike/`.<!-- Updated: Red Team Session 2 - Status and boxes disagree -->
 
 - [ ] Five spike notes exist, each with numbers and a verdict.
 - [ ] A token launched on BSC testnet from a factory we deployed; transaction hash recorded.

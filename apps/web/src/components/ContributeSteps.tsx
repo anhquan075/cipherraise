@@ -7,16 +7,15 @@ import { CQUOTE_ABI, ERC20_ABI, WBNB_ABI, txUrl } from "../lib/contracts";
 import { encryptUint64Value, parseUnits6 } from "../lib/zama";
 import type { RaiseSnapshot } from "./RaiseStatus";
 import { Stepper, StepperContent, StepperItem, StepperTrigger } from "./Stepper";
-import type { VaultStage } from "./VaultPrism3D";
 import { describeError } from "../lib/friendly-error";
+import { waitForSuccess } from "../lib/wait-for-success";
 
 interface ContributeStepsProps {
   raise: RaiseSnapshot;
   onSuccess: () => void;
-  onStageChange?: (stage: VaultStage) => void;
 }
 
-export function ContributeSteps({ raise, onSuccess, onStageChange }: ContributeStepsProps) {
+export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   const { address } = useAccount();
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
@@ -47,7 +46,7 @@ export function ContributeSteps({ raise, onSuccess, onStageChange }: ContributeS
         gas: 200_000n,
       });
       setLastHash(hash);
-      await publicClient.waitForTransactionReceipt({ hash });
+      await waitForSuccess(publicClient, hash);
       setStatus("Minted 2,000 test USD cleanly.");
     } catch (err) {
       setStatus(describeError(err, "Mint failed"));
@@ -73,7 +72,7 @@ export function ContributeSteps({ raise, onSuccess, onStageChange }: ContributeS
           gas: 120_000n,
         });
         setLastHash(depHash);
-        await publicClient.waitForTransactionReceipt({ hash: depHash });
+        await waitForSuccess(publicClient, depHash);
       }
       const allowance = await publicClient.readContract({
         address: raise.underlyingToken,
@@ -93,7 +92,7 @@ export function ContributeSteps({ raise, onSuccess, onStageChange }: ContributeS
           gas: 120_000n,
         });
         setLastHash(appHash);
-        await publicClient.waitForTransactionReceipt({ hash: appHash });
+        await waitForSuccess(publicClient, appHash);
       }
       setStatus(`Wrapping ${wrapInput} into confidential ${raise.quoteSymbol}...`);
       const wrapHash = await walletClient.writeContract({
@@ -106,7 +105,7 @@ export function ContributeSteps({ raise, onSuccess, onStageChange }: ContributeS
         gas: 1_500_000n,
       });
       setLastHash(wrapHash);
-      await publicClient.waitForTransactionReceipt({ hash: wrapHash });
+      await waitForSuccess(publicClient, wrapHash);
       setStatus(`Wrapped cleanly into c${raise.quoteSymbol}. Ready for step 2.`);
       setWrapped(true);
       setCurrentStep(2);
@@ -121,7 +120,6 @@ export function ContributeSteps({ raise, onSuccess, onStageChange }: ContributeS
   const runContribute = async () => {
     if (!walletClient || !publicClient || !address) return;
     setBusy(true);
-    onStageChange?.("encrypting");
     try {
       const units6 = parseUnits6(contribInput);
       const { encryptedValue, inputProof } = await encryptUint64Value({
@@ -143,15 +141,13 @@ export function ContributeSteps({ raise, onSuccess, onStageChange }: ContributeS
         gas: 3_500_000n,
       });
       setLastHash(hash);
-      await publicClient.waitForTransactionReceipt({ hash });
-      onStageChange?.("sealed");
+      await waitForSuccess(publicClient, hash);
       setContributed(true);
       setStatus(
         "Encrypted contribution mined. Decrypt My contribution below to verify acceptance vs silent cap/balance refund."
       );
       onSuccess();
     } catch (err) {
-      onStageChange?.("idle");
       setStatus(describeError(err, "Contribution failed"));
     } finally {
       setBusy(false);

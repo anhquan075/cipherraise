@@ -51,7 +51,6 @@ export function RaiseLoadSkeleton({ stage, address }: { stage: number; address?:
         </ol>
         <span className="visually-hidden">{current.title}</span>
       </div>
-      <div className="skeleton skeleton-prism" aria-hidden="true" />
       </div>
     </div>
   );

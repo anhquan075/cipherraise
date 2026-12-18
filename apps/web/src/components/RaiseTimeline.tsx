@@ -10,7 +10,8 @@ export function lifecycleStops(state: number): { label: string; status: StopStat
   return path.map((label, i) => ({ label, status: i < at ? "done" : i === at ? "current" : "upcoming" }));
 }
 
-const NEXT_STEP: Record<number, string> = {
+/** What the raise is doing at each state, in one sentence. */
+export const RAISE_NEXT_STEP: Record<number, string> = {
   0: "Sealed contributions are open.",
   1: "Closed. Decrypting the total.",
   2: "Under the minimum. Refunds are open.",
@@ -20,7 +21,7 @@ const NEXT_STEP: Record<number, string> = {
 
 /**
  * The lifecycle as one horizontal strip: a ticked disc for each stop passed, a gold ring on the stop the raise is
- * at, a dashed ring for what is still ahead. The sentence about what happens next sits under the strip.
+ * at, a dashed ring for what is still ahead.
  */
 export function RaiseTimeline({ state }: { state: number }) {
   const stateLabel = RAISE_STATE_LABELS[state] ?? `State ${state}`;
@@ -41,7 +42,6 @@ export function RaiseTimeline({ state }: { state: number }) {
           </li>
         ))}
       </ol>
-      <p className="meta-txt">{NEXT_STEP[state] ?? ""}</p>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { addressUrl } from "../lib/contracts";
 
 /**
  * Who, if anyone, can decrypt each wallet's amount in this raise, stated before a wallet sends. The creator can
- * name one auditor, only before the first wallet sends. The auditor can read the amount credited to each wallet.
+ * name one auditor, when creating the raise; it cannot be changed afterwards. The auditor can read the amount credited to each wallet.
  * It cannot read a wallet's token share or tax dividends.
  */
 export function AuditorNote({ auditor, launcher }: { auditor: `0x${string}`; launcher: `0x${string}` }) {
