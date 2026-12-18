@@ -1,0 +1,138 @@
+import { expect, test } from "@playwright/test";
+
+const VERIFIED_RUN1_LAUNCHER = "0xA379fB1eD945acd2859D83678e77009dC05D7bFa";
+
+test.describe("CipherRaise Phase 4 web app verification", () => {
+  test("home hero fits above the fold at 1280x800", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+
+    const heading = page.getByRole("heading", { name: "Raise in private. Launch on Flap." });
+    await expect(heading).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open 30s sandbox" })).toBeVisible();
+
+    const box = await heading.boundingBox();
+    expect(box).not.toBeNull();
+    expect((box?.y ?? 999) + (box?.height ?? 0)).toBeLessThan(800);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("sandbox walks through five steps and keeps the technical proofs behind one disclosure", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/sandbox");
+
+    await expect(page.getByRole("heading", { name: "Follow one raise in five steps" })).toBeVisible();
+    await expect(page.getByTestId("sandbox-banner")).toContainText("simulation");
+
+    // The technical proofs show one panel at a time, starting on the threat model
+    await expect(page.getByTestId("threat-model")).toBeVisible();
+    await expect(page.getByTestId("sandbox-salt-miner")).toBeHidden();
+
+    // The contract diagram plays one call at a time, and the launcher's stored fields follow it
+    await expect(page.getByTestId("contract-flow")).toBeVisible();
+    await expect(page.getByTestId("launcher-writes")).toContainText("Nothing yet");
+    await page.getByRole("button", { name: "Next call" }).click();
+    await page.getByRole("button", { name: "Next call" }).click();
+    await expect(page.getByTestId("flow-calls")).toContainText("onConfidentialTransferReceived");
+    await expect(page.getByTestId("launcher-writes")).toContainText("totalRaised (encrypted)");
+
+    // An observer sees locked amounts. Alice's view opens her own 1,250 and still hides Bob's.
+    await expect(page.getByTestId("contract-flow")).not.toContainText("1,250");
+    await page.getByRole("button", { name: "Alice", exact: true }).first().click();
+    await expect(page.getByTestId("contract-flow")).toContainText("1,250");
+    await expect(page.getByTestId("contract-flow")).not.toContainText("750");
+    await page.getByRole("button", { name: "Observer" }).click();
+
+    // Jump to the last call of the launch step: the launcher is Launched and knows the tax vault
+    await page.getByRole("button", { name: /^Step 3/ }).click();
+    await page.getByRole("button", { name: /^Call 4/ }).click();
+    await expect(page.getByTestId("launcher-panel")).toContainText("Launched");
+    await expect(page.getByTestId("launcher-writes")).toContainText("taxVault");
+
+    // Inspect a contract in the diagram
+    await page.getByRole("button", { name: /^Tax vault/ }).click();
+    await expect(page.getByTestId("flow-inspector")).toContainText("encrypted dividend");
+
+    // Step 5: the vault holds the public revenue total
+    await page.getByRole("button", { name: /^Step 5/ }).click();
+    await expect(page.getByTestId("sandbox-stepper")).toContainText("Trading tax pays dividends");
+    await page.getByRole("button", { name: /^Call 2/ }).click();
+    await expect(page.getByTestId("contract-flow")).toContainText("123.74");
+    await page.getByRole("button", { name: /^Call 4/ }).click();
+    await expect(page.getByTestId("launcher-writes")).toContainText("Nothing yet");
+
+    // Each proof is its own tab
+    await page.getByRole("tab", { name: /Design comparison/ }).click();
+    await expect(page.getByTestId("leak-comparator")).toBeVisible();
+    await expect(page.getByTestId("threat-model")).toBeHidden();
+
+    // In-browser Web Worker CREATE2 0x7777 salt miner
+    await page.getByRole("tab", { name: /Vanity-address miner/ }).click();
+    await page.getByRole("button", { name: "Mine 0x7777 salt" }).click();
+    await expect(page.getByTestId("sandbox-salt-miner")).toContainText("7777", { timeout: 20_000 });
+
+    // Dual-chain Portal telemetry (BSC Testnet 97 & Mainnet 56)
+    await page.getByRole("tab", { name: /Live contract reads/ }).click();
+    await expect(page.getByTestId("portal-telemetry")).toContainText("BSC Testnet (97)");
+    await expect(page.getByTestId("portal-telemetry")).toContainText("BSC Mainnet (56)");
+    await expect(page.getByTestId("portal-telemetry")).toContainText("v1.3.0", { timeout: 15_000 });
+
+    expect(errors).toEqual([]);
+  });
+
+  test("live BSC Testnet v2.0.0 raise page shows launched 0x7777 token, CrowdTaxVault, and Flap card without leaks", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/raise/${VERIFIED_RUN1_LAUNCHER}`);
+
+    await expect(page.getByTestId("raise-status")).toContainText("CipherRaiseLive (CRLIVE)", { timeout: 15_000 });
+    await expect(page.getByTestId("raise-status")).toContainText("Launched");
+    await expect(page.getByTestId("raise-status")).toContainText("2,000");
+
+    await expect(page.getByTestId("vault-panel")).toContainText("CrowdTaxVault", { timeout: 15_000 });
+    await expect(page.getByTestId("vault-panel")).toContainText("123.745406");
+
+    // 3D vault prism inspector
+    await page.getByRole("button", { name: "Inspect 3D vault prism" }).click();
+    await expect(page.getByRole("dialog", { name: "3D vault prism inspector" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "3D vault prism inspector" })).toBeHidden();
+
+    await page.getByRole("tab", { name: "Flap launcher card" }).click();
+    await expect(page.getByTestId("flap-launcher-card")).toContainText("Confidential Crowd Raise");
+
+    expect(errors).toEqual([]);
+  });
+
+  test("create, wallet, and visibility routes render cleanly across desktop and mobile", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/create");
+    await expect(page.getByTestId("create-raise-form")).toBeVisible();
+
+    await page.goto("/wallet");
+    await expect(page.getByTestId("wallet-workbench")).toBeVisible();
+
+    await page.goto("/visible");
+    await expect(page.getByTestId("visible-list")).toContainText("Zama FHE hides amounts, never wallet anonymity");
+
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    expect(hasHorizontalOverflow).toBe(false);
+    expect(errors).toEqual([]);
+  });
+});

@@ -1,0 +1,163 @@
+import { ZamaSDK, bscTestnet, indexedDBStorage, isEncryptedValueZero } from "@zama-fhe/sdk";
+import { createConfig } from "@zama-fhe/sdk/viem";
+import { web } from "@zama-fhe/sdk/web";
+import type { Address, Hex, PublicClient, WalletClient } from "viem";
+import { BSC_TESTNET_RPC } from "./wagmi";
+
+let cachedKey = "";
+let cachedSdk: ZamaSDK | null = null;
+
+function buildSdk(publicClient: PublicClient, walletClient?: WalletClient): ZamaSDK {
+  const acct = walletClient?.account?.address ?? "readonly";
+  const nextKey = `${BSC_TESTNET_RPC}:${acct}`;
+  if (cachedSdk && cachedKey === nextKey) {
+    return cachedSdk;
+  }
+  if (cachedSdk) {
+    cachedSdk.terminate();
+  }
+  const sdk = new ZamaSDK(
+    createConfig({
+      chains: [bscTestnet],
+      publicClient,
+      walletClient: walletClient as never,
+      relayers: {
+        [bscTestnet.id]: web({
+          offloadEncrypt: "auto",
+        }),
+      },
+      storage: indexedDBStorage,
+    })
+  );
+  cachedSdk = sdk;
+  cachedKey = nextKey;
+  return sdk;
+}
+
+export async function warmZamaSdk(publicClient: PublicClient, walletClient?: WalletClient) {
+  return buildSdk(publicClient, walletClient);
+}
+
+export async function encryptUint64Value(params: {
+  publicClient: PublicClient;
+  walletClient: WalletClient;
+  contractAddress: Address;
+  userAddress: Address;
+  valueUnits6: bigint;
+  onProgress?: (stage: string) => void;
+}) {
+  const { publicClient, walletClient, contractAddress, userAddress, valueUnits6, onProgress } = params;
+  onProgress?.("Preparing Zama FHE coprocessor keys in browser worker...");
+  const sdk = buildSdk(publicClient, walletClient);
+  onProgress?.("Generating zero-knowledge proof for encrypted uint64...");
+  const encrypted = await sdk.encrypt({
+    values: [{ value: valueUnits6, type: "euint64" }],
+    contractAddress,
+    userAddress,
+  });
+  return {
+    encryptedValue: encrypted.encryptedValues[0],
+    inputProof: encrypted.inputProof,
+  };
+}
+
+export async function decryptUserHandle(params: {
+  publicClient: PublicClient;
+  walletClient: WalletClient;
+  handle: Hex;
+  contractAddress: Address;
+}): Promise<bigint> {
+  const { publicClient, walletClient, handle, contractAddress } = params;
+  if (isEncryptedValueZero(handle)) {
+    return 0n;
+  }
+  const sdk = buildSdk(publicClient, walletClient);
+  const values = await sdk.decryption.decryptValues([
+    {
+      encryptedValue: handle,
+      contractAddress,
+    },
+  ]);
+  return BigInt(values[handle] ?? 0n);
+}
+
+/**
+ * Decrypts several handles of one contract for the connected wallet in a single request, so the wallet is asked
+ * to sign once rather than once per handle. Zero handles read as 0 without a request.
+ */
+export async function decryptUserHandles(params: {
+  publicClient: PublicClient;
+  walletClient: WalletClient;
+  handles: Hex[];
+  contractAddress: Address;
+}): Promise<Map<Hex, bigint>> {
+  const { publicClient, walletClient, handles, contractAddress } = params;
+  const out = new Map<Hex, bigint>();
+  const pending = [...new Set(handles)].filter((handle) => {
+    if (isEncryptedValueZero(handle)) {
+      out.set(handle, 0n);
+      return false;
+    }
+    return true;
+  });
+  if (pending.length === 0) return out;
+
+  const sdk = buildSdk(publicClient, walletClient);
+  const values = await sdk.decryption.decryptValues(
+    pending.map((encryptedValue) => ({ encryptedValue, contractAddress }))
+  );
+  for (const handle of pending) out.set(handle, BigInt(values[handle] ?? 0n));
+  return out;
+}
+
+export async function decryptPublicHandleWithRetry(params: {
+  publicClient: PublicClient;
+  handle: Hex;
+  label: string;
+  onAttempt?: (attempt: number, max: number, detail?: string) => void;
+}): Promise<{ clearValue: bigint; decryptionProof: Hex }> {
+  const { publicClient, handle, label, onAttempt } = params;
+  if (isEncryptedValueZero(handle)) {
+    throw new Error(`${label} handle is uninitialized zero`);
+  }
+  const sdk = buildSdk(publicClient);
+  const max = 14;
+  for (let attempt = 1; attempt <= max; attempt++) {
+    try {
+      onAttempt?.(attempt, max);
+      const res = await sdk.decryption.decryptPublicValues([handle]);
+      const clearRaw = res.clearValues[handle];
+      if (clearRaw === undefined) {
+        throw new Error(`Missing decrypted value for handle ${handle}`);
+      }
+      return {
+        clearValue: BigInt(clearRaw),
+        decryptionProof: res.decryptionProof,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      onAttempt?.(attempt, max, msg);
+      if (attempt === max) throw err;
+      await new Promise((r) => setTimeout(r, 4500));
+    }
+  }
+  throw new Error(`Zama relayer timed out while decrypting ${label}`);
+}
+
+export function formatUnits6(units: bigint): string {
+  const neg = units < 0n;
+  const abs = neg ? -units : units;
+  const whole = abs / 1_000_000n;
+  const frac = (abs % 1_000_000n).toString().padStart(6, "0").replace(/0+$/, "");
+  const intStr = whole.toLocaleString("en-US");
+  return `${neg ? "-" : ""}${frac ? `${intStr}.${frac}` : intStr}`;
+}
+
+export function parseUnits6(input: string): bigint {
+  const cleaned = input.trim().replace(/,/g, "");
+  if (!cleaned || !/^\d+(\.\d{0,6})?$/.test(cleaned)) {
+    throw new Error("Enter a valid non-negative number with up to 6 decimals");
+  }
+  const [intPart, fracPart = ""] = cleaned.split(".");
+  return BigInt(intPart) * 1_000_000n + BigInt(fracPart.padEnd(6, "0"));
+}

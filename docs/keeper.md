@@ -1,0 +1,80 @@
+# CipherRaise Keeper
+
+The keeper is a long-running process that moves every raise forward by making the contract calls anyone is allowed to make. Without it, a raise sits at the close, the reveal, or the launch until someone clicks a button in the app. With it, a raise goes from open to launched with nobody present.
+
+It holds no special rights. Every call it makes is permissionless, and the wallet it uses only pays gas. Source: [`scripts/keeper.ts`](../scripts/keeper.ts), decisions in [`scripts/keeper-decision.ts`](../scripts/keeper-decision.ts), container in [`scripts/keeper.Dockerfile`](../scripts/keeper.Dockerfile).
+
+## What it does for each raise
+
+| Raise state | Keeper action |
+|---|---|
+| Open, deadline not reached | Wait. |
+| Open, deadline passed | `close()`. |
+| Closing | Ask Zama for the public decryption of the pool total, then `finalize(total, proof)`. If that has failed for 7 days (`CLOSE_TIMEOUT`), call `abortStalledClose()` so contributors can take refunds. |
+| Unwrapping | `finalizeUnwrap` on the quote token until the pooled quote arrives, then `launch()`. If the launch has failed for 24 hours after the reveal (`ABORT_LAUNCH_DELAY`), call `abortLaunch()`. |
+| Launched | Every `KEEPER_VAULT_SYNC_MS`, simulate `syncRevenue()` on the tax vault and send it only if it would add revenue. |
+| Refunding | Nothing. Each contributor pulls their own refund. |
+
+Failed calls back off exponentially up to 5 minutes. Only short messages that cannot contain the key are logged. The keeper warns once an hour when its wallet holds less than 0.02 tBNB.
+
+## Run it
+
+```bash
+# One pass over every raise, then exit
+PRIVATE_KEY_FILE=/path/to/key ./node_modules/.bin/tsx scripts/keeper.ts
+
+# Stay running
+PRIVATE_KEY_FILE=/path/to/key KEEPER_STATE_FILE=./keeper-state.json ./node_modules/.bin/tsx scripts/keeper.ts --watch
+
+# One launcher only
+LAUNCHER_ADDR=0x... PRIVATE_KEY_FILE=/path/to/key ./node_modules/.bin/tsx scripts/keeper.ts --watch
+```
+
+`./node_modules/.bin/tsx scripts/keeper.ts --help` lists every variable. The ones that matter in practice:
+
+| Variable | Use |
+|---|---|
+| `PRIVATE_KEY_FILE` | Path to a file holding a funded BSC Testnet key. Use this, not `PRIVATE_KEY`. |
+| `KEEPER_STATE_FILE` | Remembers how far the launcher scan got, so a restart does not rescan. |
+| `KEEPER_EXTRA_LAUNCHERS` | Comma-separated launcher addresses to always watch. |
+| `KEEPER_LOOKBACK_DAYS` | How far back the first scan looks when there is no saved cursor (default 7). |
+| `KEEPER_HEALTH_PORT` | Serves `GET /healthz` on this port. |
+| `BSC_TESTNET_RPC_URL` | RPC endpoint. Use an archive node for anything older than about half a day. |
+
+### The key
+
+The key never goes in the repository, the image or the logs. Create a dedicated wallet for the keeper and send it a small amount of tBNB; it needs nothing else. Mount the key as a file or use the host's secret store.
+
+### Container
+
+```bash
+docker build -f scripts/keeper.Dockerfile -t cipherraise-keeper .
+docker run -d --name cipherraise-keeper --restart unless-stopped \
+  -v /path/to/secret/keeper-key:/run/secrets/keeper_key:ro \
+  -v cipherraise-keeper-data:/data \
+  -p 127.0.0.1:8080:8080 \
+  cipherraise-keeper
+```
+
+The image runs as a non-root user and contains no key. Its health check calls `/healthz`, which answers 503 if no pass has finished within six poll intervals (at least two minutes).
+
+## Limits to know
+
+- **Public RPC history.** The default public node keeps roughly the last half day of blocks and refuses log ranges wider than 10,000 blocks. The keeper scans in 10,000-block steps and skips pruned ranges with a warning. A raise created longer ago than the node remembers is not found by the scan, so list it in `KEEPER_EXTRA_LAUNCHERS`, or point `BSC_TESTNET_RPC_URL` at an archive node.
+- **The `blockNumber` in `apps/web/src/data/bsc-testnet.json`** is not a usable start for the scan (it is far below the chain head), so the keeper does not use it.
+- **The `Unwrapping` stall has no on-chain exit.** If `finalizeUnwrap` never completes, the keeper keeps retrying but no call can unblock the raise. See the boundaries table in [audit-phase3.md](./audit-phase3.md).
+- **One keeper, one wallet.** Running two against the same raise is safe (each call is idempotent and a second caller's call simply reverts), but they will spend gas racing each other.
+
+## What was verified, and what was not
+
+Verified:
+
+- The decision rules pass their 5 tests: `./node_modules/.bin/tsx --test scripts/keeper-decision.test.ts`.
+- `abortStalledClose` still behaves as the keeper expects: `forge test --root contracts --match-test abortStalledClose` passes.
+- A real pass against BSC Testnet with an unfunded throwaway key: it found the watched launcher, read it as Refunding, and left it alone. In `--watch` mode `/healthz` returned 200 with the launcher counted, any other path returned 404, and `SIGTERM` stopped it cleanly.
+- The filtered install the Dockerfile uses (`pnpm install --frozen-lockfile --filter ciperraise`) works with exactly the files the Dockerfile copies, and the keeper runs from that tree.
+
+Not verified:
+
+- **The Docker image was not built.** Docker on the development machine could not pull the `node:24-slim` base image (no credential helper), so `docker build` was never run to completion.
+- **No raise was driven from open to launched by the keeper.** That needs a funded testnet wallet and a real raise; the keeper's close, finalize, unwrap and launch calls were therefore checked against the contract tests and the earlier live run, not by the keeper itself.

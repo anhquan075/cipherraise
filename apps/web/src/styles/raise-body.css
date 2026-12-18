@@ -1,0 +1,746 @@
+/* Raise page. Type roles: figures are Geologica 300 at poster scale (--text-raise, --text-display), labels are the body face a step
+   smaller in the muted ink, addresses and measured values take the Flap mono. The page carries few words and lets depth do the rest. */
+
+/* ---------- Stage: the total as the largest figure, the vault prism behind it, rings and a gold glow for depth ---------- */
+.raise-head {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  min-height: min(46rem, calc(100svh - var(--nav-h) - 6rem));
+  padding: var(--space-xl);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(58% 72% at 76% 48%, color-mix(in oklab, var(--color-accent) 17%, transparent), transparent 72%),
+    radial-gradient(40% 50% at 6% 100%, color-mix(in oklab, var(--color-accent) 7%, transparent), transparent),
+    linear-gradient(180deg, var(--color-paper-2), var(--color-paper));
+}
+
+/* Hairline rings centred on the prism, fading out toward the edges. */
+.raise-head::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: repeating-radial-gradient(circle at 76% 48%, transparent 0 4.5rem, var(--color-rule) 4.5rem calc(4.5rem + 1px));
+  -webkit-mask-image: radial-gradient(circle at 76% 48%, var(--color-ink) 0, transparent 64%);
+  mask-image: radial-gradient(circle at 76% 48%, var(--color-ink) 0, transparent 64%);
+}
+
+.raise-head__main {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--space-xl);
+  min-width: 0;
+}
+
+.raise-head__aside {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 54%;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+
+/* The prism is unframed here: the stage is its frame. */
+.raise-head__aside .vault-stage-shell {
+  width: min(100%, 36rem);
+  aspect-ratio: 1;
+  max-height: none;
+  border: 0;
+  background: transparent;
+}
+
+.raise-head__aside .vault-stage-shell::after,
+.raise-head__aside .vault-hud-bottom .label-txt {
+  display: none;
+}
+
+.raise-head__aside .vault-hud-bottom {
+  justify-content: flex-end;
+  inset-inline: var(--space-lg);
+}
+
+.raise-head__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-lg);
+}
+
+.raise-head__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.raise-head__name h2 {
+  max-width: none;
+  margin: 0;
+  font-size: var(--text-display-s);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.raise-mono {
+  font-family: var(--font-flap);
+  font-size: 0.92em;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.state-pill {
+  padding: var(--space-3xs) var(--space-sm);
+  border: var(--rule-hair) solid currentColor;
+  border-radius: var(--radius-pill);
+  color: var(--color-ink-2);
+  font-size: var(--text-label);
+  font-weight: 500;
+  line-height: var(--lh-label);
+  white-space: nowrap;
+}
+
+.state-pill[data-state="0"] {
+  color: var(--color-accent);
+}
+
+.state-pill[data-state="2"] {
+  color: var(--color-error);
+}
+
+.state-pill[data-state="4"] {
+  color: var(--color-success);
+}
+
+/* ---------- The total ---------- */
+.raise-total {
+  align-self: center;
+  display: grid;
+  gap: var(--space-sm);
+  max-width: 40rem;
+}
+
+.raise-total__num {
+  margin: 0;
+  font-size: var(--text-raise);
+  font-weight: 300;
+  line-height: 0.9;
+  letter-spacing: var(--tracking-display);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.raise-total__unit {
+  margin-inline-start: var(--space-sm);
+  font-size: var(--text-display-s);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--color-muted);
+}
+
+.raise-meter {
+  display: grid;
+  gap: var(--space-xs);
+  margin-top: var(--space-md);
+}
+
+.raise-meter__track {
+  position: relative;
+  height: var(--space-2xs);
+  border-radius: var(--radius-pill);
+  background: var(--color-rule-2);
+  overflow: hidden;
+}
+
+.raise-meter__fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  border-radius: inherit;
+  background: var(--color-ink-2);
+  transition: transform var(--dur-long) var(--ease-out);
+}
+
+.raise-meter__fill[data-met="true"] {
+  background: var(--color-accent);
+}
+
+/* The minimum is a notch in the track, so the fill reads against it without a second scale. */
+.raise-meter__tick {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: var(--color-paper);
+}
+
+.raise-meter__scale {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3xs) var(--space-md);
+}
+
+.raise-meter__verdict {
+  color: var(--color-ink-2);
+  font-weight: 500;
+}
+
+.raise-meter__verdict[data-met="true"] {
+  color: var(--color-accent);
+}
+
+/* ---------- Foot of the stage: lifecycle, two figures, the next step ---------- */
+.raise-head__foot {
+  display: grid;
+  gap: var(--space-lg);
+  max-width: 40rem;
+}
+
+.timeline-wrap {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.timeline__item {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: var(--space-xs);
+  color: var(--color-muted);
+}
+
+.timeline__item:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(var(--space-md) - 1px);
+  inset-inline: calc(var(--space-lg) + var(--space-2xs)) var(--space-2xs);
+  height: 2px;
+  background: var(--color-rule-2);
+}
+
+.timeline__item[data-status="done"]:not(:last-child)::before {
+  background: var(--color-accent);
+}
+
+.timeline__mark {
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-lg);
+  height: var(--space-lg);
+  border: var(--rule-hair) dashed var(--color-rule-2);
+  border-radius: 50%;
+  background: var(--color-paper);
+  font-size: var(--text-caption);
+}
+
+.timeline__item[data-status="done"] .timeline__mark {
+  border: var(--rule-hair) solid var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.timeline__item[data-status="current"] .timeline__mark {
+  border: 2px solid var(--color-accent);
+  color: var(--color-ink);
+}
+
+.timeline__label {
+  font-size: var(--text-label);
+  font-weight: 500;
+}
+
+.timeline__item[data-status="done"] {
+  color: var(--color-ink-2);
+}
+
+.timeline__item[data-status="current"] {
+  color: var(--color-ink);
+}
+
+.raise-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md) var(--space-2xl);
+  margin: 0;
+}
+
+.raise-facts dd {
+  margin: 0;
+  font-size: var(--text-display-s);
+  font-weight: 300;
+  letter-spacing: 0;
+}
+
+.raise-facts dd span {
+  font-size: var(--text-label);
+  color: var(--color-muted);
+}
+
+.raise-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.raise-actions:empty {
+  display: none;
+}
+
+/* The connect prompt is one quiet line, not a box. */
+.raise-head .connect-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* ---------- Deck: short cards, one figure and one action each ---------- */
+.raise-deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--gap-columns);
+  align-items: stretch;
+}
+
+.raise-context {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-2xl) var(--gap-columns);
+  align-items: start;
+}
+
+.raise-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-lg);
+  min-width: 0;
+  padding: var(--space-lg);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: linear-gradient(180deg, var(--color-paper-2), var(--color-paper));
+}
+
+/* A hairline of gold along the top edge gives the card a lit side. */
+.raise-card::before {
+  content: "";
+  position: absolute;
+  inset-inline: var(--space-lg);
+  top: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--color-accent), transparent 60%);
+  opacity: 0.5;
+}
+
+.raise-card[data-wide] {
+  grid-column: 1 / -1;
+}
+
+.raise-card[data-plain] {
+  padding: var(--space-lg) 0 0;
+  border-width: var(--rule-hair) 0 0;
+  border-radius: 0;
+  background: none;
+}
+
+.raise-card[data-plain]::before {
+  content: none;
+}
+
+.raise-card__title {
+  max-width: none;
+  margin: 0;
+  font-size: var(--text-label);
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: var(--lh-label);
+  color: var(--color-muted);
+}
+
+.raise-card__body {
+  display: grid;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+/* The card is the surface, so the panels inside sit flat on it. */
+.raise-card .well,
+.raise-card .well--raised {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.raise-card .well::after,
+.raise-card .well--raised::after {
+  content: none;
+}
+
+/* ---------- Figures inside cards ---------- */
+.vault-figure {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.vault-figure__num {
+  font-size: var(--text-display);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: var(--tracking-display);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.vault-source {
+  gap: var(--space-sm);
+}
+
+/* ---------- Advanced: the relay and voucher machinery, one line until it is wanted ---------- */
+.advanced {
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.advanced summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--color-ink-2);
+  font-size: var(--text-label);
+  font-weight: 500;
+}
+
+.advanced summary::after,
+.floor__facts summary::after {
+  content: "+";
+  margin-inline-start: auto;
+  font-size: var(--text-title);
+  line-height: 1;
+}
+
+.advanced[open] summary::after,
+.floor__facts[open] summary::after {
+  content: "\2212";
+}
+
+.advanced summary::-webkit-details-marker,
+.floor__facts summary::-webkit-details-marker {
+  display: none;
+}
+
+.advanced__body {
+  padding-bottom: var(--space-md);
+}
+
+/* ---------- On-chain facts: label and value rows under one rule ---------- */
+.facts-grid {
+  display: grid;
+}
+
+.fact-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3xs) var(--space-md);
+  padding-block: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--color-rule);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 64rem) {
+  .raise-head {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    padding: var(--space-lg);
+  }
+
+  .raise-head__main {
+    grid-template-rows: none;
+  }
+
+  .raise-head__aside {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    order: -1;
+  }
+
+  .raise-head__aside .vault-stage-shell {
+    width: min(100%, 18rem);
+  }
+
+  .raise-context {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .raise-meter__fill {
+    transition: none;
+  }
+}
+
+/* ---------- Loading screen: the page's real reads, ticked off one by one ---------- */
+.load-panel {
+  display: grid;
+  gap: var(--space-lg);
+  align-content: start;
+}
+
+.load-panel__title {
+  font-size: var(--text-display-s);
+}
+
+.load-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.load-step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding-block: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--color-rule);
+  color: var(--color-muted);
+  transition: color var(--dur-short) var(--ease-out);
+}
+
+.load-step[data-status="active"] {
+  color: var(--color-ink);
+}
+
+.load-step[data-status="done"] {
+  color: var(--color-ink-2);
+}
+
+/* The mark is a dashed ring while waiting, a gold ring while running and a ticked gold disc once done. */
+.load-step__mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-lg);
+  height: var(--space-lg);
+  border: var(--rule-hair) dashed var(--color-rule-2);
+  border-radius: 50%;
+  color: var(--color-accent-ink);
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+}
+
+.load-step[data-status="active"] .load-step__mark {
+  border: 2px solid var(--color-accent);
+}
+
+.load-step[data-status="done"] .load-step__mark {
+  border: var(--rule-hair) solid var(--color-accent);
+  background: var(--color-accent);
+}
+
+.load-step__text {
+  display: grid;
+  gap: var(--space-3xs);
+  min-width: 0;
+}
+
+.load-step__title {
+  font-weight: 500;
+}
+
+.load-step__detail {
+  font-size: var(--text-label);
+  color: var(--color-muted);
+}
+
+/* A light slides along the foot of the running step, so it reads as working without a spinner. */
+.load-step__bar {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  overflow: hidden;
+  background: var(--color-rule);
+}
+
+.load-step__bar::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 30%;
+  background: var(--color-accent);
+  animation: load-slide 1.4s var(--ease-out) infinite;
+}
+
+@keyframes load-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .load-step__bar::after {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
+}
+
+.skeleton-prism {
+  min-height: 22rem;
+}
+
+.skeleton-panel {
+  min-height: 12rem;
+  opacity: 0.6;
+}
+
+/* ---------- Crowd-size meter: a three-segment rail whose lit segments follow how many wallets tried ---------- */
+.floor {
+  --floor-tone: var(--color-muted);
+}
+
+.floor[data-level="exposed"] {
+  --floor-tone: var(--color-error);
+}
+
+.floor[data-level="thin"] {
+  --floor-tone: var(--color-accent);
+}
+
+.floor[data-level="wider"] {
+  --floor-tone: var(--color-success);
+}
+
+.floor__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.floor__rail {
+  flex: 0 1 14rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2xs);
+}
+
+.floor__seg {
+  height: var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--color-rule-2);
+}
+
+.floor__seg[data-lit="true"] {
+  background: var(--floor-tone);
+}
+
+.floor__level {
+  margin: 0;
+  color: var(--floor-tone);
+  font-size: var(--text-display-s);
+  font-weight: 300;
+}
+
+.floor__headline {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--text-lead);
+  font-weight: 400;
+}
+
+[data-testid="privacy-floor-inference"] {
+  color: var(--color-muted);
+  font-size: var(--text-label);
+}
+
+.floor__facts {
+  padding-top: var(--space-md);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.floor__facts summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--color-ink-2);
+  font-size: var(--text-label);
+  font-weight: 500;
+}
+
+.floor__facts dl {
+  margin: var(--space-sm) 0 0;
+}
+
+.floor__facts dd {
+  margin: 0;
+}
+
+/* ---------- Flat notes inside cards, and the vault source row ---------- */
+.raise-card .notice-band {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.raise-card .notice-band svg {
+  flex: none;
+  color: var(--color-muted);
+}
+
+.vault-source {
+  flex-wrap: nowrap;
+}
+
+.vault-source a {
+  min-width: 0;
+}
+
+.facts-grid .fact-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+@media (max-width: 40rem) {
+  .timeline__label {
+    font-size: var(--text-caption);
+  }
+
+  .raise-head__aside .vault-stage-shell {
+    width: min(100%, 16rem);
+  }
+}

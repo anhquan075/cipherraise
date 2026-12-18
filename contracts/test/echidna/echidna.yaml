@@ -1,0 +1,15 @@
+# Echidna configuration for the raise-lifecycle harness.
+# Run from the contracts/ directory:
+#   echidna test/echidna/EchidnaLauncherHarness.sol --contract EchidnaLauncherHarness \
+#     --config test/echidna/echidna.yaml --crytic-args "--foundry-compile-all"
+testMode: property
+testLimit: 100000
+seqLen: 40
+shrinkLimit: 2000
+# The harness funds the Flap salt-lock fee for the launcher it creates in its constructor.
+balanceContract: 1000000000000000000
+# The raise runs 30 days and the close timeout is 7 days. Calls advance up to ~4.6 days, so a sequence
+# spends several calls inside the sale window and can still cross both the deadline and the timeout.
+maxTimeDelay: 400000
+maxBlockDelay: 60480
+coverage: true

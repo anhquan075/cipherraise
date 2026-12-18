@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.27;
+
+import {FHE, euint64} from "@fhevm/solidity/lib/FHE.sol";
+import {LibClone} from "solady/utils/LibClone.sol";
+import {LauncherFactoryBase} from "src/flap/LauncherFactoryBase.sol";
+import {ConfidentialCrowdLauncher, RaiseConfig} from "src/ConfidentialCrowdLauncher.sol";
+import {ConfidentialCrowdLauncherFactory} from "src/ConfidentialCrowdLauncherFactory.sol";
+import {Erc20QuoteAdapter} from "src/quote/Erc20QuoteAdapter.sol";
+import {MockERC20} from "../mocks/MockERC20.sol";
+import {BaseUnitTest} from "./BaseUnitTest.sol";
+
+contract LauncherV2Stub is ConfidentialCrowdLauncher {
+    function v2Marker() external pure returns (uint256) {
+        return 2;
+    }
+}
+
+contract AccessTest is BaseUnitTest {
+    function test_persistentAclOnlyForOwnerAndLauncherAndOptionalAuditor() public {
+        ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(40)), 200e6, 1000e6, 800e6, 1 days);
+
+        // Creator sets auditor before first contribution
+        vm.prank(alice);
+        vm.expectRevert(ConfidentialCrowdLauncher.UnauthorizedAuditorUpdate.selector);
+        launcher.setAuditor(auditor);
+
+        vm.prank(creator);
+        launcher.setAuditor(auditor);
+
+        _wrapAndContribute(alice, launcher, 300e6);
+        // Transient storage has already been cleaned by _wrapAndContribute
+        bytes32 aliceHandle = euint64.unwrap(launcher.contributions(alice));
+        bytes32 totalHandle = euint64.unwrap(launcher.totalRaised());
+
+        assertTrue(acl.persistAllowed(aliceHandle, address(launcher)), "launcher keeps access");
+        assertTrue(acl.persistAllowed(aliceHandle, alice), "contributor keeps access");
+        assertTrue(acl.persistAllowed(aliceHandle, auditor), "auditor granted access");
+        assertFalse(acl.isAllowed(aliceHandle, bob), "stranger must NOT have access");
+        assertFalse(acl.isAllowed(aliceHandle, creator), "creator must NOT have access unless auditor");
+
+        // Total is NOT publicly decryptable before close
+        assertFalse(acl.isAllowedForDecryption(totalHandle));
+        assertFalse(acl.isAllowedForDecryption(aliceHandle));
+
+        // Auditor cannot be changed after first contribution
+        vm.prank(creator);
+        vm.expectRevert(ConfidentialCrowdLauncher.AuditorLocked.selector);
+        launcher.setAuditor(bob);
+
+        // Total becomes publicly decryptable on close, individual contribution does not
+        vm.warp(block.timestamp + 1 days);
+        launcher.close();
+        assertTrue(acl.isAllowedForDecryption(totalHandle));
+        assertFalse(acl.isAllowedForDecryption(aliceHandle));
+    }
+
+    function test_factoryOnlyHubAndGuardianOnlyBeaconUpgradePreservesState() public {
+        RaiseConfig memory cfg = _defaultConfig(bytes32(uint256(41)), 200e6, 1000e6, 800e6, 1 days);
+        bytes memory data = abi.encode(cfg);
+
+        // Non-hub calling newLauncher directly reverts
+        uint256 fee = portal.SALT_LOCK_FEE();
+        vm.prank(creator);
+        vm.expectRevert(abi.encodeWithSelector(LauncherFactoryBase.NotHub.selector, creator));
+        factory.newLauncher{value: fee}(creator, data);
+
+        ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(41)), 200e6, 1000e6, 800e6, 1 days);
+        _wrapAndContribute(alice, launcher, 250e6);
+
+        // Non-guardian calling upgradeVaultImplementation reverts
+        LauncherV2Stub v2Impl = new LauncherV2Stub();
+        vm.prank(creator);
+        vm.expectRevert(abi.encodeWithSelector(LauncherFactoryBase.NotGuardian.selector, creator));
+        factory.upgradeVaultImplementation(address(v2Impl));
+
+        // Guardian upgrade succeeds and preserves proxy state
+        vm.prank(guardian);
+        factory.upgradeVaultImplementation(address(v2Impl));
+        assertEq(factory.beaconImplementation(), address(v2Impl));
+        assertEq(LauncherV2Stub(payable(address(launcher))).v2Marker(), 2);
+        assertEq(_clearContribution(launcher, alice), 250e6, "state preserved across beacon upgrade");
+        assertEq(launcher.creator(), creator);
+    }
+
+    function test_unapprovedQuoteAdapterRevertsAndGuardianCanAllow() public {
+        MockERC20 otherToken = new MockERC20("Other", "OTH");
+        // Deploy adapter pointing to a mismatch or valid wrapper
+        vm.expectRevert(Erc20QuoteAdapter.UnderlyingMismatch.selector);
+        new Erc20QuoteAdapter(address(otherToken), address(cQuote));
+
+        // Rogue adapter wrapping cQuote with unapproved address
+        Erc20QuoteAdapter unapproved = new Erc20QuoteAdapter(address(usd), address(cQuote));
+        RaiseConfig memory cfg = _defaultConfig(bytes32(uint256(42)), 200e6, 1000e6, 800e6, 1 days);
+        cfg.quoteAdapter = address(unapproved);
+        uint256 fee = portal.SALT_LOCK_FEE();
+
+        vm.prank(creator);
+        vm.expectRevert(
+            abi.encodeWithSelector(ConfidentialCrowdLauncherFactory.UnsupportedQuoteAdapter.selector, address(unapproved))
+        );
+        portal.newLauncher{value: fee}(address(factory), abi.encode(cfg));
+
+        // Non-guardian cannot whitelist adapter
+        vm.prank(creator);
+        vm.expectRevert(abi.encodeWithSelector(LauncherFactoryBase.NotGuardian.selector, creator));
+        factory.setQuoteAdapterAllowed(address(unapproved), true);
+
+        // Guardian whitelists adapter -> newLauncher succeeds
+        vm.prank(guardian);
+        factory.setQuoteAdapterAllowed(address(unapproved), true);
+        assertTrue(factory.allowedQuoteAdapters(address(unapproved)));
+
+        ConfidentialCrowdLauncher launcher = _createLauncherWithConfig(cfg);
+        assertEq(launcher.quoteAdapter(), address(unapproved));
+    }
+
+    function test_atomicAuditorInRaiseConfigPreventsFrontRun() public {
+        RaiseConfig memory cfg = _defaultConfig(bytes32(uint256(43)), 200e6, 1000e6, 800e6, 1 days);
+        cfg.auditor = auditor;
+        ConfidentialCrowdLauncher launcher = _createLauncherWithConfig(cfg);
+        assertEq(launcher.auditor(), auditor);
+
+        // Attacker attempts 0-value callback before any real contribution -> auditor remains set
+        vm.startPrank(bob);
+        euint64 zeroEnc = FHE.asEuint64(0);
+        FHE.allowTransient(zeroEnc, address(cQuote));
+        cQuote.confidentialTransferAndCall(address(launcher), zeroEnc, "");
+        vm.stopPrank();
+        acl.cleanTransientStorage();
+
+        _wrapAndContribute(alice, launcher, 300e6);
+        bytes32 aliceHandle = euint64.unwrap(launcher.contributions(alice));
+        assertTrue(acl.persistAllowed(aliceHandle, auditor), "atomic auditor must retain ACL access");
+    }
+
+    function test_creatorBoundProxySaltAvoidsCrossCreatorCollision() public {
+        bytes32 sharedSalt = bytes32(uint256(44));
+        ConfidentialCrowdLauncher launcher1 = _createLauncher(sharedSalt, 200e6, 1000e6, 800e6, 1 days);
+
+        address expectedCreatorBound = LibClone.predictDeterministicAddressERC1967BeaconProxy(
+            factory.beacon(), keccak256(abi.encode(creator, sharedSalt)), address(factory)
+        );
+        address rawSaltAddr = LibClone.predictDeterministicAddressERC1967BeaconProxy(
+            factory.beacon(), sharedSalt, address(factory)
+        );
+        address aliceBoundAddr = LibClone.predictDeterministicAddressERC1967BeaconProxy(
+            factory.beacon(), keccak256(abi.encode(alice, sharedSalt)), address(factory)
+        );
+
+        assertEq(address(launcher1), expectedCreatorBound, "proxy must use creator-bound CREATE2 salt");
+        assertTrue(address(launcher1) != rawSaltAddr, "proxy salt must not use raw launch salt");
+        assertTrue(aliceBoundAddr != expectedCreatorBound, "distinct creators must map to distinct proxies");
+    }
+}

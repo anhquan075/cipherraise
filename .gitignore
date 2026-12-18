@@ -1,0 +1,27 @@
+node_modules/
+out/
+cache/
+broadcast/
+.env
+.env.*
+!.env.example
+*.private.json
+tmp/
+.DS_Store
+contracts/cache/
+contracts/out/
+contracts/broadcast/
+
+# Build output, test output and generated analysis
+dist/
+test-results/
+playwright-report/
+*.tsbuildinfo
+contracts/crytic-export/
+
+# pnpm content store and local scratch screenshots
+.pnpm-store/
+apps/web/footer-*.png
+
+# Project-level agent skills are installed per machine, not committed
+.agents/

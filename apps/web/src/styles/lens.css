@@ -1,0 +1,70 @@
+/* Observer and you: the same wallet as the chain shows it (an address and redacted amounts) beside what the wallet itself reads.
+   Shared by the raise page and the landing page. */
+
+.lens {
+  max-width: 34rem;
+}
+
+.lens__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.lens__tag {
+  padding: var(--space-3xs) var(--space-sm);
+  border: var(--rule-hair) solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  color: var(--color-accent);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+
+.lens__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: center;
+  padding-block: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.lens__row--head {
+  padding-block: 0 var(--space-2xs);
+  border-top: 0;
+}
+
+/* A redacted run: what the chain shows of an amount. */
+.lens__bar {
+  height: var(--space-md);
+  border-radius: var(--space-3xs);
+  background: repeating-linear-gradient(90deg, var(--color-rule-2) 0 6px, transparent 6px 9px);
+}
+
+.lens__val {
+  min-width: 0;
+  font-size: var(--text-title);
+  font-weight: 300;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.lens__val[data-open="true"] {
+  color: var(--color-accent);
+  animation: lens-unseal var(--dur-long) var(--ease-out);
+}
+
+@keyframes lens-unseal {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2xs));
+  }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .lens__val[data-open="true"] {
+    animation: none;
+  }
+}

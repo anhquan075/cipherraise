@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.27;
+
+import {euint64} from "@fhevm/solidity/lib/FHE.sol";
+import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import {IERC20} from "@openzeppelin/contracts/interfaces/IERC20.sol";
+import {Distribution, DistributionTarget} from "src/flap/Distribution.sol";
+import {DirectLaunchVaultFactoryBase} from "src/flap/DirectLaunchVaultFactoryBase.sol";
+import {VaultDataSchema, VaultUISchema} from "src/flap/IVaultSchemas.sol";
+import {IPortalTypes} from "src/flap/IPortal.sol";
+import {ConfidentialCrowdLauncher, RaiseConfig} from "src/ConfidentialCrowdLauncher.sol";
+import {ConfidentialQuoteToken} from "src/quote/ConfidentialQuoteToken.sol";
+import {NativeQuoteAdapter} from "src/quote/NativeQuoteAdapter.sol";
+import {CrowdTaxVault} from "src/vault/CrowdTaxVault.sol";
+import {CrowdTaxVaultFactory} from "src/vault/CrowdTaxVaultFactory.sol";
+import {BaseUnitTest} from "./BaseUnitTest.sol";
+
+contract MockWBNB is ERC20("Wrapped BNB", "WBNB") {
+    receive() external payable {
+        deposit();
+    }
+
+    function deposit() public payable {
+        _mint(msg.sender, msg.value);
+    }
+
+    function withdraw(uint256 wad) external {
+        _burn(msg.sender, wad);
+        (bool ok,) = msg.sender.call{value: wad}("");
+        require(ok, "eth send failed");
+    }
+}
+
+contract TaxVaultV2Stub is CrowdTaxVault {
+    function v2VaultMarker() external pure returns (uint256) {
+        return 2;
+    }
+}
+
+contract TaxVaultTest is BaseUnitTest {
+    function _signVaultClaim(
+        CrowdTaxVault vault,
+        uint256 signerPk,
+        address contributor,
+        address recipient,
+        uint16 relayerFeeBps,
+        uint256 nonce,
+        uint256 deadline
+    ) internal view returns (bytes memory sig) {
+        bytes32 structHash = keccak256(
+            abi.encode(vault.CLAIM_TO_TYPEHASH(), contributor, recipient, relayerFeeBps, nonce, deadline)
+        );
+        bytes32 digest = keccak256(abi.encodePacked("\x19\x01", vault.domainSeparator(), structHash));
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, digest);
+        sig = abi.encodePacked(r, s, v);
+    }
+
+    function test_twoWaveTaxRevenueProRataClaimToAndEip712Relay() public {
+        ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(5001)), 300e6, 2000e6, 1000e6, 1 days);
+        _wrapAndContribute(alice, launcher, 750e6);
+        _wrapAndContribute(bob, launcher, 250e6);
+
+        _finalizeAndUnwrap(launcher, 1000e6);
+        launcher.launch();
+
+        CrowdTaxVault vault = CrowdTaxVault(payable(launcher.taxVault()));
+        assertEq(vaultFactory.factorySpecVersion(), "pl-v1");
+        assertEq(vault.version(), "v1.0.0");
+
+        // Wave 1: 400 USD trading tax flows into CrowdTaxVault
+        usd.mint(address(vault), 400e6 * RATE);
+        uint64 added1 = vault.syncRevenue();
+        assertEq(added1, 400e6);
+        assertEq(vault.totalRevenueSynced(), 400e6);
+
+        // Alice (75%) -> 300 cUSD; Bob (25%) claims via EIP-712 with 200 bps (2%) tip -> 98 rec / 2 relayer
+        address aliceTaxDest = address(0xA1A1);
+        vm.prank(alice);
+        vault.claimTo(aliceTaxDest);
+        acl.cleanTransientStorage();
+        assertEq(_clearBalanceOf(aliceTaxDest), 300e6);
+
+        address bobTaxDest = address(0xB0B1);
+        address relayer = address(0x5E1A7);
+        uint256 deadline = block.timestamp + 1 hours;
+        bytes memory sigB = _signVaultClaim(vault, BOB_PK, bob, bobTaxDest, 200, 0, deadline);
+        vm.prank(relayer);
+        vault.claimToWithSig(bob, bobTaxDest, 200, deadline, sigB);
+        acl.cleanTransientStorage();
+
+        assertEq(_clearBalanceOf(bobTaxDest), 98e6);
+        assertEq(_clearBalanceOf(relayer), 2e6);
+
+        // Repeat claim with no new revenue pays 0
+        vm.prank(alice);
+        vault.claimTo(aliceTaxDest);
+        acl.cleanTransientStorage();
+        assertEq(_clearBalanceOf(aliceTaxDest), 300e6);
+
+        // Wave 2: 200 USD more flows in -> auto-synced inside claim()
+        usd.mint(address(vault), 200e6 * RATE);
+        vm.prank(alice);
+        vault.claim();
+        acl.cleanTransientStorage();
+        assertEq(_clearBalanceOf(alice), 150e6, "alice receives 75% of wave 2 directly");
+
+        vm.prank(bob);
+        vault.claim();
+        acl.cleanTransientStorage();
+        assertEq(_clearBalanceOf(bob), 50e6, "bob receives 25% of wave 2 directly");
+    }
+
+    function test_strangerLauncherRejectedAndVaultSchemaAndGuardianUpgradeWork() public {
+        ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(5002)), 300e6, 2000e6, 1000e6, 1 days);
+        _wrapAndContribute(alice, launcher, 500e6);
+        _finalizeAndUnwrap(launcher, 500e6);
+        launcher.launch();
+
+        CrowdTaxVault vault = CrowdTaxVault(payable(launcher.taxVault()));
+        usd.mint(address(vault), 100e6 * RATE);
+        vm.prank(alice);
+        vault.claim();
+        acl.cleanTransientStorage();
+        assertEq(_clearBalanceOf(alice), 100e6);
+
+        // Inspect schema & description
+        VaultDataSchema memory ds = vaultFactory.vaultDataSchema();
+        assertEq(ds.fields.length, 1);
+        assertEq(ds.fields[0].name, "launcher");
+
+        VaultUISchema memory ui = vault.vaultUISchema();
+        assertEq(ui.vaultType, "CrowdTaxVault");
+        assertEq(ui.methods.length, 4);
+        assertTrue(bytes(vault.description()).length > 0);
+        assertTrue(vaultFactory.isQuoteTokenSupported(address(usd)));
+        assertFalse(vaultFactory.isQuoteTokenSupported(address(0)));
+
+        // Non-hub calling newVault reverts NotHub
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(DirectLaunchVaultFactoryBase.NotHub.selector, alice));
+        vaultFactory.newVault(address(0x1111), alice, 0, "");
+
+        // Hub passing creator != declared launcher reverts UnauthorizedLauncher
+        IPortalTypes.CreateTaxTokenParams memory p;
+        p.quoteToken = address(usd);
+        p.feeConfigs = new IPortalTypes.FeeConfig[](1);
+        p.feeConfigs[0] = IPortalTypes.FeeConfig({
+            feeType: IPortalTypes.FeeSlotType.VAULT,
+            bps: 8000,
+            configData: abi.encode(
+                IPortalTypes.FeeConfigVault({vaultFactory: address(vaultFactory), vaultData: abi.encode(address(launcher))})
+            )
+        });
+        Distribution memory dist = Distribution({
+            target: DistributionTarget.EXPLICIT,
+            strategy: address(launcher),
+            amount: 500_000_000 ether,
+            configData: ""
+        });
+
+        vm.prank(address(portal));
+        vm.expectRevert(
+            abi.encodeWithSelector(CrowdTaxVaultFactory.UnauthorizedLauncher.selector, bob, address(launcher))
+        );
+        vaultFactory.newVault(address(0x2222), bob, 0, abi.encode(p, dist));
+
+        // Direct getContributionForTaxVault from stranger reverts OnlyTaxVault
+        vm.prank(bob);
+        vm.expectRevert(ConfidentialCrowdLauncher.OnlyTaxVault.selector);
+        launcher.getContributionForTaxVault(alice);
+
+        // Guardian Beacon upgrade preserves vault state
+        TaxVaultV2Stub v2 = new TaxVaultV2Stub();
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(DirectLaunchVaultFactoryBase.NotGuardian.selector, alice));
+        vaultFactory.upgradeVaultImplementation(address(v2));
+
+        vm.prank(guardian);
+        vaultFactory.upgradeVaultImplementation(address(v2));
+        assertEq(vaultFactory.beaconImplementation(), address(v2));
+        assertEq(TaxVaultV2Stub(payable(address(vault))).v2VaultMarker(), 2);
+        assertEq(vault.totalRevenueSynced(), 100e6);
+        assertEq(_clearClaimedTax(vault, alice), 100e6);
+    }
+
+    function test_claimToWithSigRevertsWhenNoRevenueWithoutBurningNonce() public {
+        ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(5003)), 300e6, 2000e6, 1000e6, 1 days);
+        _wrapAndContribute(alice, launcher, 600e6);
+        _wrapAndContribute(bob, launcher, 400e6);
+        _finalizeAndUnwrap(launcher, 1000e6);
+        launcher.launch();
+
+        CrowdTaxVault vault = CrowdTaxVault(payable(launcher.taxVault()));
+        address bobDest = address(0xB0B777);
+        address relayer = address(0x5E1A77);
+        uint256 deadline = block.timestamp + 1 hours;
+        bytes memory sigB = _signVaultClaim(vault, BOB_PK, bob, bobDest, 200, 0, deadline);
+
+        // Before tax revenue arrives -> reverts NoRevenueToClaim WITHOUT consuming nonce 0
+        vm.prank(relayer);
+        vm.expectRevert(CrowdTaxVault.NoRevenueToClaim.selector);
+        vault.claimToWithSig(bob, bobDest, 200, deadline, sigB);
+        assertEq(vault.claimNonces(bob), 0, "nonce must remain unused on zero-revenue revert");
+
+        // Tax arrives -> original signature still succeeds and pays 98% to bobDest / 2% to relayer
+        usd.mint(address(vault), 250e6 * RATE);
+        vm.prank(relayer);
+        vault.claimToWithSig(bob, bobDest, 200, deadline, sigB);
+        acl.cleanTransientStorage();
+
+        // Bob is 40% of raise -> 40% of 250e6 = 100e6 gross -> 98e6 recipient / 2e6 relayer
+        assertEq(_clearBalanceOf(bobDest), 98e6);
+        assertEq(_clearBalanceOf(relayer), 2e6);
+        assertEq(vault.claimNonces(bob), 1);
+    }
+
+    function test_nativeVaultSyncsBothEthAndDirectWbnb() public {
+        MockWBNB wbnb = new MockWBNB();
+        ConfidentialQuoteToken cWbnb =
+            new ConfidentialQuoteToken("Confidential WBNB", "cWBNB", "", IERC20(address(wbnb)), fheConfig);
+        NativeQuoteAdapter nativeAdapter = new NativeQuoteAdapter(address(wbnb), address(cWbnb));
+
+        vm.startPrank(guardian);
+        factory.setQuoteAdapterAllowed(address(nativeAdapter), true);
+        vaultFactory.setQuoteAdapter(address(nativeAdapter), true);
+        vm.stopPrank();
+
+        RaiseConfig memory cfg = _defaultConfig(bytes32(uint256(5004)), 1_000_000, 5_000_000, 2_000_000, 1 days);
+        cfg.quoteAdapter = address(nativeAdapter);
+        ConfidentialCrowdLauncher launcher = _createLauncherWithConfig(cfg);
+
+        vm.startPrank(alice);
+        wbnb.deposit{value: 1 ether}();
+        wbnb.approve(address(cWbnb), 1 ether);
+        euint64 wrapped = cWbnb.wrap(alice, 1 ether);
+        cWbnb.confidentialTransferAndCall(address(launcher), wrapped, "");
+        vm.stopPrank();
+        acl.cleanTransientStorage();
+
+        vm.warp(launcher.saleDeadline());
+        launcher.close();
+        bytes memory closeProof = kms.signDecryptionProof(
+            vm, KMS_SIGNER_PK, euint64.unwrap(launcher.totalRaised()), 1_000_000
+        );
+        launcher.finalize(1_000_000, closeProof);
+        bytes32 reqId = launcher.unwrapRequestId();
+        bytes memory unwrapProof = kms.signDecryptionProof(vm, KMS_SIGNER_PK, reqId, 1_000_000);
+        cWbnb.finalizeUnwrap(reqId, 1_000_000, unwrapProof);
+        launcher.launch();
+
+        CrowdTaxVault vault = CrowdTaxVault(payable(launcher.taxVault()));
+        // Receive BOTH native ETH and direct WBNB transfers (P3-H1 regression)
+        (bool sentEth,) = payable(address(vault)).call{value: 0.4 ether}("");
+        assertTrue(sentEth, "native ETH send failed");
+        wbnb.deposit{value: 0.2 ether}();
+        assertTrue(wbnb.transfer(address(vault), 0.2 ether), "WBNB send failed");
+
+        uint64 added = vault.syncRevenue();
+        assertEq(added, 600_000, "vault must wrap combined 0.4 ETH + 0.2 WBNB = 600,000 units");
+
+        vm.prank(alice);
+        vault.claim();
+        acl.cleanTransientStorage();
+        assertEq(executor.clearValue(euint64.unwrap(cWbnb.confidentialBalanceOf(alice))), 600_000);
+    }
+}

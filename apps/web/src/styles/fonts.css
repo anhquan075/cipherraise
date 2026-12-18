@@ -1,0 +1,27 @@
+/* Geologica, Latin subset: weight axis 300 to 500 only, sharpness pinned to 100, no slant or cursive axes. Licence: public/fonts/GEOLOGICA-OFL.txt */
+@font-face {
+  font-family: "Geologica";
+  src: url("/fonts/geologica-latin.woff2") format("woff2");
+  font-weight: 300 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Metric-matched stand-in so text does not jump when the font arrives */
+@font-face {
+  font-family: "Geologica Fallback";
+  src: local("Arial"), local("Helvetica Neue"), local("Helvetica");
+  size-adjust: 107.4%;
+  ascent-override: 90.8%;
+  descent-override: 25.6%;
+  line-gap-override: 0%;
+}
+
+/* JetBrains Mono, the typeface Flap names in its brand guideline (flap.sh/brand-guideline). ASCII subset, weight axis 300 to 500. Licence: public/fonts/JETBRAINS-MONO-OFL.txt */
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  font-weight: 300 500;
+  font-style: normal;
+  font-display: swap;
+}

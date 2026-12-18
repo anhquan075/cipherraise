@@ -1,0 +1,25 @@
+{
+  "name": "ciperraise",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.11.0",
+  "scripts": {
+    "contracts:build": "forge build --root contracts",
+    "contracts:test": "forge test --root contracts",
+    "web:dev": "pnpm --filter @cipherraise/web dev",
+    "web:build": "pnpm --filter @cipherraise/web build",
+    "web:preview": "pnpm --filter @cipherraise/web preview"
+  },
+  "devDependencies": {
+    "@fhevm/solidity": "^0.13.4",
+    "@openzeppelin/confidential-contracts": "^0.5.3",
+    "@openzeppelin/contracts": "^5.6.1",
+    "@openzeppelin/contracts-upgradeable": "^5.6.1",
+    "@zama-fhe/sdk": "^3.9.2",
+    "solady": "^0.1.27",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "viem": "^2.58.13"
+  }
+}

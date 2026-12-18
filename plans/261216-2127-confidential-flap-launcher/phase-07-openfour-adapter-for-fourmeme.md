@@ -1,0 +1,82 @@
+---
+phase: 7
+title: "OpenFour adapter for Four.meme (optional)"
+status: pending
+priority: P3
+effort: "5d (6-11 Jan), role X; only after a go on 5 Jan"
+dependencies: [3]
+---
+
+# Phase 7: OpenFour adapter for Four.meme (optional)
+
+## Overview
+
+Reuse the same confidential raise in front of OpenFour, Four.meme's launch protocol: after the total is revealed, the raise creates a token on a forked OpenFour on BSC testnet and buys with the whole total, then pays shares the same way as in the Flap path. This phase exists to enter the Four.meme track at low extra cost. It runs only if the 5 Jan checkpoint says go.
+
+Honest odds: seven entries were public on day 2 for two prizes, and one of them already has a working proof-based gate on its own hub. Our angle would be the only encrypted-amount raise, shared with a real Flap launch. Worth five days only if everything else is on schedule.
+
+## Requirements
+
+- Functional: a developer-owned OpenFour Registry and Core on BSC testnet, made with OpenFour's `developer/fork-deploy` (production registration is done by OpenFour after an audit and is closed to us).
+- Functional: one preset registered on that fork (OpenFour's FairLaunch starter, unchanged, is enough).
+- Functional: `OpenFourRaiseAdapter`: given a finalised raise and its quote funds, calls `createToken(createArgs, signature)` and then `buyByBudget` with the whole total, and hands the bought tokens to the same claim path.
+- Functional: one script-driven run on testnet: contribute, reveal, create and buy on the fork, claim.
+- Non-functional: the launcher's raise, reveal and claim code is not forked. The venue is chosen by an interface; Flap stays the default.
+- Non-functional: everything simulated is labelled. The fork is ours; the signature that `createToken` needs comes from our own signer. The write-up says so and shows the path to production: OpenFour governance registers the preset after audit.
+
+## Architecture
+
+```
+ConfidentialCrowdLauncher ── finalize ── quote funds
+        │
+        ├─ ILaunchVenue = FlapVenue (default)
+        │      Portal.launchTaxTokenV2
+        └─ ILaunchVenue = OpenFourRaiseAdapter
+               Core.createToken(args, sig) ── Core.buyByBudget(token, total, ...)
+               bought tokens ── same share payment as Phase 3 (wrapper or ledger)
+```
+
+Differences from the Flap path, to state in the write-up:
+
+| | Flap | OpenFour fork |
+|---|---|---|
+| Where liquidity goes | A PancakeSwap V2 pool, at once | A bonding curve; migration to a pool comes later |
+| Tokens for contributors | Reserved share of supply | Whatever the total buys on the curve |
+| Integration level | Live testnet Portal | Our own fork of Registry and Core |
+
+On Flap the launcher is created by the Portal, so the OpenFour venue cannot live in the same factory. The adapter path uses a second, plain factory that deploys the same launcher implementation with the OpenFour venue.
+
+## Related Code Files
+
+- Create: `contracts/src/venues/ILaunchVenue.sol`, `FlapVenue.sol` (extracted from Phase 3 code), `OpenFourRaiseAdapter.sol`
+- Create: `contracts/src/StandaloneRaiseFactory.sol`
+- Create: `contracts/test/unit/OpenFourVenue.t.sol`, `contracts/test/fork/OpenFourFork.t.sol`
+- Create: `scripts/openfour-fork-deploy.md` (the exact commands run and the resulting addresses)
+- Create: `evidence/testnet-run-openfour/*`
+- Create: `docs/submission/fourmeme-track.md`
+
+## Implementation Steps
+
+1. **5 Jan, decision (X and Y).** Go only if: Phase 3's live run (including `CrowdTaxVault` & dual-chain fork suite) is done, Phase 4 (including Judge Sandbox) is on schedule, either two tracks per project are allowed or the team accepts filing a separate entry, and someone other than X can carry Phase 5's review and evidence run. This phase and Phase 5 fall on the same days; X cannot do both.<!-- Updated: Validation Session 1 - Removed parallel-project dependency from Phase 7 gate -->
+2. **6 Jan.** Run OpenFour's fork deployment on BSC testnet; register the starter preset; create a token and buy by hand to learn the argument encoding and the signature format.
+3. **7-8 Jan.** Extract `ILaunchVenue` from the Phase 3 launch code without changing Flap behaviour (Flap tests must stay green). Write the OpenFour adapter and its tests.
+4. **9 Jan.** Standalone factory; fork test; one script-driven run on testnet with three wallets.
+5. **10-11 Jan.** Evidence folder, write-up with every simulated part labelled, tests listed, misuse risks, next milestone, prior work. Fill OpenFour's partner submission form.
+
+## Success Criteria
+
+- [ ] Flap path tests still green after the venue extraction.
+- [ ] One raise on BSC testnet creates and buys a token on our OpenFour fork, and three wallets claim encrypted shares.
+- [ ] Write-up lists what is real, what is a fork and what is simulated.
+- [ ] Partner form submitted.
+
+## Risk Assessment
+
+| Risk | Signal | Response |
+|---|---|---|
+| The fork deployment or the create signature takes longer than a day | 7 Jan and no hand-made token on the fork | Stop the phase. No partial entry |
+| The venue extraction breaks the Flap path close to the evidence run | Flap tests red on 8 Jan | Revert the extraction; the Flap entry is worth more than this one |
+| The track rewards direct integration, which nobody can do | Judges' comments, track updates | Say plainly that production registration is governance-only and show the exact steps that would follow an audit |
+| This phase takes X away from hardening | Phase 5 review slips | Phase 5 has priority; the phase is dropped, not squeezed |
+
+Rollback: delete the venue branch. Nothing else depends on this phase.
