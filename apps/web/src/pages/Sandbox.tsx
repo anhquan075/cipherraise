@@ -4,7 +4,7 @@ import { SandboxIntro } from "../components/SandboxIntro";
 import { TechnicalProofs } from "../components/TechnicalProofs";
 import { ContractFlowDemo } from "../components/ContractFlowDemo";
 import { FLOW_STEPS } from "../lib/sandbox-contract-flow";
-import { DEPLOYMENTS, VERIFIED_E2E_RUN1, txUrl } from "../lib/contracts";
+import { EVIDENCE_DEPLOYMENT, VERIFIED_E2E_RUN1, txUrl } from "../lib/contracts";
 
 interface SimStep {
   short: string;
@@ -19,31 +19,31 @@ const SIM_STEPS: SimStep[] = [
     short: "Contribute",
     title: "1. Contribute privately",
     outcome: "Nobody can tell what was sent.",
-    liveTx: DEPLOYMENTS.cipherraise.livePhase3E2E.txHashes.run1_aliceOverCap500,
+    liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_aliceOverCap500,
   },
   {
     short: "Close and reveal",
     title: "2. Close and reveal the total",
     outcome: "The total is public. Each amount stays locked.",
-    liveTx: DEPLOYMENTS.cipherraise.livePhase3E2E.txHashes.run1_finalize,
+    liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_finalize,
   },
   {
     short: "Launch",
     title: "3. Launch on Flap",
     outcome: "The token is public. Each share is not.",
-    liveTx: DEPLOYMENTS.cipherraise.livePhase3E2E.txHashes.run1_launch,
+    liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_launch,
   },
   {
     short: "Claim",
     title: "4. Claim into a fresh wallet",
     outcome: "The new wallet holds an encrypted share. Its address is still visible.",
-    liveTx: DEPLOYMENTS.cipherraise.livePhase3E2E.txHashes.run1_bobClaimToWithSig,
+    liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_bobClaimToWithSig,
   },
   {
     short: "Tax dividends",
     title: "5. Trading tax pays dividends",
     outcome: "Total revenue is public. Each dividend is not.",
-    liveTx: DEPLOYMENTS.cipherraise.livePhase3E2E.txHashes.run1_vaultAliceClaimTo,
+    liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_vaultAliceClaimTo,
   },
 ];
 

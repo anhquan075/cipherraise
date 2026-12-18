@@ -3,7 +3,7 @@ import { ArrowRight, ExternalLink, Eye, Lock, LockOpen, Rocket } from "lucide-re
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { HomeLens } from "./HomeLens";
 import { Odometer } from "./Odometer";
-import { DEPLOYMENTS, VERIFIED_E2E_RUN1, addressUrl, txUrl } from "../lib/contracts";
+import { EVIDENCE_DEPLOYMENT, VERIFIED_E2E_RUN1, addressUrl, txUrl } from "../lib/contracts";
 
 interface Step {
   icon: ReactNode;
@@ -95,7 +95,7 @@ function RollingNumber({ value, decimals = 0, delayMs = 0 }: { value: number; de
 
 /** The verified run's own figures, as a strip, with the two links that let a visitor check them. */
 export function HomeProof() {
-  const run = DEPLOYMENTS.cipherraise;
+  const run = EVIDENCE_DEPLOYMENT;
   const figures: { value: ReactNode; unit: string; label: string }[] = [
     { value: <RollingNumber value={2000} />, unit: "cUSD", label: "revealed pool total" },
     { value: <RollingNumber value={2} delayMs={160} />, unit: "wallets", label: "contributed, amounts sealed" },
