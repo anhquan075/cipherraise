@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decideAction, RaiseState, type LauncherSnapshot } from "./keeper-decision.ts";
+import {
+  assertReceiptSucceeded,
+  decideAction,
+  LAUNCH_GAS_LIMIT,
+  RaiseState,
+  type LauncherSnapshot,
+} from "./keeper-decision.ts";
 
 const base: LauncherSnapshot = {
   state: RaiseState.Open,
@@ -53,4 +59,20 @@ test("a launched raise keeps syncing tax revenue; a refunding raise is finished"
   assert.deepEqual(decideAction({ ...base, state: RaiseState.Launched }), { kind: "syncVault" });
   assert.equal(decideAction({ ...base, state: RaiseState.Refunding }).kind, "done");
   assert.equal(decideAction({ ...base, state: 99 }).kind, "done");
+});
+
+test("a reverted receipt is an error so the abort branches can run", () => {
+  assert.throws(
+    () => assertReceiptSucceeded({ status: "reverted" }, "launched token", "0xabc"),
+    /launched token.*reverted.*0xabc/s,
+  );
+});
+
+test("a successful receipt passes without throwing", () => {
+  assert.doesNotThrow(() => assertReceiptSucceeded({ status: "success" }, "launched token", "0xabc"));
+});
+
+test("the launch gas limit covers the measured launch with a creator tranche, with headroom", () => {
+  // A fork run against the real Portal measured 8,752,673 gas with a tranche; a smaller limit makes launch() run out of gas.
+  assert.ok(LAUNCH_GAS_LIMIT >= (8_752_673n * 13n) / 10n);
 });

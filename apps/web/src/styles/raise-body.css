@@ -1,71 +1,57 @@
 /* Raise page. Type roles: figures are Geologica 300 at poster scale (--text-raise, --text-display), labels are the body face a step
    smaller in the muted ink, addresses and measured values take the Flap mono. The page carries few words and lets depth do the rest. */
 
-/* ---------- Stage: the total as the largest figure, the vault prism behind it, rings and a gold glow for depth ---------- */
-.raise-head {
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
+/* ---------- Layout: summary and privacy map, the page body, and a sticky rail with the next step ---------- */
+.raise-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  min-height: min(46rem, calc(100svh - var(--nav-h) - 6rem));
-  padding: var(--space-xl);
-  border: var(--rule-hair) solid var(--color-rule);
-  border-radius: var(--radius-card);
-  background:
-    radial-gradient(58% 72% at 76% 48%, color-mix(in oklab, var(--color-accent) 17%, transparent), transparent 72%),
-    radial-gradient(40% 50% at 6% 100%, color-mix(in oklab, var(--color-accent) 7%, transparent), transparent),
-    linear-gradient(180deg, var(--color-paper-2), var(--color-paper));
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+  grid-template-areas:
+    "summary rail"
+    "body rail";
+  gap: var(--space-lg) var(--gap-columns);
+  align-items: start;
 }
 
-/* Hairline rings centred on the prism, fading out toward the edges. */
-.raise-head::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: repeating-radial-gradient(circle at 76% 48%, transparent 0 4.5rem, var(--color-rule) 4.5rem calc(4.5rem + 1px));
-  -webkit-mask-image: radial-gradient(circle at 76% 48%, var(--color-ink) 0, transparent 64%);
-  mask-image: radial-gradient(circle at 76% 48%, var(--color-ink) 0, transparent 64%);
+.raise-summary {
+  grid-area: summary;
+  display: grid;
+  gap: var(--space-lg);
+  min-width: 0;
 }
 
-.raise-head__main {
-  position: relative;
-  z-index: 1;
+.raise-body {
+  grid-area: body;
   display: grid;
-  grid-template-rows: auto 1fr auto;
   gap: var(--space-xl);
   min-width: 0;
 }
 
-.raise-head__aside {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  width: 54%;
+.raise-rail {
+  grid-area: rail;
+  position: sticky;
+  top: calc(var(--nav-h) + var(--space-md));
   display: grid;
-  place-items: center;
+  gap: var(--space-md);
   min-width: 0;
 }
 
-/* The prism is unframed here: the stage is its frame. */
-.raise-head__aside .vault-stage-shell {
-  width: min(100%, 36rem);
-  aspect-ratio: 1;
-  max-height: none;
-  border: 0;
-  background: transparent;
+/* ---------- Summary card: name and state, the total as the largest figure, the lifecycle ---------- */
+.raise-head {
+  display: grid;
+  gap: var(--space-lg);
+  padding: var(--space-lg) var(--space-xl) var(--space-xl);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(60% 90% at 100% 0%, color-mix(in oklab, var(--color-accent) 12%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--color-paper-2), var(--color-paper));
 }
 
-.raise-head__aside .vault-stage-shell::after,
-.raise-head__aside .vault-hud-bottom .label-txt {
-  display: none;
-}
-
-.raise-head__aside .vault-hud-bottom {
-  justify-content: flex-end;
-  inset-inline: var(--space-lg);
+.raise-head__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--space-xl);
+  align-items: end;
 }
 
 .raise-head__title {
@@ -127,17 +113,16 @@
 
 /* ---------- The total ---------- */
 .raise-total {
-  align-self: center;
   display: grid;
   gap: var(--space-sm);
-  max-width: 40rem;
+  min-width: 0;
 }
 
 .raise-total__num {
   margin: 0;
-  font-size: var(--text-raise);
+  font-size: var(--text-hero);
   font-weight: 300;
-  line-height: 0.9;
+  line-height: 0.95;
   letter-spacing: var(--tracking-display);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -202,13 +187,7 @@
   color: var(--color-accent);
 }
 
-/* ---------- Foot of the stage: lifecycle, two figures, the next step ---------- */
-.raise-head__foot {
-  display: grid;
-  gap: var(--space-lg);
-  max-width: 40rem;
-}
-
+/* ---------- Lifecycle strip and two plain figures ---------- */
 .timeline-wrap {
   display: grid;
   gap: var(--space-sm);
@@ -280,10 +259,11 @@
 }
 
 .raise-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-md) var(--space-2xl);
+  display: grid;
+  gap: var(--space-md);
   margin: 0;
+  padding-inline-start: var(--space-lg);
+  border-inline-start: var(--rule-hair) solid var(--color-rule);
 }
 
 .raise-facts dd {
@@ -310,7 +290,7 @@
 }
 
 /* The connect prompt is one quiet line, not a box. */
-.raise-head .connect-prompt {
+.raise-next .connect-prompt {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -475,26 +455,34 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 64rem) {
-  .raise-head {
+@media (max-width: 60rem) {
+  .raise-layout {
     grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
+    grid-template-areas:
+      "summary"
+      "rail"
+      "body";
+  }
+
+  .raise-rail {
+    position: static;
+  }
+
+  .raise-head {
     padding: var(--space-lg);
   }
 
-  .raise-head__main {
-    grid-template-rows: none;
+  .raise-head__body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-lg);
   }
 
-  .raise-head__aside {
-    position: relative;
-    inset: auto;
-    width: 100%;
-    order: -1;
-  }
-
-  .raise-head__aside .vault-stage-shell {
-    width: min(100%, 18rem);
+  .raise-facts {
+    grid-auto-flow: column;
+    justify-content: start;
+    gap: var(--space-xl);
+    padding-inline-start: 0;
+    border-inline-start: 0;
   }
 
   .raise-context {
@@ -619,10 +607,6 @@
   }
 }
 
-.skeleton-prism {
-  min-height: 22rem;
-}
-
 .skeleton-panel {
   min-height: 12rem;
   opacity: 0.6;
@@ -740,7 +724,179 @@
     font-size: var(--text-caption);
   }
 
-  .raise-head__aside .vault-stage-shell {
-    width: min(100%, 16rem);
+}
+
+/* ---------- Next step card in the rail ---------- */
+.raise-next__line {
+  margin: 0;
+  font-size: var(--text-lead);
+  line-height: 1.35;
+  color: var(--color-ink);
+}
+
+/* ---------- Privacy map: what is locked and what anyone can read, cell by cell ---------- */
+.privacy-map {
+  display: grid;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-paper);
+}
+
+.privacy-map__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-lg);
+}
+
+.privacy-map__title {
+  max-width: none;
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.privacy-legend {
+  display: flex;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-ink-2);
+  font-size: var(--text-label);
+}
+
+.privacy-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.privacy-cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Four cells read as two rows of two; six as two rows of three. */
+@media (min-width: 40rem) {
+  .privacy-cells[data-count="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* Phones: two cells per row, so the map reads at a glance instead of running six screens down. */
+@media (max-width: 39.99rem) {
+  .privacy-cells {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-xs);
+  }
+
+  .privacy-cell {
+    padding: var(--space-sm);
+  }
+
+  .privacy-cell__value {
+    font-size: var(--text-title);
+  }
+}
+
+.raise-tabs {
+  justify-self: start;
+  align-self: start;
+  width: fit-content;
+}
+
+
+.privacy-cell {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2xs);
+  min-width: 0;
+  padding: var(--space-md);
+  border-radius: var(--radius-card);
+}
+
+/* Locked: a dashed, sunken cell with a gold lock and a mask where the number would be. */
+.privacy-cell[data-access="locked"] {
+  border: var(--rule-hair) dashed var(--color-accent);
+  background: color-mix(in oklab, var(--color-accent) 7%, var(--color-paper));
+}
+
+/* Public: a plain cell that shows the real value. */
+.privacy-cell[data-access="public"] {
+  border: var(--rule-hair) solid var(--color-rule-2);
+  background: var(--color-paper-2);
+}
+
+.privacy-cell__badge,
+.privacy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  width: fit-content;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.privacy-cell[data-access="locked"] .privacy-cell__badge {
+  color: var(--color-accent);
+}
+
+.privacy-cell[data-access="public"] .privacy-cell__badge {
+  color: var(--color-ink-2);
+}
+
+.privacy-cell__label {
+  color: var(--color-ink-2);
+  font-size: var(--text-label);
+}
+
+.privacy-cell__value {
+  font-size: var(--text-display-s);
+  font-weight: 300;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.privacy-cell__value--mask {
+  color: var(--color-accent);
+  letter-spacing: 0.12em;
+}
+
+.privacy-cell__why {
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+  line-height: 1.35;
+}
+
+/* A small chip beside a card title: whether the figures in the card are locked or public. */
+.raise-card__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.privacy-chip {
+  padding: 1px var(--space-xs);
+  border: var(--rule-hair) solid currentColor;
+  border-radius: var(--radius-card);
+}
+
+.privacy-chip[data-access="locked"] {
+  color: var(--color-accent);
+}
+
+.privacy-chip[data-access="public"] {
+  color: var(--color-ink-2);
 }

@@ -180,9 +180,9 @@ export const FLOW_STEPS: FlowStep[] = [
         to: "launcher",
         verb: "Bob signs, a relayer sends",
         does: "Bob pays no gas.",
-        fn: "claimToWithSig(bob, newWallet, tip, deadline, signature)",
+        fn: "claimToWithSig(bob, newWallet, relayer, deadline, signature)",
         effect:
-          "Bob signed this off chain, so he pays no gas and the new wallet needs no BNB. The launcher checks the signature and marks Bob as claimed.",
+          "Bob signed this off chain and named the one relayer allowed to send it, so he pays no gas and the new wallet needs no BNB. The launcher checks the signature and that the sender is that relayer, then marks Bob as claimed. The relayer is not paid by the contract.",
         packets: [callToken("signature")],
         writes: ["claimed[Bob] = true"],
       },
@@ -193,7 +193,7 @@ export const FLOW_STEPS: FlowStep[] = [
         does: "Sized by his contribution, sent encrypted.",
         fn: "confidentialTransfer(newWallet, share)",
         effect:
-          "Works out Bob's share from his encrypted contribution and sends it to the new wallet, with a small encrypted tip to the relayer.",
+          "Works out Bob's share from his encrypted contribution and sends all of it to the new wallet. The relayer gets nothing from the contract.",
         packets: [bobShare],
         after: { ctoken: [reserved, bobShare] },
       },

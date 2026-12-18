@@ -13,7 +13,7 @@ import {
   type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { decideAction, type LauncherSnapshot } from "./keeper-decision.ts";
+import { assertReceiptSucceeded, decideAction, LAUNCH_GAS_LIMIT, type LauncherSnapshot } from "./keeper-decision.ts";
 
 const deployments = JSON.parse(
   readFileSync(new URL("../apps/web/src/data/bsc-testnet.json", import.meta.url), "utf8"),
@@ -155,7 +155,8 @@ type StepResult =
 
 async function send(ctx: Ctx, label: string, request: Parameters<WalletClient["writeContract"]>[0]) {
   const hash = await ctx.walletClient.writeContract(request);
-  await ctx.publicClient.waitForTransactionReceipt({ hash });
+  const receipt = await ctx.publicClient.waitForTransactionReceipt({ hash });
+  assertReceiptSucceeded(receipt, label, hash);
   log(`${label} tx=${hash}`);
 }
 
@@ -272,7 +273,7 @@ async function stepLauncher(ctx: Ctx, launcher: Address): Promise<StepResult> {
           address: launcher,
           abi: LAUNCHER_ABI,
           functionName: "launch",
-          gas: 6_000_000n,
+          gas: LAUNCH_GAS_LIMIT,
         } as never);
       } catch (err) {
         if (!action.abortIfFails) throw err;

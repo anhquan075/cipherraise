@@ -97,7 +97,9 @@ abstract contract BaseUnitTest is Test {
             saleDuration: duration,
             quoteAdapter: address(adapter),
             vaultFactory: address(vaultFactory),
-            auditor: address(0)
+            auditor: address(0),
+            creatorBps: 0,
+            vestingDuration: 0
         });
     }
 

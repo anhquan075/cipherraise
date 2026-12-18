@@ -60,3 +60,20 @@ export function decideAction(s: LauncherSnapshot): KeeperAction {
       return { kind: "done", reason: `unknown state ${s.state}` };
   }
 }
+
+/**
+ * Gas limit for `launch()`. The earlier live launch on BSC Testnet used 7,867,633 gas. With a creator tranche
+ * the launcher also deploys a vesting wallet; a fork run against the real Portal measured 8,752,673 gas with
+ * a tranche and 8,160,668 without. The limit keeps about a third of headroom over the larger figure.
+ */
+export const LAUNCH_GAS_LIMIT = 12_000_000n;
+
+/**
+ * A transaction hash only proves the transaction was mined. When the contract reverted it, treat that as a
+ * failure so callers (and the abort branches) see it instead of logging a success.
+ */
+export function assertReceiptSucceeded(receipt: { status: string }, label: string, hash: string): void {
+  if (receipt.status !== "success") {
+    throw new Error(`${label} reverted on chain (tx=${hash})`);
+  }
+}
