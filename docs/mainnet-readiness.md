@@ -30,7 +30,8 @@ Zama hides amounts, not addresses. This does not change on mainnet and must not 
 - Which wallets sent to a raise, through the `Contributed` event.
 - The pool total once the raise closes, and the final launch amounts.
 - The wrap step: turning the quote token into its confidential form is an ordinary token transfer, so the amount wrapped is on the token's `Transfer` event. A wallet that wraps exactly what it contributes lets an observer guess the amount. Verified in the wrapper source (`ERC7984ERC20Wrapper.wrap` calls `safeTransferFrom` for the plain amount), not on a live log: the public RPC keeps only about half a day of history.
-- Everything an auditor can read, if the creator named one: the credited amount of each wallet. An auditor cannot read shares or dividends.
+- Everything an auditor can read, if the creator named one when creating the raise: the credited amount of each wallet. An auditor cannot read shares or dividends.
+- The creator share, if the creator set one: its size, its schedule and the vesting wallet that holds it. It is a public transfer, not a confidential one.
 
 ## 4. Checklist before real money
 

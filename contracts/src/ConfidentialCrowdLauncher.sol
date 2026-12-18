@@ -24,9 +24,9 @@ import {IShareTokenDeployer} from "src/ShareTokenDeployer.sol";
 string constant CIPHER_TITLE_ZH = unicode"机密众筹发射";
 string constant CIPHER_TITLE_EN = "Confidential Crowd Raise";
 string constant CIPHER_SUMMARY_ZH =
-    unicode"贡献金额全程通过 Zama FHE 在链上加密，达到截止时间后仅解密总额并通过 Flap Pool Launch 注入流动性池。";
+    unicode"贡献金额通过 Zama FHE 在链上加密，钱包地址是公开的。截止后公布募资总额并通过 Flap Pool Launch 注入流动性池。创作者份额（如设置）公开并线性解锁。";
 string constant CIPHER_SUMMARY_EN =
-    "Individual contribution amounts stay encrypted on-chain via Zama FHE; after deadline only the total is revealed to seed Flap Pool Launch.";
+    "Contribution amounts are encrypted on-chain via Zama FHE; wallet addresses are public. At close the total raised is revealed to seed Flap Pool Launch. A creator tranche, if set, is public and vests linearly.";
 
 interface IWBNB {
     function deposit() external payable;
@@ -55,13 +55,16 @@ struct RaiseConfig {
     uint32 saleDuration; // seconds from initialize ([MIN_SALE_DURATION, MAX_SALE_DURATION])
     address quoteAdapter;
     address vaultFactory;
-    address auditor; // optional read-only auditor (address(0) to disable)
+    address auditor; // optional read-only auditor, final once the launcher is created (address(0) to disable)
+    uint16 creatorBps; // public creator tranche of the distributed supply, 0..MAX_CREATOR_BPS
+    uint32 vestingDuration; // seconds the tranche vests linearly; required when creatorBps != 0
 }
 
 /// @title ConfidentialCrowdLauncher
 /// @notice Flap Pool Launch Beacon-proxy launcher whose contribution amounts, per-wallet cap, and
-///         hard cap are evaluated homomorphically over Zama FHE (`euint64`). Only the final total
-///         is revealed to seed Flap Pool Launch; contributor token shares stay encrypted in `cTOKEN`.
+///         hard cap are evaluated homomorphically over Zama FHE (`euint64`). Wallet addresses are public.
+///         The raise total is revealed at close to seed Flap Pool Launch; contributor token shares stay
+///         encrypted in `cTOKEN`. An optional creator tranche is public and vests linearly.
 contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGuard, IERC7984Receiver, IStrategy {
     enum RaiseState {
         Open,
@@ -81,12 +84,15 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     uint256 public constant MAX_SYMBOL_LENGTH = 32;
     uint64 public constant CLOSE_TIMEOUT = 7 days;
     uint64 public constant ABORT_LAUNCH_DELAY = 24 hours;
-    uint16 public constant MAX_RELAYER_FEE_BPS = ShareMath.MAX_RELAYER_FEE_BPS;
+    uint16 public constant MAX_CREATOR_BPS = 2_000;
+    uint32 public constant MIN_VESTING_DURATION = 30 days;
+    uint32 public constant MAX_VESTING_DURATION = 4 * 365 days;
+    uint256 private constant BPS_DENOMINATOR = 10_000;
 
     bytes32 private constant EIP712_DOMAIN_TYPEHASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
     bytes32 public constant CLAIM_TO_TYPEHASH = keccak256(
-        "ClaimTo(address contributor,address recipient,uint16 relayerFeeBps,uint256 nonce,uint256 deadline)"
+        "ClaimTo(address contributor,address recipient,address relayer,uint256 nonce,uint256 deadline)"
     );
 
     address public hub;
@@ -143,7 +149,12 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     mapping(address contributor => bool done) public claimed;
     mapping(address contributor => uint256 nonce) public claimNonces;
 
-    uint256[28] private __gap;
+    // Creator tranche: wallet (20B) + creatorBps (2B) + vestingDuration (4B) = 26B
+    address public vestingWallet;
+    uint16 public creatorBps;
+    uint32 public vestingDuration;
+
+    uint256[27] private __gap;
 
     event Contributed(address indexed contributor);
     event RaiseClosed(bytes32 indexed totalHandle);
@@ -161,6 +172,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     event Claimed(address indexed contributor, address indexed recipient);
     event Refunded(address indexed contributor);
     event AuditorSet(address indexed auditor);
+    event CreatorTrancheVested(address indexed wallet, uint256 amount, uint64 start, uint32 duration);
 
     error ZeroAddress();
     error ZeroSalt();
@@ -185,9 +197,9 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     error RefundUnavailable();
     error AlreadyRefunded();
     error NothingToRefund();
-    error UnauthorizedAuditorUpdate();
-    error AuditorLocked();
     error UnauthorizedNativeSender();
+    error UnauthorizedRelayer();
+    error InvalidVesting();
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -233,6 +245,14 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         if (c.saleDuration < MIN_SALE_DURATION || c.saleDuration > MAX_SALE_DURATION) {
             revert InvalidDuration(c.saleDuration);
         }
+        if (c.creatorBps == 0) {
+            if (c.vestingDuration != 0) revert InvalidVesting();
+        } else if (
+            c.creatorBps > MAX_CREATOR_BPS || c.vestingDuration < MIN_VESTING_DURATION
+                || c.vestingDuration > MAX_VESTING_DURATION
+        ) {
+            revert InvalidVesting();
+        }
         uint256 nameLen = bytes(c.name).length;
         uint256 symLen = bytes(c.symbol).length;
         if (nameLen == 0 || nameLen > MAX_NAME_LENGTH || symLen == 0 || symLen > MAX_SYMBOL_LENGTH) {
@@ -262,6 +282,9 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
             emit AuditorSet(c.auditor);
         }
 
+        creatorBps = c.creatorBps;
+        vestingDuration = c.vestingDuration;
+
         vaultFactory = c.vaultFactory;
         launchSalt = c.salt;
         minRaise = c.minRaise;
@@ -280,15 +303,6 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         FHE.allowThis(totalRaised);
 
         IPortal(hub_).lockSalt{value: fee}(c.salt, uint8(IPortalTypes.LaunchKind.DIRECT_V2_POOL_TAX));
-    }
-
-    /// @notice Optionally configure a read-only auditor before the first callback arrives.
-    /// @param auditor_ Address allowed to decrypt individual contributions (`address(0)` disables).
-    function setAuditor(address auditor_) external {
-        if (msg.sender != creator && msg.sender != _getGuardian()) revert UnauthorizedAuditorUpdate();
-        if (state != RaiseState.Open || contributorCount > 0) revert AuditorLocked();
-        auditor = auditor_;
-        emit AuditorSet(auditor_);
     }
 
     /// @inheritdoc IERC7984Receiver
@@ -443,9 +457,26 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
             string.concat("Confidential ", name), string.concat("c", symbol), IERC20(token_), cfg
         );
         uint256 reserve = reservedTokens;
+        uint256 tranche = creatorTranche();
+        if (tranche != 0) {
+            uint32 duration = vestingDuration;
+            address wallet = IShareTokenDeployer(shareTokenDeployer).deployVestingWallet(
+                creator, uint64(block.timestamp), duration
+            );
+            vestingWallet = wallet;
+            SafeTransferLib.safeTransfer(token_, wallet, tranche);
+            emit CreatorTrancheVested(wallet, tranche, uint64(block.timestamp), duration);
+            reserve -= tranche;
+        }
         SafeTransferLib.safeApproveWithRetry(token_, wrappedShare, reserve);
         IConfidentialWrapper(wrappedShare).wrap(address(this), reserve);
         reservedUnits = ShareMath.tokenToUnits(reserve, IConfidentialWrapper(wrappedShare).rate());
+    }
+
+    /// @notice Tokens set aside for the creator at launch: `creatorBps` of the distributed supply. It is
+    ///         public from creation, so contributors can read it before they send anything.
+    function creatorTranche() public view returns (uint256) {
+        return (DISTRIBUTED_TOKEN * creatorBps) / BPS_DENOMINATOR;
     }
 
     /// @inheritdoc IStrategy
@@ -483,7 +514,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
             abi.encode(
                 EIP712_DOMAIN_TYPEHASH,
                 keccak256("CipherRaiseLauncher"),
-                keccak256("2"),
+                keccak256("3"),
                 block.chainid,
                 address(this)
             )
@@ -492,63 +523,59 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
 
     /// @notice Claim confidential `cTOKEN` allocation to `msg.sender`.
     function claim() external nonReentrant {
-        _claim(msg.sender, msg.sender, 0, address(0));
+        _claim(msg.sender, msg.sender);
     }
 
     /// @notice Claim confidential `cTOKEN` allocation directly to `recipient`.
     /// @param recipient Destination address receiving the encrypted `cTOKEN` share.
     function claimTo(address recipient) external nonReentrant {
-        _claim(msg.sender, recipient, 0, address(0));
+        _claim(msg.sender, recipient);
     }
 
-    /// @notice Gasless EIP-712 relayed claim transferring contributor's encrypted `cTOKEN` share to
-    ///         `recipient` minus an optional encrypted relayer tip (`0..500 bps`).
+    /// @notice Gasless EIP-712 relayed claim transferring the contributor's whole encrypted `cTOKEN` share
+    ///         to `recipient`. The contributor signs the address allowed to submit the claim, so only that
+    ///         relayer can use the signature. The launcher pays the relayer nothing; the relayer pays its own gas.
     /// @param contributor Wallet whose raise contribution entitles the share.
     /// @param recipient Destination address chosen and signed by `contributor`.
-    /// @param relayerFeeBps Optional tip paid to `msg.sender` in `cTOKEN` (`0..500`).
+    /// @param relayer The only address allowed to submit this signature (must equal `msg.sender`).
     /// @param deadline Unix timestamp after which the signature expires.
     /// @param signature EIP-712 signature produced by `contributor` (EOA or ERC-1271).
     function claimToWithSig(
         address contributor,
         address recipient,
-        uint16 relayerFeeBps,
+        address relayer,
         uint256 deadline,
         bytes calldata signature
     ) external nonReentrant {
+        // `msg.sender` is never the zero address, so this also rejects a signature that names it.
+        if (msg.sender != relayer) revert UnauthorizedRelayer();
         if (contributor == address(0)) revert ZeroAddress();
         if (block.timestamp > deadline) revert SignatureExpired();
-        if (relayerFeeBps > MAX_RELAYER_FEE_BPS) revert ShareMath.RelayerFeeTooHigh(relayerFeeBps);
 
         uint256 nonce = claimNonces[contributor]++;
         bytes32 structHash = keccak256(
-            abi.encode(CLAIM_TO_TYPEHASH, contributor, recipient, relayerFeeBps, nonce, deadline)
+            abi.encode(CLAIM_TO_TYPEHASH, contributor, recipient, relayer, nonce, deadline)
         );
         bytes32 digest = keccak256(abi.encodePacked("\x19\x01", domainSeparator(), structHash));
         if (!SignatureCheckerLib.isValidSignatureNowCalldata(contributor, digest, signature)) {
             revert InvalidSignature();
         }
 
-        _claim(contributor, recipient, relayerFeeBps, msg.sender);
+        _claim(contributor, recipient);
     }
 
-    function _claim(address contributor, address recipient, uint16 relayerFeeBps, address relayer) private {
+    function _claim(address contributor, address recipient) private {
         if (state != RaiseState.Launched) revert InvalidState();
         if (recipient == address(0)) revert ZeroAddress();
         if (claimed[contributor]) revert AlreadyClaimed();
 
         claimed[contributor] = true;
 
-        euint64 grossShare = ShareMath.computeShare(contributions[contributor], reservedUnits, revealedTotal);
-        (euint64 recipientAmt, euint64 relayerAmt) = ShareMath.splitRelayerTip(grossShare, relayerFeeBps);
+        euint64 share = ShareMath.computeShare(contributions[contributor], reservedUnits, revealedTotal);
 
         address _shareToken = shareToken;
-        FHE.allowTransient(recipientAmt, _shareToken);
-        IERC7984(_shareToken).confidentialTransfer(recipient, recipientAmt);
-
-        if (relayerFeeBps > 0) {
-            FHE.allowTransient(relayerAmt, _shareToken);
-            IERC7984(_shareToken).confidentialTransfer(relayer, relayerAmt);
-        }
+        FHE.allowTransient(share, _shareToken);
+        IERC7984(_shareToken).confidentialTransfer(recipient, share);
 
         emit Claimed(contributor, recipient);
     }
@@ -598,7 +625,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     /// @notice Semantic implementation version for Beacon upgrade verification.
     /// @return Semantic version string of this launcher implementation.
     function version() external pure returns (string memory) {
-        return "v2.0.0";
+        return "v3.0.0";
     }
 
     /// @inheritdoc LauncherBase
