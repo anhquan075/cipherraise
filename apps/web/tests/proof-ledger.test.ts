@@ -4,10 +4,10 @@ import { test } from "node:test";
 import { buildProofRows, problems, PROOF_SPECS, type ProofSpec } from "../src/lib/proof-ledger.ts";
 
 const record = JSON.parse(readFileSync(new URL("../src/data/bsc-testnet.json", import.meta.url), "utf8"));
-const realHashes: Record<string, string> = record.previousDeployments.v2_0_0.livePhase3E2E.txHashes;
+const realHashes: Record<string, string> = record.cipherraise.livePhase3E2E.txHashes;
 
 test("the ledger built from the deployment record keeps every rule", () => {
-  assert.deepEqual(problems(buildProofRows(realHashes, undefined, record.previousDeployments.v2_0_0.verification)), []);
+  assert.deepEqual(problems(buildProofRows(realHashes, undefined, record.cipherraise.verification)), []);
 });
 
 test("every transaction key a testnet row names exists in the deployment record", () => {
@@ -45,15 +45,15 @@ test("a tests row without a file and an open row without a reason are reported",
   assert.equal(found.length, 2);
 });
 
-test("a verification row with no links is reported, and the record lists eleven verified contracts", () => {
+test("a verification row with no links is reported, and the record lists nine verified contracts", () => {
   const found = problems(buildProofRows(realHashes, undefined, { contracts: {} }));
   assert.equal(found.length, 1);
   assert.match(found[0], /no transaction hash/);
-  assert.equal(Object.keys(record.previousDeployments.v2_0_0.verification.contracts).length, 11);
+  assert.equal(Object.keys(record.cipherraise.verification.contracts).length, 9);
 });
 
 test("the ledger shows all three labels and never calls an open claim proven", () => {
-  const rows = buildProofRows(realHashes, undefined, record.previousDeployments.v2_0_0.verification);
+  const rows = buildProofRows(realHashes, undefined, record.cipherraise.verification);
   const labels = new Set(rows.map((r) => r.status));
   assert.deepEqual([...labels].sort(), ["open", "testnet", "tests"]);
   for (const row of rows.filter((r) => r.status === "open")) assert.equal(row.hashes.length, 0);

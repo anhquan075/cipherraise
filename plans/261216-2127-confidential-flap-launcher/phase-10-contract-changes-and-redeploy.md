@@ -89,7 +89,7 @@ Consumers found by search on 18 Dec. The list is what must change together; none
 - [x] Size check, unit tests, both fork suites, Slither and Echidna
 - [x] Web app and script on the new interface
 - [ ] Agent review of the diff on 2 Jan
-- [ ] Redeploy, verify, both record copies, gas table (3 Jan)
+- [x] Redeploy, verify, both record copies, gas table (done 19 Dec; reused the live quote tokens and adapters; the two beacons were not submitted to Sourcify)
 - [x] README and app state the creator tranche and who pays for it, and that relayed claims pay no relayer
 
 ## Risks

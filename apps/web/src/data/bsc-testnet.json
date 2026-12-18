@@ -41,29 +41,175 @@
       "verifier": "sourcify",
       "checkedOn": "2026-12-18",
       "matchType": "match",
-      "note": "Runtime bytecode matches the repository source at the commit that deployed it. The stronger exact_match, which also compares the metadata hash, was not checked. The reused quote tokens and adapters are verified under previousDeployments.v2_0_0.",
+      "note": "Runtime bytecode matches the repository source (match); the stricter exact_match was not checked. The four quote tokens and adapters are the 18 Dec ones, checked the same way. The two beacons are OpenZeppelin UpgradeableBeacon instances and were not submitted. BscScan was not submitted.",
       "contracts": {
+        "confidentialQuoteToken": {
+          "contract": "ConfidentialQuoteToken",
+          "address": "0x50199c649fDAc8368A04761B9c9Ba6FA0569aC33",
+          "url": "https://repo.sourcify.dev/97/0x50199c649fDAc8368A04761B9c9Ba6FA0569aC33"
+        },
+        "erc20QuoteAdapter": {
+          "contract": "Erc20QuoteAdapter",
+          "address": "0xA19dC75388615D48BD209E032D6Fa85F0F2e52E0",
+          "url": "https://repo.sourcify.dev/97/0xA19dC75388615D48BD209E032D6Fa85F0F2e52E0"
+        },
+        "confidentialWbnbToken": {
+          "contract": "ConfidentialQuoteToken",
+          "address": "0x627285B92420760AeC996141FBf3a0Bf19E6673d",
+          "url": "https://repo.sourcify.dev/97/0x627285B92420760AeC996141FBf3a0Bf19E6673d"
+        },
+        "nativeQuoteAdapter": {
+          "contract": "NativeQuoteAdapter",
+          "address": "0x07E344feC1A87015C9531B8852743fBFB1575337",
+          "url": "https://repo.sourcify.dev/97/0x07E344feC1A87015C9531B8852743fBFB1575337"
+        },
         "shareTokenDeployer": {
           "contract": "ShareTokenDeployer",
-          "address": "0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384"
+          "address": "0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384",
+          "url": "https://repo.sourcify.dev/97/0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384"
         },
         "crowdTaxVaultFactory": {
           "contract": "CrowdTaxVaultFactory",
-          "address": "0x0F9BAD6BDE288D3a101a624c99031E860bb183f2"
+          "address": "0x0F9BAD6BDE288D3a101a624c99031E860bb183f2",
+          "url": "https://repo.sourcify.dev/97/0x0F9BAD6BDE288D3a101a624c99031E860bb183f2"
         },
         "launcherFactory": {
           "contract": "ConfidentialCrowdLauncherFactory",
-          "address": "0x0E1265A330C048B074a93E33Ee24273F33f01342"
+          "address": "0x0E1265A330C048B074a93E33Ee24273F33f01342",
+          "url": "https://repo.sourcify.dev/97/0x0E1265A330C048B074a93E33Ee24273F33f01342"
         },
         "launcherImplementation": {
           "contract": "ConfidentialCrowdLauncher",
-          "address": "0x7B7cB65d224Bf345B9a0aa6c4aDA8264a8B4f829"
+          "address": "0x7B7cB65d224Bf345B9a0aa6c4aDA8264a8B4f829",
+          "url": "https://repo.sourcify.dev/97/0x7B7cB65d224Bf345B9a0aa6c4aDA8264a8B4f829"
         },
         "vaultImplementation": {
           "contract": "CrowdTaxVault",
-          "address": "0xF32c88D5d7dFC40741c822a08Ee2E6Ae77D264e4"
+          "address": "0xF32c88D5d7dFC40741c822a08Ee2E6Ae77D264e4",
+          "url": "https://repo.sourcify.dev/97/0xF32c88D5d7dFC40741c822a08Ee2E6Ae77D264e4"
         }
       }
+    },
+    "livePhase3E2E": {
+      "ephemeralBob": "0x62e3cA553b8018dbF49bBCa8a9E28dFdf975aE7e",
+      "aliceDest": "0xC42bF95628F84C688aF31886fBB7969B69c6327c",
+      "bobDest": "0x757b9371ca3c17F11C82dACeE75A97D081af5057",
+      "spentTbnb": "0.0170347703",
+      "run1": {
+        "launcher": "0xB0f59D04E32f921500407c7aFd3eA7f2c370ac63",
+        "salt": "0xd639e72b92e511995d669795b41ac27def02d0c7226c7519d6c287fba8d47b61",
+        "launchedToken": "0xEf501ca224bd5415c2a4559E427B7a3855347777",
+        "launchedPool": "0x52dd9b0c3A20bf9Df3B5d6b1a5551438cB17809f",
+        "shareToken": "0x106fd9f0DEC5C74e7bCf61c9cecB9c6b9d86e2b5",
+        "taxVault": "0x3a1C559Bd017E3f3ABA1D6E177974952af1bCbDF",
+        "reservedUnits": "450000000000000",
+        "revealedTotal": "2000000000",
+        "tamperReverted": true,
+        "vaultTotalRevenueSynced": "123745406",
+        "handles": {
+          "totalHandle": "0x01f03d33bc91ea088d2cf1d699d70a4eed630c8d7cff00000000000000610500",
+          "unwrapRequestId": "0xbe103bdc324b9a2e93be06088cc93655fdd37494c5ff00000000000000610500",
+          "aliceContribHandle": "0xa8afb49aad00e287f09af16684c37e47f183916adcff00000000000000610500",
+          "aliceShareHandle": "0x34aee30d92f5080f19a4da54075ad128127925deddff00000000000000610500",
+          "bobShareHandle": "0xb3591e2e72b02b8e2955d0493a68d793f05203f8d2ff00000000000000610500",
+          "aliceTaxHandle": "0x97e5e45d2a3ae79cfb7b61a879e9383e0b03f29790ff00000000000000610500"
+        },
+        "timingsMs": {
+          "encrypt": 15969,
+          "decryptTotal": 4388,
+          "decryptUnwrap": 5375
+        },
+        "creatorTranche": {
+          "creatorBps": 1000,
+          "vestingDuration": 2592000,
+          "vestingWallet": "0x03ABfB987dA683B1454F4550b479A9B30584A15D",
+          "owner": "0xb892f92b1d9DC71Bcdca2F9C3342aabEd5e51A50",
+          "heldPlusReleasedEqualsTenPercentOfReserve": true,
+          "checkedOn": "2026-12-19",
+          "note": "Read on chain after the run: the wallet held 49,999,903.549 tokens and had released 96.45, together 50,000,000 of a 500,000,000 reserve."
+        },
+        "poolLpBurn": {
+          "deadAddress": "999999999999999999999000",
+          "zeroAddress": "1000",
+          "totalSupply": "1000000000000000000000000",
+          "checkedOn": "2026-12-19"
+        }
+      },
+      "run2": {
+        "launcher": "0xa235E44c5FdaDB3B959EDA9237657412481510c5",
+        "salt": "0x4214e66b4eeb0027f935b44a28d90f78ec9cf51dac7dfee4de65afdc7e922bef",
+        "revealedTotal": "100000000",
+        "stateAfterFinalize": 2,
+        "refunded": true,
+        "timingsMs": {
+          "decryptTotal": 3935
+        }
+      },
+      "txHashes": {
+        "fundBobGas": "0x1b075620adda19fb94c9fec0bf10ad2c2410ac0a168afd87963dd842be52498b",
+        "run1_newLauncher": "0x1b7cc8ef9aa90070707d951daf69fae0c8428b9aae95939136455b23adaac713",
+        "run1_aliceMintUsd": "0x618ecc731cc4a5d0dda98c78dcb4e38fd2bcbe2f3a49b005c8b7cd62c148bc37",
+        "run1_aliceApproveUsd": "0x2ba723a2d7e479f7ea90d6e87e783c330a858f4a49204dd9b280bbd4c3b9b262",
+        "run1_aliceWrapCUsd": "0x3e99c094e5233283ed976b1cc3ba19445c49268da80ad4de755402e6fb8a5c16",
+        "run1_bobMintUsd": "0x37719980886e43b85a5f2921a99d60183d93e3e5972f83739fb2908573a40c2f",
+        "run1_bobApproveUsd": "0x25a953193454bac7e5fed1511e303bff18f0b154d7830a9ec508c7b0087a369c",
+        "run1_bobWrapCUsd": "0x61dcdd2f3afaf07e66297330e9fbaf5702355f3e7e54f72b9a89313ed5dde4e8",
+        "run1_aliceContribute1250": "0x634244dc1a832cf681cf9e387807183f471d4b5bd38ae934bfbef9b84a3af1f4",
+        "run1_bobContribute750": "0x43c3c8e63acdd4e4ce60fd175de9c36e9171650611158f4d0d4a5f11725ed274",
+        "run1_aliceOverCap500": "0x9b016b14ebbfb5afe4db210e364b58fc3e4fc35993432e214569e2f0c084a72b",
+        "run1_close": "0x8883d4ffe7940d43b3db9163bb156621c3041efc12fb6f674032496aba9c06e8",
+        "run1_finalize": "0xac32058cbcccae10ed732790016e526a8a844e8065e6ea77f1cb44410a24d290",
+        "run1_finalizeUnwrap": "0xb17b2000f1198ab17a4087f762f02d1bc3bfb7afd841f5fd88d73a6429881bf6",
+        "run1_launch": "0x4d1a486eb4623c6f212ac2837b355f05d71622a3ec2132511bf18bce8299474f",
+        "run1_creatorRelease": "0x05943725c9eb8d4c01802e66d99b44bb0a7572343235ece4e53c28cb099f54dc",
+        "run1_aliceClaimTo": "0x8597a68f7c52ede2590303a7473d085fb93d92946542d7272a7b23f19d8ceaff",
+        "run1_bobClaimToWithSig": "0xa57e50395bae42c5dc5a674bd2c8caa432c7bc7ed528bb1cef5cdd0058261247",
+        "run1_swapMintUsd": "0xee912159c21cd4a848c2beb9d44453ccfd0811217ed4f7363385ebe9c0d3224e",
+        "run1_swapApproveUsd": "0xf54e916262b1d2dc3a129d0f4d87645ab503d03324dd4653b7d8c6c2d24ec9a1",
+        "run1_v2BuyToken": "0xc163f9da84988f69a9f3a25577c3f5f25be9ba43a619af45d458d1b74a17eb63",
+        "run1_swapApproveToken": "0xcae8d5ac18be26c65aa29471a1c902736e631e2b65575466c545dfe718f91f5f",
+        "run1_v2SellToken": "0xe0ca1bfed3c90305e111af3d06241bf5720cd448ddab2d65d7a63f3f2fb81b11",
+        "run1_vaultSyncRevenue": "0x9cef2fd6406763a876b17217b5e8ad218d4985c9c1346035eb1c8cd31383aaec",
+        "run1_vaultAliceClaimTo": "0xbab6ad38fcad67b68bfbdf02af21be5349bf917321b9eeda8f6679b3602c6e37",
+        "run2_newLauncher": "0x8f8baf17ca80119ee0f39587b45a1da5c5a328d9afdb38204308556affd19223",
+        "run2_aliceContribute100": "0xdcbb07aa9b0354690dd73baa0f3d06b6b299e34adfc9773c0752a338a4a2900c",
+        "run2_close": "0x356a5f26c420b660e9579184a786c1c3d0262f430c4852acdafb500c7bf618d6",
+        "run2_finalize": "0x28c49af45ce3bbb48de7e8855ad1bff99ff427e871624dd71d2cd392e50d9d94",
+        "run2_refund": "0xc1defdca4a5cb3c2451757d1aaffa70ee89ec8c155e36d44ad5c125f4640950d"
+      },
+      "gasUsed": {
+        "fundBobGas": "21000",
+        "run1_newLauncher": "972819",
+        "run1_aliceMintUsd": "34102",
+        "run1_aliceApproveUsd": "46247",
+        "run1_aliceWrapCUsd": "353192",
+        "run1_bobMintUsd": "51202",
+        "run1_bobApproveUsd": "46247",
+        "run1_bobWrapCUsd": "372249",
+        "run1_aliceContribute1250": "1298249",
+        "run1_bobContribute750": "1237380",
+        "run1_aliceOverCap500": "1223871",
+        "run1_close": "98275",
+        "run1_finalize": "800226",
+        "run1_finalizeUnwrap": "396664",
+        "run1_launch": "8492335",
+        "run1_creatorRelease": "173555",
+        "run1_aliceClaimTo": "528914",
+        "run1_bobClaimToWithSig": "560889",
+        "run1_swapMintUsd": "34102",
+        "run1_swapApproveUsd": "29147",
+        "run1_v2BuyToken": "231383",
+        "run1_swapApproveToken": "48855",
+        "run1_v2SellToken": "424582",
+        "run1_vaultSyncRevenue": "622994",
+        "run1_vaultAliceClaimTo": "738528",
+        "run2_newLauncher": "907229",
+        "run2_aliceContribute100": "1298249",
+        "run2_close": "98275",
+        "run2_finalize": "406315",
+        "run2_refund": "507706"
+      },
+      "checkedOn": "2026-12-19"
     }
   },
   "previousDeployments": {

@@ -37,31 +37,32 @@ FHE runs on the mock coprocessor in `contracts/test/mocks/FheMocks.sol`. The Por
 
 Recorded by `scripts/e2e-testnet.ts` against the live Portal and the live Zama service. Source: `cipherraise.livePhase3E2E.gasUsed` in [`apps/web/src/data/bsc-testnet.json`](../apps/web/src/data/bsc-testnet.json). The transactions are in the same file under `txHashes` and on the proof page (`/proof` in the app).
 
-Run 1 had two contributing wallets and launched. Run 2 had one contributing wallet, missed its minimum and refunded.
+Recorded on 19 Dec 2026 on the `v3.0.0` launcher. The relayer-bound `claimToWithSig` cost 560,889 gas here, against 979,758 for the relayed claim on the 18 Dec `v2.0.0` launcher; the cause of the difference was not investigated. Run 1 had two contributing wallets and launched. Run 2 had one contributing wallet, missed its minimum and refunded.
 
 | Step | Gas |
 |---|---|
-| Create the raise (`newLauncher`), run 1 | 947,746 |
-| Contribute, first wallet | 1,298,261 |
-| Contribute, second wallet | 1,237,404 |
+| Create the raise (`newLauncher`), run 1, with a creator share | 972,819 |
+| Contribute, first wallet | 1,298,249 |
+| Contribute, second wallet | 1,237,380 |
 | Contribute over the wallet cap (refused, nothing credited) | 1,223,871 |
-| `close` | 98,253 |
-| `finalize` (launch path) | 800,284 |
-| `finalizeUnwrap` | 396,700 |
-| `launch` | 7,867,633 |
-| `claimTo` | 539,729 |
-| `claimToWithSig` (relayed) | 979,758 |
-| `syncRevenue` on the tax vault | 572,242 |
-| Vault dividend `claimTo` | 773,291 |
-| `finalize` (refund path), run 2 | 406,325 |
+| `close` | 98,275 |
+| `finalize` (launch path) | 800,226 |
+| `finalizeUnwrap` | 396,664 |
+| `launch`, with a 10% creator share | 8,492,335 |
+| Creator releases from the vesting wallet | 173,555 |
+| `claimTo` | 528,914 |
+| `claimToWithSig` (relayer-bound) | 560,889 |
+| `syncRevenue` on the tax vault | 622,994 |
+| Vault dividend `claimTo` | 738,528 |
+| `finalize` (refund path), run 2 | 406,315 |
 | `refund` | 507,706 |
 
 ## What the numbers show
 
 - **No step depends on the crowd.** The contract keeps one encrypted total and one encrypted amount per wallet. It never walks a list of wallets, so there is no step whose cost multiplies by the wallet count.
-- **The largest single transaction is `launch`.** It cost 7,867,633 gas live on the deployed `v2.0.0` launcher. A fork run of the `v3.0.0` source against the real Portal used 8,160,668 gas without a creator share and 8,752,673 with one, because a vesting wallet is deployed. The keeper and the web app now send `launch` with a 12,000,000 gas limit. Anyone can send it, and the [keeper](./keeper.md) does so when nobody else has.
+- **The largest single transaction is `launch`.** It cost 8,492,335 gas live on the deployed `v3.0.0` launcher with a 10% creator share; the 18 Dec `v2.0.0` launcher, which had no creator share, used 7,867,633. A fork run of the `v3.0.0` source against the real Portal used 8,160,668 gas without a creator share and 8,752,673 with one, because a vesting wallet is deployed. The keeper and the web app now send `launch` with a 12,000,000 gas limit. Anyone can send it, and the [keeper](./keeper.md) does so when nobody else has.
 - **A contributor pays for their own contribution, and for their own claim unless they sign it for a named relayer to send, who then pays the gas and receives nothing from the contract.** Neither the creator nor the keeper pays per wallet.
-- **A refused contribution costs about as much as an accepted one** (1,223,871 against 1,237,404 live). This is by design: the contract does not branch on whether a contribution was over the cap, so the cost does not reveal the outcome.
+- **A refused contribution costs about as much as an accepted one** (1,223,871 against 1,237,380 live). This is by design: the contract does not branch on whether a contribution was over the cap, so the cost does not reveal the outcome.
 
 ## What the mock leaves out
 
@@ -70,8 +71,8 @@ The mock figures and the live figures differ, in both directions, so the mock is
 | Step | Mock, 1 to 100 wallets | Live | Reading |
 |---|---|---|---|
 | contribute | 3.2 to 3.4 million | 1.2 to 1.3 million | the mock charges about 2.6 times more |
-| `claimTo` | 1.8 million | 0.54 million | the mock charges about 3.3 times more |
-| `launch` | 4.5 million | 7.9 million | the mock charges less: `PortalMock` derives the pool address from a hash and never creates a pool or deploys the token (`test/mocks/PortalMock.sol:72,82`) |
+| `claimTo` | 1.8 million | 0.53 million | the mock charges about 3.3 times more |
+| `launch` | 4.5 million | 8.5 million | the mock charges less: `PortalMock` derives the pool address from a hash and never creates a pool or deploys the token (`test/mocks/PortalMock.sol:72,82`) |
 | `finalizeUnwrap` | 92,000 | 397,000 | the mock charges less. It checks one signer's signature; the live check and the wrapper's live work were not compared |
 
 Three things are not measured at all:

@@ -60,11 +60,11 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: { kind: "tx", keys: ["run1_launch"] },
   },
   {
-    claim: "The nine deployed contracts and the launcher and vault implementations behind the beacons match their published source on Sourcify.",
+    claim: "The deployed contracts, and the launcher and vault implementations behind the beacons, match their published source on Sourcify.",
     status: "testnet",
     evidence: {
       kind: "verification",
-      note: "Checked 18 Dec 2026. The match is on runtime bytecode (match), not the stricter exact match that also compares the metadata hash.",
+      note: "Checked 18 Dec 2026. The match is on runtime bytecode (match), not the stricter exact match that also compares the metadata hash. The two beacons were not submitted.",
     },
   },
   {
@@ -73,13 +73,22 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: {
       kind: "tx",
       keys: ["run1_launch"],
-      note: "The launch created the pool. A read of the pool on 18 Dec 2026 found 999,999,999,999,999,999,999,000 of 1e24 LP units at the dead address and 1,000 at the zero address, the pair's minimum liquidity. One pool read.",
+      note: "The launch created the pool. A read of the pool on 19 Dec 2026 found 999,999,999,999,999,999,999,000 of 1e24 LP units at the dead address and 1,000 at the zero address, the pair's minimum liquidity. One pool read.",
     },
   },
   {
-    claim: "Shares are claimed, one sent to another address and one through a relayed signature.",
+    claim: "Shares are claimed, one sent to another address and one through a signature that names its relayer.",
     status: "testnet",
     evidence: { kind: "tx", keys: ["run1_aliceClaimTo", "run1_bobClaimToWithSig"] },
+  },
+  {
+    claim: "A creator share of 10% of the reserve goes to a vesting wallet at launch, vests over 30 days, and the creator releases from it.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      keys: ["run1_launch", "run1_creatorRelease"],
+      note: "Read on chain on 19 Dec 2026: the wallet is owned by the creator, held 49,999,903.549 tokens and had released 96.45, together 50,000,000 of the 500,000,000 reserve. The tranche is public; only contribution amounts are private.",
+    },
   },
   {
     claim: "Trading tax reaches the vault and a contributor claims a dividend.",

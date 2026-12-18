@@ -73,9 +73,8 @@ export function Proof() {
           <h1>Proof</h1>
           <p className="lead">What has been shown, what has only been tested, and what has not been shown yet.</p>
           <p className="meta-txt" data-testid="proof-deployment-note">
-            The transactions below come from the 18 Dec 2026 launcher, v{EVIDENCE_DEPLOYMENT.version.replace(/^v/, "")}. The v3.0.0
-            launcher, with the creator share and relayer-bound claims, is deployed and its source is covered by tests and fork
-            runs, but it has not had its own live run yet.
+            The transactions below come from a live run on 19 Dec 2026 against the {EVIDENCE_DEPLOYMENT.version} launcher, the one with
+            the creator share and relayer-bound claims. The earlier run on the 18 Dec v2.0.0 launcher is kept in the deployment record.
           </p>
         </div>
 
