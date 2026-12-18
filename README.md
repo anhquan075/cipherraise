@@ -19,7 +19,7 @@ The web app lists who can do what on the Visibility page (`/visible`) and separa
 
 ## Current deployment (v3.0.0)
 
-Deployed on BSC Testnet on 18 Dec 2026. The confidential cUSD and cWBNB tokens and their quote adapters are the ones already live from the first deployment; only the launcher side is new. Source for the five contracts below matches on Sourcify. This deployment has not had its own end-to-end run yet.
+Deployed on BSC Testnet on 18 Dec 2026. The confidential cUSD and cWBNB tokens and their quote adapters are the ones already live from the first deployment; only the launcher side is new. Source for the five contracts below matches on Sourcify, and a live end-to-end run on 19 Dec 2026 is described in the next section.
 
 | | Address |
 |---|---|
@@ -35,29 +35,32 @@ Deployed on BSC Testnet on 18 Dec 2026. The confidential cUSD and cWBNB tokens a
 
 Flap's Portal lists the new factory as not enabled with a 1x multiplier, which is how the 18 Dec factory was listed when it launched live. Zama's own registry for BSC Testnet holds only a mock USDC pair, so there is no official wrapper to use for Flap's quote tokens or for WBNB; the cUSD and cWBNB above are this project's own.
 
-## A verified run on testnet (launcher v2.0.0)
+## A verified run on testnet (launcher v3.0.0)
 
-One raise on BSC testnet, on the 18 Dec launcher, went from open to launched through the live Flap Portal at `0x000042108465206185A077Edc3F3fd2b49060000`, with two wallets contributing and claiming. The pool total revealed was 2,000 cUSD. No per-wallet amount was published, but with only two wallets each could work out the other's from the total.
+One raise on BSC testnet, on the v3.0.0 launcher, went from open to launched through the live Flap Portal at `0x000042108465206185A077Edc3F3fd2b49060000`, with two wallets contributing and claiming. The pool total revealed was 2,000 cUSD. No per-wallet amount was published, but with only two wallets each could work out the other's from the total.
 
 | | Address |
 |---|---|
-| Launcher | `0xA379fB1eD945acd2859D83678e77009dC05D7bFa` |
-| Launched token | `0xca4E86b47D9f07eae01D779B68E752a041b77777` |
-| Pool | `0x5b8D17337AF3792D6fdf788ffa5E2F57CE881cC5` |
-| Tax vault | `0xe9fD886c5DFF06667849C9F9602D05A090619434` |
-| Share token (cTOKEN) | `0xC26dF8B77B44E2b127BE6cC6d9e8a6B8660ABC32` |
+| Launcher | `0xB0f59D04E32f921500407c7aFd3eA7f2c370ac63` |
+| Launched token | `0xEf501ca224bd5415c2a4559E427B7a3855347777` |
+| Pool | `0x52dd9b0c3A20bf9Df3B5d6b1a5551438cB17809f` |
+| Tax vault | `0x3a1C559Bd017E3f3ABA1D6E177974952af1bCbDF` |
+| Share token (cTOKEN) | `0x106fd9f0DEC5C74e7bCf61c9cecB9c6b9d86e2b5` |
+| Creator vesting wallet | `0x03ABfB987dA683B1454F4550b479A9B30584A15D` |
 
-A second raise ended in a refund. Every address and recorded gas figure is in [`apps/web/src/data/bsc-testnet.json`](apps/web/src/data/bsc-testnet.json). Gas by step and by wallet count, with what the mock does and does not show, is in [docs/gas-table.md](docs/gas-table.md). The launch's liquidity is burned by Flap: all LP supply of this pool sits at the dead address (read on 18 Dec 2026).
+The raise had a 10% creator share vesting over 30 days. After the run, the vesting wallet held 49,999,903.549 tokens and had released 96.45, together 50,000,000 of the 500,000,000 reserve. One claim was sent to another address and one went through a signature that names its relayer. Trading tax reached the vault and a contributor claimed a dividend. Public decryption was refused for a contribution, both share balances and a dividend.
+
+A second raise missed its minimum and ended in a refund. An earlier run on the 18 Dec v2.0.0 launcher (launcher `0xA379fB1eD945acd2859D83678e77009dC05D7bFa`) is kept in the record under `previousDeployments.v2_0_0`. Every address and recorded gas figure is in [`apps/web/src/data/bsc-testnet.json`](apps/web/src/data/bsc-testnet.json). Gas by step and by wallet count, with what the mock does and does not show, is in [docs/gas-table.md](docs/gas-table.md). The launch's liquidity is burned by Flap: all LP supply of this pool sits at the dead address (read on 19 Dec 2026).
 
 ## Verified source
 
-The nine contracts of the first deployment, and the launcher and vault implementations behind its two beacons, match their published source on [Sourcify](https://sourcify.dev) (checked 18 Dec 2026). So do the five new contracts of the v3.0.0 deployment (same day). The match is on runtime bytecode (`match`), not the stricter `exact_match` that also compares the metadata hash. Links are under `cipherraise.verification` in [`apps/web/src/data/bsc-testnet.json`](apps/web/src/data/bsc-testnet.json). Nothing was submitted to BscScan.
+The nine contracts of the first deployment, and the launcher and vault implementations behind its two beacons, match their published source on [Sourcify](https://sourcify.dev) (checked 18 Dec 2026). So do the five new contracts of the v3.0.0 deployment (same day); its two beacons were not submitted. The match is on runtime bytecode (`match`), not the stricter `exact_match` that also compares the metadata hash. Links are under `cipherraise.verification` in [`apps/web/src/data/bsc-testnet.json`](apps/web/src/data/bsc-testnet.json). Nothing was submitted to BscScan.
 
 ## What the creator gets
 
-**The deployment above (launcher `v2.0.0`) gives the creator nothing.** It gives no tokens and no share of the tax (`commissionReceiver` is unset and `creatorBuyQuote` is 0 in `_buildParams`). The trading tax goes 80% to the contributors' vault and 20% is burned.
+**A raise with no creator share gives the creator nothing.** The 18 Dec launcher (`v2.0.0`) always worked this way: no tokens and no share of the tax (`commissionReceiver` is unset and `creatorBuyQuote` is 0 in `_buildParams`). The trading tax goes 80% to the contributors' vault and 20% is burned.
 
-**The source in this repository (launcher `v3.0.0`, not yet deployed) lets the creator set an optional public share.** At creation the creator may choose up to 20% of the tokens distributed at launch and a vesting period between 30 days and 4 years. The share is paid to an OpenZeppelin `VestingWallet` owned by the wallet that created the raise, so that is the wallet that must create it. It is public, not private: anyone can read its size and schedule. Its owner can hand the right to the vested tokens to another address but cannot speed the schedule up. Contributors share the rest of the supply, and the creator share earns no tax dividend. With both fields at 0 there is no creator share and no vesting wallet. A fork run against the real Portal checked the split, the schedule and that the creator's sells are taxed like anyone else's (`FlapLaunchForkBase.sol`). A creator who wants a private stake can still contribute to their own raise on the same terms as any wallet.
+**The current launcher (`v3.0.0`) lets the creator set an optional public share.** At creation the creator may choose up to 20% of the tokens distributed at launch and a vesting period between 30 days and 4 years. The share is paid to an OpenZeppelin `VestingWallet` owned by the wallet that created the raise, so that is the wallet that must create it. It is public, not private: anyone can read its size and schedule. Its owner can hand the right to the vested tokens to another address but cannot speed the schedule up. Contributors share the rest of the supply, and the creator share earns no tax dividend. With both fields at 0 there is no creator share and no vesting wallet. A fork run against the real Portal checked the split, the schedule and that the creator's sells are taxed like anyone else's (`FlapLaunchForkBase.sol`). A creator who wants a private stake can still contribute to their own raise on the same terms as any wallet.
 
 `v3.0.0` also changes relayed claims. A signed claim now names the one relayer allowed to submit it, and the contracts pay a relayer nothing, so the old tip is gone. The auditor is fixed when the raise is created.
 
