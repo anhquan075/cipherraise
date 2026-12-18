@@ -140,10 +140,10 @@ contract ConfidentialCrowdLauncherFactory is LauncherFactoryBase {
     /// @inheritdoc LauncherFactoryBase
     function launcherDataSchema() external pure override returns (LauncherDataSchema memory schema) {
         schema.description =
-            "Confidential crowd raise: contribution amounts stay encrypted via Zama FHE; only the total is revealed to launch on Flap.";
+            "Confidential crowd raise: contribution amounts are encrypted via Zama FHE and wallet addresses are public; the total raised is revealed at close to launch on Flap. A creator tranche, if set, is public and vests linearly.";
         schema.isArray = false;
 
-        FieldDescriptor[] memory fields = new FieldDescriptor[](11);
+        FieldDescriptor[] memory fields = new FieldDescriptor[](13);
         fields[0] = FieldDescriptor({name: "name", fieldType: "string", description: "Token name", decimals: 0});
         fields[1] = FieldDescriptor({name: "symbol", fieldType: "string", description: "Token symbol", decimals: 0});
         fields[2] = FieldDescriptor({name: "meta", fieldType: "string", description: "Metadata URI", decimals: 0});
@@ -174,7 +174,19 @@ contract ConfidentialCrowdLauncherFactory is LauncherFactoryBase {
         fields[10] = FieldDescriptor({
             name: "auditor",
             fieldType: "address",
-            description: "Optional read-only auditor address (zero to disable)",
+            description: "Optional read-only auditor address, final once created (zero to disable)",
+            decimals: 0
+        });
+        fields[11] = FieldDescriptor({
+            name: "creatorBps",
+            fieldType: "uint16",
+            description: "Public creator tranche of the distributed supply in basis points (0 to 2000)",
+            decimals: 0
+        });
+        fields[12] = FieldDescriptor({
+            name: "vestingDuration",
+            fieldType: "uint32",
+            description: "Seconds the creator tranche vests linearly (30 days to 4 years); 0 when creatorBps is 0",
             decimals: 0
         });
         schema.fields = fields;

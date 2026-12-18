@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
+import {Vm} from "forge-std/Vm.sol";
 import {FHE, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {LibClone} from "solady/utils/LibClone.sol";
 import {LauncherFactoryBase} from "src/flap/LauncherFactoryBase.sol";
@@ -18,15 +19,11 @@ contract LauncherV2Stub is ConfidentialCrowdLauncher {
 
 contract AccessTest is BaseUnitTest {
     function test_persistentAclOnlyForOwnerAndLauncherAndOptionalAuditor() public {
-        ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(40)), 200e6, 1000e6, 800e6, 1 days);
-
-        // Creator sets auditor before first contribution
-        vm.prank(alice);
-        vm.expectRevert(ConfidentialCrowdLauncher.UnauthorizedAuditorUpdate.selector);
-        launcher.setAuditor(auditor);
-
-        vm.prank(creator);
-        launcher.setAuditor(auditor);
+        // The auditor is part of the creation payload, so it is final from the first block.
+        RaiseConfig memory cfg = _defaultConfig(bytes32(uint256(40)), 200e6, 1000e6, 800e6, 1 days);
+        cfg.auditor = auditor;
+        ConfidentialCrowdLauncher launcher = _createLauncherWithConfig(cfg);
+        assertEq(launcher.auditor(), auditor);
 
         _wrapAndContribute(alice, launcher, 300e6);
         // Transient storage has already been cleaned by _wrapAndContribute
@@ -43,16 +40,46 @@ contract AccessTest is BaseUnitTest {
         assertFalse(acl.isAllowedForDecryption(totalHandle));
         assertFalse(acl.isAllowedForDecryption(aliceHandle));
 
-        // Auditor cannot be changed after first contribution
+        // Nobody, including the creator and the guardian, can change the auditor afterwards.
+        bytes memory setAuditorCall = abi.encodeWithSignature("setAuditor(address)", bob);
         vm.prank(creator);
-        vm.expectRevert(ConfidentialCrowdLauncher.AuditorLocked.selector);
-        launcher.setAuditor(bob);
+        (bool creatorOk,) = address(launcher).call(setAuditorCall);
+        assertFalse(creatorOk, "creator cannot replace the auditor");
+        vm.prank(guardian);
+        (bool guardianOk,) = address(launcher).call(setAuditorCall);
+        assertFalse(guardianOk, "guardian cannot replace the auditor");
+        assertEq(launcher.auditor(), auditor);
 
         // Total becomes publicly decryptable on close, individual contribution does not
         vm.warp(block.timestamp + 1 days);
         launcher.close();
         assertTrue(acl.isAllowedForDecryption(totalHandle));
         assertFalse(acl.isAllowedForDecryption(aliceHandle));
+    }
+
+    function test_auditorEventIsEmittedOnlyWhenAnAuditorIsConfigured() public {
+        bytes32 auditorSet = keccak256("AuditorSet(address)");
+
+        vm.recordLogs();
+        _createLauncher(bytes32(uint256(45)), 200e6, 1000e6, 800e6, 1 days);
+        Vm.Log[] memory plain = vm.getRecordedLogs();
+        for (uint256 i; i < plain.length; ++i) {
+            assertTrue(plain[i].topics[0] != auditorSet, "no auditor, no event");
+        }
+
+        RaiseConfig memory cfg = _defaultConfig(bytes32(uint256(46)), 200e6, 1000e6, 800e6, 1 days);
+        cfg.auditor = auditor;
+        vm.recordLogs();
+        _createLauncherWithConfig(cfg);
+        Vm.Log[] memory withAuditor = vm.getRecordedLogs();
+        uint256 seen;
+        for (uint256 i; i < withAuditor.length; ++i) {
+            if (withAuditor[i].topics[0] == auditorSet) {
+                ++seen;
+                assertEq(address(uint160(uint256(withAuditor[i].topics[1]))), auditor);
+            }
+        }
+        assertEq(seen, 1);
     }
 
     function test_factoryOnlyHubAndGuardianOnlyBeaconUpgradePreservesState() public {

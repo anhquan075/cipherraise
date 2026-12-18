@@ -94,3 +94,19 @@ PATH=/tmp/cipherraise-slither/bin:$PATH echidna test/echidna/EchidnaLauncherHarn
 - **Mythril, symbolic execution, formal verification and mutation testing.** None was run. No mutation was applied to `contracts/src/`, so the only evidence that the properties can fail is the reachability check above, not a seeded bug.
 - **`contracts/src/flap/`.** Excluded by design; it is vendored upstream code.
 - **An independent external audit.** None. See `docs/mainnet-readiness.md`.
+
+## 4. Re-run after the creator share, the bound relayer and the final auditor
+
+The launcher moved to `v3.0.0` and the vault to `v2.0.0`: a public vested creator share, a claim signature that names its relayer (no tip), and an auditor that is set only at creation. This section records the tools re-run on that source. It is an agent-run check, not an independent audit.
+
+| Check | Result |
+|---|---|
+| Unit tests | 13 suites, 57 tests passed (includes the new `CreatorVesting.t.sol` and the typed-data golden vectors). |
+| Fork tests on BSC Testnet | 7 passed, including two new ones against the real Portal: a 10% tranche over 90 days (exact balances, owner, schedule, partial release, a creator sell taxed like any holder's) and a launch with no tranche. `launch()` used 8,752,673 gas with a tranche and 8,160,668 without. |
+| Slither 0.11.6, same command as section 1 | 66 results, down from 70. No detector class is new. `unused-return` fell from 28 to 24 and `missing-zero-check` from 3 to 2 because `setAuditor` is gone. The Low reentrancy items are still in `nonReentrant` launcher functions and factory events. |
+| Echidna 2.4.0, same harness and config | 5 of 5 properties passing over 200,000 calls (seed 843928009550503808, 19,205 unique instructions). The harness cannot reach `launch`, so it does not exercise the creator share. |
+| Storage layout | Every earlier launcher variable keeps its slot and offset. `vestingWallet`, `creatorBps` and `vestingDuration` pack into slot 33 after `claimNonces`, and `__gap` shrinks from 28 to 27 words. |
+| Contract size | Launcher 23,461 bytes of 24,576 (margin 1,115). |
+| Cross-stack signature check | Solidity and viem hash the same fixed inputs to the same digest for both the launcher and the vault (`Eip712Claim.t.sol`, `TaxVault.t.sol`, `apps/web/tests/claim-typed-data.test.ts`). |
+
+Not covered: the tranche is not fuzzed by Echidna; the Foundry fuzz test `testFuzz_trancheAndWrappedPartAddUpToTheReserve` covers the split arithmetic. Nothing here has been deployed.

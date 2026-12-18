@@ -43,12 +43,12 @@ contract TaxVaultTest is BaseUnitTest {
         uint256 signerPk,
         address contributor,
         address recipient,
-        uint16 relayerFeeBps,
+        address relayer,
         uint256 nonce,
         uint256 deadline
     ) internal view returns (bytes memory sig) {
         bytes32 structHash = keccak256(
-            abi.encode(vault.CLAIM_TO_TYPEHASH(), contributor, recipient, relayerFeeBps, nonce, deadline)
+            abi.encode(vault.CLAIM_TO_TYPEHASH(), contributor, recipient, relayer, nonce, deadline)
         );
         bytes32 digest = keccak256(abi.encodePacked("\x19\x01", vault.domainSeparator(), structHash));
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, digest);
@@ -65,7 +65,7 @@ contract TaxVaultTest is BaseUnitTest {
 
         CrowdTaxVault vault = CrowdTaxVault(payable(launcher.taxVault()));
         assertEq(vaultFactory.factorySpecVersion(), "pl-v1");
-        assertEq(vault.version(), "v1.0.0");
+        assertEq(vault.version(), "v2.0.0");
 
         // Wave 1: 400 USD trading tax flows into CrowdTaxVault
         usd.mint(address(vault), 400e6 * RATE);
@@ -73,7 +73,7 @@ contract TaxVaultTest is BaseUnitTest {
         assertEq(added1, 400e6);
         assertEq(vault.totalRevenueSynced(), 400e6);
 
-        // Alice (75%) -> 300 cUSD; Bob (25%) claims via EIP-712 with 200 bps (2%) tip -> 98 rec / 2 relayer
+        // Alice (75%) -> 300 cUSD; Bob (25%) claims through a named relayer and receives the full 100
         address aliceTaxDest = address(0xA1A1);
         vm.prank(alice);
         vault.claimTo(aliceTaxDest);
@@ -83,13 +83,13 @@ contract TaxVaultTest is BaseUnitTest {
         address bobTaxDest = address(0xB0B1);
         address relayer = address(0x5E1A7);
         uint256 deadline = block.timestamp + 1 hours;
-        bytes memory sigB = _signVaultClaim(vault, BOB_PK, bob, bobTaxDest, 200, 0, deadline);
+        bytes memory sigB = _signVaultClaim(vault, BOB_PK, bob, bobTaxDest, relayer, 0, deadline);
         vm.prank(relayer);
-        vault.claimToWithSig(bob, bobTaxDest, 200, deadline, sigB);
+        vault.claimToWithSig(bob, bobTaxDest, relayer, deadline, sigB);
         acl.cleanTransientStorage();
 
-        assertEq(_clearBalanceOf(bobTaxDest), 98e6);
-        assertEq(_clearBalanceOf(relayer), 2e6);
+        assertEq(_clearBalanceOf(bobTaxDest), 100e6);
+        assertEq(_clearBalanceOf(relayer), 0, "relayer is not paid by the vault");
 
         // Repeat claim with no new revenue pays 0
         vm.prank(alice);
@@ -194,24 +194,153 @@ contract TaxVaultTest is BaseUnitTest {
         address bobDest = address(0xB0B777);
         address relayer = address(0x5E1A77);
         uint256 deadline = block.timestamp + 1 hours;
-        bytes memory sigB = _signVaultClaim(vault, BOB_PK, bob, bobDest, 200, 0, deadline);
+        bytes memory sigB = _signVaultClaim(vault, BOB_PK, bob, bobDest, relayer, 0, deadline);
 
         // Before tax revenue arrives -> reverts NoRevenueToClaim WITHOUT consuming nonce 0
         vm.prank(relayer);
         vm.expectRevert(CrowdTaxVault.NoRevenueToClaim.selector);
-        vault.claimToWithSig(bob, bobDest, 200, deadline, sigB);
+        vault.claimToWithSig(bob, bobDest, relayer, deadline, sigB);
         assertEq(vault.claimNonces(bob), 0, "nonce must remain unused on zero-revenue revert");
 
-        // Tax arrives -> original signature still succeeds and pays 98% to bobDest / 2% to relayer
+        // Tax arrives -> original signature still succeeds and pays the full amount to bobDest
         usd.mint(address(vault), 250e6 * RATE);
         vm.prank(relayer);
-        vault.claimToWithSig(bob, bobDest, 200, deadline, sigB);
+        vault.claimToWithSig(bob, bobDest, relayer, deadline, sigB);
         acl.cleanTransientStorage();
 
-        // Bob is 40% of raise -> 40% of 250e6 = 100e6 gross -> 98e6 recipient / 2e6 relayer
-        assertEq(_clearBalanceOf(bobDest), 98e6);
-        assertEq(_clearBalanceOf(relayer), 2e6);
+        // Bob is 40% of raise -> 40% of 250e6 = 100e6
+        assertEq(_clearBalanceOf(bobDest), 100e6);
+        assertEq(_clearBalanceOf(relayer), 0);
         assertEq(vault.claimNonces(bob), 1);
+    }
+
+    /// Fixed inputs shared with the web app's typed-data builder; both sides must produce this digest.
+    bytes32 internal constant VAULT_GOLDEN_DIGEST = 0x46873c4d63a247cbf83e0a7dfa50012ac4c0e9c9ea78532dc6c4d0357f564a1f;
+
+    function test_vaultTypedDataMatchesTheFixedVectorUsedByTheWebApp() public pure {
+        bytes32 domain = keccak256(
+            abi.encode(
+                keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
+                keccak256("CipherRaiseTaxVault"),
+                keccak256("2"),
+                uint256(97),
+                address(0x1111111111111111111111111111111111111111)
+            )
+        );
+        bytes32 structHash = keccak256(
+            abi.encode(
+                keccak256("ClaimTo(address contributor,address recipient,address relayer,uint256 nonce,uint256 deadline)"),
+                address(0x2222222222222222222222222222222222222222),
+                address(0x3333333333333333333333333333333333333333),
+                address(0x4444444444444444444444444444444444444444),
+                uint256(7),
+                uint256(1_800_000_000)
+            )
+        );
+        assertEq(keccak256(abi.encodePacked("\x19\x01", domain, structHash)), VAULT_GOLDEN_DIGEST);
+    }
+
+    function _vaultWithRevenue(uint256 salt) internal returns (CrowdTaxVault vault) {
+        ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(salt), 300e6, 2000e6, 1000e6, 1 days);
+        _wrapAndContribute(alice, launcher, 600e6);
+        _wrapAndContribute(bob, launcher, 400e6);
+        _finalizeAndUnwrap(launcher, 1000e6);
+        launcher.launch();
+        vault = CrowdTaxVault(payable(launcher.taxVault()));
+        usd.mint(address(vault), 250e6 * RATE);
+    }
+
+    function test_vaultClaimBindsTheSubmitter() public {
+        CrowdTaxVault vault = _vaultWithRevenue(5004);
+        address dest = address(0xB0B888);
+        address relayer = address(0x5E1A88);
+        address other = address(0x07EE88);
+        uint256 deadline = block.timestamp + 1 hours;
+        bytes memory sig = _signVaultClaim(vault, BOB_PK, bob, dest, relayer, 0, deadline);
+
+        // A submitter other than the named relayer is refused before anything is synced or consumed.
+        vm.prank(other);
+        vm.expectRevert(CrowdTaxVault.UnauthorizedRelayer.selector);
+        vault.claimToWithSig(bob, dest, relayer, deadline, sig);
+        // Naming themselves as the relayer gets past the binding but not the signature, which names someone else.
+        vm.prank(other);
+        vm.expectRevert(CrowdTaxVault.InvalidSignature.selector);
+        vault.claimToWithSig(bob, dest, other, deadline, sig);
+        assertEq(vault.claimNonces(bob), 0);
+        assertEq(vault.totalRevenueSynced(), 0, "a refused submitter must not trigger a sync");
+
+        // The zero address can never be the submitter, so a signature naming it is unusable.
+        bytes memory zeroSig = _signVaultClaim(vault, BOB_PK, bob, dest, address(0), 0, deadline);
+        vm.prank(other);
+        vm.expectRevert(CrowdTaxVault.UnauthorizedRelayer.selector);
+        vault.claimToWithSig(bob, dest, address(0), deadline, zeroSig);
+
+        // Tampering with any signed field is rejected.
+        vm.prank(relayer);
+        vm.expectRevert(CrowdTaxVault.InvalidSignature.selector);
+        vault.claimToWithSig(bob, address(0xBAD1), relayer, deadline, sig);
+        vm.prank(relayer);
+        vm.expectRevert(CrowdTaxVault.InvalidSignature.selector);
+        vault.claimToWithSig(bob, dest, relayer, deadline + 1, sig);
+
+        // The named relayer succeeds once, then the nonce blocks a replay.
+        vm.prank(relayer);
+        vault.claimToWithSig(bob, dest, relayer, deadline, sig);
+        acl.cleanTransientStorage();
+        assertEq(_clearBalanceOf(dest), 100e6);
+        vm.prank(relayer);
+        vm.expectRevert(CrowdTaxVault.InvalidSignature.selector);
+        vault.claimToWithSig(bob, dest, relayer, deadline, sig);
+    }
+
+    function test_vaultRejectsSignaturesOverThePreviousStructAndDomain() public {
+        CrowdTaxVault vault = _vaultWithRevenue(5005);
+        address dest = address(0xB0B889);
+        address relayer = address(0x5E1A89);
+        uint256 deadline = block.timestamp + 1 hours;
+
+        // Previous struct: a fee in basis points where the relayer now sits.
+        bytes32 oldStruct = keccak256(
+            abi.encode(
+                keccak256(
+                    "ClaimTo(address contributor,address recipient,uint16 relayerFeeBps,uint256 nonce,uint256 deadline)"
+                ),
+                bob,
+                dest,
+                uint256(0),
+                uint256(0),
+                deadline
+            )
+        );
+        _expectBadSignature(vault, dest, relayer, deadline, vault.domainSeparator(), oldStruct);
+
+        // Previous domain version.
+        bytes32 oldDomain = keccak256(
+            abi.encode(
+                keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
+                keccak256("CipherRaiseTaxVault"),
+                keccak256("1"),
+                block.chainid,
+                address(vault)
+            )
+        );
+        bytes32 currentStruct =
+            keccak256(abi.encode(vault.CLAIM_TO_TYPEHASH(), bob, dest, relayer, uint256(0), deadline));
+        _expectBadSignature(vault, dest, relayer, deadline, oldDomain, currentStruct);
+    }
+
+    function _expectBadSignature(
+        CrowdTaxVault vault,
+        address dest,
+        address relayer,
+        uint256 deadline,
+        bytes32 domain,
+        bytes32 structHash
+    ) internal {
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(BOB_PK, keccak256(abi.encodePacked("\x19\x01", domain, structHash)));
+        vm.prank(relayer);
+        vm.expectRevert(CrowdTaxVault.InvalidSignature.selector);
+        vault.claimToWithSig(bob, dest, relayer, deadline, abi.encodePacked(r, s, v));
     }
 
     function test_nativeVaultSyncsBothEthAndDirectWbnb() public {

@@ -79,7 +79,7 @@ contract ContributeTest is BaseUnitTest {
 
         assertEq(portal.saltLocker(salt), address(launcher), "launcher must lock salt itself");
         assertEq(portal.getLauncher(address(launcher)).launcherFactory, address(factory));
-        assertEq(launcher.version(), "v2.0.0");
+        assertEq(launcher.version(), "v3.0.0");
 
         string memory desc = launcher.description();
         assertTrue(bytes(desc).length > 0 && bytes(desc).length < 4096, "description length invalid");
