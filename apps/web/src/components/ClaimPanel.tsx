@@ -4,13 +4,16 @@ import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, type Address, type Hex } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import { BSC_TESTNET_CHAIN_ID, LAUNCHER_ABI, txUrl } from "../lib/contracts";
+import { claimTypedData } from "../lib/claim-typed-data";
+import { LAUNCHER_BOUND_RELAYER_MAJOR, LEGACY_SIGNED_CLAIM_NOTE, majorVersion } from "../lib/contract-version";
 import type { RaiseSnapshot } from "./RaiseStatus";
 import { describeError } from "../lib/friendly-error";
+import { waitForSuccess } from "../lib/wait-for-success";
 
 interface ClaimVoucher {
   contributor: Address;
   recipient: Address;
-  relayerFeeBps: number;
+  relayer: Address;
   deadline: string;
   signature: Hex;
 }
@@ -21,12 +24,13 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
 
   const [recipient, setRecipient] = useState("");
-  const [feeBps, setFeeBps] = useState("200");
+  const [relayerInput, setRelayerInput] = useState("");
   const [voucherJson, setVoucherJson] = useState("");
   const [status, setStatus] = useState("");
   const [lastHash, setLastHash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const canSignClaims = majorVersion(raise.launcherVersion) >= LAUNCHER_BOUND_RELAYER_MAJOR;
   const isLaunched = raise.state === 4 && raise.shareToken !== "0x0000000000000000000000000000000000000000";
 
   const handleDirectClaimTo = async () => {
@@ -49,7 +53,7 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
         gas: 3_000_000n,
       });
       setLastHash(hash);
-      await publicClient.waitForTransactionReceipt({ hash });
+      await waitForSuccess(publicClient, hash);
       setStatus(`Encrypted c${raise.symbol} share transferred to ${dest}.`);
       onClaimed();
     } catch (err) {
@@ -66,9 +70,9 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
       setStatus("Enter a valid recipient address before signing.");
       return;
     }
-    const bpsNum = Number(feeBps);
-    if (!Number.isInteger(bpsNum) || bpsNum < 0 || bpsNum > 500) {
-      setStatus("Relayer tip must be between 0 and 500 bps (max 5%).");
+    const relayer = relayerInput.trim();
+    if (!isAddress(relayer)) {
+      setStatus("Enter the address of the wallet that will submit the voucher. Only that wallet can use it.");
       return;
     }
     setBusy(true);
@@ -82,39 +86,26 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
       const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
       const signature = await walletClient.signTypedData({
         account: address,
-        domain: {
-          name: "CipherRaiseLauncher",
-          version: "2",
+        ...claimTypedData({
+          kind: "launcher",
           chainId: BSC_TESTNET_CHAIN_ID,
           verifyingContract: raise.address,
-        },
-        types: {
-          ClaimTo: [
-            { name: "contributor", type: "address" },
-            { name: "recipient", type: "address" },
-            { name: "relayerFeeBps", type: "uint16" },
-            { name: "nonce", type: "uint256" },
-            { name: "deadline", type: "uint256" },
-          ],
-        },
-        primaryType: "ClaimTo",
-        message: {
           contributor: address,
           recipient: dest,
-          relayerFeeBps: bpsNum,
+          relayer,
           nonce,
           deadline,
-        },
+        }),
       });
       const voucher: ClaimVoucher = {
         contributor: address,
         recipient: dest,
-        relayerFeeBps: bpsNum,
+        relayer,
         deadline: deadline.toString(),
         signature,
       };
       setVoucherJson(JSON.stringify(voucher, null, 2));
-      setStatus("Signed EIP-712 claim voucher. Any relayer wallet can now submit it.");
+      setStatus(`Signed EIP-712 claim voucher. Only ${relayer} can submit it, and that wallet pays the gas.`);
     } catch (err) {
       setStatus(describeError(err, "Signature cancelled"));
     } finally {
@@ -127,18 +118,22 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
     setBusy(true);
     try {
       const parsed = JSON.parse(voucherJson) as ClaimVoucher;
+      if (parsed.relayer.toLowerCase() !== address.toLowerCase()) {
+        setStatus(`This voucher can only be submitted by ${parsed.relayer}. Connect that wallet to relay it.`);
+        return;
+      }
       setStatus(`Submitting EIP-712 claimToWithSig for ${parsed.contributor}...`);
       const hash = await walletClient.writeContract({
         address: raise.address,
         abi: LAUNCHER_ABI,
         functionName: "claimToWithSig",
-        args: [parsed.contributor, parsed.recipient, parsed.relayerFeeBps, BigInt(parsed.deadline), parsed.signature],
+        args: [parsed.contributor, parsed.recipient, parsed.relayer, BigInt(parsed.deadline), parsed.signature],
         account: address,
         chain: bscTestnet,
         gas: 4_000_000n,
       });
       setLastHash(hash);
-      await publicClient.waitForTransactionReceipt({ hash });
+      await waitForSuccess(publicClient, hash);
       setStatus("Relayed claimToWithSig succeeded cleanly.");
       onClaimed();
     } catch (err) {
@@ -180,23 +175,32 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
                 disabled={!isLaunched}
               />
             </div>
+            {canSignClaims && (
             <div className="field-group">
-              <label htmlFor="claim-fee" className="meta-txt">
-                Relayer tip (bps, 0 to 500)
+              <label htmlFor="claim-relayer" className="meta-txt">
+                Relayer wallet (the only address that can submit the voucher)
               </label>
               <input
-                id="claim-fee"
-                type="number"
-                min={0}
-                max={500}
+                id="claim-relayer"
+                type="text"
                 className="input num"
-                value={feeBps}
-                onChange={(e) => setFeeBps(e.target.value)}
+                placeholder="0x..."
+                value={relayerInput}
+                onChange={(e) => setRelayerInput(e.target.value)}
                 disabled={!isLaunched}
               />
             </div>
+            )}
           </div>
 
+          {!canSignClaims && (
+            <p className="meta-txt" data-testid="legacy-signed-claim-note">
+              {LEGACY_SIGNED_CLAIM_NOTE}
+            </p>
+          )}
+
+          {canSignClaims && (
+          <>
           <div className="row-wrap">
             <button
               type="button"
@@ -217,7 +221,7 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
               id="claim-voucher"
               rows={4}
               className="input num"
-              placeholder='{"contributor":"0x...","recipient":"0x...","relayerFeeBps":200,"deadline":"...","signature":"0x..."}'
+              placeholder='{"contributor":"0x...","recipient":"0x...","relayer":"0x...","deadline":"...","signature":"0x..."}'
               value={voucherJson}
               onChange={(e) => setVoucherJson(e.target.value)}
               disabled={!isLaunched}
@@ -233,6 +237,8 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
               </button>
             </div>
           </div>
+          </>
+          )}
         </div>
       </details>
 

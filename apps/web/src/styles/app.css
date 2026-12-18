@@ -16,6 +16,7 @@
 @import url("./lens.css");
 @import url("./proofs.css");
 @import url("./compare.css");
+@import url("./workbench.css");
 
 /* ---------- Shell ---------- */
 .app-shell {
@@ -86,9 +87,32 @@
   white-space: nowrap;
 }
 
+.brand-mark:focus-visible {
+  border-radius: var(--radius-card);
+  outline-offset: var(--space-2xs);
+}
+
 .brand-prism {
   color: var(--color-accent);
   flex-shrink: 0;
+}
+
+.nav-menu-btn {
+  display: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-ink-2);
+  cursor: pointer;
+}
+
+.nav-menu-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: var(--space-2xs);
 }
 
 .nav-links {
@@ -432,6 +456,88 @@ p.meta-txt {
   vertical-align: -0.1em;
 }
 
+/* ---------- Hero grid: hairlines, quiet behind the copy, gathering toward the edges ---------- */
+.hero-grid {
+  --grid-cell: var(--space-2xl);
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  pointer-events: none;
+}
+
+.hero-grid::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-size: var(--grid-cell) var(--grid-cell);
+  background-position: center top;
+}
+
+.hero-grid::before {
+  background-image:
+    linear-gradient(to right, var(--color-rule) var(--rule-hair), transparent var(--rule-hair)),
+    linear-gradient(to bottom, var(--color-rule) var(--rule-hair), transparent var(--rule-hair));
+  -webkit-mask-image: radial-gradient(ellipse 52% 46% at 50% 44%, transparent 26%, var(--color-ink) 82%);
+  mask-image: radial-gradient(ellipse 52% 46% at 50% 44%, transparent 26%, var(--color-ink) 82%);
+}
+
+/* ---------- Hero readout: the live block height, bottom-left, level with the Pause motion button ---------- */
+.hero-readout {
+  position: absolute;
+  left: var(--gutter);
+  bottom: var(--space-lg);
+  z-index: var(--z-raised);
+  display: grid;
+  gap: var(--space-3xs);
+  margin: 0;
+  padding-block: var(--space-xs);
+  border-top: var(--rule-hair) solid var(--color-rule-2);
+}
+
+.hero-readout__label {
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+}
+
+.hero-readout__value {
+  color: var(--color-ink);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Registration ticks in the four corners of the frame */
+.hero-grid__tick {
+  position: absolute;
+  width: var(--space-md);
+  height: var(--space-md);
+  border: 0 solid var(--color-accent);
+  opacity: 0.55;
+}
+
+.hero-grid__tick[data-pos="top-start"] {
+  top: calc(var(--nav-h) + var(--space-xs));
+  left: var(--gutter);
+  border-width: var(--rule-hair) 0 0 var(--rule-hair);
+}
+
+.hero-grid__tick[data-pos="top-end"] {
+  top: calc(var(--nav-h) + var(--space-xs));
+  right: var(--gutter);
+  border-width: var(--rule-hair) var(--rule-hair) 0 0;
+}
+
+.hero-grid__tick[data-pos="bottom-start"] {
+  bottom: calc(var(--space-2xl) + var(--space-lg));
+  left: var(--gutter);
+  border-width: 0 0 var(--rule-hair) var(--rule-hair);
+}
+
+.hero-grid__tick[data-pos="bottom-end"] {
+  bottom: calc(var(--space-2xl) + var(--space-lg));
+  right: var(--gutter);
+  border-width: 0 var(--rule-hair) var(--rule-hair) 0;
+}
+
 .hero-copy .lead {
   max-width: 38ch;
   font-size: var(--text-hero-lede);
@@ -462,16 +568,14 @@ p.meta-txt {
 
 /* ---------- Surfaces: hairline frames with corner ticks ---------- */
 .well,
-.well--raised,
-.vault-stage-shell {
+.well--raised {
   position: relative;
   border: var(--rule-hair) solid var(--color-rule);
   border-radius: var(--radius-card);
 }
 
 .well::after,
-.well--raised::after,
-.vault-stage-shell::after {
+.well--raised::after {
   content: "";
   position: absolute;
   inset: -1px;
@@ -916,73 +1020,94 @@ textarea.input {
   gap: var(--space-sm);
 }
 
-/* ---------- Vault prism stage ---------- */
-.vault-stage-shell {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  max-height: 520px;
-  background: var(--color-paper-2);
-}
-
-.vault-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  cursor: zoom-in;
-}
-
-.vault-hud-bottom {
-  position: absolute;
-  inset-inline: var(--space-md);
-  bottom: var(--space-md);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  pointer-events: none;
-}
-
-.vault-hud-bottom > * {
-  pointer-events: auto;
-}
-
-.vault-inspect-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  background: color-mix(in oklab, var(--color-paper) 94%, transparent);
-  color: var(--color-ink);
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  padding: var(--space-lg);
-}
-
-.vault-inspect-canvas-wrap {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  min-height: 360px;
-}
-
-.vault-inspect-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  touch-action: none;
-  cursor: grab;
-}
-
-.vault-inspect-canvas:active {
-  cursor: grabbing;
-}
-
 /* ---------- Data tables ---------- */
 /* On phones the comparison reads as one card per design, each cell under its own label, so nothing is cut off. */
+/* Tablets and phones: five links no longer fit beside the brand, search and Connect, so the bar takes two rows. */
+@media (max-width: 56rem) {
+  :root {
+    --nav-h: calc(136px + env(safe-area-inset-top, 0px));
+  }
+  /* Solid, not see-through: page text scrolling under a translucent bar is unreadable and fights the links. */
+  .nav-inner {
+    background: var(--color-paper);
+  }
+  /* Every control in the bar meets the 44px touch minimum. */
+  .brand-mark,
+  .nav-link,
+  .nav-actions .btn {
+    min-height: 44px;
+  }
+  .nav-inner {
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: var(--space-2xs);
+    column-gap: var(--space-xs);
+    padding: var(--space-xs) var(--space-xs) var(--space-2xs) var(--space-md);
+    border-radius: calc(var(--space-lg) + var(--space-xs));
+  }
+  .nav-left {
+    display: contents;
+  }
+  .brand-mark {
+    order: 1;
+    margin-right: auto;
+  }
+  .nav-search {
+    order: 2;
+    margin-left: 0;
+  }
+  .nav-actions {
+    order: 3;
+  }
+  .nav-left > nav {
+    order: 4;
+    flex: 1 1 100%;
+    min-width: 0;
+    border-top: var(--rule-hair) solid var(--color-rule);
+  }
+  .nav-links {
+    justify-content: space-between;
+    gap: 0;
+  }
+  .nav-link {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 var(--space-2xs);
+    font-size: var(--text-label);
+  }
+  .nav-connect__more {
+    display: none;
+  }
+}
+
 @media (max-width: 40rem) {
+  :root {
+    --nav-h: calc(88px + env(safe-area-inset-top, 0px));
+  }
+  /* Phones: one row (brand, search, menu, Connect); the page links open from the menu button. */
+  .nav-menu-btn {
+    display: inline-grid;
+    order: 3;
+  }
+  .nav-actions {
+    order: 4;
+  }
+  .nav-left > nav {
+    display: none;
+    order: 5;
+  }
+  .nav-inner[data-menu-open="true"] .nav-left > nav {
+    display: block;
+  }
+  /* Tighter bar so brand, search, menu and Connect share one row. */
+  .nav-inner {
+    column-gap: var(--space-2xs);
+    padding-left: var(--space-sm);
+  }
+  .brand-mark {
+    gap: var(--space-2xs);
+    font-size: var(--text-md);
+  }
   .data-table--stack,
   .data-table--stack tbody,
   .data-table--stack tr,
@@ -1403,6 +1528,32 @@ textarea.input {
 
 .transport__of {
   color: var(--color-muted);
+}
+
+/* Narrow phones: the bar must fit its row, so Play flexes, the padding tightens and Reset keeps only its icon. */
+@media (max-width: 30rem) {
+  .transport {
+    display: flex;
+    width: 100%;
+  }
+
+  .transport__play {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: var(--space-sm);
+  }
+
+  .transport__count {
+    padding-inline: var(--space-sm);
+  }
+
+  .transport__reset {
+    padding-inline: var(--space-sm);
+  }
+
+  .transport__reset span {
+    display: none;
+  }
 }
 
 .transport__reset:disabled {
@@ -2991,7 +3142,8 @@ button.status-row {
 @media (max-width: 60rem) {
   .hero-stage {
     min-height: auto;
-    padding-block: calc(var(--nav-h) + var(--space-xl)) var(--space-2xl);
+    /* The bottom room clears the Pause motion button, which sits in the bottom corner. */
+    padding-block: calc(var(--nav-h) + var(--space-xl)) var(--space-3xl);
   }
   .grid-2,
   .grid-3 {
@@ -3022,48 +3174,25 @@ button.status-row {
 }
 
 @media (max-width: 40rem) {
-  :root {
-    --nav-h: calc(132px + env(safe-area-inset-top, 0px));
+  /* The landing hero is a full screen tall on a phone. */
+  .hero-stage {
+    min-height: 100svh;
   }
   .footer-grid,
   .footer-facts {
     grid-template-columns: minmax(0, 1fr);
   }
-  .nav-inner {
-    flex-wrap: wrap;
-    row-gap: var(--space-2xs);
-    padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md);
-    border-radius: calc(var(--space-lg) + var(--space-xs));
-  }
-  .nav-left {
-    display: contents;
-  }
-  .brand-mark {
-    order: 1;
-  }
-  .nav-actions {
-    order: 2;
-  }
-  .nav-left > nav {
-    order: 3;
-    flex: 1 1 15rem;
-    min-width: 0;
-  }
-  .nav-search {
-    order: 4;
-    margin-left: 0;
-  }
-  .nav-links {
-    justify-content: space-between;
-  }
-  .nav-link {
-    padding: 0 var(--space-xs);
-  }
   .well,
   .well--raised {
     padding: var(--space-md);
   }
+  .hero-actions {
+    flex-direction: column;
+    align-items: center;
+  }
   .hero-actions .btn {
+    width: min(100%, 20rem);
+    justify-content: center;
     padding-inline: var(--space-lg);
   }
 }
@@ -3075,9 +3204,6 @@ button.status-row {
   }
   .nav-link {
     padding: 0 var(--space-2xs);
-  }
-  .nav-actions .btn svg {
-    display: none;
   }
 }
 
@@ -3143,4 +3269,16 @@ summary {
 
 .step-heading__item:not([data-current]) {
   visibility: hidden;
+}
+
+/* Very narrow phones: the wallet button keeps only its icon so the bar stays on one row. */
+@media (max-width: 24rem) {
+  .nav-actions .btn {
+    width: 44px;
+    padding-inline: 0;
+    justify-content: center;
+  }
+  .nav-actions .btn > span {
+    display: none;
+  }
 }

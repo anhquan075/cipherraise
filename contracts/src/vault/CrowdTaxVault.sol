@@ -15,7 +15,6 @@ import {SignatureCheckerLib} from "solady/utils/SignatureCheckerLib.sol";
 import {DirectLaunchVaultBase} from "src/flap/DirectLaunchVaultBase.sol";
 import {FieldDescriptor, ApproveAction, VaultMethodSchema, VaultUISchema} from "src/flap/IVaultSchemas.sol";
 import {IQuoteAdapter} from "src/quote/IQuoteAdapter.sol";
-import {ShareMath} from "src/ShareMath.sol";
 
 interface ILauncherTaxSource {
     function revealedTotal() external view returns (uint64);
@@ -40,12 +39,11 @@ interface ITaxProcessorDispatch {
 ///         contributors via `claim()`, `claimTo(recipient)`, or EIP-712 `claimToWithSig()`.
 contract CrowdTaxVault is DirectLaunchVaultBase, Initializable, ReentrancyGuard {
     uint256 public constant ACC_PRECISION = 1e9;
-    uint16 public constant MAX_RELAYER_FEE_BPS = ShareMath.MAX_RELAYER_FEE_BPS;
 
     bytes32 private constant EIP712_DOMAIN_TYPEHASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
     bytes32 public constant CLAIM_TO_TYPEHASH = keccak256(
-        "ClaimTo(address contributor,address recipient,uint16 relayerFeeBps,uint256 nonce,uint256 deadline)"
+        "ClaimTo(address contributor,address recipient,address relayer,uint256 nonce,uint256 deadline)"
     );
 
     address public hub;
@@ -74,6 +72,7 @@ contract CrowdTaxVault is DirectLaunchVaultBase, Initializable, ReentrancyGuard 
     error NoRevenueToClaim();
     error SignatureExpired();
     error InvalidSignature();
+    error UnauthorizedRelayer();
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -135,45 +134,48 @@ contract CrowdTaxVault is DirectLaunchVaultBase, Initializable, ReentrancyGuard 
 
     /// @notice Claim incremental encrypted `cQuote` tax dividends to `msg.sender`.
     function claim() external nonReentrant {
-        _claim(msg.sender, msg.sender, 0, address(0), false);
+        _claim(msg.sender, msg.sender, false);
     }
 
     /// @notice Claim incremental encrypted `cQuote` tax dividends directly to `recipient`.
     /// @param recipient Destination address receiving encrypted `cQuote` tax dividends.
     function claimTo(address recipient) external nonReentrant {
-        _claim(msg.sender, recipient, 0, address(0), false);
+        _claim(msg.sender, recipient, false);
     }
 
-    /// @notice Gasless EIP-712 relayed tax dividend claim with optional `0..500 bps` relayer tip.
+    /// @notice Gasless EIP-712 relayed tax dividend claim. The contributor signs the address allowed to
+    ///         submit it, so only that relayer can use the signature. The vault pays the relayer nothing:
+    ///         the whole dividend goes to `recipient`, and the relayer pays its own gas.
     /// @param contributor Wallet that participated in the originating confidential raise.
     /// @param recipient Destination address authorized by `contributor`.
-    /// @param relayerFeeBps Tip in basis points paid to `msg.sender` (`0..500`).
+    /// @param relayer The only address allowed to submit this signature (must equal `msg.sender`).
     /// @param deadline Signature expiration timestamp.
     /// @param signature EIP-712 signature from `contributor`.
     function claimToWithSig(
         address contributor,
         address recipient,
-        uint16 relayerFeeBps,
+        address relayer,
         uint256 deadline,
         bytes calldata signature
     ) external nonReentrant {
+        // `msg.sender` is never the zero address, so this also rejects a signature that names it.
+        if (msg.sender != relayer) revert UnauthorizedRelayer();
         if (contributor == address(0)) revert ZeroAddress();
         if (block.timestamp > deadline) revert SignatureExpired();
-        if (relayerFeeBps > MAX_RELAYER_FEE_BPS) revert ShareMath.RelayerFeeTooHigh(relayerFeeBps);
 
         _syncRevenue();
         if (accRevenuePerUnit == 0) revert NoRevenueToClaim();
 
         uint256 nonce = claimNonces[contributor]++;
         bytes32 structHash = keccak256(
-            abi.encode(CLAIM_TO_TYPEHASH, contributor, recipient, relayerFeeBps, nonce, deadline)
+            abi.encode(CLAIM_TO_TYPEHASH, contributor, recipient, relayer, nonce, deadline)
         );
         bytes32 digest = keccak256(abi.encodePacked("\x19\x01", domainSeparator(), structHash));
         if (!SignatureCheckerLib.isValidSignatureNowCalldata(contributor, digest, signature)) {
             revert InvalidSignature();
         }
 
-        _claim(contributor, recipient, relayerFeeBps, msg.sender, true);
+        _claim(contributor, recipient, true);
     }
 
     /// @notice EIP-712 domain separator for `claimToWithSig`.
@@ -183,7 +185,7 @@ contract CrowdTaxVault is DirectLaunchVaultBase, Initializable, ReentrancyGuard 
             abi.encode(
                 EIP712_DOMAIN_TYPEHASH,
                 keccak256("CipherRaiseTaxVault"),
-                keccak256("1"),
+                keccak256("2"),
                 block.chainid,
                 address(this)
             )
@@ -241,13 +243,7 @@ contract CrowdTaxVault is DirectLaunchVaultBase, Initializable, ReentrancyGuard 
         }
     }
 
-    function _claim(
-        address contributor,
-        address recipient,
-        uint16 relayerFeeBps,
-        address relayer,
-        bool alreadySynced
-    ) private {
+    function _claim(address contributor, address recipient, bool alreadySynced) private {
         if (recipient == address(0)) revert ZeroAddress();
         if (!alreadySynced) _syncRevenue();
 
@@ -259,15 +255,9 @@ contract CrowdTaxVault is DirectLaunchVaultBase, Initializable, ReentrancyGuard 
             payout = FHE.asEuint64(0);
         }
 
-        (euint64 recipientAmt, euint64 relayerAmt) = ShareMath.splitRelayerTip(payout, relayerFeeBps);
         address _cQuote = cQuote;
-        FHE.allowTransient(recipientAmt, _cQuote);
-        IERC7984(_cQuote).confidentialTransfer(recipient, recipientAmt);
-
-        if (relayerFeeBps > 0) {
-            FHE.allowTransient(relayerAmt, _cQuote);
-            IERC7984(_cQuote).confidentialTransfer(relayer, relayerAmt);
-        }
+        FHE.allowTransient(payout, _cQuote);
+        IERC7984(_cQuote).confidentialTransfer(recipient, payout);
 
         emit TaxClaimed(contributor, recipient);
     }
@@ -293,7 +283,7 @@ contract CrowdTaxVault is DirectLaunchVaultBase, Initializable, ReentrancyGuard 
     /// @notice Semantic implementation version for Beacon upgrade verification.
     /// @return Semantic version string of this tax vault implementation.
     function version() external pure returns (string memory) {
-        return "v1.0.0";
+        return "v2.0.0";
     }
 
     /// @inheritdoc DirectLaunchVaultBase
@@ -311,7 +301,7 @@ contract CrowdTaxVault is DirectLaunchVaultBase, Initializable, ReentrancyGuard 
         return string.concat(
             "CipherRaise CrowdTaxVault: 100% of this vault's tax revenue is wrapped to confidential cQUOTE and streamed pro-rata to contributors of launcher ",
             LibString.toHexString(launcher),
-            ". Optional EIP-712 gasless relayer fee: 0-500 bps. Synced cQUOTE units: ",
+            ". Dividends can be claimed through a relayer the contributor names in a signed message; the relayer is not paid by this vault. Synced cQUOTE units: ",
             LibString.toString(totalRevenueSynced),
             "."
         );

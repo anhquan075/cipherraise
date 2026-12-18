@@ -22,6 +22,7 @@ import {
   type Hex,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { claimTypedData } from "../apps/web/src/lib/claim-typed-data.ts";
 
 interface DeploymentsJson {
   chainId: number;
@@ -66,6 +67,10 @@ const LAUNCHER_ABI = parseAbi([
   "function shareToken() view returns (address)",
   "function taxVault() view returns (address)",
   "function reservedUnits() view returns (uint64)",
+  "function vestingWallet() view returns (address)",
+  "function creatorBps() view returns (uint16)",
+  "function vestingDuration() view returns (uint32)",
+  "function creatorTranche() view returns (uint256)",
   "function claimNonces(address) view returns (uint256)",
   "function claimed(address) view returns (bool)",
   "function refunded(address) view returns (bool)",
@@ -73,8 +78,17 @@ const LAUNCHER_ABI = parseAbi([
   "function finalize(uint64 plainTotal, bytes decryptionProof)",
   "function launch()",
   "function claimTo(address recipient)",
-  "function claimToWithSig(address contributor, address recipient, uint16 relayerFeeBps, uint256 deadline, bytes signature)",
+  "function claimToWithSig(address contributor, address recipient, address relayer, uint256 deadline, bytes signature)",
   "function refund()",
+]);
+
+const VESTING_WALLET_ABI = parseAbi([
+  "function owner() view returns (address)",
+  "function start() view returns (uint256)",
+  "function duration() view returns (uint256)",
+  "function released(address token) view returns (uint256)",
+  "function releasable(address token) view returns (uint256)",
+  "function release(address token)",
 ]);
 
 const VAULT_ABI = parseAbi([
@@ -258,12 +272,15 @@ async function main() {
     // =========================================================================
     // RUN 1: Full Phase 3 Raise -> Unwrap -> Launch (0x7777) -> Claims -> Swap Tax -> Vault Dividend
     // =========================================================================
+    // Run 1 launches with a public creator share so the live run proves the vesting wallet: 10% over the 30-day minimum.
+    const CREATOR_BPS = 1000;
+    const VESTING_SECONDS = 30 * 24 * 60 * 60;
     const mined1 = mineTaxTokenSalt(portal, tokenImpl);
     console.log("[Run 1] Mined 0x7777 salt:", mined1.salt, "predictedToken:", mined1.predictedToken);
 
     const cfg1 = encodeAbiParameters(
       parseAbiParameters(
-        "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor)"
+        "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration)"
       ),
       [
         {
@@ -271,13 +288,15 @@ async function main() {
           symbol: "CRLIVE",
           meta: "ipfs://cipherraise-v2-testnet-e2e",
           salt: mined1.salt,
-          minRaise: 1_600_000_000n, // 1,600 USD (> $1,500 Flap 50%-pool floor)
+          minRaise: 2_000_000_000n, // 2,000 USD (above the measured $1,500 Flap floor plus a 30% margin)
           hardCap: 3_000_000_000n, // 3,000 USD
           walletCap: 1_500_000_000n, // 1,500 USD
           saleDuration: 150,
           quoteAdapter,
           vaultFactory,
           auditor: zeroAddress,
+          creatorBps: CREATOR_BPS,
+          vestingDuration: VESTING_SECONDS,
         },
       ]
     );
@@ -292,7 +311,7 @@ async function main() {
     });
     const launcher1 = decodeCreatedLauncher(r1NewReceipt);
     const ver1 = await publicClient.readContract({ address: launcher1, abi: LAUNCHER_ABI, functionName: "version" });
-    if (ver1 !== "v2.0.0") throw new Error(`Expected launcher version v2.0.0, got ${ver1}`);
+    if (ver1 !== "v3.0.0") throw new Error(`Expected launcher version v3.0.0, got ${ver1}`);
     const deadline1 = await publicClient.readContract({ address: launcher1, abi: LAUNCHER_ABI, functionName: "saleDeadline" });
     console.log("[Run 1] Created Launcher:", launcher1, "version:", ver1, "saleDeadline:", deadline1.toString());
 
@@ -442,7 +461,7 @@ async function main() {
       address: launcher1,
       abi: LAUNCHER_ABI,
       functionName: "launch",
-      gas: 10_000_000n,
+      gas: 12_000_000n,
     });
 
     const [launchedToken, launchedPool, shareToken, taxVault, reservedUnits] = await Promise.all([
@@ -466,6 +485,41 @@ async function main() {
       reservedUnits: reservedUnits.toString(),
     });
 
+    // The creator share: held by a vesting wallet owned by the creator, the launcher keeps no plain tokens, and the
+    // wrapper holds the rest, so contributors' claims are sized from the smaller amount.
+    const SUPPLY_FOR_RAISE = 500_000_000n * 10n ** 18n;
+    const tranche = (SUPPLY_FOR_RAISE * BigInt(CREATOR_BPS)) / 10_000n;
+    const vestingWallet = await publicClient.readContract({ address: launcher1, abi: LAUNCHER_ABI, functionName: "vestingWallet" });
+    if (vestingWallet === zeroAddress) throw new Error("Expected a vesting wallet for the creator share");
+    const [walletOwner, walletStart, walletDuration, walletBalance, launcherPlain, wrapperBalance] = await Promise.all([
+      publicClient.readContract({ address: vestingWallet, abi: VESTING_WALLET_ABI, functionName: "owner" }),
+      publicClient.readContract({ address: vestingWallet, abi: VESTING_WALLET_ABI, functionName: "start" }),
+      publicClient.readContract({ address: vestingWallet, abi: VESTING_WALLET_ABI, functionName: "duration" }),
+      publicClient.readContract({ address: launchedToken, abi: USD_ABI, functionName: "balanceOf", args: [vestingWallet] }),
+      publicClient.readContract({ address: launchedToken, abi: USD_ABI, functionName: "balanceOf", args: [launcher1] }),
+      publicClient.readContract({ address: launchedToken, abi: USD_ABI, functionName: "balanceOf", args: [shareToken] }),
+    ]);
+    if (walletOwner.toLowerCase() !== alice.address.toLowerCase()) throw new Error(`Vesting wallet owner ${walletOwner} is not the creator`);
+    if (walletDuration !== BigInt(VESTING_SECONDS)) throw new Error(`Vesting duration ${walletDuration} differs from ${VESTING_SECONDS}`);
+    if (walletBalance !== tranche) throw new Error(`Vesting wallet holds ${walletBalance}, expected ${tranche}`);
+    if (launcherPlain !== 0n) throw new Error(`Launcher kept ${launcherPlain} plain tokens`);
+    if (wrapperBalance !== SUPPLY_FOR_RAISE - tranche) throw new Error(`Share wrapper holds ${wrapperBalance}, expected ${SUPPLY_FOR_RAISE - tranche}`);
+    if (reservedUnits !== (SUPPLY_FOR_RAISE - tranche) / 10n ** 12n) throw new Error(`reservedUnits ${reservedUnits} is not sized from the wrapped amount`);
+    console.log("[Run 1] Creator share vested:", { vestingWallet, start: walletStart.toString(), tranche: tranche.toString() });
+
+    // A little has vested since launch: the creator can release it, and only that.
+    const releasableNow = await publicClient.readContract({ address: vestingWallet, abi: VESTING_WALLET_ABI, functionName: "releasable", args: [launchedToken] });
+    if (releasableNow === 0n || releasableNow >= tranche) throw new Error(`Unexpected releasable amount ${releasableNow}`);
+    await sendAndWait("run1_creatorRelease", aliceWallet, {
+      address: vestingWallet,
+      abi: VESTING_WALLET_ABI,
+      functionName: "release",
+      args: [launchedToken],
+      gas: 300_000n,
+    });
+    const releasedAfter = await publicClient.readContract({ address: vestingWallet, abi: VESTING_WALLET_ABI, functionName: "released", args: [launchedToken] });
+    if (releasedAfter < releasableNow || releasedAfter >= tranche) throw new Error(`Released ${releasedAfter} after release`);
+
     // Self-directed claimTo for Alice
     await sendAndWait("run1_aliceClaimTo", aliceWallet, {
       address: launcher1,
@@ -483,31 +537,19 @@ async function main() {
       args: [bob.address],
     });
     const sigDeadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
-    const sigB = await bobWallet.signTypedData({
-      domain: {
-        name: "CipherRaiseLauncher",
-        version: "2",
+    // Bob names Alice as the only wallet allowed to submit this claim.
+    const sigB = await bobWallet.signTypedData(
+      claimTypedData({
+        kind: "launcher",
         chainId: 97,
         verifyingContract: launcher1,
-      },
-      types: {
-        ClaimTo: [
-          { name: "contributor", type: "address" },
-          { name: "recipient", type: "address" },
-          { name: "relayerFeeBps", type: "uint16" },
-          { name: "nonce", type: "uint256" },
-          { name: "deadline", type: "uint256" },
-        ],
-      },
-      primaryType: "ClaimTo",
-      message: {
         contributor: bob.address,
         recipient: bobDest,
-        relayerFeeBps: 200,
+        relayer: alice.address,
         nonce: bobNonce,
         deadline: sigDeadline,
-      },
-    });
+      }),
+    );
 
     let tamperReverted = false;
     try {
@@ -515,7 +557,7 @@ async function main() {
         address: launcher1,
         abi: LAUNCHER_ABI,
         functionName: "claimToWithSig",
-        args: [bob.address, alice.address, 200, sigDeadline, sigB],
+        args: [bob.address, alice.address, alice.address, sigDeadline, sigB],
         account: alice.address,
       });
       throw new Error("SECURITY FAILURE: Tampered recipient claimToWithSig did not revert");
@@ -526,11 +568,27 @@ async function main() {
       console.log("[Run 1] EIP-712 recipient-tamper simulation reverted cleanly");
     }
 
+    // A wallet other than the named relayer cannot submit the voucher, even with the exact signed arguments.
+    try {
+      await publicClient.simulateContract({
+        address: launcher1,
+        abi: LAUNCHER_ABI,
+        functionName: "claimToWithSig",
+        args: [bob.address, bobDest, alice.address, sigDeadline, sigB],
+        account: bob.address,
+      });
+      throw new Error("SECURITY FAILURE: Claim submitted by a wallet other than the named relayer did not revert");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.startsWith("SECURITY FAILURE")) throw err;
+      console.log("[Run 1] Unnamed-relayer simulation reverted cleanly");
+    }
+
     await sendAndWait("run1_bobClaimToWithSig", aliceWallet, {
       address: launcher1,
       abi: LAUNCHER_ABI,
       functionName: "claimToWithSig",
-      args: [bob.address, bobDest, 200, sigDeadline, sigB],
+      args: [bob.address, bobDest, alice.address, sigDeadline, sigB],
       gas: 4_000_000n,
     });
 
@@ -640,7 +698,7 @@ async function main() {
     const mined2 = mineTaxTokenSalt(portal, tokenImpl);
     const cfg2 = encodeAbiParameters(
       parseAbiParameters(
-        "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor)"
+        "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration)"
       ),
       [
         {
@@ -648,13 +706,15 @@ async function main() {
           symbol: "CREF",
           meta: "ipfs://cipherraise-refund-e2e",
           salt: mined2.salt,
-          minRaise: 1_600_000_000n,
+          minRaise: 2_000_000_000n,
           hardCap: 3_000_000_000n,
           walletCap: 1_500_000_000n,
           saleDuration: 75,
           quoteAdapter,
           vaultFactory,
           auditor: zeroAddress,
+          creatorBps: 0,
+          vestingDuration: 0,
         },
       ]
     );

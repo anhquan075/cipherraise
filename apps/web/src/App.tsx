@@ -6,6 +6,7 @@ import { Create } from "./pages/Create";
 import { Raise } from "./pages/Raise";
 import { Wallet } from "./pages/Wallet";
 import { Visible } from "./pages/Visible";
+import { Proof } from "./pages/Proof";
 import { Auditor } from "./pages/Auditor";
 
 export function App() {
@@ -21,6 +22,7 @@ export function App() {
           <Route path="/auditor/:address" element={<Auditor />} />
           <Route path="/wallet" element={<Wallet />} />
           <Route path="/visible" element={<Visible />} />
+          <Route path="/proof" element={<Proof />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Layout>

@@ -8,12 +8,8 @@ import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 /// @notice Unit conversions and encrypted 128-bit pro-rata arithmetic for CipherRaise share and
 ///         tax-dividend distribution.
 library ShareMath {
-    uint16 internal constant MAX_RELAYER_FEE_BPS = 500;
-    uint256 internal constant BPS_DENOMINATOR = 10_000;
-
     error ZeroRate();
     error ZeroTotal();
-    error RelayerFeeTooHigh(uint16 feeBps);
 
     /// @notice Convert 6-decimal confidential quote units to underlying quote token wei.
     /// @param units6 Plaintext 6-decimal unit count.
@@ -49,27 +45,5 @@ library ShareMath {
         }
         euint128 numerator = FHE.mul(FHE.asEuint128(contribution), uint128(reservedUnits));
         share = FHE.asEuint64(FHE.div(numerator, uint128(revealedTotal)));
-    }
-
-    /// @notice Split a gross encrypted payout into `(recipientAmount, relayerAmount)` bounded by `MAX_RELAYER_FEE_BPS`.
-    /// @param grossShare Gross encrypted payout before relayer fee.
-    /// @param relayerFeeBps Fee in basis points (`0..500`, i.e., max 5%).
-    /// @return recipientAmount Net encrypted payout sent to the user's chosen recipient.
-    /// @return relayerAmount Encrypted tip paid to the gasless claim relayer.
-    function splitRelayerTip(euint64 grossShare, uint16 relayerFeeBps)
-        internal
-        returns (euint64 recipientAmount, euint64 relayerAmount)
-    {
-        if (relayerFeeBps > MAX_RELAYER_FEE_BPS) revert RelayerFeeTooHigh(relayerFeeBps);
-        if (relayerFeeBps == 0) {
-            return (grossShare, FHE.asEuint64(0));
-        }
-        if (!FHE.isInitialized(grossShare)) {
-            euint64 zero = FHE.asEuint64(0);
-            return (zero, zero);
-        }
-        euint128 scaled = FHE.mul(FHE.asEuint128(grossShare), uint128(relayerFeeBps));
-        relayerAmount = FHE.asEuint64(FHE.div(scaled, uint128(BPS_DENOMINATOR)));
-        recipientAmount = FHE.sub(grossShare, relayerAmount);
     }
 }

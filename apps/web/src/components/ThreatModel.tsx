@@ -3,7 +3,7 @@ import { RichText } from "./RichText";
 
 /** Who can read each piece of data, taken from the launcher's access rules (`FHE.allow` calls) and its close step. */
 const READERS: { data: string; who: string; when: string }[] = [
-  { data: "Your contribution amount", who: "You, and an auditor only if the creator named one before the first contribution", when: "Always encrypted" },
+  { data: "Your contribution amount", who: "You, and an auditor only if the creator named one when creating the raise", when: "Always encrypted" },
   { data: "The pool total", who: "Everyone", when: "Only after the raise closes" },
   { data: "Your share of the tokens", who: "You", when: "Always encrypted" },
   { data: "Your tax dividends", who: "You, or the wallet you name", when: "Always encrypted" },
@@ -33,7 +33,7 @@ const ATTACKS: { attacker: string; tries: string; stops: string; left: string }[
   {
     attacker: "Claim redirector",
     tries: "Send someone's claim to their own wallet.",
-    stops: "The signed claim names the recipient, so a swapped wallet is rejected. A relayer tip is capped at 5%.",
+    stops: "The signed claim names the recipient, so a swapped wallet is rejected. It also names the one wallet allowed to submit it, so a copied signature is useless to anyone else.",
     left: "A relayer sees the claim it carries.",
   },
   {
