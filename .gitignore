@@ -25,3 +25,9 @@ apps/web/footer-*.png
 
 # Project-level agent skills are installed per machine, not committed
 .agents/
+
+# UX-review screenshots: the written report is committed, the images are not
+apps/web/plans/reports/*/round-*/
+
+# Singular spelling of the agent folder, same reason as .agents/
+.agent/
