@@ -1,0 +1,178 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { AlertTriangle, ExternalLink } from "lucide-react";
+import { RAISE_STATE_LABELS, addressUrl, shortHex } from "../lib/contracts";
+import { formatUnits6 } from "../lib/zama";
+import { RaiseMeter } from "./RaiseMeter";
+import { RaiseTimeline } from "./RaiseTimeline";
+
+export interface RaiseSnapshot {
+  address: `0x${string}`;
+  name: string;
+  symbol: string;
+  meta: string;
+  state: number;
+  saleDeadline: bigint;
+  minRaise: bigint;
+  hardCap: bigint;
+  walletCap: bigint;
+  contributorCount: bigint;
+  revealedTotal: bigint;
+  creator: `0x${string}`;
+  /** Wallet that can decrypt each wallet's credited amount, or the zero address when none was named. */
+  auditor: `0x${string}`;
+  cQuote: `0x${string}`;
+  underlyingToken: `0x${string}`;
+  quoteSymbol: string;
+  isNativeQuote: boolean;
+  launchedToken: `0x${string}`;
+  launchedPool: `0x${string}`;
+  shareToken: `0x${string}`;
+  taxVault: `0x${string}`;
+  reservedUnits: bigint;
+  vaultFactory: `0x${string}`;
+}
+
+const ZERO = "0x0000000000000000000000000000000000000000";
+
+/**
+ * The raise as one stage: its name and state, the revealed pool total set as the largest figure on the page,
+ * the lifecycle as a strip and two plain figures. `aside` is the object behind the total (the vault prism) and
+ * `actions` the step the raise can take next.
+ */
+export function RaiseStatus({ data, aside, actions }: { data: RaiseSnapshot; aside?: ReactNode; actions?: ReactNode }) {
+  const stateLabel = RAISE_STATE_LABELS[data.state] ?? `State ${data.state}`;
+  const revealed = data.state >= 2 && data.revealedTotal > 0n;
+
+  return (
+    <section className="raise-head" data-testid="raise-status">
+      <div className="raise-head__main">
+        <header className="raise-head__title">
+          <div className="raise-head__name">
+            <h2>
+              {data.name} ({data.symbol})
+            </h2>
+            <span className="state-pill" data-state={data.state}>
+              {stateLabel}
+            </span>
+          </div>
+          <a
+            href={addressUrl(data.address)}
+            target="_blank"
+            rel="noreferrer"
+            className="accent-link meta-txt raise-mono row-wrap"
+            aria-label={`Launcher ${data.address}`}
+          >
+            <span>{shortHex(data.address)}</span>
+            <ExternalLink size={12} aria-hidden="true" />
+          </a>
+        </header>
+
+        <div className="raise-total">
+          <span className="label-txt">Revealed total</span>
+          <p className="raise-total__num num">
+            {revealed ? formatUnits6(data.revealedTotal) : "Sealed"}
+            {revealed && <span className="raise-total__unit">{data.quoteSymbol}</span>}
+          </p>
+          {revealed && (
+            <RaiseMeter total={data.revealedTotal} minRaise={data.minRaise} hardCap={data.hardCap} symbol={data.quoteSymbol} />
+          )}
+        </div>
+
+        <div className="raise-head__foot">
+          <RaiseTimeline state={data.state} />
+
+          <dl className="raise-facts">
+            <div>
+              <dt className="meta-txt">Wallets that tried</dt>
+              <dd className="num">{data.contributorCount.toString()}</dd>
+            </div>
+            <div>
+              <dt className="meta-txt">Wallet cap</dt>
+              <dd className="num">
+                {formatUnits6(data.walletCap)} <span>{data.quoteSymbol}</span>
+              </dd>
+            </div>
+          </dl>
+
+          {data.state === 3 && data.launchedToken === ZERO && (
+            <div className="notice-band row-wrap" role="note">
+              <AlertTriangle size={16} aria-hidden="true" />
+              <p className="meta-txt">Waiting for Zama to release the pooled cUSD. The launch can be aborted after 24 hours.</p>
+            </div>
+          )}
+
+          {actions}
+        </div>
+      </div>
+
+      {aside && <div className="raise-head__aside">{aside}</div>}
+    </section>
+  );
+}
+
+/** Time left as the two largest units, so it does not tick in raw seconds. */
+function formatRemaining(seconds: number): string {
+  const d = Math.floor(seconds / 86400);
+  const h = Math.floor((seconds % 86400) / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  if (d > 0) return `${d}d ${h}h left`;
+  if (h > 0) return `${h}h ${m}m left`;
+  return `${m}m ${seconds % 60}s left`;
+}
+
+/** The on-chain facts of a raise as plain rows: caps, deadline, creator and, once launched, the token and pool. */
+export function RaiseDetails({ data }: { data: RaiseSnapshot }) {
+  const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
+
+  useEffect(() => {
+    const id = setInterval(() => setNowSec(Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const remaining = Math.max(0, Number(data.saleDeadline) - nowSec);
+  const deadline = new Date(Number(data.saleDeadline) * 1000).toLocaleString();
+  const link = (address: `0x${string}`, text = shortHex(address)) => (
+    <a href={addressUrl(address)} target="_blank" rel="noreferrer" className="accent-link raise-mono">
+      {text}
+    </a>
+  );
+  return (
+    <section className="raise-card" data-plain data-testid="raise-details">
+      <h2 className="raise-card__title">On chain</h2>
+      <div className="facts-grid">
+        <div className="fact-row">
+          <span className="label-txt">Hard cap</span>
+          <span className="num raise-mono">
+            {formatUnits6(data.hardCap)} {data.quoteSymbol}
+          </span>
+        </div>
+        <div className="fact-row">
+          <span className="label-txt">Deadline</span>
+          <span className="num raise-mono" title={deadline}>
+            {remaining > 0 ? formatRemaining(remaining) : "Passed"}
+          </span>
+        </div>
+        <div className="fact-row">
+          <span className="label-txt">Auditor</span>
+          {data.auditor.toLowerCase() === ZERO ? <span>None</span> : link(data.auditor)}
+        </div>
+        <div className="fact-row">
+          <span className="label-txt">Creator</span>
+          {link(data.creator)}
+        </div>
+        {data.launchedToken !== ZERO && (
+          <>
+            <div className="fact-row">
+              <span className="label-txt">Token</span>
+              {link(data.launchedToken)}
+            </div>
+            <div className="fact-row">
+              <span className="label-txt">Pool</span>
+              {link(data.launchedPool)}
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

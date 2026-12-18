@@ -1,0 +1,332 @@
+/* Technical proofs: a numbered tab list on the left, one working panel on the right. */
+
+.proofs {
+  display: grid;
+  gap: var(--space-lg);
+  padding-top: var(--space-xl);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.proofs__head h2 {
+  font-size: var(--text-section);
+  max-width: 28ch;
+}
+
+.proofs__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 3fr);
+  gap: var(--gap-columns);
+  align-items: start;
+}
+
+.proofs__tabs {
+  display: grid;
+  position: sticky;
+  top: calc(var(--nav-h) + var(--space-md));
+}
+
+.proofs__tab {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  min-height: 52px;
+  padding: var(--space-md) 0 var(--space-md) var(--space-md);
+  border: 0;
+  border-top: var(--rule-hair) solid var(--color-rule);
+  background: transparent;
+  color: var(--color-muted);
+  text-align: start;
+  transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+}
+
+.proofs__tab:first-child {
+  border-top: 0;
+}
+
+/* The rail runs the height of the tab and lights up on the active one. */
+.proofs__tab::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 2px;
+  background: var(--color-rule-2);
+  transition: background-color var(--dur-short) var(--ease-out);
+}
+
+.proofs__tab[aria-selected="true"] {
+  color: var(--color-ink);
+}
+
+.proofs__tab[aria-selected="true"]::before {
+  background: var(--color-accent);
+}
+
+.proofs__tab:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proofs__tab:hover {
+    color: var(--color-ink);
+    background: var(--color-paper-2);
+  }
+
+  .proofs__tab:hover::before {
+    background: var(--color-ink-2);
+  }
+
+  .proofs__tab[aria-selected="true"]:hover::before {
+    background: var(--color-accent-hi);
+  }
+}
+
+.proofs__num {
+  padding-top: var(--space-3xs);
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+}
+
+.proofs__tab-text {
+  display: grid;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.proofs__tab-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-body);
+  font-weight: 500;
+}
+
+.proofs__tab-title svg {
+  flex: none;
+}
+
+.proofs__tab[aria-selected="true"] .proofs__tab-title svg {
+  color: var(--color-accent);
+}
+
+/* Only the active entry shows its description, so the inactive ones stay one tight line each. */
+.proofs__tab-summary {
+  display: none;
+  font-size: var(--text-label);
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+.proofs__tab[aria-selected="true"] .proofs__tab-summary {
+  display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .proofs__tab[aria-selected="true"] .proofs__tab-summary {
+    animation: proofs-in var(--dur-short) var(--ease-out) both;
+  }
+}
+
+/* The stage has one fixed height, so switching tabs never moves the page below it. Panels are stacked in it and
+   crossfade; a long one scrolls inside the stage. */
+.proofs__stage {
+  position: relative;
+  height: clamp(30rem, 78svh, 50rem);
+  min-width: 0;
+  border-top: var(--rule-hair) solid var(--color-rule);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+
+/* A soft fade along the bottom edge shows that the pane carries on. */
+.proofs__stage::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: var(--space-2xl);
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--color-paper));
+}
+
+.proofs__panel {
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+  padding-block: var(--space-lg);
+  overflow-y: auto;
+  overflow-x: clip;
+  /* Touch drags scroll the pane vertically and hand over to the page at either end. */
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: auto;
+  /* Room at the foot, so the last lines clear the fade. */
+  padding-bottom: var(--space-2xl);
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  /* It leaves the accessibility tree and the tab order only after it has faded out. */
+  transition:
+    opacity var(--dur-short) var(--ease-out),
+    transform var(--dur-short) var(--ease-out),
+    visibility 0s linear var(--dur-short);
+}
+
+.proofs__panel[data-active="true"] {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .proofs__panel {
+    transform: translateY(var(--space-xs));
+  }
+
+  .proofs__panel[data-active="true"] {
+    transform: none;
+  }
+}
+
+@media (max-width: 52rem) {
+  .proofs__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .proofs__tabs {
+    position: static;
+  }
+
+  .proofs__tab[aria-selected] .proofs__tab-summary {
+    display: none;
+  }
+}
+
+@keyframes proofs-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-xs));
+  }
+}
+
+/* ---------- Live reads and facts: columns of labelled facts, hairlines instead of boxes ---------- */
+.net-grid,
+.facts {
+  display: grid;
+  gap: var(--space-lg) var(--space-xl);
+  margin: 0;
+}
+
+.net-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.facts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.net,
+.fact {
+  display: grid;
+  gap: var(--space-sm);
+  align-content: start;
+  min-width: 0;
+  padding-top: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--color-rule-2);
+}
+
+.net__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2xs) var(--space-sm);
+}
+
+.net__name {
+  margin: 0;
+  max-width: none;
+  font-size: var(--text-title);
+  line-height: 1.2;
+}
+
+.net__list {
+  display: grid;
+  gap: var(--space-md);
+  margin: 0;
+}
+
+.net__list > div {
+  display: grid;
+  gap: var(--space-3xs);
+  min-width: 0;
+}
+
+.net__list dt,
+.net__specs dt,
+.fact__label {
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+  font-weight: 400;
+}
+
+.net__list dd,
+.net__specs dd,
+.fact__value {
+  min-width: 0;
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--text-label);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* Live reads: the value is the biggest thing in each fact. */
+.net__list dd {
+  font-size: var(--text-body);
+}
+
+.net__list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.net__specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-xl);
+  margin: 0;
+  padding-top: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.net__specs > div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+}
+
+.fact {
+  margin: 0;
+}
+
+.fact > dd {
+  margin: 0;
+}
+
+.fact__value {
+  font-size: var(--text-body);
+}
+
+@media (max-width: 64rem) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 40rem) {
+  .net-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

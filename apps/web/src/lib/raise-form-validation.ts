@@ -1,0 +1,77 @@
+import { isAddress } from "viem";
+
+/** Limits enforced by ConfidentialCrowdLauncher.initialize; keeping them here lets the form say so before a transaction is sent. */
+export const MIN_SALE_SECONDS = 60;
+export const MAX_SALE_SECONDS = 30 * 24 * 60 * 60;
+const MAX_NAME_BYTES = 64;
+const MAX_SYMBOL_BYTES = 32;
+
+const AMOUNT = /^\d+(\.\d{1,6})?$/;
+const SALT = /^0x[0-9a-fA-F]{64}$/;
+
+const byteLength = (text: string) => new TextEncoder().encode(text).length;
+
+/** "1600.5" becomes 1600500000n, the 6-decimal units the launcher stores. Null when it is not a valid amount. */
+function toMicroUnits(text: string): bigint | null {
+  const t = text.trim();
+  if (!AMOUNT.test(t)) return null;
+  const [whole, frac = ""] = t.split(".");
+  return BigInt(whole) * 1_000_000n + BigInt(frac.padEnd(6, "0"));
+}
+
+/** Returns a message for every field the launcher would reject, keyed by field name. Fields that are fine are absent. */
+export function validateRaiseForm(form: Record<string, string>): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const get = (key: string) => (form[key] ?? "").trim();
+
+  const name = get("name");
+  if (!name) errors.name = "Enter a token name.";
+  else if (byteLength(name) > MAX_NAME_BYTES) errors.name = `Keep the name to ${MAX_NAME_BYTES} characters or fewer.`;
+
+  const symbol = get("symbol");
+  if (!symbol) errors.symbol = "Enter a token symbol.";
+  else if (byteLength(symbol) > MAX_SYMBOL_BYTES) errors.symbol = `Keep the symbol to ${MAX_SYMBOL_BYTES} characters or fewer.`;
+
+  const salt = get("salt");
+  if (!salt) errors.salt = "A salt is required. Press “Mine 0x7777 salt” to create one.";
+  else if (!SALT.test(salt)) errors.salt = "A salt is 0x followed by 64 hex characters.";
+  else if (/^0x0+$/.test(salt)) errors.salt = "The salt cannot be all zeros.";
+
+  const min = toMicroUnits(get("minRaise"));
+  const max = toMicroUnits(get("hardCap"));
+  const wallet = toMicroUnits(get("walletCap"));
+  const amountMessage = "Enter a number above 0, with up to 6 decimals.";
+  if (min === null || min === 0n) errors.minRaise = amountMessage;
+  if (max === null || max === 0n) errors.hardCap = amountMessage;
+  if (wallet === null || wallet === 0n) errors.walletCap = amountMessage;
+  if (!errors.minRaise && !errors.hardCap && max! < min!) errors.hardCap = "The maximum raise must be at least the minimum raise.";
+  if (!errors.walletCap && !errors.hardCap && wallet! > max!) errors.walletCap = "The per-wallet limit cannot be above the maximum raise.";
+
+  const duration = get("saleDuration");
+  const seconds = /^\d+$/.test(duration) ? Number(duration) : NaN;
+  if (!(seconds >= MIN_SALE_SECONDS && seconds <= MAX_SALE_SECONDS)) {
+    errors.saleDuration = `Enter whole seconds between ${MIN_SALE_SECONDS} (1 minute) and ${MAX_SALE_SECONDS.toLocaleString("en-US")} (30 days).`;
+  }
+
+  if (!isAddress(get("quoteAdapter"))) errors.quoteAdapter = "Enter a valid contract address.";
+  for (const key of ["vaultFactory", "auditor"]) {
+    if (get(key) && !isAddress(get(key))) errors[key] = "Enter a valid address, or leave it empty.";
+  }
+  return errors;
+}
+
+/** 300 becomes "5 minutes", 5400 becomes "1 hour 30 minutes". */
+export function formatDuration(totalSeconds: number): string {
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const parts = [
+    days && unit(days, "day"),
+    hours && unit(hours, "hour"),
+    minutes && unit(minutes, "minute"),
+    seconds && !days && !hours && unit(seconds, "second"),
+  ].filter(Boolean);
+  return parts.join(" ") || "0 seconds";
+}

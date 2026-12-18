@@ -1,0 +1,200 @@
+{
+  "chainId": 97,
+  "network": "bsc-testnet",
+  "deployer": "0xb892f92b1d9DC71Bcdca2F9C3342aabEd5e51A50",
+  "flap": {
+    "portal": "0x000042108465206185A077Edc3F3fd2b49060000",
+    "guardian": "0x00004d58290854c5E9880F4b5B1993c6Ad8b0000",
+    "tokenImpl": "0x7777c57ff7dc441c1715b2e36fa581c48B782222",
+    "quoteUsd": "0x190C989D5665a0e404B444b53CAE9AbCfb600157",
+    "wbnb": "0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd",
+    "v2Router": "0xc9D63ddCB9549578057EAB6A83a543DdFEE2b8c3"
+  },
+  "zama": {
+    "gatewayChainId": 10901,
+    "relayerUrl": "https://relayer.testnet.zama.org",
+    "acl": "0x9Adac873Ae2f737AF011f0778305Cff0B220ac36",
+    "coprocessor": "0x24f6bBCd97E2FE90E43cb9C32B89A9828d8Ece08",
+    "kmsVerifier": "0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB",
+    "inputVerifier": "0xDd378841F0125656b97818d9d371e1027Df4c424"
+  },
+  "cipherraise": {
+    "version": "v2.0.0",
+    "confidentialQuoteToken": "0x50199c649fDAc8368A04761B9c9Ba6FA0569aC33",
+    "erc20QuoteAdapter": "0xA19dC75388615D48BD209E032D6Fa85F0F2e52E0",
+    "confidentialWbnbToken": "0x627285B92420760AeC996141FBf3a0Bf19E6673d",
+    "nativeQuoteAdapter": "0x07E344feC1A87015C9531B8852743fBFB1575337",
+    "shareTokenDeployer": "0x1e80b6008e929D623c289eD805F59266cF1161B0",
+    "crowdTaxVaultFactory": "0x61c1BE8Cef4A128e81CE5E5f59640F2b2E36b62c",
+    "vaultBeacon": "0x95de69502bF1Cc6e1B7567340d3AFD00a98CA298",
+    "launcherFactory": "0xa5aAF0987d22aF3288cEa4ccb9D55Fa7ED79A798",
+    "launcherBeacon": "0x06a02F89d367651a7ed657D7989C709ed3201985",
+    "blockNumber": 148931803,
+    "txHashes": {
+      "cUsd": "0x5a1ffff4a2bdbf094874ee8d4b57d256fa443f1aca103f873cb68d60bd67ecf8",
+      "erc20QuoteAdapter": "0xfef1d9c59649129ddff66a5a6924555a36898c4708bf40d5d8fcff8dc8f0d7c6",
+      "cWbnb": "0xfd111fc606449dfef13d2ad9dcc09499ef22ba6bb954ff622d53df1b66acc2dd",
+      "nativeQuoteAdapter": "0x9cb54af4b64461890ace71fbcf943c847c47fabd919c6206bcbfbf1c085b16cf",
+      "shareTokenDeployer": "0xe9d7957179cf9765cbb25cb81e491afa1a487633188da28d1fcf06966561d005",
+      "crowdTaxVaultFactory": "0xc812d1bb0e90b716d8ce5010355ddadf250cfd9b81051bca6749ebc8d6a7d085",
+      "launcherFactory": "0xcf198344c41da647d62599217d852360cb764a940b71ebab00de2c174037faf1"
+    },
+    "livePhase3E2E": {
+      "ephemeralBob": "0x3c7621FA64e5b4E0a1841eB654f40411C17B20D1",
+      "aliceDest": "0xC42bF95628F84C688aF31886fBB7969B69c6327c",
+      "bobDest": "0x3a31DF7C7D7De2B4B9887e02c7dD85E575bF4658",
+      "spentTbnb": "0.0170023564",
+      "run1": {
+        "launcher": "0xA379fB1eD945acd2859D83678e77009dC05D7bFa",
+        "salt": "0x319b062676662915fcce4c889c44a5ab3acf8310edfc1a632dabf895ce3bc230",
+        "launchedToken": "0xca4E86b47D9f07eae01D779B68E752a041b77777",
+        "launchedPool": "0x5b8D17337AF3792D6fdf788ffa5E2F57CE881cC5",
+        "shareToken": "0xC26dF8B77B44E2b127BE6cC6d9e8a6B8660ABC32",
+        "taxVault": "0xe9fD886c5DFF06667849C9F9602D05A090619434",
+        "reservedUnits": "500000000000000",
+        "revealedTotal": "2000000000",
+        "tamperReverted": true,
+        "vaultTotalRevenueSynced": "123745406",
+        "handles": {
+          "totalHandle": "0xdfd64df6632279485c9543c5ff10fcb1a6d63c45bdff00000000000000610500",
+          "unwrapRequestId": "0xb88ef8f6124788ff5cf945e5ea44366751d964eaf8ff00000000000000610500",
+          "aliceContribHandle": "0x7ac0c47e4ebf019323f8edca580e5733adbfdc07caff00000000000000610500",
+          "aliceShareHandle": "0x919b3c241795a6971d90dd56bfa472733d66f5d9bbff00000000000000610500",
+          "bobShareHandle": "0xd8eb3060745f2b20ed0cb8657fe7647dd88b68c807ff00000000000000610500",
+          "aliceTaxHandle": "0x7823cde191d53898fe2c5b1c7c810db71c28b1ebf7ff00000000000000610500"
+        },
+        "timingsMs": {
+          "encrypt": 14739,
+          "decryptTotal": 4666,
+          "decryptUnwrap": 5630
+        }
+      },
+      "run2": {
+        "launcher": "0x0e71826416D9eC5C011211DD0c28B7d5D5619207",
+        "salt": "0x0515ef3ede4ce3859b819f7b0ba3c5e5883a2cae55d9a84815c432d19ed9d86e",
+        "revealedTotal": "100000000",
+        "stateAfterFinalize": 2,
+        "refunded": true,
+        "timingsMs": {
+          "decryptTotal": 4091
+        }
+      },
+      "txHashes": {
+        "fundBobGas": "0x574b03df8aac85536aed8c7a05e2c688d4fa01fa05786e0a95bdfb4c819e92d2",
+        "run1_newLauncher": "0x2694f2b7dc8efc862a90880ee5ef641b1b0e3545a806366f83270a2fe4aeec1f",
+        "run1_aliceMintUsd": "0xe0ddca0e658efb2e0529d36d56a2ad709c4a9466b6a23c61da91aea1813e2f33",
+        "run1_aliceApproveUsd": "0xdf924be4ae2e4703519361355fe645715808967f9819b7fae0d8b3fe44a20d4f",
+        "run1_aliceWrapCUsd": "0xc46100d1deb06071e45d2f40521a024d997ce2b8d085a4b48583a72e7a5b606f",
+        "run1_bobMintUsd": "0x779140d9f56ffe201c6a3d94be86bce1dee452a29b4f1c504bf165b82fb0d196",
+        "run1_bobApproveUsd": "0xf7ea549cb7da144a93883a2362bab35f53ccd9c0d18ef7270d94f4a94e2c53de",
+        "run1_bobWrapCUsd": "0x03d0dd27e43eb03c27ceab997e293e98b72a30a6dcb642f60d37fad2da7f0dba",
+        "run1_aliceContribute1250": "0x8c588e29533df498bdaed219ccd240734e4035f1681d5cfb798b2ae6115dcaf9",
+        "run1_bobContribute750": "0xae529f4465433c0381405bb4ca311547cf25d35afec485fc812f9264600c7041",
+        "run1_aliceOverCap500": "0xaba52feee122d4ae8f83c7ef8e13a09eff44e8c63e96bc3050759849de6a5486",
+        "run1_close": "0xa252e5e11efa32f635fa97fb05a3532011bf428b5cb9fdcf67232e2cefd82391",
+        "run1_finalize": "0x0f88ed3e1965c4868d88314cc15d8229b6a7d771711d31a71782ffaf00063044",
+        "run1_finalizeUnwrap": "0x34656fa47af70700d6b92312b033a996a2ea7163a48228e0f565bf292686b6b9",
+        "run1_launch": "0x4989ee36d5feb075e16c387cb72d4cba4b91025c90f4fb07095e28b879abbd1f",
+        "run1_aliceClaimTo": "0x81ef9114a21d09492c54f3149e0809d96a61631aee3c7c5a7fe8eeef84af4eba",
+        "run1_bobClaimToWithSig": "0x779d8f2902e6c079e13c99881b55471c512d2b33cd618ce54cb37826c7d6d1b2",
+        "run1_swapMintUsd": "0x33cd1a629620684ecd438fdc8113ed7c4487a28784b5bb588efb99a6fcbe4180",
+        "run1_swapApproveUsd": "0x7608690954a599b0cbe5e85edaa47bbb7052f156f58dc7ae2cf8c86cad7d7820",
+        "run1_v2BuyToken": "0x309928e986b8f5305458728d2f9fe62deba03f3b4185ac9ed8bc199f5fc79eb4",
+        "run1_swapApproveToken": "0x20c0080ca938cc45f067f34f657ae403faecb795798d113093b5015a683b1195",
+        "run1_v2SellToken": "0x2f518c5f32b55313efca3ce095ce6eaebfbeeb1794539f3585e80e74fd9f632c",
+        "run1_vaultSyncRevenue": "0xdace8ab3ab5b2a0ba893e5d66c9c7a05bb5a388dc0ae077b7030de8e3c8bc04a",
+        "run1_vaultAliceClaimTo": "0xa6982f58cb8889fd2482df7a981e2dc592e8a64fed48174417b4a186bf30a347",
+        "run2_newLauncher": "0xbd81900add6991a5827d758ea33edd99a0e099861876fd901cad11d92126bed3",
+        "run2_aliceContribute100": "0x02fa6c578c7756949421fa6ccf07746f503cae807fc5fcead76a446887f1be5c",
+        "run2_close": "0x13e5e58689b4d1b3df98c20277dc377a87b48ceb64349ba0cc77849877c9a364",
+        "run2_finalize": "0x08be88fda451aebe7822f046a335a28765dca47f18816f855db4aa286bd6ef11",
+        "run2_refund": "0x8e126a482849ca9ef074285297bc0b3df919a074eec2eee8b2bf29bc596b88f6"
+      },
+      "gasUsed": {
+        "fundBobGas": "21000",
+        "run1_newLauncher": "947746",
+        "run1_aliceMintUsd": "51202",
+        "run1_aliceApproveUsd": "46247",
+        "run1_aliceWrapCUsd": "360036",
+        "run1_bobMintUsd": "51202",
+        "run1_bobApproveUsd": "46247",
+        "run1_bobWrapCUsd": "372249",
+        "run1_aliceContribute1250": "1298261",
+        "run1_bobContribute750": "1237404",
+        "run1_aliceOverCap500": "1223871",
+        "run1_close": "98253",
+        "run1_finalize": "800284",
+        "run1_finalizeUnwrap": "396700",
+        "run1_launch": "7867633",
+        "run1_aliceClaimTo": "539729",
+        "run1_bobClaimToWithSig": "979758",
+        "run1_swapMintUsd": "51202",
+        "run1_swapApproveUsd": "46247",
+        "run1_v2BuyToken": "263463",
+        "run1_swapApproveToken": "48855",
+        "run1_v2SellToken": "424582",
+        "run1_vaultSyncRevenue": "572242",
+        "run1_vaultAliceClaimTo": "773291",
+        "run2_newLauncher": "902417",
+        "run2_aliceContribute100": "1298261",
+        "run2_close": "98253",
+        "run2_finalize": "406325",
+        "run2_refund": "507706"
+      }
+    }
+  },
+  "previousDeployments": {
+    "v1_1_0": {
+      "version": "v1.1.0",
+      "confidentialQuoteToken": "0x25AD4c29504B35cb8B9659340E3C2b8b254747E5",
+      "erc20QuoteAdapter": "0x77Ef000D7Ae8C033E4Ea6B042E9eea95f5963c9C",
+      "launcherFactory": "0x74431F926711a484CA4B2eC98c2a6966A779dE9c",
+      "launcherBeacon": "0xF10754C71B8999185e1c160D602e30778Ad82249",
+      "blockNumber": 148927153,
+      "txHashes": {
+        "confidentialQuoteToken": "0x2b9b422f5fbe2a5ac03176f0b0e44bc8654f3b15da83c1a42840db409f4330d4",
+        "erc20QuoteAdapter": "0x4401f10684d7548e394fe9e9bb159c62d21fb8b811d7451d38d39663bd02da3a",
+        "launcherFactory": "0x0cf6fc28ddf147cdae5010bbf2a14210cd2a734007517734d3838fd715f5efb6"
+      },
+      "liveSmokeRun": {
+        "launcher": "0xDC2a6ED492C3FC296d4357B134fB48bA6dA7c95a",
+        "predictedToken": "0x58E9924970B2f70a6607304745D59D49aef67777",
+        "salt": "0x5e5c2def3e9503aafc954f2e056b6313dbe9d1945136fcb0879945402435b109",
+        "totalHandle": "0x7e6c4db4669990bc1f298e6f8f38c703a9a7bc6bcfff00000000000000610500",
+        "contribHandle": "0xe155661483f36454b782433a0e8db0faccccb0e498ff00000000000000610500",
+        "revealedTotal": "6000000",
+        "state": 3,
+        "timingsMs": {
+          "encrypt1": 14347,
+          "encrypt2": 3723,
+          "decryptPublicTotal": 5926,
+          "decryptAttempts": 1
+        },
+        "negativePrivacyDenied": true,
+        "txHashes": {
+          "newLauncher": "0xb6a7bcdab530e3477e0a1d22d1e463ac0e9033d90dc0f2d328eec2bdc70292fb",
+          "wrapCUsd": "0x3e30707d09214f3f3f5b9089c663cafb16d6457df9a8e14d2397624239760242",
+          "contributeValid6": "0xd80ecd3fc7d10906ed431b1a5052ede3753032af85d9808377c14294799a7b7b",
+          "contributeOverCap8": "0x4f4e883c1944f639d3d2a2a007f859059ae35d6ea327da74478d8222136052f3",
+          "close": "0xeeeb9cb648160d5bf3426af77dd72333ec3980935c5944fd61b4c1fe9987db82",
+          "finalize": "0xe8ff19d7e4328bf82a8786ec5a6db955955775254bdcbcd53d0445d310308692"
+        },
+        "gasUsed": {
+          "newLauncher": 790625,
+          "wrapCUsd": 358519,
+          "contributeValid6": 1291348,
+          "contributeOverCap8": 1216717,
+          "close": 98068,
+          "finalize": 403801
+        }
+      }
+    },
+    "v1_0_0": {
+      "confidentialQuoteToken": "0x2E5259b391121Be9BCfE3194062c9CcE5de282b4",
+      "erc20QuoteAdapter": "0xA001B03cf43D3fAc18a762e5b94682D34584898d",
+      "launcherFactory": "0x489422E203467F758D94854Cb90797fba9A207E5",
+      "launcherBeacon": "0xcbD9Be697898A7709A5297b19D8C37e99EdA97EA",
+      "liveLauncher": "0x703998b0f19E70F6428E88C7c3A571DE1878fCdA"
+    }
+  }
+}

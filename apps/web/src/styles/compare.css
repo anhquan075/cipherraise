@@ -1,0 +1,260 @@
+/* Design comparison: five lifecycle stages as tabs, the three designs side by side, the on-chain call set as code. */
+
+.cmp {
+  display: grid;
+  gap: var(--space-lg);
+}
+
+/* ---------- Stage tabs: a numbered row under one hairline, the open one underlined in gold ---------- */
+.cmp__tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-bottom: var(--rule-hair) solid var(--color-rule-2);
+}
+
+.cmp__tab {
+  display: grid;
+  gap: var(--space-3xs);
+  justify-items: start;
+  align-content: start;
+  min-height: 44px;
+  margin-bottom: calc(-1 * var(--rule-hair));
+  padding: var(--space-sm) var(--space-md) var(--space-sm) 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: var(--text-label);
+  line-height: var(--lh-label);
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+
+.cmp__tab-num {
+  font-size: var(--text-caption);
+}
+
+.cmp__tab-name {
+  font-weight: 500;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cmp__tab:hover {
+    color: var(--color-ink);
+    border-bottom-color: var(--color-rule-2);
+  }
+}
+
+.cmp__tab:active {
+  color: var(--color-ink);
+}
+
+.cmp__tab[aria-selected="true"] {
+  color: var(--color-ink);
+  border-bottom-color: var(--color-accent);
+}
+
+.cmp__tab[aria-selected="true"] .cmp__tab-num {
+  color: var(--color-accent);
+}
+
+/* ---------- The three designs: the same four rows in every column, aligned across them ---------- */
+.cmp__cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, auto);
+  gap: 0 var(--space-xl);
+}
+
+.cmp__col {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  gap: var(--space-md);
+  min-width: 0;
+  padding-top: var(--space-sm);
+  padding-bottom: var(--space-md);
+  border-top: 2px solid var(--color-rule-2);
+}
+
+/* The rule above each design says where it stands before a word is read; the verdict says it in words. */
+.cmp__col[data-tone="bad"] {
+  border-top-color: var(--color-error);
+}
+
+.cmp__col[data-tone="mixed"] {
+  border-top-color: var(--color-muted);
+}
+
+.cmp__col[data-tone="good"] {
+  border-top-color: var(--color-success);
+}
+
+.cmp__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-sm);
+}
+
+.cmp__who {
+  display: grid;
+  gap: var(--space-3xs);
+  min-width: 0;
+}
+
+.cmp__name {
+  margin: 0;
+  max-width: none;
+  font-size: var(--text-title);
+  line-height: 1.2;
+}
+
+.cmp__col[data-tone="good"] .cmp__name {
+  color: var(--color-accent);
+}
+
+.cmp__verdict {
+  padding: var(--space-3xs) var(--space-xs);
+  border: var(--rule-hair) solid currentColor;
+  border-radius: var(--radius-pill);
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+  line-height: var(--lh-label);
+  white-space: nowrap;
+}
+
+.cmp__col[data-tone="bad"] .cmp__verdict {
+  color: var(--color-error);
+}
+
+.cmp__col[data-tone="good"] .cmp__verdict {
+  color: var(--color-success);
+}
+
+.cmp__block {
+  display: grid;
+  gap: var(--space-2xs);
+  align-content: start;
+  min-width: 0;
+}
+
+.cmp__label {
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+}
+
+.cmp__text {
+  margin: 0;
+  max-width: none;
+  color: var(--color-ink);
+  font-size: var(--text-label);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.cmp__col[data-tone="bad"] .cmp__takeaway {
+  color: var(--color-error);
+}
+
+.cmp__col[data-tone="good"] .cmp__takeaway {
+  color: var(--color-success);
+}
+
+/* ---------- The call: monospace on the page colour, one tone per kind of token ---------- */
+.cmp__code {
+  --syn-fn: var(--color-accent);
+  --syn-contract: var(--color-ink);
+  --syn-param: var(--color-ink-2);
+  --syn-number: var(--mark-teal);
+  --syn-quiet: var(--color-muted);
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-paper);
+  color: var(--syn-quiet);
+  font-family: var(--font-flap);
+  font-size: var(--text-label);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.cmp__code code {
+  font: inherit;
+}
+
+.syn--fn {
+  color: var(--syn-fn);
+  font-weight: 600;
+}
+
+.syn--contract {
+  color: var(--syn-contract);
+  font-weight: 500;
+}
+
+.syn--param {
+  color: var(--syn-param);
+}
+
+.syn--number {
+  color: var(--syn-number);
+}
+
+.syn--op,
+.syn--punct,
+.syn--prose {
+  color: var(--syn-quiet);
+}
+
+/* A line with no call in it is a sentence about the design, not code, so it is not set as code. */
+.cmp__code--none {
+  border-style: dashed;
+  font-family: var(--font-body);
+  font-size: var(--text-label);
+  font-style: italic;
+  line-height: 1.6;
+  max-width: none;
+}
+
+/* A new stage settles in, not snaps: opacity only, and only when motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  .cmp__cols {
+    animation: cmp-in var(--dur-short) var(--ease-out);
+  }
+}
+
+@keyframes cmp-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 64rem) {
+  .cmp__cols {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .cmp__col {
+    grid-row: auto;
+    grid-template-rows: none;
+    padding-bottom: var(--space-lg);
+  }
+}
+
+@media (max-width: 48rem) {
+  .cmp__tabs {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(9rem, 1fr);
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+}

@@ -1,0 +1,172 @@
+import { useCallback, useEffect, useState } from "react";
+import { createPublicClient, formatEther, http } from "viem";
+import { bsc, bscTestnet } from "wagmi/chains";
+import { RefreshCw, ExternalLink } from "lucide-react";
+import {
+  addressUrl,
+  BSC_MAINNET_RPC,
+  LAUNCHER_FACTORY_ABI,
+  LAUNCHER_FACTORY_ADDRESS,
+  PORTAL_ABI,
+  PORTAL_ADDRESS,
+  shortHex,
+  VAULT_FACTORY_ABI,
+  VAULT_FACTORY_ADDRESS,
+} from "../lib/contracts";
+import { BSC_TESTNET_RPC } from "../lib/wagmi";
+import { describeError } from "../lib/friendly-error";
+
+interface ChainTelemetry {
+  chainId: 56 | 97;
+  label: string;
+  portalVersion: string;
+  saltLockFee: string;
+  featureFlags: string;
+  blockNumber: string;
+  error?: string;
+}
+
+export function PortalTelemetry() {
+  const [rows, setRows] = useState<ChainTelemetry[]>([]);
+  const [launcherSpec, setLauncherSpec] = useState<string>("loading");
+  const [vaultSpec, setVaultSpec] = useState<string>("loading");
+  const [loading, setLoading] = useState(false);
+
+  const loadTelemetry = useCallback(async () => {
+    setLoading(true);
+    const testnetClient = createPublicClient({ chain: bscTestnet, transport: http(BSC_TESTNET_RPC) });
+    const mainnetClient = createPublicClient({ chain: bsc, transport: http(BSC_MAINNET_RPC) });
+
+    const fetchPortal = async (
+      client: typeof testnetClient | typeof mainnetClient,
+      chainId: 56 | 97,
+      label: string
+    ): Promise<ChainTelemetry> => {
+      try {
+        const [portalVersion, fee, flags, blockNumber] = await Promise.all([
+          client.readContract({ address: PORTAL_ADDRESS, abi: PORTAL_ABI, functionName: "version" }),
+          client.readContract({ address: PORTAL_ADDRESS, abi: PORTAL_ABI, functionName: "SALT_LOCK_FEE" }),
+          client.readContract({ address: PORTAL_ADDRESS, abi: PORTAL_ABI, functionName: "featureFlags" }),
+          client.getBlockNumber(),
+        ]);
+        return {
+          chainId,
+          label,
+          portalVersion,
+          saltLockFee: `${formatEther(fee)} BNB`,
+          featureFlags: flags === 0n ? "0 (open)" : flags.toString(),
+          blockNumber: blockNumber.toLocaleString("en-US"),
+        };
+      } catch (err) {
+        return {
+          chainId,
+          label,
+          portalVersion: "unavailable",
+          saltLockFee: "unavailable",
+          featureFlags: "unavailable",
+          blockNumber: "unavailable",
+          error: describeError(err, "RPC request failed"),
+        };
+      }
+    };
+
+    const [t97, m56, lSpec, vSpec] = await Promise.all([
+      fetchPortal(testnetClient, 97, "BSC Testnet"),
+      fetchPortal(mainnetClient, 56, "BSC Mainnet"),
+      testnetClient
+        .readContract({
+          address: LAUNCHER_FACTORY_ADDRESS,
+          abi: LAUNCHER_FACTORY_ABI,
+          functionName: "factorySpecVersion",
+        })
+        .catch(() => "unavailable"),
+      testnetClient
+        .readContract({
+          address: VAULT_FACTORY_ADDRESS,
+          abi: VAULT_FACTORY_ABI,
+          functionName: "factorySpecVersion",
+        })
+        .catch(() => "unavailable"),
+    ]);
+
+    setRows([t97, m56]);
+    setLauncherSpec(lSpec);
+    setVaultSpec(vSpec);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void loadTelemetry();
+  }, [loadTelemetry]);
+
+  return (
+    <div className="well stack-md" data-testid="portal-telemetry">
+      <div className="row-between">
+        <div className="stack-xs">
+          <h3>Live dual-chain Flap Portal telemetry</h3>
+          <p className="meta-txt num">
+            Direct browser RPC calls to {shortHex(PORTAL_ADDRESS)} across chains 97 and 56
+          </p>
+        </div>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={loadTelemetry} disabled={loading}>
+          <RefreshCw size={14} aria-hidden="true" />
+          <span>{loading ? "Refreshing" : "Refresh"}</span>
+        </button>
+      </div>
+
+      {rows.length === 0 ? (
+        <p className="meta-txt">Reading both chains…</p>
+      ) : (
+        <div className="net-grid">
+          {rows.map((row) => (
+            <section key={row.chainId} className="net" aria-label={`${row.label} Portal`}>
+              <header className="net__head">
+                <h4 className="net__name num">
+                  {row.label} ({row.chainId})
+                </h4>
+                <a href={addressUrl(PORTAL_ADDRESS, row.chainId)} target="_blank" rel="noreferrer" className="accent-link row-wrap">
+                  <span>Portal</span>
+                  <ExternalLink size={12} aria-hidden="true" />
+                </a>
+              </header>
+              {row.error && (
+                <p className="err-txt meta-txt" role="alert">
+                  {row.error}
+                </p>
+              )}
+              <dl className="net__list">
+                <div>
+                  <dt>Portal version</dt>
+                  <dd className="num">{row.portalVersion}</dd>
+                </div>
+                <div>
+                  <dt>Salt lock fee</dt>
+                  <dd className="num">{row.saltLockFee}</dd>
+                </div>
+                <div>
+                  <dt>Feature flags</dt>
+                  <dd className="num">{row.featureFlags}</dd>
+                </div>
+                <div>
+                  <dt>Latest block</dt>
+                  <dd className="num">{row.blockNumber}</dd>
+                </div>
+              </dl>
+            </section>
+          ))}
+        </div>
+      )}
+
+      <dl className="net__specs meta-txt num">
+        <div>
+          <dt>Launcher spec</dt>
+          <dd>{launcherSpec}</dd>
+        </div>
+        <div>
+          <dt>Vault spec</dt>
+          <dd>{vaultSpec}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
