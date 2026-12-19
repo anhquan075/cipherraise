@@ -1,0 +1,36 @@
+import { parseAbi, type Address, type Hex } from "viem";
+import deploymentsJson from "../data/bsc-testnet.json";
+import template from "../data/openfour-template.json";
+
+/**
+ * The Four.meme path. The OpenFour contracts are OUR OWN FORK on BSC Testnet (see scripts/openfour-fork-deploy.md), not
+ * OpenFour's production deployment, and the signature `launch` needs comes from the fork's `Core.signer`.
+ */
+const of = deploymentsJson.openfour;
+
+export const OPENFOUR_CORE_ADDRESS = of.core as Address;
+export const OPENFOUR_FACTORY_ADDRESS = of.launcherFactory as Address;
+export const OPENFOUR_QUOTE_ADAPTER_ADDRESS = of.wbnbQuoteAdapter as Address;
+
+/** What every OpenFour raise commits to at creation; `launch` must then use exactly these (scripts/openfour-template.ts). */
+export const OPENFOUR_TEMPLATE = {
+  presetId: BigInt(template.presetId),
+  maxSupply: BigInt(template.maxSupply),
+  saleAmount: BigInt(template.saleAmount),
+  tokenUri: template.tokenUri,
+  paramsHash: template.paramsHash as Hex,
+};
+
+export const OPENFOUR_FACTORY_ABI = parseAbi([
+  "function create((string name, string symbol, string meta, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address auditor, uint16 creatorBps, uint32 vestingDuration, uint256 presetId, uint256 maxSupply, uint256 saleAmount, bytes32 paramsHash) c) returns (address launcher)",
+  "event OpenFourLauncherCreated(address indexed launcher, address indexed creator, address indexed quoteAdapter)",
+]);
+
+export const OPENFOUR_LAUNCHER_ABI = parseAbi([
+  "function launch(bytes createArgs, bytes signature)",
+  "function openFourCore() view returns (address)",
+  "function reservedTokens() view returns (uint256)",
+]);
+
+/** Gas for `launch`: it creates the token and buys on the curve in one call. */
+export const OPENFOUR_LAUNCH_GAS = 12_000_000n;

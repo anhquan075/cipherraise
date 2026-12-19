@@ -1,5 +1,7 @@
 import type { Address, Hex, PublicClient, WalletClient } from "viem";
 import { ADAPTER_ABI, CQUOTE_ABI, ERC20_ABI, LAUNCHER_ABI } from "./contracts";
+import type { LauncherKind } from "./launcher-kind";
+import { OPENFOUR_LAUNCHER_ABI, OPENFOUR_LAUNCH_GAS } from "./openfour";
 import { decryptPublicHandleWithRetry } from "./zama";
 import { waitForSuccess } from "./wait-for-success";
 
@@ -24,7 +26,8 @@ export interface PostDeadlineInspection {
 
 export async function inspectLauncherStep(
   publicClient: PublicClient,
-  launcher: Address
+  launcher: Address,
+  target: LauncherKind = "flap",
 ): Promise<PostDeadlineInspection> {
   const [st, deadline, closedAt, finalizedAt, closeTimeout, abortDelay, blk] = await Promise.all([
     publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "state" }),
@@ -105,7 +108,7 @@ export async function inspectLauncherStep(
       secondsToDeadline: 0,
       canAbortStalledClose: false,
       canAbortLaunch,
-      detail: "Unwrapped quote settled at launcher. Ready to launch on Flap Portal.",
+      detail: target === "openfour" ? "Unwrapped quote settled at launcher. Ready to launch on the OpenFour fork." : "Unwrapped quote settled at launcher. Ready to launch on Flap Portal.",
     };
   }
 
@@ -115,8 +118,14 @@ export async function inspectLauncherStep(
     secondsToDeadline: 0,
     canAbortStalledClose: false,
     canAbortLaunch: false,
-    detail: state === 4 ? "Token launched on Flap Portal." : "Raise is Refunding.",
+    detail: state === 4 ? (target === "openfour" ? "Token launched on the OpenFour fork." : "Token launched on Flap Portal.") : "Raise is Refunding.",
   };
+}
+
+/** The two values an OpenFour `launch` needs: the createToken arguments and the Core signer's signature over them. */
+export interface OpenFourLaunchInput {
+  createArgs?: Hex;
+  signature?: Hex;
 }
 
 export async function runAllPostDeadlineSteps(params: {
@@ -124,13 +133,16 @@ export async function runAllPostDeadlineSteps(params: {
   walletClient: WalletClient;
   launcher: Address;
   onStatus: (msg: string, hash?: Hex) => void;
+  /** Which launcher this is. Flap by default; OpenFour changes only the launch step. */
+  target?: LauncherKind;
+  openFour?: OpenFourLaunchInput;
 }) {
-  const { publicClient, walletClient, launcher, onStatus } = params;
+  const { publicClient, walletClient, launcher, onStatus, target = "flap", openFour } = params;
   const acct = walletClient.account;
   if (!acct) throw new Error("Connect BSC Testnet wallet first");
 
   for (let pass = 0; pass < 6; pass++) {
-    const info = await inspectLauncherStep(publicClient, launcher);
+    const info = await inspectLauncherStep(publicClient, launcher, target);
     onStatus(info.detail);
 
     if (info.nextAction === "done" || info.nextAction === "wait-deadline") {
@@ -214,6 +226,28 @@ export async function runAllPostDeadlineSteps(params: {
       continue;
     }
 
+    if (info.nextAction === "launch" && target === "openfour") {
+      // OpenFour's Core only creates a token for a call its signer signed, so the page cannot launch without the signature.
+      if (!openFour?.createArgs || !openFour.signature) {
+        return {
+          ...info,
+          detail: "The quote is in the launcher. Launching needs the createToken arguments and the Core signer's signature: paste them below.",
+        };
+      }
+      const hash = await walletClient.writeContract({
+        address: launcher,
+        abi: OPENFOUR_LAUNCHER_ABI,
+        functionName: "launch",
+        args: [openFour.createArgs, openFour.signature],
+        account: acct,
+        chain: walletClient.chain,
+        gas: OPENFOUR_LAUNCH_GAS,
+      });
+      onStatus("Launching: creating the token on the OpenFour fork and buying with the whole total...", hash);
+      await waitForSuccess(publicClient, hash);
+      return inspectLauncherStep(publicClient, launcher, target);
+    }
+
     if (info.nextAction === "launch") {
       const hash = await walletClient.writeContract({
         address: launcher,
@@ -225,8 +259,8 @@ export async function runAllPostDeadlineSteps(params: {
       });
       onStatus("Launching 0x7777 token + PancakeSwap V2 pool + CrowdTaxVault...", hash);
       await waitForSuccess(publicClient, hash);
-      return inspectLauncherStep(publicClient, launcher);
+      return inspectLauncherStep(publicClient, launcher, target);
     }
   }
-  return inspectLauncherStep(publicClient, launcher);
+  return inspectLauncherStep(publicClient, launcher, target);
 }

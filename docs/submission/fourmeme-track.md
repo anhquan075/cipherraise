@@ -14,10 +14,11 @@ CipherRaise is a confidential crowd-raise launcher. Contribution amounts are enc
 | The launcher variant | **Real, new code**: [`OpenFourCrowdLauncher`](../../contracts/src/adapters/OpenFourCrowdLauncher.sol) and its [factory](../../contracts/src/adapters/OpenFourCrowdLauncherFactory.sol). The factory is `0x435F0FD04AB2eBd785F295F7C6ED2D932EeFCdF4`, the implementation `0xAC655E6c80157561ec5BbC1337aC5f4bCcE5Acb4` and run 5's launcher clone `0x42EDA21cC9ecAC7CAe9d1fF5c0F034C48fe38F17`. The deployed Flap launcher is frozen and untouched. |
 | The token and its curve | OpenFour's bonding preset (`bondingV1`) on the fork. Token `0xeDc915f3349228fAC5c2D227D731190727aFA530`. |
 | Tax and dividends | **Not in this path.** The bonding preset has no tax vault. |
-| Web app | **Nothing for OpenFour.** The runs are scripts with script-held keys. |
+| Web app | **A Four.meme target in the app** (19 Dec): `/create` has a switch between Flap and Four.meme (OpenFour fork), and the raise page runs every step; at launch it asks for the Core signer's `createArgs` and signature, made by `scripts/openfour-sign-launch.ts`. Run 6 drove this through the app's pages with test wallets and an injected wallet shim, not a real wallet extension and not a hosted app. |
 
 ## What ran
 
+- [Run 6](../../evidence/testnet-run-6-openfour-app/README.md): the same flow through the web app's own pages (Playwright, two throwaway wallets): create from the Four.meme form, contribute, close, finalize, unwrap, a launch with the signer's pasted signature, claims. Hashes checked by an agent review; a repeat with the final code passed, its hashes not recorded.
 - [Run 5](../../evidence/testnet-run-5-openfour/README.md): one raise, three fresh wallets, encrypted contributions, close, public decrypt of the total, unwrap. **wallet1 (not the creator) sent `launch`**; the launcher created the token on the fork Core as its creator and bought with the whole total in the same transaction. Each wallet then claimed an encrypted share, decrypted its own, and it equalled `floor(contribution x reserved units / total)`. Every hash is in `transactions.md`.
 - A Foundry fork test against the real fork Core (`contracts/test/fork/OpenFourFork.t.sol`) showed before the live run that a contract can be the caller of `createToken`.
 - 19 unit tests against a mock Core (`contracts/test/unit/OpenFourLauncher.t.sol`); 84 non-fork tests pass in total (80 in `test/unit`, 4 gas tests).
