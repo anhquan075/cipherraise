@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    name: Contracts (build and unit tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: forge build --root contracts
+      # The fork suites need a live BSC RPC, so they run in their own job below.
+      - run: forge test --root contracts --no-match-path "test/fork/*"
+
+  contracts-fork:
+    name: Contracts (fork suites on BSC 56 and 97, FHE mocked)
+    runs-on: ubuntu-latest
+    # A public RPC can fail for reasons outside our code; this job reports but does not block a merge.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: forge test --root contracts --match-path "test/fork/*"
+
+  web-and-scripts:
+    name: Web app and scripts (typecheck, unit tests, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @cipherraise/web typecheck
+      - run: pnpm --filter @cipherraise/web test:unit
+      - run: pnpm --filter @cipherraise/web build
+      - run: node --test scripts/*.test.ts
