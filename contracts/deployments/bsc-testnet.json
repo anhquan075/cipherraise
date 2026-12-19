@@ -622,6 +622,22 @@
       "wbnbQuoteAdapter": "0xf31efc08e06045ff6b51de890cc2babc0d0837242c9ee063898358a1eae27aac",
       "launcherFactory": "0x1ac5e58c1ee040783a9ed27181419be536e5ee765a34be06475d64e5a53addc3"
     },
-    "blockNumber": 149399813
+    "blockNumber": 149399813,
+    "run": {
+      "folder": "evidence/testnet-run-5-openfour",
+      "launcher": "0x42EDA21cC9ecAC7CAe9d1fF5c0F034C48fe38F17",
+      "token": "0xeDc915f3349228fAC5c2D227D731190727aFA530",
+      "shareToken": "0x5Ab57339A4bf87D80C9fb17DB20e39d0d67C2955",
+      "txHashes": {
+        "create": "0xe1bd3fe099c363c2ac1526db1a650be79ecd7b7bf5acaf2c71d6b3a7c90d8f51",
+        "close": "0x353e889a60807b1fcd5bf94298df34959d74770fc2c485fb076d30cdd7e5ab41",
+        "finalize": "0x04083bd88366e050a856ff83717a36bc436de4a0674df97806b3650d41fee8b0",
+        "finalizeUnwrap": "0x4d086b1c1e23e1f9689ab4ef639ad26c61315b8e1f67af2bfa185f5ddcc2b7cd",
+        "launch": "0xead403ad7e09edfaa42389604f6ad2557eda551931a48a8ebde416fc0a4d02ba",
+        "wallet1.claimTo": "0x07cf48608144b5c1d6a77a38a40294ebcb7a93f6bc5ea77db3e27c820ac5d630",
+        "wallet2.claimTo": "0xf2c91e9cde1feec36afe8f3208a94009d7fcff3dbb2fa2719650c52898122800",
+        "wallet3.claimTo": "0xfc34e25c88882fe31d38c667478eafcc2138b6814c2a6364910f28a85d6f26ed"
+      }
+    }
   }
 }
