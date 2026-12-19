@@ -1,0 +1,79 @@
+# CipherRaise limits
+
+What CipherRaise does not hide, and what you have to trust. Zama FHE hides **amounts**, not **addresses**. This is not wallet anonymity, and nothing on this page or in the app should be read as saying it is.
+
+This is the one place the limits are written down in full. The README, the Visibility page (`/visible`) and the proof page (`/proof`) link here instead of repeating them.
+
+Each limit names the code behind it. Line numbers are for the current launcher (`v3.0.0`). Three limits applied only to the earlier 18 Dec deployment (`v2.0.0`) and are listed separately at the end.
+
+## 1. What the contracts reveal
+
+### The total of a raise is always revealed, even when the raise fails
+
+`close()` makes the total handle publicly decryptable as soon as the sale ends (`ConfidentialCrowdLauncher.sol:367`). It does this whether or not the raise reached its minimum. A raise that misses its minimum still publishes its total and then refunds.
+
+- With one contributor, the total is that wallet's amount. The recorded refund run (run 2) had one contributor, so its total is that wallet's contribution.
+- A raise that stalls after the close and is aborted with `abortStalledClose` leaves the total publicly decryptable too (`:595-601` changes the state and nothing else).
+
+### With few contributors the total gives amounts away
+
+Whoever controls every other wallet in a raise can subtract their own amounts from the total and read the last wallet's amount. A raise with two wallets lets each work out the other's. The app's privacy-floor meter shows the number of wallets that tried (not the number of contributors) as a heuristic; the contract enforces no minimum crowd.
+
+### The hard cap is an oracle for the running total
+
+The per-wallet limit and the hard cap are public numbers (`ConfidentialCrowdLauncher.sol:119-120`). What is encrypted is each amount and the check against them. That check can be read back:
+
+- A contributor can decrypt its own contribution (`:350`). A refused contribution leaves it unchanged, so the contributor learns whether an amount fitted.
+- A refused contribution costs gas only; the funds return.
+- An amount fails the hard-cap check only when it is bigger than the room left (`hardCap - totalRaised`). That can only happen within one wallet limit of the hard cap, because a fresh wallet can always send up to its own limit.
+
+So within one wallet limit of the cap, a few refused probes narrow the room left, and with the public hard cap that gives the running total before the close. The unit test `CapTest.test_hardCapIsAnOracle_refusedProbesRevealTheRunningTotal` shows it: a wallet that was never given the right to read the total recovers another wallet's exact contribution from its own results. That test is the only demonstration; there is no live script.
+
+A wallet limit equal to the hard cap is allowed, which makes the oracle as wide as it can be. Choosing a wallet limit well below the hard cap keeps most of the raise outside it.
+
+### Converting an amount back to a plain token shows its size
+
+Unwrapping an encrypted balance to the plain token publishes the amount that was unwrapped.
+
+- **A whole share.** The share reveals the contribution, by public arithmetic (`share x total / reserved`). The claim panel warns about this.
+- **A dividend.** Converting a dividend from the tax vault shows its size, and from it the contribution (`vault/CrowdTaxVault.sol:280` is where the payout is granted to the contributor; the amount follows from the contributor's share and the public revenue figures).
+- **A refund.** Converting a refund back shows the refund, which is the contribution.
+- **From a fresh address.** Converting from the recipient address of a `claimTo` shows the same amount. A new address hides which wallet it was, not how much.
+
+A partial unwrap reveals a lower bound.
+
+### The wrap step is public
+
+Wrapping the plain quote token into the confidential one shows the wrapped amount on chain. Wrap in a round amount, or more than you contribute.
+
+### Addresses and timing are public
+
+Which wallets sent to a raise and when, who claims to whom (also with `claimTo` or a relayed claim), the total, the launch and all trading after it.
+
+### The auditor learns more than contributions
+
+A creator may name one auditor when creating the raise (`ConfidentialCrowdLauncher.sol:280-282`). The auditor is granted decryption of every wallet's running contribution (`:351-352`) and of refunds (`:616-617`). It is granted nothing on claimed shares or dividends, but it can calculate both: the share is the contribution times the reserved tokens over the revealed total, and the dividend follows from the share and the public revenue figures. The grant cannot be withdrawn, and the creator may name its own wallet.
+
+### Test amounts of the 18 Dec runs are public
+
+The two test runs of 18 Dec used demonstration amounts. They are named in the deployment record (transaction keys such as `run1_aliceContribute1250` in `apps/web/src/data/bsc-testnet.json`) and the Sandbox uses the same figures as its worked example. They are not private. Runs recorded since then carry no amount in their keys and publish none.
+
+## 2. What you have to trust
+
+- **Zama's key holders**, acting together, can decrypt. Close and unwrap both depend on their service. If the unwrap never completes, `launch()` and `abortLaunch()` both revert and the funds wait in the launcher: there is no on-chain exit (see [mainnet readiness](./mainnet-readiness.md)).
+- **Flap's Guardian** can upgrade the launcher and vault implementations behind the beacons with a single transaction and no delay (`ConfidentialCrowdLauncherFactory.sol:129-131`). An upgrade could grant the Guardian decryption of every contribution in every raise, or change what a launcher does. This is Flap's factory rule; we state it as a trust assumption, not a property of the contracts.
+- **The party that serves the web app.** The app keeps the wallet's Zama decryption keypair and signed permit in the browser's IndexedDB (`apps/web/src/lib/zama.ts:29`). Whoever serves the app's code, or any script running on its origin, can read whatever that wallet can decrypt. Running the app from your own build, or checking its files against the repository, removes this.
+- **The creator's share, if set.** It is public and vests over a stated period; contributors fund it, so their share of the reserve is smaller by that percentage. It is not a hidden allocation, but it is a cost to contributors that the app shows before they contribute.
+
+## 3. Limits that applied only to the 18 Dec deployment (`v2.0.0`)
+
+The `v3.0.0` launcher removed these. They still describe the earlier deployment recorded under `previousDeployments.v2_0_0` in `apps/web/src/data/bsc-testnet.json`.
+
+- **A relayed claim with a tip told the relayer the share.** The tip was a percentage of the encrypted share and the relayer could decrypt what it received. The signature did not name the relayer. In `v3.0.0` a signed claim names the one relayer allowed to submit it and the contracts pay a relayer nothing.
+- **The auditor could be changed until the first contribution.** In `v3.0.0` the auditor is fixed when the raise is created.
+- **Two descriptions fixed on chain claimed more than the contracts did.** The launcher's summary and the factory's description of the earlier deployment cannot be edited. `v3.0.0` corrected both, and the unit test `test_onChainDescriptionsDoNotOverclaim` guards the current wording. The current launcher summary reads: "Contribution amounts are encrypted on-chain via Zama FHE; wallet addresses are public. At close the total raised is revealed to seed Flap Pool Launch. A creator tranche, if set, is public and vests linearly." (`ConfidentialCrowdLauncher.sol:28-29`).
+
+## 4. What has not been proven
+
+- Four contract paths have never run on a live network: the vault's relayed claim, `abortLaunch`, a refund after an abort, and a share converted back to plain tokens. `abortStalledClose` needs a seven-day wait and is fork-tested only.
+- The contracts have had internal reviews and static analysis only, no external audit. See [mainnet readiness](./mainnet-readiness.md) and the audit notes linked there.

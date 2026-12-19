@@ -61,6 +61,31 @@ contract CapTest is BaseUnitTest {
         assertEq(_clearBalanceOf(carol), 0);
     }
 
+    /// @notice Demonstrates the hard-cap oracle described in docs/limits.md.
+    /// @dev A contributor can decrypt its own contribution, and a refused contribution leaves it unchanged. Within one
+    ///      wallet limit of the hard cap, whether an amount fits tells the contributor how much room is left, and the
+    ///      hard cap is public, so the running total follows. The prober here is never granted access to `totalRaised`.
+    function test_hardCapIsAnOracle_refusedProbesRevealTheRunningTotal() public {
+        // hardCap = 900e6, walletCap = 500e6
+        ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(13)), 200e6, 900e6, 500e6, 1 days);
+
+        _wrapAndContribute(alice, launcher, 460e6); // the amount bob must not be able to learn
+
+        assertFalse(FHE.isAllowed(launcher.totalRaised(), bob), "bob has no right to read the running total");
+
+        // Bob probes downward from his wallet limit. Each refused probe costs only gas and leaves his own
+        // (decryptable) contribution at zero; the first probe that fits is credited.
+        uint256 recoveredTotal;
+        for (uint64 probe = 500e6; probe >= 1e6; probe -= 1e6) {
+            _wrapAndContribute(bob, launcher, probe);
+            if (_clearContribution(launcher, bob) != 0) {
+                recoveredTotal = 900e6 - probe; // public hard cap minus the room the probe just proved
+                break;
+            }
+        }
+        assertEq(recoveredTotal, 460e6, "probing recovered alice's contribution from bob's own results");
+    }
+
     function test_uint64OverflowWrapAroundRejectedSilently() public {
         // 1. Full ERC7984 boundary: cap near type(uint64).max while total supply stays within uint64.max
         uint64 largeCap = type(uint64).max - 10;
