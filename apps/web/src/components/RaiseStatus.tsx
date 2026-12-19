@@ -39,6 +39,8 @@ export interface RaiseSnapshot {
   /** The vesting wallet that holds the creator share once launched, or the zero address. */
   vestingWallet: `0x${string}`;
   vaultFactory: `0x${string}`;
+  /** Which launcher this is: the Flap launcher or the OpenFour (Four.meme) variant, from `version()`. */
+  launcherKind: "flap" | "openfour";
 }
 
 const ZERO = "0x0000000000000000000000000000000000000000";
@@ -172,10 +174,12 @@ export function RaiseDetails({ data }: { data: RaiseSnapshot }) {
               <span className="label-txt">Token</span>
               {link(data.launchedToken)}
             </div>
-            <div className="fact-row">
-              <span className="label-txt">Pool</span>
-              {link(data.launchedPool)}
-            </div>
+            {data.launcherKind === "flap" && (
+              <div className="fact-row">
+                <span className="label-txt">Pool</span>
+                {link(data.launchedPool)}
+              </div>
+            )}
           </>
         )}
       </div>

@@ -4,7 +4,7 @@ import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, zeroAddress, type Address } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import { ADAPTER_ABI, ERC20_ABI, LAUNCHER_ABI, shortHex, txUrl } from "../lib/contracts";
-import { inspectLauncherStep, runAllPostDeadlineSteps, type PostDeadlineInspection } from "../lib/post-deadline-steps";
+import { inspectLauncherStep, runAllPostDeadlineSteps, type OpenFourLaunchInput, type PostDeadlineInspection } from "../lib/post-deadline-steps";
 import { RaiseDetails, RaiseStatus, type RaiseSnapshot } from "../components/RaiseStatus";
 import { RaiseActions } from "../components/RaiseActions";
 import { ContributeSteps } from "../components/ContributeSteps";
@@ -14,6 +14,8 @@ import { RaiseNextStep } from "../components/RaiseNextStep";
 import { ClaimPanel } from "../components/ClaimPanel";
 import { VaultPanel } from "../components/VaultPanel";
 import { FlapLauncher } from "../components/FlapLauncher";
+import { OpenFourLaunchPanel } from "../components/OpenFourLaunchPanel";
+import { launcherKindFromVersion } from "../lib/launcher-kind";
 import { classifyError, describeError } from "../lib/friendly-error";
 import { LAUNCHER_BOUND_RELAYER_MAJOR, majorVersion } from "../lib/contract-version";
 import { RaiseLoadError, RaiseLoadSkeleton, type RaiseLoadFailure } from "../components/RaiseLoadState";
@@ -48,6 +50,9 @@ export function Raise() {
     setLoadStage(0);
     const addr = paramAddr as Address;
     try {
+      // The version tells the Flap launcher from the OpenFour variant, which has no pool, tax vault or vault factory.
+      const launcherVersion = await publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "version" });
+      const kind = launcherKindFromVersion(launcherVersion);
       const [
         name,
         symbol,
@@ -84,18 +89,17 @@ export function Raise() {
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "quoteAdapter" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "cQuote" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "launchedToken" }),
-        publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "launchedPool" }),
+        kind === "openfour" ? Promise.resolve(zeroAddress) : publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "launchedPool" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "shareToken" }),
-        publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "taxVault" }),
+        kind === "openfour" ? Promise.resolve(zeroAddress) : publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "taxVault" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "reservedUnits" }),
-        publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "vaultFactory" }),
+        kind === "openfour" ? Promise.resolve(zeroAddress) : publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "vaultFactory" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "auditor" }),
       ]);
 
       // Only launchers from v3 have a creator share. Older ones are shown as having none, decided by the version
       // they report, so a failed read on a current raise is an error and never "no creator share".
-      const launcherVersion = await publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "version" });
-      const hasCreatorShare = majorVersion(launcherVersion) >= LAUNCHER_BOUND_RELAYER_MAJOR;
+      const hasCreatorShare = kind === "openfour" || majorVersion(launcherVersion) >= LAUNCHER_BOUND_RELAYER_MAJOR;
       const [creatorBps, vestingDuration, vestingWallet] = hasCreatorShare
         ? await Promise.all([
             publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "creatorBps" }),
@@ -116,7 +120,7 @@ export function Raise() {
 
       // The next-step check is not needed to show the raise, so a failure here only leaves the action buttons off.
       setLoadStage(2);
-      const info = await inspectLauncherStep(publicClient, addr).catch(() => null);
+      const info = await inspectLauncherStep(publicClient, addr, kind).catch(() => null);
 
       setRaise({
         address: addr,
@@ -146,6 +150,7 @@ export function Raise() {
         vestingDuration,
         vestingWallet,
         vaultFactory,
+        launcherKind: kind,
       });
       setStepInfo(info);
     } catch (err) {
@@ -169,7 +174,7 @@ export function Raise() {
     return <RaiseLoadSkeleton stage={loadStage} address={paramAddr} />;
   }
 
-  const handleCloseAndLaunch = async () => {
+  const handleCloseAndLaunch = async (openFour?: OpenFourLaunchInput) => {
     if (!publicClient || !walletClient) return;
     setBusy(true);
     try {
@@ -177,6 +182,8 @@ export function Raise() {
         publicClient,
         walletClient,
         launcher: raise.address,
+        target: raise.launcherKind,
+        openFour,
         onStatus: (msg, hash) => {
           setStatus(msg);
           if (hash) setLastHash(hash);
@@ -248,9 +255,17 @@ export function Raise() {
         busy={busy}
         connected={Boolean(userAddr)}
         onRefund={handleRefund}
-        onCloseAndLaunch={handleCloseAndLaunch}
+        onCloseAndLaunch={() => void handleCloseAndLaunch()}
         onEscapeHatch={handleEscapeHatch}
       />
+      {raise.launcherKind === "openfour" && raise.state === 3 && stepInfo?.nextAction === "launch" && (
+        <OpenFourLaunchPanel
+          launcher={raise.address}
+          busy={busy}
+          connected={Boolean(userAddr)}
+          onLaunch={(input) => void handleCloseAndLaunch(input)}
+        />
+      )}
       <ConnectPrompt>Connect a BSC Testnet wallet to contribute, claim or see your side.</ConnectPrompt>
     </>
   );
@@ -258,7 +273,13 @@ export function Raise() {
   return (
     <div className="section-pad-tight">
       <div className="container stack-lg">
-        <div className="seg-group raise-tabs" role="tablist" aria-label="Raise view switcher">
+        {raise.launcherKind === "openfour" && (
+          <p className="meta-txt" data-testid="openfour-raise-note">
+            Four.meme target: this raise launches on our own fork of OpenFour, whose signer is the CipherRaise deployer, with no pool and no
+            tax vault. Amounts are encrypted; addresses, timing and the revealed total are public.
+          </p>
+        )}
+        <div className="seg-group raise-tabs" role="tablist" aria-label="Raise view switcher" hidden={raise.launcherKind === "openfour"}>
           <button
             type="button"
             role="tab"
@@ -304,7 +325,7 @@ export function Raise() {
           </aside>
 
           <div className="raise-body">
-            {tab === "flap" ? (
+            {tab === "flap" && raise.launcherKind === "flap" ? (
               <FlapLauncher raise={raise} />
             ) : (
               <>
@@ -328,9 +349,11 @@ export function Raise() {
                       <RaiseBlock title="Your share" privacy="locked">
                         <ClaimPanel raise={raise} onClaimed={() => void loadRaise()} />
                       </RaiseBlock>
-                      <RaiseBlock title="Tax dividends">
-                        <VaultPanel taxVault={raise.taxVault} quoteSymbol={raise.quoteSymbol} />
-                      </RaiseBlock>
+                      {raise.launcherKind === "flap" && (
+                        <RaiseBlock title="Tax dividends">
+                          <VaultPanel taxVault={raise.taxVault} quoteSymbol={raise.quoteSymbol} />
+                        </RaiseBlock>
+                      )}
                     </>
                   )}
                 </div>
