@@ -115,7 +115,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: {
       kind: "tx",
       keys: ["ev3_newLauncher", "ev3_contributeA", "ev3_contributeB", "ev3_close", "ev3_finalize", "ev3_finalizeUnwrap", "ev3_launch", "ev3_claimToWithSig", "ev3_claim"],
-      note: "apps/web/e2e-live/stranger.spec.ts, 19 Dec 2026: two fresh browser profiles, each with an injected test wallet (not a wallet extension), headless Chromium. The creator made the raise on the Create page; the other wallet sent close, finalize and launch. Each wallet's page, console, network traffic and wallet calls were searched for the other's amount in several forms and had none; this is a string search, and a wallet that knows the public total and its own amount can subtract. A hosted app, a real wallet extension and a recording are still missing.",
+      note: "apps/web/e2e-live/stranger.spec.ts, 19 Dec 2026: two fresh browser profiles, each with an injected test wallet (not a wallet extension), headless Chromium. The creator made the raise on the Create page; the other wallet sent close, finalize and launch. Each wallet read its own share, and the two shares stood in the ratio of the contributions. Each wallet's page, console, network traffic and wallet calls were searched for the other's amount in several forms and had none; this is a string search, and a wallet that knows the public total and its own amount can subtract. A hosted app, a real wallet extension and a recording are still missing.",
     },
   },
   {

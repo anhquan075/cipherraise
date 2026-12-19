@@ -240,13 +240,13 @@
         "ev3": {
           "kind": "app",
           "folder": "evidence/testnet-run-3-app",
-          "launcher": "0x6e0a48d913aBf257c17a7ef5580CfDC462602FaA",
-          "token": "0xE76A435dd00fFE17fC3FA16f6c4E6De377017777",
-          "shareToken": "0x0f70E8f2326489bd5C3a578B06948E4F38128068",
-          "taxVault": "0x2A96C87f75E220A8BA6CE9B4Dd7fC37E01544Ec9",
+          "launcher": "0x58a8706Dc6e5897c98f5e7F628D3169159a7d7a4",
+          "token": "0x5c38534216Aa3c5176b4D0d82E558EC474537777",
+          "shareToken": "0x9EfeFecFa805CD891e65eCD01454E1F3a0587389",
+          "taxVault": "0x73e7eB629769c82f9aCc24E32d87A007C98a15Ee",
           "wallets": [
-            "0x455C27d3D2216b69d6f18CEa41d3d5B0aA923CFD",
-            "0x6Ad07C5c7DF10d739A8C753FDa821db1144eE022"
+            "0x4E99f7fABbf69b333f6126F4b2bA12571F7Ef109",
+            "0x17f3ca7DC5cB493A36B1E73aaB66BCe16dA19455"
           ]
         }
       },
@@ -305,15 +305,15 @@
         "lp_vaultClaimToWithSig": "0x4e6cd309b2e78ca593047b179d6171973fcbaa7dae5e6f9841a5433a4f5c9ec1",
         "lp_unwrapShare": "0xa0ac745b59774880857ecbbce1211c00f2edef8b95ea2d989844e713ea286a43",
         "lp_finalizeUnwrapShare": "0x0e0a188c6bd13267c513c7225626821d2b8d50907ce236fbc82d9d8140b4477f",
-        "ev3_newLauncher": "0xb6f99bbf18bb9db8cedcb6597d7b86bbc86d6dff6a1d602921686f9b2075afb6",
-        "ev3_contributeA": "0xc4199fa1037ff2abb4f3ae639a62ccb9c712bd310a95b57a5a49fa45af0d5588",
-        "ev3_contributeB": "0x7519c02943ce1e4d67d4d1b2199e039fd2cdb6d73f56868689d7a4c1b1d676a4",
-        "ev3_close": "0xb09d8de05d61eeb9b31636c825228649f1b3395c60936428a0e6b8a2300110f1",
-        "ev3_finalize": "0x9e1bfcce685f4e7efcc9295eb069f68af79cef5da371b5a85511cbfc9563c916",
-        "ev3_launch": "0x030b71afcb261355d24b087d5e7cdef08c32fea1c4024d4323b073c04cbf2eaf",
-        "ev3_claimToWithSig": "0x6e34a57d91cdefe88b5456e49ae2758b0b8c6b5d5a18a713fc242f845836b262",
-        "ev3_claim": "0xa7a4722074980ccdcda8ed0609b02ae97781b047fd53990ac15dadc87c2b5155",
-        "ev3_finalizeUnwrap": "0xd7a02bca5c02a40f3e66729ba24a206ef802057eb34f8acb6d6a55217433d989"
+        "ev3_newLauncher": "0x0625ea0125714e65a0a357f55f02a0320a167e7b9b0c42e254503b90f9a97349",
+        "ev3_contributeA": "0x0f74f9eeab258987541d204d2f1d308699d7cba25de0a26c41c376b944c747a9",
+        "ev3_contributeB": "0x62f57b02f7dbe76b6bc3541c7e0c0ad3fbf1e340a8ec83dee4d6ba6bd68a1d7f",
+        "ev3_close": "0xf7cf171084b4d6a6355fcf8a9b0405e66666ac83f60cdf8077a7aa011ee39e97",
+        "ev3_finalize": "0xb59d480514e69b9ac4a4c0ceaacacc3dbc2ac057feaff0affc34547168c5f36e",
+        "ev3_launch": "0xfa71e6298c1e0e60cdfcc810e2bee43dcfc045f8dcca36ec151d4ef18527b4d9",
+        "ev3_claimToWithSig": "0x4d54b9f3849e3f2500adf392a5e640bd885b1bb3abf457e4f02a0bb9dec29134",
+        "ev3_claim": "0xa87bfbf62b2c4971429597ea0fc545fb6cab85aa74b7380b41e53c1a6aaf0380",
+        "ev3_finalizeUnwrap": "0xde8559d016e54a931a2a7f141926b0deb4892fc2b7a6d991d6406cc2c5505280"
       }
     }
   },
