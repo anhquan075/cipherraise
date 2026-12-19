@@ -35,3 +35,19 @@ Presets copied onto the fork Registry: `bondingV1` (1778027615722), `bondingTaxV
 Two points matter for CipherRaise:
 - The token is a bonding curve with a fixed `raiseAmount` target. Nothing ends at a deadline: in our run the curve sold out and migrated in the buy that reached the target. Untested inference: a confidential sale that ends at a deadline and then hands one lump of quote asset to the venue does not map one-to-one onto it.
 - Untested inference: the signature binds the caller's address and must come from `Core.signer`, so a launcher contract as caller needs `Core.signer` to sign for it off-chain (a contract cannot make an ECDSA `signMessage` signature itself, and whether Core accepts ERC-1271 is not checked). On mainnet the signer belongs to OpenFour.
+
+## The launcher variant (`contracts/src/adapters/`, 19 Dec)
+
+`OpenFourCrowdLauncher` and `OpenFourCrowdLauncherFactory` are new files. The frozen launcher and `src/flap` are untouched. The raise, reveal, claim and refund code is copied byte for byte (Opus diffed it against the frozen launcher). `launch(createArgs, signature)` replaces the Flap Portal call: it checks the arguments, calls `Core.createToken`, then `Core.buyByBudget` with the whole revealed total, and wraps what the buy returned into the `cTOKEN` share token.
+
+Differences a reader must know:
+- **No pool, no tax vault, no Flap salt.** The tokens are OpenFour's, on its bonding curve. `creatorTranche()` is a share of what the buy returned and reads 0 before launch.
+- **Not upgradeable.** Launchers are minimal-proxy clones. The Flap path uses beacon proxies.
+- **What the token is, is fixed at creation of the raise:** preset id, max supply, sale amount, token URI (equal to `meta`) and, if the creator sets it, a hash of the six params blobs. The signed `raiseAmount` must be between the revealed total and twice that. Name, symbol and quote asset must match; fee, presale, partner and anti-sniper must be zero or off.
+- **Launch is only as permissionless as the signature.** Anyone can call `launch`, but the arguments need a signature from `Core.signer`. On our fork that is the deployer. On OpenFour's production Core it is OpenFour.
+- **Up to 0.1% of the total may stay unspent** in the launcher, with no sweep. Quote sent in from outside is not counted (spend is measured as a balance change).
+
+Tested with a mock `Core` (`test/mocks/MockOpenFourCore.sol`) that checks the signature the way OpenFour's toolkit signs: 19 tests, 84 in the unit suite. A mock cannot show these, so they are **not yet tested**:
+- Whether the real `Core` accepts a contract as the caller. The toolkit always signs and sends from the same wallet. If the real `Core` uses `tx.origin`, rejects contract callers or needs caller == signer, every raise ends in `abortLaunch` (funds are safe, nothing launches).
+- The real curve's migration inside our transaction (on the fork, the buy that sold out also migrated).
+- Creator rewards or founder fees that `Core` might send to the launcher, which has no sweep and no `receive()`.
