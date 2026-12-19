@@ -82,9 +82,9 @@ The app holds no secret. A reload reads the launcher's state from the chain and 
 ## Success Criteria
 
 - [x] From a clean browser profile, a user creates a raise, contributes, and after the deadline launches and claims, on BSC testnet. (19 Dec 2026, `evidence/testnet-run-3-app`: two fresh profiles with injected test wallets in headless Chromium, through the app alone. Not a wallet extension, not a hosted app, not recorded.)
-- [x] "My contribution" and "My share" show the right values to their owner and nothing to anyone else. (run 3: each wallet decrypts its own contribution and share; the other's amount is not on its page. A string check; the public total lets a wallet subtract.)
+- [ ] "My contribution" and "My share" show the right values to their owner and nothing to anyone else. (Open. Run 3: each wallet decrypts its own contribution and the other's amount is not on its page. The share value was displayed but its size was not asserted, so "My share" is not yet shown to be right.)
 - [x] No screen, network request or console log shows another wallet's amount. (run 3: page text, console, network responses and wallet calls of both sides searched for the other's amount in four forms. Dedicated-worker traffic may not be captured.)
-- [x] A reload during any waiting state resumes correctly. (run 3: reload during the sale wait and after launch resumes. Reload during an in-progress close or finalize is not tested.)
+- [ ] A reload during any waiting state resumes correctly. (Open. Run 3 reloaded during the sale wait and after launch. A reload during close, finalize, finalizeUnwrap or launch is not tested.)
 - [ ] The raise renders in our Flap-style launcher component. (Open: no test asserts the component yet.)
 - [ ] Judge Sandbox runs the end-to-end simulation, live dual-chain (`56` & `97`) Portal telemetry, `0x7777` salt miner, and Privacy Leak Comparator cleanly in under 30 seconds with zero wallet connected.
 - [ ] `claimTo(recipient)` and EIP-712 gasless `claimToWithSig()` work for both token shares and `CrowdTaxVault` tax dividends. (Open. Run 3 shows `claimToWithSig` relayed through the app and the direct `claim` for a token share. `claimTo(recipient)` and the vault dividend claims have not been driven through the app; the vault relay ran by script in `scripts/live-path-checks.ts`.)

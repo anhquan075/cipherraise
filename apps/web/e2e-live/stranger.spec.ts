@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { createWalletClient, http, parseAbi, parseEther, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
+import { mentions } from "./mentions";
 import { RPC, gasPrice, installWallet, publicClient } from "./wallet";
 
 const STATE_FILE = resolve(fileURLToPath(new URL(".", import.meta.url)), "run.private.json"); // wallet keys and the raise; git-ignored (*.private.json)
@@ -43,6 +44,8 @@ const save = (s: State) => writeFileSync(STATE_FILE, JSON.stringify(s));
 class Capture {
   readonly chunks: string[] = [];
   private readonly pending: Promise<void>[] = [];
+  /** Response bodies that could not be read. They are reported, because the search cannot have seen them. */
+  unreadBodies = 0;
   constructor(page: Page) {
     page.on("console", (m) => this.chunks.push(m.text()));
     page.on("request", (r) => r.postData() && this.chunks.push(r.postData()!));
@@ -52,7 +55,7 @@ class Capture {
       this.pending.push(
         r.text().then(
           (t) => void this.chunks.push(t),
-          () => undefined, // a body that is gone
+          () => void this.unreadBodies++, // a body that is gone, e.g. after a navigation
         ),
       );
     });
@@ -63,17 +66,6 @@ class Capture {
     await Promise.all(this.pending);
     return this.chunks.join("\n");
   }
-}
-
-/** True when the amount shows up as a number (`1234`, `1,234`, `1234.0`) or as a padded 32-byte word. */
-function mentions(text: string, amount: string): boolean {
-  const grouped = Number(amount).toLocaleString("en-US");
-  const decimal = new RegExp(`(?<![0-9A-Za-z.])(${amount}|${grouped})(\\.0+)?(?![0-9A-Za-z])`);
-  // The same amount in the contract's 6-decimal units: as a decimal integer, as unpadded hex, and as a padded word.
-  const units = BigInt(amount) * 1_000_000n;
-  const unitsDecimal = new RegExp(`(?<![0-9A-Za-z])${units}(?![0-9A-Za-z])`);
-  const hexForms = new RegExp(`(?<![0-9a-fA-F])(0x)?0*${units.toString(16)}(?![0-9a-fA-F])`, "i");
-  return decimal.test(text) || unitsDecimal.test(text) || hexForms.test(text);
 }
 
 async function fund(to: Address, eth: string) {
@@ -199,8 +191,8 @@ test("a stranger creates, contributes, launches and claims through the app alone
   }
   expect(await publicClient.readContract({ address: raise, abi: launcherAbi, functionName: "state" })).toBe(4);
   if (!resumed) {
-    // The app itself ran the steps, and B sent them: every launcher transaction after the deadline came from B, so no
-    // keeper or other wallet did the work. The page ends on its final status, not on "Launching ...".
+    // The app itself ran the steps, and B sent them: every transaction after the deadline that emitted a launcher event (close, finalize, launch) came from B. finalizeUnwrap emits
+    // none, so its sender is not checked here. The page ends on its final status, not on "Launching ...".
     await expect(B.page.getByRole("status").filter({ hasText: "Token launched on Flap Portal." })).toBeVisible({ timeout: 60_000 });
     const logs = await publicClient.getLogs({ address: raise, fromBlock: startBlock });
     const afterDeadline: string[] = [];
@@ -210,7 +202,7 @@ test("a stranger creates, contributes, launches and claims through the app alone
       if (block.timestamp >= deadline) afterDeadline.push(tx.from.toLowerCase());
     }
     expect(afterDeadline.length, "close, finalize and launch each left a launcher event").toBeGreaterThan(0);
-    expect(new Set(afterDeadline), "only B sent the post-deadline steps").toEqual(new Set([b.address.toLowerCase()]));
+    expect(new Set(afterDeadline), "only B sent the post-deadline steps that emit launcher events").toEqual(new Set([b.address.toLowerCase()]));
   }
   const token = await publicClient.readContract({ address: raise, abi: launcherAbi, functionName: "launchedToken" });
   console.log(`[launched] token ${token}`);
@@ -249,6 +241,7 @@ test("a stranger creates, contributes, launches and claims through the app alone
   // ---- nothing A's side saw or sent mentions B's amount, and the reverse ----
   const seenByA = `${await A.capture.text()}\n${await A.page.locator("body").innerText()}`;
   const seenByB = `${await B.capture.text()}\n${await B.page.locator("body").innerText()}`;
+  console.log(`[capture] response bodies that could not be read: A ${A.capture.unreadBodies}, B ${B.capture.unreadBodies}`);
   expect(mentions(seenByA, state.amounts.b), "nothing A saw, sent or logged names B's amount").toBe(false);
   expect(mentions(seenByB, state.amounts.a), "nothing B saw, sent or logged names A's amount").toBe(false);
 });
