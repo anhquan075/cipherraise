@@ -102,11 +102,11 @@ Review checklist for the contracts. The reviewer should be someone who did not w
 <!-- Updated: Validation Session 1 - Added Vault, EIP-712, and dual-chain fork success criteria -->
 - [ ] (19 Dec: tools built and tested; the recorded run 1 does not exist yet, so this stays open. `scripts/check-no-amount-leak.ts` scans a run directory; 12 unit tests include fixtures that must fail; run live on the 18 Dec run it finds nothing in the clear and finds a figure that is public. `scripts/check-decrypt-denied.ts` ran live: the owner decrypts, a stranger is refused for the contribution by user and public decryption and for the share. Not covered: amounts passed between contracts in internal calls, and decimal text in event strings.) Leak check passes on run 1 and fails on a fixture transaction log that contains a known amount. Decrypt-denied check passes, and fails when the relayer returns an error that is not a refusal.
 - [ ] (Open: `docs/limits.md` exists from Phase 9 with the hard-cap oracle unit-tested and the auditor limit written up, but its figures are not yet checked against the 18 Dec runs, so this stays unticked.) `docs/limits.md` works through the three authorised-party limits (relayer tip, hard-cap probe, auditor arithmetic) with the figures of the 18 Dec test runs, each with its mitigation.
-- [ ] Run tooling ready before the first recorded run: N wallets, refund and abort modes, each hash saved as it is sent, resumable.
+- [ ] (19 Dec: `scripts/evidence-run.ts` takes N wallets, has launch and refund modes, saves each hash before the receipt is awaited and resumes; resume was tested by killing a live run. The abort mode is still `live-path-checks.ts`, not this tool, so this stays open.) Run tooling ready before the first recorded run: N wallets, refund and abort modes, each hash saved as it is sent, resumable.
 - [ ] The four paths never run live before are each run once: the vault's relayed claim, `abortLaunch`, a refund after an abort, and a share converted back to plain tokens. (19 Dec: the vault's relayed claim and a share converted back ran live on `v3.0.0`, hashes in "Live path checks" below. `abortLaunch` and the refund after it open 20 Dec 08:54 UTC; the stalled-close abort opens 26 Dec. Tick when both have run. They ran as a script, not inside the recorded runs this criterion was written for.)
 <!-- Updated: Red Team Session 2 - Three criteria added -->
 <!-- Updated: Red Team Session 3 - Criteria rewritten: no demonstration scripts, no repository scan, no separate dress rehearsal; live coverage of four paths added -->
-- [ ] Run 2 complete: refund path, balances restored.
+- [x] Run 2 complete: refund path, balances restored. (19 Dec 2026, `evidence/testnet-run-2-refund/`: three wallets, total under the minimum, Refunding, three refunds; each wallet decrypted its balance and it equals what it wrapped. Recorded by script on `v3.0.0`, not through the hosted app and not on video.)
 - [ ] Run 3 complete: abort path, balances restored.
 - [ ] Review checklist filled, with each finding fixed or listed as a limit.
 - [ ] Contracts verified on the explorer; addresses in the README. Done early in Phase 9; tick this when Phase 9 step 1 is complete.<!-- Updated: Validation Session 2 - Verification moved earlier -->
@@ -153,3 +153,14 @@ Script: `scripts/live-path-checks.ts`. Contribution amounts are random per run a
 Both commands print `NOT YET` and exit 3 if the delay has not passed. Do not point the keeper at these two raises: it would launch the first and finalize the second.
 
 Correction: an earlier note here said `abortStalledClose` cannot run live in time. A raise closed on 19 Dec reaches its 7-day timeout on 26 Dec, before the 4 Jan freeze, so it can.
+
+## Recorded runs by script (19 Dec 2026, BSC Testnet, `v3.0.0`)
+
+Tool: `scripts/evidence-run.ts`. Folders hold addresses, transactions (`transactions.json`, `transactions.md`), `leak-check.txt` and `decrypt-denied.txt`. The wallet keys and plain amounts are in git-ignored `*.private.json` files that stay on the machine that ran it. No amount appears in any committed file.
+
+| Run | Raise | Result | Checks |
+|---|---|---|---|
+| `evidence/testnet-run-1/` (launch) | `0x4Fd632A1fD2692cC79A652e718449Cf10F4e5237` | Three wallets contributed different amounts, closed, finalized, unwrapped, launched `0x458836e9038f8Be64beda3C53F20571756437777`, and each wallet claimed its share | Leak check: no private amount in 23 transactions, their logs and the launcher's and vault's storage. Decrypt-denied: the contributor decrypts, a stranger is refused for the contribution (user and public decryption) and the share |
+| `evidence/testnet-run-2-refund/` (refund) | `0x81B498eD91008D5101164AE8eAe039Dd509c31A3` | Three wallets, total under the minimum, Refunding, three refunds, balances restored | Same two checks, both pass |
+
+What these runs are not: they were not made through the hosted app, they have no video, and they do not cover the relayed claim, a swap, the tax vault claim, vesting or the abort. The relayed vault claim and the share conversion ran earlier the same day (see above). The abort run is the two timed raises.

@@ -1,0 +1,2 @@
+scanned 21 transactions, 608 pieces of data, 3 amounts
+no private amount found in the clear
