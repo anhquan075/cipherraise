@@ -54,6 +54,14 @@ Which wallets sent to a raise and when, who claims to whom (also with `claimTo` 
 
 A creator may name one auditor when creating the raise (`ConfidentialCrowdLauncher.sol:280-282`). The auditor is granted decryption of every wallet's running contribution (`:351-352`) and of refunds (`:616-617`). It is granted nothing on claimed shares or dividends, but it can calculate both: the share is the contribution times the reserved tokens over the revealed total, and the dividend follows from the share and the public revenue figures. The grant cannot be withdrawn, and the creator may name its own wallet.
 
+### A signed vault claim cannot be withdrawn before its deadline
+
+A contributor who signs a relayed claim on the tax vault (`CrowdTaxVault.sol:154-179`) and then claims directly with `claim()` leaves the signature valid: the vault's nonce only moves inside `claimToWithSig`. Until the deadline, the named relayer can still submit it, and every dividend accrued since goes to the recipient the contributor named. If that recipient is no longer theirs, the contributor cannot stop it. The launcher does not have this problem: `claimed[contributor]` makes any second claim fail. The web app signs with a one-hour deadline (`ClaimPanel.tsx:86`), which bounds the exposure; a signature made by other tooling with a long deadline has no such bound. Found by the agent review of 19 Dec; the deployed `v3.0.0` vault is not changed for it.
+
+### The vault still reports `v2.0.0`
+
+The vault's `version()` returns `"v2.0.0"` and its EIP-712 domain version is `"2"` (`CrowdTaxVault.sol:188`, `:286`), although its signed struct changed in `v3.0.0`. A signature over the old struct is rejected (`test_vaultRejectsSignaturesOverThePreviousStructAndDomain`), so this is not exploitable, but a script or page that tells vault versions apart by that string cannot tell the old vault from the new one. The launcher reports `v3.0.0`; use its version, or the vault's address, to tell deployments apart.
+
 ### Test amounts of the 18 Dec runs are public
 
 The two test runs of 18 Dec used demonstration amounts. They are named in the deployment record (transaction keys such as `run1_aliceContribute1250` in `apps/web/src/data/bsc-testnet.json`) and the Sandbox uses the same figures as its worked example. They are not private. Runs recorded since then carry no amount in their keys and publish none.
