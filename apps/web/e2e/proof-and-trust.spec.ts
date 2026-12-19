@@ -32,7 +32,7 @@ test("the proof page separates shown, tested and not-shown claims, and every sho
   await expect(open.locator('a[href*="/tx/"]')).toHaveCount(0);
   await expect(open).toContainText("abortLaunch opens on 20 Dec");
   // What has since run is shown, with transactions, and is no longer listed as open.
-  await expect(shown).toContainText("No private amount appears");
+  await expect(shown).toContainText("No contribution amount appears");
   await expect(open).not.toContainText("leak-check script is planned");
   await expect(open).toContainText("verified on BscScan");
   expect(errors).toEqual([]);

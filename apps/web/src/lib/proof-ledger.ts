@@ -119,7 +119,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
-    claim: "No private amount appears in the transactions, their logs, or the first 128 storage slots and per-wallet entries of the launcher and the vault, for two recorded runs.",
+    claim: "No contribution amount appears in the transactions, their logs, or the first 128 storage slots and per-wallet entries of the launcher and the vault, for two recorded runs.",
     status: "testnet",
     evidence: {
       kind: "tx",
@@ -137,12 +137,12 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
-    claim: "The keeper takes a raise from open to launched: after the contributions, nobody else sent a transaction.",
+    claim: "The keeper takes a raise from open to launched: after the contributions, the keeper alone sent the close, finalize, unwrap and launch.",
     status: "testnet",
     evidence: {
       kind: "tx",
       keys: ["keeper_close", "keeper_finalize", "keeper_finalizeUnwrap", "keeper_launch"],
-      note: "The keeper ran in its Docker image on 19 Dec 2026 and watched the factory with no launcher configured. The same run left two problems fixed in the code: zero-fee transactions, and a Dockerfile that cannot build behind a TLS-intercepting proxy.",
+      note: "The keeper ran in its Docker image on 19 Dec 2026 with the creator's own key, so the hashes cannot tell its transactions from the creator's; that no one else sent them rests on the keeper's logs and watched the factory with no launcher configured. The same run left two problems fixed in the code: zero-fee transactions, and a Dockerfile that cannot build behind a TLS-intercepting proxy.",
     },
   },
   {
