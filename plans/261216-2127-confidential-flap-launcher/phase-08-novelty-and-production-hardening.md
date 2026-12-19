@@ -100,3 +100,30 @@ Items 1 to 5 are built. Item 6 stays off. `contracts/src/` was not changed.
 | 5 Mainnet gate | `docs/mainnet-readiness.md` | Sources: Zama announcement, audit documents, plan notes | Zama operator-risk lead rests on one secondary source |
 
 The two "not proven" entries that need a funded wallet are items 1 and 4. Close them with one testnet raise that names an auditor and runs under the keeper.
+
+
+## Update (19 Dec 2026): keeper launch and abort repair
+
+The repair listed above is in the code: `launch` uses `LAUNCH_GAS_LIMIT` (12,000,000, over the 8,752,673 measured with a creator tranche), `send()` throws a `RevertedError` on a reverted receipt, and each abort branch is a small function in `scripts/keeper-decision.ts` that takes the chain calls as arguments, so tests can check which calls it makes:
+
+- `runLaunchStep`: after the 24 h window, `abortLaunch` runs only when the contract rejected the launch (a revert in simulation or on chain). A network failure is rethrown and the keeper backs off, because an abort is final and a failed RPC call says nothing about whether the launch would have worked.
+- `runFinalizeStep`: after `CLOSE_TIMEOUT`, any failure except a plain RPC failure ends in `abortStalledClose`, including the relayer never returning the decryption, which is the stall the abort exists for.
+- `launch` is simulated before it is sent, so a launch that would revert costs no gas on each retry.
+
+`node --test scripts/keeper-decision.test.ts` runs 23 tests: which errors count as a revert or a network failure, the wiring of both steps (which abort call is made, and when not), and the gas price floor. `stepLauncher` itself still has no test, because `keeper.ts` starts the keeper when imported.
+
+### Live proof (19 Dec 2026, BSC Testnet)
+
+Closed the two "not proven" rows for items 1 and 4. Script: `scripts/keeper-live-raise.ts` (`setup`, then `verify`). The keeper ran from the Docker image, watching the factory with no launcher address configured, with the key mounted as a file.
+
+- Raise `0x369d8adb5966e723921FfB6979E05dB0C890dc81` (v3.0.0, auditor named at creation, two contributions, 900 s sale). After setup nobody else sent a transaction. The keeper sent `close` (`0xfc73d80f...0bf7`), `finalize` with the public total (`0x06e456aa...1787`), `finalizeUnwrap` (`0x6c5da4e5...bb4`) and `launch` (`0x1efb73e8...3600`). Launched token `0x1D5ca4F4dF60547f906d1894C7633F074b6A7777`.
+- A second launcher with no contributions (`0xb7AB8C3DB33aC93045ADe79aCE65d622fD62b852`, left over from a failed first attempt) was picked up in the same pass without a config change and taken Open to Refunding by the keeper. The abort branches themselves (`abortLaunch`, `abortStalledClose`) still have not run live.
+- Auditor view, checked through the SDK, not the `/auditor/:address` page: the auditor wallet decrypted both wallets' contributions and they add up to the public total; a fresh wallet that is neither was refused with "not entitled to decrypt". `verify` accepts only that refusal, not any error. The launched raise used amounts chosen when the script was first written; the script now draws random amounts per run and never prints or stores them, and `verify` checks the sum against the public total, not against a stored amount.
+- Container: the image builds, runs as the `node` user, reads the key from `/run/secrets/keeper_key`, answers `/healthz`, and exits with a clear error when no key is mounted.
+
+Two problems found by the run and fixed:
+
+1. **Zero-fee transactions.** The public RPC returned a fee estimate of zero. viem signed transactions with `maxFeePerGas: 0`; the node accepted them and never mined them, which blocked every later nonce from the key. The keeper's `send()` and the script now pass an explicit gas price with a floor (`gasPriceWithFloor`, 0.2 gwei).
+2. **`scripts/keeper.Dockerfile` cannot build behind a TLS-intercepting proxy** because `pnpm install` (corepack) does not trust the proxy's CA. It builds on an open network. The image here was built from a copy that adds the CA for the install step; the repository's Dockerfile is unchanged.
+
+Still not proven live: `abortLaunch`, `abortStalledClose`, and a reverted `launch` reaching the abort branch on chain (the wiring is unit tested). The new random-amount `setup` has not been run on testnet; only `verify` was re-run, against the raise above. Bob is a throwaway wallet funded with 0.004 tBNB whose key is not saved.

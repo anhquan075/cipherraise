@@ -10,12 +10,12 @@ It holds no special rights. Every call it makes is permissionless, and the walle
 |---|---|
 | Open, deadline not reached | Wait. |
 | Open, deadline passed | `close()`. |
-| Closing | Ask Zama for the public decryption of the pool total, then `finalize(total, proof)`. If that has failed for 7 days (`CLOSE_TIMEOUT`), call `abortStalledClose()` so contributors can take refunds. |
-| Unwrapping | `finalizeUnwrap` on the quote token until the pooled quote arrives, then `launch()`. If the launch has failed for 24 hours after the reveal (`ABORT_LAUNCH_DELAY`), call `abortLaunch()`. |
+| Closing | Ask Zama for the public decryption of the pool total, then `finalize(total, proof)`. If that has failed for 7 days (`CLOSE_TIMEOUT`) for any reason other than the RPC being unreachable, call `abortStalledClose()` so contributors can take refunds. |
+| Unwrapping | `finalizeUnwrap` on the quote token until the pooled quote arrives, then `launch()`. If the contract has been rejecting the launch for 24 hours after the reveal (`ABORT_LAUNCH_DELAY`), call `abortLaunch()`. A network failure never triggers the abort: the keeper backs off and tries again, because an abort is final. |
 | Launched | Every `KEEPER_VAULT_SYNC_MS`, simulate `syncRevenue()` on the tax vault and send it only if it would add revenue. |
 | Refunding | Nothing. Each contributor pulls their own refund. |
 
-Failed calls back off exponentially up to 5 minutes. Only short messages that cannot contain the key are logged. The keeper warns once an hour when its wallet holds less than 0.02 tBNB.
+Before it sends `launch`, the keeper simulates the call, so a launch that would revert costs no gas; the failure only backs off and retries, and once the 24-hour window has passed it falls through to `abortLaunch()`. Failed calls back off exponentially up to 5 minutes. Only short messages that cannot contain the key are logged. The keeper warns once an hour when its wallet holds less than 0.02 tBNB.
 
 ## Run it
 
