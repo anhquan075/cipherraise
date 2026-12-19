@@ -89,7 +89,10 @@ test("the full flow with the deployer as creator: tranche, resume, claimTo, rela
   await B.page.getByRole("button", { name: "Close and launch" }).click();
   let reloaded = false;
   let reloadBlock = 0n;
-  for (let i = 0; i < 360; i++) { // up to 30 minutes: the public decryption at finalize and unwrap can be slow
+  let reloadedUnwrapping = false;
+  let unwrapReloadBlock = 0n;
+  const stepsDeadline = Date.now() + 30 * 60_000; // up to 30 minutes: the public decryption at finalize and unwrap can be slow
+  while (Date.now() < stepsDeadline) {
     const s = await publicClient.readContract({ address: raise, abi: launcherAbi, functionName: "state" });
     if (s === 4) break;
     if (s === 2) throw new Error("the raise went to Refunding, not Launched");
@@ -102,11 +105,24 @@ test("the full flow with the deployer as creator: tranche, resume, claimTo, rela
       console.log("[resume] reloaded the page while the raise was Closing");
       await B.page.getByRole("button", { name: "Close and launch" }).click();
     }
-    await new Promise((r) => setTimeout(r, 5_000));
+    if (s === 3 && !reloadedUnwrapping) {
+      // Unwrapping: finalize is mined and the quote is not in hand yet (or launch is next). Reload and run it again from the page.
+      // Re-read just before the reload: if launch landed meanwhile there is no Unwrapping left to reload in (the test then fails below, by design).
+      if ((await publicClient.readContract({ address: raise, abi: launcherAbi, functionName: "state" })) !== 3) continue;
+      unwrapReloadBlock = await publicClient.getBlockNumber();
+      reloadedUnwrapping = true;
+      await B.page.reload();
+      await expect(B.page.getByRole("button", { name: "Close and launch" })).toBeEnabled({ timeout: 60_000 });
+      console.log("[resume] reloaded the page while the raise was Unwrapping");
+      await B.page.getByRole("button", { name: "Close and launch" }).click();
+    }
+    // Poll every second in Closing and Unwrapping so those short windows are not skipped; every 5 s otherwise.
+    await new Promise((r) => setTimeout(r, s === 1 || s === 3 ? 1_000 : 5_000));
   }
   expect(await publicClient.readContract({ address: raise, abi: launcherAbi, functionName: "state" })).toBe(4);
   const launchBlock = await publicClient.getBlockNumber();
   expect(reloaded, "the page was reloaded while the raise was Closing").toBe(true);
+  expect(reloadedUnwrapping, "the page was reloaded while the raise was Unwrapping").toBe(true);
   await expect(B.page.getByRole("status").filter({ hasText: "Token launched on Flap Portal." })).toBeVisible({ timeout: 90_000 });
   const token = (await publicClient.readContract({ address: raise, abi: launcherAbi, functionName: "launchedToken" })) as Address;
   console.log(`[launched] token ${token}`);
@@ -199,6 +215,13 @@ test("the full flow with the deployer as creator: tranche, resume, claimTo, rela
   for (const h of new Set(logs.map((l) => l.transactionHash))) senders.add((await publicClient.getTransaction({ hash: h })).from.toLowerCase());
   expect(logs.length > 0, "the reloaded page left launcher events (finalize or launch)").toBe(true);
   expect([...senders], "only B sent the steps after the reload").toEqual([b.address.toLowerCase()]);
+  const unwrapLogs = await publicClient.getLogs({ address: raise, fromBlock: unwrapReloadBlock, toBlock: launchBlock });
+  // The launcher's own events in this window come from launch(); finalizeUnwrap runs on the cQuote contract and is not covered here.
+  const unwrapSenders = new Set<string>();
+  for (const h of new Set(unwrapLogs.map((l) => l.transactionHash))) unwrapSenders.add((await publicClient.getTransaction({ hash: h })).from.toLowerCase());
+  expect(unwrapLogs.length > 0, "launch left launcher events after the Unwrapping reload").toBe(true);
+  console.log(`[resume] launcher events after the Unwrapping reload: ${unwrapLogs.length}, senders: ${unwrapSenders.size}`);
+  expect([...unwrapSenders], "only B sent the steps after the Unwrapping reload").toEqual([b.address.toLowerCase()]);
   const seenByA = `${await A.capture.text()}\n${await A.page.locator("body").innerText()}`;
   const seenByB = `${await B.capture.text()}\n${await B.page.locator("body").innerText()}`;
   console.log(`[capture] response bodies that could not be read: A ${A.capture.unreadBodies}, B ${B.capture.unreadBodies}`);
