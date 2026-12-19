@@ -45,4 +45,4 @@ After review fixes to the signing script (it now also checks that the launcher p
 - **The signer is ours.** On OpenFour's production Core the signature would come from OpenFour. Without a signer, no raise can launch; the abort path (`abortLaunch` after 24 hours) is unit-tested for this variant but was not run live.
 - **Amounts are encrypted; addresses, timing and the revealed total are public.** No contribution amount is printed or committed (the two amounts live in a git-ignored file). The amount-leak scan was **not run**: its scanner refuses amounts this small, so no leak scan is claimed.
 - The test wallets are throwaway keys with an injected wallet, not a real wallet extension, and no hosted app was used.
-- The token stays on the curve: no pool, no tax vault, no migration, as in run 5.
+- The token stays on the curve: no pool at launch, no tax vault, no migration, as in run 5. Whether others buying the remaining curve would migrate it to a pool was not tested for a raise token.

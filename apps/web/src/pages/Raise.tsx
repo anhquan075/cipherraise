@@ -275,7 +275,7 @@ export function Raise() {
       <div className="container stack-lg">
         {raise.launcherKind === "openfour" && (
           <p className="meta-txt" data-testid="openfour-raise-note">
-            Four.meme target: this raise launches on our own fork of OpenFour, whose signer is the CipherRaise deployer, with no pool and no
+            Four.meme target: this raise launches on our own fork of OpenFour, whose signer is the CipherRaise deployer, with no pool at launch and no
             tax vault. Amounts are encrypted; addresses, timing and the revealed total are public.
           </p>
         )}

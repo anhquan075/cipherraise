@@ -56,14 +56,21 @@ const rpc = process.env.BSC_TESTNET_RPC_URL ?? "https://bsc-testnet-rpc.publicno
 const client = createPublicClient({ chain: bscTestnet, transport: http(rpc) });
 const L = launcherArg as Address;
 
+if ((await client.getChainId()) !== 97) throw new Error("BSC_TESTNET_RPC_URL does not point at BSC Testnet (chain 97); the signed message is bound to chain 97");
 const coreSigner = await client.readContract({ address: core, abi: CORE_ABI, functionName: "signer" });
 if (coreSigner.toLowerCase() !== signer.address.toLowerCase()) {
   throw new Error(`this key is not Core.signer on the OpenFour fork (the signer is ${coreSigner}); a signature from it would be refused`);
 }
 
+// Only sign for a clone of our launcher implementation: a contract that merely answers these reads the right way is refused.
+const implementation = deployments.openfour.launcherImplementation as Address;
+const code = (await client.getCode({ address: L })) ?? "0x";
+if (code.length > 2 + 2 * 80 || !code.toLowerCase().includes(implementation.slice(2).toLowerCase())) {
+  throw new Error("this address is not a minimal-proxy clone of our OpenFour launcher implementation; nothing was signed");
+}
 const [launcherCore, launcherParamsHash] = await Promise.all([
   client.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "openFourCore" }).catch(() => undefined),
-  client.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "paramsHash" }).catch(() => undefined),
+  client.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "paramsHash" }), // a failed read stops the script
 ]);
 if (!launcherCore || launcherCore.toLowerCase() !== core.toLowerCase()) {
   throw new Error("this address is not an OpenFour launcher that points at the fork Core; nothing was signed");
@@ -79,7 +86,7 @@ const templateHash = keccak256(
     ip.tokenParams, ip.vaultParams, ip.curveParams, ip.tradeParams, ip.migrateParams, ip.customDataParams,
   ]),
 );
-if (launcherParamsHash && launcherParamsHash !== `0x${"0".repeat(64)}` && launcherParamsHash !== templateHash) {
+if (launcherParamsHash !== `0x${"0".repeat(64)}` && launcherParamsHash !== templateHash) {
   throw new Error("this launcher committed to different preset blobs than the template this script holds; nothing was signed");
 }
 const state = await client.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "state" });
