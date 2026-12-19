@@ -609,5 +609,19 @@
       "launcherBeacon": "0xcbD9Be697898A7709A5297b19D8C37e99EdA97EA",
       "liveLauncher": "0x703998b0f19E70F6428E88C7c3A571DE1878fCdA"
     }
+  },
+  "openfour": {
+    "note": "Our own fork of OpenFour's Core and Registry (see scripts/openfour-fork-deploy.md), not OpenFour's production deployment. Deployed 19 Dec 2026 by the CipherRaise deployer.",
+    "core": "0x4C4ED54F3c9277d7284b115F42E02C4427B02999",
+    "registry": "0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50",
+    "wbnbQuoteAdapter": "0xD329064C18AaB4338d8e4D17Adb193e268fD60A6",
+    "launcherFactory": "0x435F0FD04AB2eBd785F295F7C6ED2D932EeFCdF4",
+    "launcherImplementation": "0xAC655E6c80157561ec5BbC1337aC5f4bCcE5Acb4",
+    "shareTokenDeployer": "0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384",
+    "txHashes": {
+      "wbnbQuoteAdapter": "0xf31efc08e06045ff6b51de890cc2babc0d0837242c9ee063898358a1eae27aac",
+      "launcherFactory": "0x1ac5e58c1ee040783a9ed27181419be536e5ee765a34be06475d64e5a53addc3"
+    },
+    "blockNumber": 149399813
   }
 }
