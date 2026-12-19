@@ -1,3 +1,0 @@
-positive control, the contributor decrypts their own contribution: decrypted
-user decryption by a stranger: refused
-public decryption of the contribution: refused
