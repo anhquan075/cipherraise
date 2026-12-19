@@ -83,5 +83,5 @@ The `v3.0.0` launcher removed these. They still describe the earlier deployment 
 
 ## 4. What has not been proven
 
-- Four contract paths have never run on a live network: the vault's relayed claim, `abortLaunch`, a refund after an abort, and a share converted back to plain tokens. `abortStalledClose` needs a seven-day wait and is fork-tested only.
+- Two contract paths have not run on a live network yet: `abortLaunch` with the refund after it, and `abortStalledClose` (a seven-day wait). Both are unit tested; the live runs are set up on testnet and open on 20 and 26 Dec 2026. The vault's relayed claim and a share converted back to a plain token ran live on 19 Dec 2026 (hashes in the Phase 5 plan).
 - The contracts have had internal reviews and static analysis only, no external audit. See [mainnet readiness](./mainnet-readiness.md) and the audit notes linked there.
