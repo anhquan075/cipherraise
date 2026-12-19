@@ -1,0 +1,396 @@
+// A recorded run on BSC Testnet (chain 97) with N funded wallets, for the evidence folder.
+//
+//   PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund> <run-dir> [wallets=3] [saleSeconds=300]
+//
+//   launch : N wallets contribute different amounts (total between the minimum and the hard cap), then close, finalize,
+//            finalizeUnwrap, launch, and each wallet claims its share to its own address.
+//   refund : N wallets contribute a total under the minimum, then close, finalize (the raise moves to Refunding) and each
+//            wallet takes its refund.
+//   (The abort run is `scripts/live-path-checks.ts timed-setup`, then `abort-launch`: it needs a 24 h wait.)
+//
+// Every transaction hash is written to <run-dir>/transactions.json the moment it is sent, and the run resumes where it
+// stopped when started again with the same <run-dir>: a step already recorded as done is skipped, one recorded as sent
+// is looked up on chain. Files in <run-dir>:
+//   addresses.json         launcher, share token, vault, token, and the test wallets' addresses. Safe to commit.
+//   transactions.json      step, wallet label, hash, status. Safe to commit.
+//   transactions.md        the same as a table with explorer links.
+//   wallets.private.json   the test wallets' keys.            git-ignored (*.private.json): never commit
+//   amounts.private.json   the plain amounts each wallet used. git-ignored: read by check-no-amount-leak.ts
+// Amounts are never printed or written to a committed file (the wraps are public on chain but are kept out too). Each wallet wraps a different amount from the one it contributes, so the public wrap does
+// not equal the contribution. Do not run a keeper on the factory during a recorded run: two senders for one step make
+// one of them revert.
+import { randomInt } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createConfig } from "@zama-fhe/sdk/viem";
+import { bscTestnet, node } from "@zama-fhe/sdk/node";
+import { ZamaSDK } from "@zama-fhe/sdk";
+import {
+  createPublicClient,
+  createWalletClient,
+  decodeEventLog,
+  encodeAbiParameters,
+  getContractAddress,
+  http,
+  keccak256,
+  parseAbi,
+  parseAbiParameters,
+  parseEther,
+  toHex,
+  zeroAddress,
+  type Address,
+  type Hex,
+} from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { gasPriceWithFloor, LAUNCH_GAS_LIMIT } from "./keeper-decision.ts";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const deployments = JSON.parse(readFileSync(resolve(here, "../contracts/deployments/bsc-testnet.json"), "utf8"));
+const portal = deployments.flap.portal as Address;
+const tokenImpl = deployments.flap.tokenImpl as Address;
+const quoteUsd = deployments.flap.quoteUsd as Address;
+const cUsd = deployments.cipherraise.confidentialQuoteToken as Address;
+const quoteAdapter = deployments.cipherraise.erc20QuoteAdapter as Address;
+const vaultFactory = deployments.cipherraise.crowdTaxVaultFactory as Address;
+const factory = deployments.cipherraise.launcherFactory as Address;
+
+const PORTAL_ABI = parseAbi([
+  "function SALT_LOCK_FEE() view returns (uint256)",
+  "function newLauncher(address launcherFactory, bytes data) payable returns (address launcher)",
+]);
+const FACTORY_ABI = parseAbi([
+  "event ConfidentialLauncherCreated(address indexed factory, address indexed launcher, address indexed creator, bytes32 launchSalt)",
+]);
+const LAUNCHER_ABI = parseAbi([
+  "function saleDeadline() view returns (uint64)",
+  "function state() view returns (uint8)",
+  "function totalRaised() view returns (bytes32)",
+  "function unwrapRequestId() view returns (bytes32)",
+  "function shareToken() view returns (address)",
+  "function taxVault() view returns (address)",
+  "function launchedToken() view returns (address)",
+  "function revealedTotal() view returns (uint64)",
+  "function claimed(address) view returns (bool)",
+  "function refunded(address) view returns (bool)",
+  "function close()",
+  "function finalize(uint64 plainTotal, bytes decryptionProof)",
+  "function launch()",
+  "function claimTo(address recipient)",
+  "function refund()",
+]);
+const ERC20_ABI = parseAbi([
+  "function mint(address to, uint256 amount)",
+  "function approve(address spender, uint256 amount) returns (bool)",
+]);
+const WRAPPER_ABI = parseAbi([
+  "function wrap(address to, uint256 amount) returns (bytes32)",
+  "function confidentialTransferAndCall(address to, bytes32 encryptedAmount, bytes inputProof, bytes data) returns (bytes32)",
+  "function finalizeUnwrap(bytes32 unwrapRequestId, uint64 unwrapAmountCleartext, bytes decryptionProof)",
+]);
+const State = { Open: 0, Closing: 1, Refunding: 2, Unwrapping: 3, Launched: 4 } as const;
+const RATE = 1_000_000_000_000n; // the quote token has 18 decimals, the confidential one 6
+
+const rpc = process.env.BSC_TESTNET_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com";
+const chain = {
+  id: 97,
+  name: "BNB Smart Chain Testnet",
+  nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 },
+  rpcUrls: { default: { http: [rpc] } },
+} as const;
+const publicClient = createPublicClient({ chain, transport: http(rpc) });
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+type Wallet = ReturnType<typeof createWalletClient>;
+const walletFor = (pk: Hex) => createWalletClient({ account: privateKeyToAccount(pk), chain, transport: http(rpc) });
+const sdkFor = (walletClient: Wallet) =>
+  new ZamaSDK(createConfig({ chains: [bscTestnet], publicClient, walletClient, relayers: { [bscTestnet.id]: node() } }));
+
+// ---- the record --------------------------------------------------------------------------------------------------
+
+interface Step {
+  step: string;
+  wallet: string;
+  hash: Hex;
+  status: "sent" | "ok";
+  at: string;
+}
+
+class Run {
+  steps: Step[] = [];
+  constructor(readonly dir: string) {
+    mkdirSync(dir, { recursive: true });
+    if (existsSync(this.file("transactions.json"))) this.steps = JSON.parse(readFileSync(this.file("transactions.json"), "utf8"));
+  }
+  file(name: string) {
+    return resolve(this.dir, name);
+  }
+  save() {
+    writeFileSync(this.file("transactions.json"), `${JSON.stringify(this.steps, null, 2)}\n`);
+  }
+  readJson<T>(name: string, fallback: T): T {
+    return existsSync(this.file(name)) ? (JSON.parse(readFileSync(this.file(name), "utf8")) as T) : fallback;
+  }
+  writeJson(name: string, value: unknown) {
+    writeFileSync(this.file(name), `${JSON.stringify(value, null, 2)}\n`);
+  }
+
+  /** Sends one transaction as step `step`, once. The hash is on disk before the receipt is awaited. */
+  async tx(step: string, label: string, send: (gasPrice: bigint) => Promise<Hex>) {
+    const known = this.steps.find((s) => s.step === step);
+    if (known?.status === "ok") {
+      console.log(`[skip] ${step} already done (${known.hash})`);
+      return publicClient.getTransactionReceipt({ hash: known.hash });
+    }
+    let hash: Hex;
+    if (known) {
+      hash = known.hash; // sent earlier, outcome not recorded: look it up instead of sending twice
+      console.log(`[resume] ${step} was sent as ${hash}`);
+    } else {
+      hash = await send(gasPriceWithFloor(await publicClient.getGasPrice()));
+      this.steps.push({ step, wallet: label, hash, status: "sent", at: new Date().toISOString() });
+      this.save();
+    }
+    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success") throw new Error(`${step} reverted (tx=${hash})`);
+    this.steps.find((s) => s.step === step)!.status = "ok";
+    this.save();
+    console.log(`[tx OK] ${step}: ${hash}`);
+    return receipt;
+  }
+
+  markdown() {
+    const rows = this.steps.map((s) => `| ${s.step} | ${s.wallet} | [${s.hash.slice(0, 10)}…](https://testnet.bscscan.com/tx/${s.hash}) | ${s.status} |`);
+    writeFileSync(this.file("transactions.md"), ["| Step | Wallet | Transaction | Status |", "|---|---|---|---|", ...rows, ""].join("\n"));
+  }
+}
+
+// ---- chain helpers -----------------------------------------------------------------------------------------------
+
+async function waitUntil(ts: bigint, label: string) {
+  for (;;) {
+    const now = (await publicClient.getBlock({ blockTag: "latest" })).timestamp;
+    if (now >= ts) return;
+    console.log(`[wait] ${label}: ${ts - now}s left`);
+    await sleep(Math.min(Number(ts - now) * 1000, 5000));
+  }
+}
+
+async function decryptPublic(sdk: ZamaSDK, handle: Hex, label: string) {
+  for (let attempt = 1; attempt <= 16; attempt++) {
+    try {
+      return await sdk.decryption.decryptPublicValues([handle]);
+    } catch (err) {
+      console.log(`[relayer] ${label} attempt ${attempt}/16 failed; retrying in 5s`);
+      if (attempt === 16) throw err;
+      await sleep(5000);
+    }
+  }
+  throw new Error("unreachable");
+}
+
+function clearOf(dec: { clearValues: Record<Hex, unknown> }, handle: Hex, label: string): bigint {
+  const v = dec.clearValues[handle];
+  if (v === undefined || v === null) throw new Error(`relayer returned no clear value for ${label}`);
+  return BigInt(v as string | number | bigint | boolean);
+}
+
+function mineTaxTokenSalt(): Hex {
+  const implHex = tokenImpl.slice(2).toLowerCase();
+  const initCode = `0x3d602d80600a3d3981f3363d3d373d3d3d363d73${implHex}5af43d82803e903d91602b57fd5bf3` as Hex;
+  const bytecodeHash = keccak256(initCode);
+  const seedBase = BigInt(Date.now()) * 1_000_000n;
+  for (let i = 0n; ; i++) {
+    const salt = keccak256(toHex(seedBase + i));
+    if (getContractAddress({ opcode: "CREATE2", from: portal, salt, bytecodeHash }).toLowerCase().endsWith("7777")) return salt;
+  }
+}
+
+/** N different random amounts that add up to somewhere in [low, high] (whole tokens, with a random fraction). */
+function randomAmounts(n: number, lowTotal: number, highTotal: number): bigint[] {
+  const out = new Set<bigint>();
+  while (out.size < n) {
+    const whole = randomInt(Math.ceil(lowTotal / n) + 1, Math.floor(highTotal / n));
+    out.add(BigInt(whole) * 1_000_000n + BigInt(randomInt(0, 1_000_000)));
+  }
+  return [...out];
+}
+
+/** A contract write, as the function `Run.tx` calls with the gas price it chose. */
+const call = (wallet: Wallet, params: Record<string, unknown>) => (gasPrice: bigint) =>
+  wallet.writeContract({ ...params, gasPrice } as never);
+
+// ---- the run -----------------------------------------------------------------------------------------------------
+
+async function main(mode: "launch" | "refund", dir: string, n: number, saleSeconds: number, pk: Hex) {
+  if (n < 2) throw new Error("use at least 2 wallets");
+  const run = new Run(resolve(dir));
+  const creator = walletFor(pk);
+  const creatorAddr = creator.account!.address;
+  const label = `evidence-${mode}`;
+
+  // Wallets and amounts are made once and kept, so a resumed run uses the same ones.
+  const stored = run.readJson<{ keys: Hex[] }>("wallets.private.json", { keys: [] });
+  while (stored.keys.length < n) stored.keys.push(generatePrivateKey());
+  run.writeJson("wallets.private.json", stored);
+  const wallets = stored.keys.slice(0, n).map(walletFor);
+  const names = wallets.map((_, i) => `wallet${i + 1}`);
+
+  type Amounts = { contributions: Record<string, string>; wraps: Record<string, string> };
+  let amounts = run.readJson<Amounts>("amounts.private.json", { contributions: {}, wraps: {} });
+  if (Object.keys(amounts.contributions).length === 0) {
+    const [low, high] = mode === "launch" ? [2_100, 2_900] : [500, 900]; // the minimum is 2,000 and the hard cap 3,000
+    const picks = randomAmounts(n, low, high);
+    amounts = { contributions: {}, wraps: {} };
+    names.forEach((name, i) => {
+      amounts.contributions[name] = picks[i].toString();
+      // wrap more than is contributed, by a random amount, so the public wrap never equals the contribution
+      amounts.wraps[name] = (picks[i] + BigInt(randomInt(10, 200)) * 1_000_000n + BigInt(randomInt(1, 1_000_000))).toString();
+    });
+    run.writeJson("amounts.private.json", amounts);
+  }
+
+  // 1. Create the raise.
+  let addrs = run.readJson<Record<string, unknown>>("addresses.json", {});
+  let launcher = addrs.launcher as Address | undefined;
+  if (!launcher) {
+    const saltLockFee = await publicClient.readContract({ address: portal, abi: PORTAL_ABI, functionName: "SALT_LOCK_FEE" });
+    const cfg = encodeAbiParameters(
+      parseAbiParameters(
+        "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration)",
+      ),
+      [
+        {
+          name: `CipherRaise ${mode}`,
+          symbol: mode === "launch" ? "EVLCH" : "EVRFD",
+          meta: "ipfs://cipherraise-evidence-run",
+          salt: mineTaxTokenSalt(),
+          minRaise: 2_000_000_000n,
+          hardCap: 3_000_000_000n,
+          walletCap: 3_000_000_000n,
+          saleDuration: saleSeconds,
+          quoteAdapter,
+          vaultFactory,
+          auditor: zeroAddress,
+          creatorBps: 0,
+          vestingDuration: 0,
+        },
+      ],
+    );
+    const created = await run.tx("create", "creator", call(creator, {
+      address: portal,
+      abi: PORTAL_ABI,
+      functionName: "newLauncher",
+      args: [factory, cfg],
+      value: saltLockFee,
+      gas: 1_800_000n,
+    }));
+    for (const log of created.logs) {
+      if (log.address.toLowerCase() !== factory.toLowerCase()) continue;
+      try {
+        const d = decodeEventLog({ abi: FACTORY_ABI, data: log.data, topics: log.topics });
+        if (d.eventName === "ConfidentialLauncherCreated") launcher = d.args.launcher;
+      } catch {
+        /* another event */
+      }
+    }
+    if (!launcher) throw new Error("ConfidentialLauncherCreated event not found");
+    addrs = { factory, launcher, wallets: wallets.map((w) => w.account!.address) };
+    run.writeJson("addresses.json", addrs);
+  }
+
+  const L = launcher as Address;
+  const sdks = wallets.map(sdkFor);
+  const creatorSdk = sdkFor(creator);
+
+  // 2. Each wallet: gas, mint, approve, wrap, contribute.
+  for (let i = 0; i < n; i++) {
+    const w = wallets[i];
+    const name = names[i];
+    const addr = w.account!.address;
+    const wrapAmount = BigInt(amounts.wraps[name]);
+    await run.tx(`${name}.fundGas`, "creator", (gasPrice) =>
+      creator.sendTransaction({ to: addr, value: parseEther("0.006"), gasPrice } as never),
+    );
+    await run.tx(`${name}.mint`, name, call(w, { address: quoteUsd, abi: ERC20_ABI, functionName: "mint", args: [addr, wrapAmount * RATE], gas: 200_000n }));
+    await run.tx(`${name}.approve`, name, call(w, { address: quoteUsd, abi: ERC20_ABI, functionName: "approve", args: [cUsd, wrapAmount * RATE], gas: 100_000n }));
+    await run.tx(`${name}.wrap`, name, call(w, { address: cUsd, abi: WRAPPER_ABI, functionName: "wrap", args: [addr, wrapAmount * RATE], gas: 1_500_000n }));
+    // The encryption happens inside the send function, so a resumed run that already sent this step does not redo it.
+    await run.tx(`${name}.contribute`, name, async (gasPrice) => {
+      const enc = await sdks[i].encrypt({ values: [{ value: BigInt(amounts.contributions[name]), type: "euint64" }], contractAddress: cUsd, userAddress: addr });
+      return call(w, {
+        address: cUsd,
+        abi: WRAPPER_ABI,
+        functionName: "confidentialTransferAndCall",
+        args: [L, enc.encryptedValues[0], enc.inputProof, "0x"],
+        gas: 3_500_000n,
+      })(gasPrice);
+    });
+  }
+
+  // 3. Close, finalize with the public total, and then either unwrap and launch or refund.
+  await waitUntil(await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "saleDeadline" }), "sale deadline");
+  await run.tx("close", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "close", gas: 1_500_000n }));
+  const totalHandle = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "totalRaised" });
+  const dec = await decryptPublic(creatorSdk, totalHandle, "total");
+  const plainTotal = clearOf(dec, totalHandle, "total");
+  await run.tx("finalize", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "finalize", args: [plainTotal, dec.decryptionProof], gas: 2_000_000n }));
+
+  const writeAddresses = (extra: Record<string, unknown>) => {
+    addrs = { ...addrs, ...extra };
+    run.writeJson("addresses.json", addrs);
+  };
+
+  if (mode === "refund") {
+    const state = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "state" });
+    if (state !== State.Refunding) throw new Error(`state after finalize is ${state}, expected Refunding: the total must be under the minimum`);
+    for (let i = 0; i < n; i++) {
+      await run.tx(`${names[i]}.refund`, names[i], call(wallets[i], { address: L, abi: LAUNCHER_ABI, functionName: "refund", gas: 3_000_000n }));
+      const done = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "refunded", args: [wallets[i].account!.address] });
+      if (!done) throw new Error(`${names[i]} refund() succeeded but refunded() is false`);
+    }
+    writeAddresses({});
+    console.log("[proven] the raise ended in Refunding and every wallet took its refund");
+  } else {
+    const reqId = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "unwrapRequestId" });
+    const dec2 = await decryptPublic(creatorSdk, reqId, "unwrap");
+    await run.tx("finalizeUnwrap", "creator", call(creator, {
+      address: cUsd,
+      abi: WRAPPER_ABI,
+      functionName: "finalizeUnwrap",
+      args: [reqId, clearOf(dec2, reqId, "unwrap"), dec2.decryptionProof],
+      gas: 1_500_000n,
+    }));
+    await run.tx("launch", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "launch", gas: LAUNCH_GAS_LIMIT }));
+    const [token, shareToken, taxVault] = await Promise.all([
+      publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "launchedToken" }),
+      publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "shareToken" }),
+      publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "taxVault" }),
+    ]);
+    writeAddresses({ token, shareToken, taxVault });
+    for (let i = 0; i < n; i++) {
+      const addr = wallets[i].account!.address;
+      await run.tx(`${names[i]}.claimTo`, names[i], call(wallets[i], { address: L, abi: LAUNCHER_ABI, functionName: "claimTo", args: [addr], gas: 3_000_000n }));
+      if (!(await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "claimed", args: [addr] }))) {
+        throw new Error(`${names[i]} claimTo succeeded but claimed() is false`);
+      }
+    }
+    console.log(`[proven] launched ${token}; ${n} wallets claimed their shares`);
+  }
+
+  run.markdown();
+  [...sdks, creatorSdk].forEach((sdk) => sdk.terminate());
+  console.log(`record written to ${run.dir}. Next: tsx scripts/check-no-amount-leak.ts ${run.dir}`);
+}
+
+const [mode, dir, wallets = "3", seconds = "300"] = process.argv.slice(2);
+const key = process.env.PRIVATE_KEY as Hex | undefined;
+if (!key || !dir || (mode !== "launch" && mode !== "refund")) {
+  console.error("usage: PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund> <run-dir> [wallets=3] [saleSeconds=300]");
+  process.exit(2);
+}
+main(mode, dir, Number(wallets), Number(seconds), key as Hex)
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  });
