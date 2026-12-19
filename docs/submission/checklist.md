@@ -1,6 +1,6 @@
 # Submission checklist (draft)
 
-Status of each item on 19 Dec 2026. A subagent with a fresh context checks this list on 14 Jan and labels the result an agent review. Items marked **[owner]** need a person.
+Status of each item on 19 Dec 2026. A subagent with a fresh context checks this list on 14 Jan and labels the result an agent review. Items marked **[owner]** need a person. Drafts to copy for the owner items are in [owner-pack.md](owner-pack.md).
 
 | Item | Status |
 |---|---|
