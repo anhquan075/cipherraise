@@ -15,5 +15,5 @@ Status of each item on 19 Dec 2026. A subagent with a fresh context checks this 
 | Questions to the organisers (two tracks, factory enabled, HackQuest votes) | **[owner]** post in the hackathon Telegram; nothing has been posted |
 | Re-read every track page for changes | **[owner]** on 11 Jan |
 | HackQuest entry with four links, submitted 12 hours before the deadline | **[owner]** |
-| Four.meme write-up and partner form | Not started: Phase 7 is optional and undecided |
+| Four.meme write-up and partner form | Write-up drafted in `fourmeme-track.md`; run 5 is a script-driven run on our own OpenFour fork. **[owner]** the partner form, and the 5 Jan go/no-go that the plan names |
 | Links checked from a clean browser profile and a phone | **[owner]** |

@@ -68,7 +68,7 @@ On Flap the launcher is created by the Portal, so the OpenFour venue cannot live
 
 - [x] Flap path tests still green after the venue extraction. (N/A as written, since there was no extraction: the frozen launcher and `src/flap` are untouched and a separate variant was added. The 65 other unit tests still pass, 84 with the 19 new ones.)
 - [x] One raise on BSC testnet creates and buys a token on our OpenFour fork, and three wallets claim encrypted shares. (`evidence/testnet-run-5-openfour`, 19 Dec. The token stays in Trading on the curve, with about 0.25% of the sale unsold and no migration. Script-driven, our own fork and signer, tiny amounts; see its README for what it does not show.)
-- [ ] Write-up lists what is real, what is a fork and what is simulated.
+- [x] Write-up lists what is real, what is a fork and what is simulated. (`docs/submission/fourmeme-track.md`, a draft for the owner.)
 - [ ] Partner form submitted.
 
 ## Risk Assessment

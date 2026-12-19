@@ -1,0 +1,49 @@
+# CipherRaise: Four.meme track write-up (draft)
+
+Status: **draft for the owner to review and edit.** Every claim points to a file, a transaction or a test in this repository. Anything marked **[owner]** needs a person. Nothing here has been submitted, OpenFour has not seen this, and **the integration runs on our own fork of OpenFour, not on OpenFour's production deployment.**
+
+CipherRaise is a confidential crowd-raise launcher. Contribution amounts are encrypted with Zama FHE; the contract reveals only the total, then launches. For this track the launch goes to OpenFour: the launcher creates a token on OpenFour's `Core` and buys with the whole revealed total. It hides amounts, not addresses.
+
+## What is real, what is a fork, what is simulated
+
+| Part | Status |
+|---|---|
+| OpenFour contracts | **A fork we deployed** with OpenFour's own toolkit (`developer/fork-deploy`, public repo `four-meme-community/openfour-docs`), by our deployer on BSC testnet (chain 97). Registry `0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50`, Core `0x4C4ED54F3c9277d7284b115F42E02C4427B02999`. Commands and addresses: [`scripts/openfour-fork-deploy.md`](../../scripts/openfour-fork-deploy.md). OpenFour's production Registry and Core are registered by OpenFour after an audit and are closed to us. |
+| The signature `createToken` needs | **Ours.** On the fork, `Core.signer` is our deployer. On OpenFour's production Core it would be OpenFour's. Without it, no launcher can create a token. |
+| Confidential raise (contribute, close, reveal, unwrap, claim, refund) | **Real, on Zama's live BSC testnet coprocessor.** The source is the same as the Flap launcher's, which the other runs exercised. |
+| The launcher variant | **Real, new code**: [`OpenFourCrowdLauncher`](../../contracts/src/adapters/OpenFourCrowdLauncher.sol) and its [factory](../../contracts/src/adapters/OpenFourCrowdLauncherFactory.sol), deployed at `0x435F0FD04AB2eBd785F295F7C6ED2D932EeFCdF4`. The deployed Flap launcher is frozen and untouched. |
+| The token and its curve | OpenFour's bonding preset (`bondingV1`) on the fork. Token `0xeDc915f3349228fAC5c2D227D731190727aFA530`. |
+| Tax and dividends | **Not in this path.** The bonding preset has no tax vault. |
+| Web app | **Nothing for OpenFour.** The runs are scripts with script-held keys. |
+
+## What ran
+
+- [Run 5](../../evidence/testnet-run-5-openfour/README.md): one raise, three fresh wallets, encrypted contributions, close, public decrypt of the total, unwrap. **wallet1 (not the creator) sent `launch`**; the launcher created the token on the fork Core as its creator and bought with the whole total in the same transaction. Each wallet then claimed an encrypted share, decrypted its own, and it equalled `floor(contribution x reserved units / total)`. Every hash is in `transactions.md`.
+- A Foundry fork test against the real fork Core (`contracts/test/fork/OpenFourFork.t.sol`) showed before the live run that a contract can be the caller of `createToken`.
+- 19 unit tests against a mock Core (`contracts/test/unit/OpenFourLauncher.t.sol`); 84 in the unit suite.
+
+## How the launcher keeps the token what the raise promised
+
+`launch(createArgs, signature)` is open to anyone, but the arguments are fixed at creation of the raise: the preset, max supply, sale amount, token URI and an optional hash of the six preset parameter blobs. Name, symbol and quote asset must match; fee, presale, partner and anti-sniper must be off; `raiseAmount` must be between 1x and 2x the total. The signature holder cannot change what is launched. Quote sent to the launcher from outside cannot block a launch (the review found that hole; it is closed and tested).
+
+## Differences from the Flap path (stated, not hidden)
+
+- Tokens for contributors are **whatever the total buys on the curve**, not a reserved share of supply. The creator tranche, if any, is a share of what the buy returned.
+- There is no pool at launch. The token is on OpenFour's curve; in run 5 it stayed in the Trading phase with about 0.25% of the sale amount unsold and **nothing migrated**. `Core` takes about 1% fee out of the buy budget, so a signed `raiseAmount` equal to the total cannot be reached. A sell-out would need `raiseAmount` of about 0.99 x the total, which the launcher's check does not allow. That is a design choice not taken.
+- Launchers are minimal-proxy clones and cannot be upgraded.
+- Up to 0.1% of the total may stay unspent in the launcher; there is no sweep.
+
+## Misuse risks and limits
+
+- **Whoever holds Core's signature decides whether a raise launches.** If the signer never signs, the raise ends in `abortLaunch` after 24 hours and contributors are refunded. Funds are safe; the launch is not guaranteed.
+- A real `Core` might behave differently from the fork on creator rewards or founder fees sent to the launcher, which has no sweep. Not tested.
+- Amounts are hidden, addresses are not. The amount-leak scan was **not run** on run 5: its amounts were below the scanner's 1 WBNB minimum, because the deployer holds little testnet BNB.
+- No third-party audit. The launcher variant had an agent review (a subagent with a fresh context); that is not an independent audit.
+
+## Next milestone
+
+OpenFour governance registers a preset after an audit; the signature then comes from OpenFour's own signer, and the launcher would need an agreed signing flow with OpenFour. Until then this is a working prototype on a fork. **[owner]** fill OpenFour's partner submission form; the form's questions have not been read.
+
+## Prior work
+
+The confidential launcher, its Flap integration, the refund and abort paths and the evidence runs are described in [`flap-track.md`](flap-track.md) and [`zama-track.md`](zama-track.md).
