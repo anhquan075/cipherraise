@@ -93,7 +93,7 @@ The app holds no secret. A reload reads the launcher's state from the chain and 
 - [ ] A raise with a creator tranche shows the percentage, the vesting period and who pays for it before the contribute step.
 - [ ] A reverted transaction shows an error on every screen that sends one; a unit test covers the wait helper.
 - [ ] The Create page's own preset passes its floor check.
-- [ ] The Playwright flow passes twice in a row.<!-- Updated: Validation Session 1 - Added Sandbox & Vault/EIP-712 success criteria -->
+- [x] The Playwright flow passes twice in a row. (19 Dec 2026: 20 of 20 twice, on Linux Chromium via `PLAYWRIGHT_CHROME_PATH`. These specs read the app and chain with no wallet connected; none yet creates, contributes or claims, so the stranger boxes above stay open.)<!-- Updated: Validation Session 1 - Added Sandbox & Vault/EIP-712 success criteria -->
 
 ## Risk Assessment
 
