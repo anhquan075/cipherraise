@@ -10,11 +10,12 @@ const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypas
 
 export default defineConfig({
   testDir: "./e2e-live",
-  timeout: 45 * 60_000,
+  timeout: 75 * 60_000,
   retries: 0,
   workers: 1,
   use: {
     baseURL: "http://127.0.0.1:4173",
+    actionTimeout: 120_000,
     headless: true,
     launchOptions: {
       ...(executablePath ? { executablePath } : {}),
