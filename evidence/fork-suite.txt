@@ -1,0 +1,24 @@
+# forge test --match-path 'test/fork/*' (contracts/), 19 Dec 2026, against BSC mainnet and BSC testnet forks, FHE mocked. Last 40 lines of output.
+No files changed, compilation skipped
+
+Ran 7 tests for test/fork/FlapLaunchBSC.fork.t.sol:FlapLaunchBSCForkTest
+[PASS] test_fork_abortLaunchAfter24hRefundsContributors() (gas: 77130123)
+[PASS] test_fork_creatorTrancheSplitsVestsAndIsTaxedLikeAnyHolder() (gas: 37636676)
+[PASS] test_fork_fullLaunchClaimEip712AndRealDexTaxIntoVault() (gas: 28205108)
+[PASS] test_fork_guardianBeaconUpgradesPreserveLauncherAndVaultState() (gas: 24946252)
+[PASS] test_fork_launchWithoutCreatorTrancheLeavesNoVestingWallet() (gas: 37677032)
+[PASS] test_fork_specVersionsSchemasAndDescription() (gas: 3066982)
+[PASS] test_fork_strangerLauncherRejectedByVaultFactory() (gas: 9465129)
+Suite result: ok. 7 passed; 0 failed; 0 skipped; finished in 9.41s (12.97s CPU time)
+
+Ran 7 tests for test/fork/FlapLaunchBSCTestnet.fork.t.sol:FlapLaunchBSCTestnetForkTest
+[PASS] test_fork_abortLaunchAfter24hRefundsContributors() (gas: 77127491)
+[PASS] test_fork_creatorTrancheSplitsVestsAndIsTaxedLikeAnyHolder() (gas: 36379714)
+[PASS] test_fork_fullLaunchClaimEip712AndRealDexTaxIntoVault() (gas: 27189366)
+[PASS] test_fork_guardianBeaconUpgradesPreserveLauncherAndVaultState() (gas: 23687416)
+[PASS] test_fork_launchWithoutCreatorTrancheLeavesNoVestingWallet() (gas: 36422145)
+[PASS] test_fork_specVersionsSchemasAndDescription() (gas: 3065316)
+[PASS] test_fork_strangerLauncherRejectedByVaultFactory() (gas: 9462497)
+Suite result: ok. 7 passed; 0 failed; 0 skipped; finished in 9.41s (12.51s CPU time)
+
+Ran 2 test suites in 9.42s (18.82s CPU time): 14 tests passed, 0 failed, 0 skipped (14 total tests)
