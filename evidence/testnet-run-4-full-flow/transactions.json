@@ -1,0 +1,86 @@
+[
+  {
+    "step": "newLauncher",
+    "sender": "A (deployer, creator and contributor)",
+    "hash": "0x76da62fd6b452ff94c5fb1eae70f5fba189339221daa59c39a42fe12d4be6b25",
+    "status": "success"
+  },
+  {
+    "step": "contributeA (confidentialTransferAndCall)",
+    "sender": "A (deployer, creator and contributor)",
+    "hash": "0x61a13f612a6323d586c6dadaea5e007f23a27fe89a4414eac7b155a4a0474644",
+    "status": "success"
+  },
+  {
+    "step": "contributeB (confidentialTransferAndCall)",
+    "sender": "B (stranger)",
+    "hash": "0xeb04329b98cb21f3a2c5cf3515254de8202ee8c634bbb30fab2f62e9a0d06331",
+    "status": "success"
+  },
+  {
+    "step": "close",
+    "sender": "B (stranger)",
+    "hash": "0x2497901e04a32e525172a6f2168123e23d68014e244dc64b710ed6bce364776d",
+    "status": "success"
+  },
+  {
+    "step": "finalize",
+    "sender": "B (stranger)",
+    "hash": "0xbc28ac976d0d7e32e6dfefc2a76f9f8f8977404e06388051fd3cce2265a999ff",
+    "status": "success"
+  },
+  {
+    "step": "finalizeUnwrap",
+    "sender": "B (stranger)",
+    "hash": "0x9a577f3faff0ad9d6bdbe2d1f5c59bb9dea23190ce2ade09cd6eecf5ac7aa011",
+    "status": "success"
+  },
+  {
+    "step": "launch",
+    "sender": "B (stranger)",
+    "hash": "0x20760a5f993be1a9da013403081c839ecdd42c098effcac644a4b2f1ff46681f",
+    "status": "success"
+  },
+  {
+    "step": "claimTo (to C)",
+    "sender": "A (deployer, creator and contributor)",
+    "hash": "0xa510bfc258cade180d13d75c80f2f6e5871d43759b6d5608af74366c1602c80c",
+    "status": "success"
+  },
+  {
+    "step": "claimToWithSig (B's voucher, relayed by A)",
+    "sender": "A (deployer, creator and contributor)",
+    "hash": "0x30c7e9d5054feea5dc54a7f313f1e370e904a8bee6c020af08b4780ab6de0f5b",
+    "status": "success"
+  },
+  {
+    "step": "buy on the pool",
+    "sender": "C (stranger, never contributed)",
+    "hash": "0x9af5c7fe241f33e6952d6c55fe00cacf15a1b0f3cc89f0a3dd9aa53599291ab6",
+    "status": "success"
+  },
+  {
+    "step": "sell on the pool",
+    "sender": "C (stranger, never contributed)",
+    "hash": "0x5b3243bc9ae90044769801128b5ebf41298b0118273ceecc1c3d16a1812f2763",
+    "status": "success"
+  },
+  {
+    "step": "vault syncRevenue",
+    "sender": "A (deployer, creator and contributor)",
+    "hash": "0x7973d995b3d9fb3ae464bea5b0e7f035853556d25b6d0b01d8fcd51f04145fb0",
+    "status": "success"
+  },
+  {
+    "step": "vault claim",
+    "sender": "A (deployer, creator and contributor)",
+    "hash": "0x26dd8ce6dbb4e482ae3a10c0bb17087dc2fd8569a1384f9015412ab1b2edd107",
+    "status": "success"
+  },
+  {
+    "step": "vault claimToWithSig (B's voucher, relayed by A)",
+    "sender": "A (deployer, creator and contributor)",
+    "hash": "0x76ce9c1fea123da29c9c8ab500475fb2502692fccfc9278e473d661272230f5e",
+    "status": "success"
+  }
+]
