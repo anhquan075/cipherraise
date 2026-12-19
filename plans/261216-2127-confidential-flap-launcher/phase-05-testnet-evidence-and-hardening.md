@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "Testnet evidence and hardening"
-status: pending
+status: in-progress
 priority: P1
 effort: "about 9d across 22 Dec-11 Jan: agent review closed by 26 Dec, run tooling by 3 Jan, evidence runs 4-9 Jan on the redeployed contracts"
 dependencies: [3, 4, 9, 10]
@@ -101,9 +101,9 @@ Review checklist for the contracts. The reviewer should be someone who did not w
 - [ ] Dual-chain (56 & 97) fork suite passes, five tests per chain, output in `evidence/fork-suite.txt`.
 <!-- Updated: Validation Session 1 - Added Vault, EIP-712, and dual-chain fork success criteria -->
 - [ ] Leak check passes on run 1 and fails on a fixture transaction log that contains a known amount. Decrypt-denied check passes, and fails when the relayer returns an error that is not a refusal.
-- [ ] `docs/limits.md` works through the three authorised-party limits (relayer tip, hard-cap probe, auditor arithmetic) with the figures of the 18 Dec test runs, each with its mitigation.
+- [ ] (Open: `docs/limits.md` exists from Phase 9 with the hard-cap oracle unit-tested and the auditor limit written up, but its figures are not yet checked against the 18 Dec runs, so this stays unticked.) `docs/limits.md` works through the three authorised-party limits (relayer tip, hard-cap probe, auditor arithmetic) with the figures of the 18 Dec test runs, each with its mitigation.
 - [ ] Run tooling ready before the first recorded run: N wallets, refund and abort modes, each hash saved as it is sent, resumable.
-- [ ] The four paths never run live before are each run once: the vault's relayed claim, `abortLaunch`, a refund after an abort, and a share converted back to plain tokens.
+- [ ] The four paths never run live before are each run once: the vault's relayed claim, `abortLaunch`, a refund after an abort, and a share converted back to plain tokens. (19 Dec: the vault's relayed claim and a share converted back ran live on `v3.0.0`, hashes in "Live path checks" below. `abortLaunch` and the refund after it open 20 Dec 08:54 UTC; the stalled-close abort opens 26 Dec. Tick when both have run. They ran as a script, not inside the recorded runs this criterion was written for.)
 <!-- Updated: Red Team Session 2 - Three criteria added -->
 <!-- Updated: Red Team Session 3 - Criteria rewritten: no demonstration scripts, no repository scan, no separate dress rehearsal; live coverage of four paths added -->
 - [ ] Run 2 complete: refund path, balances restored.

@@ -78,7 +78,7 @@ Findings that shaped this phase, each checked against the code on 18 Dec:
 - Keeper key handling and Zama relayer rate limits when watching several launchers.
 - The meter can read as a privacy guarantee; the copy must call it a heuristic.
 - Item 6 can invalidate recorded evidence if it slips past 4 Jan.
-- The keeper as built would resend a failing `launch` on every loop and spend its gas balance. Do not point it at a funded key on a real raise until the repair is in.
+- The keeper as built on 18 Dec would resend a failing `launch` on every loop and spend its gas balance. Repaired 19 Dec (see the update below): a reverted launch is simulated first, and abort runs only on a revert. A reverted launch reaching `abortLaunch` has still not happened on chain, so on a real raise with a funded key, watch the first launch.
 - The `Unwrapping` stall has no on-chain exit. The keeper reduces the chance of it, but does not remove it.
 
 ## Unresolved questions
@@ -127,3 +127,17 @@ Two problems found by the run and fixed:
 2. **`scripts/keeper.Dockerfile` cannot build behind a TLS-intercepting proxy** because `pnpm install` (corepack) does not trust the proxy's CA. It builds on an open network. The image here was built from a copy that adds the CA for the install step; the repository's Dockerfile is unchanged.
 
 Still not proven live: `abortLaunch`, `abortStalledClose`, and a reverted `launch` reaching the abort branch on chain (the wiring is unit tested). The new random-amount `setup` has not been run on testnet; only `verify` was re-run, against the raise above. Bob is a throwaway wallet funded with 0.004 tBNB whose key is not saved.
+
+## Status after 19 Dec 2026 (reconciled)
+
+Keeps the 18 Dec outcome table above as it was written; this is where each "not yet proven" cell stands now.
+
+| Item | Was open | Now |
+|---|---|---|
+| 1 Keeper | Launch gas and the reverted-receipt check; Docker image; Open-to-launched run | Gas and receipt repaired and unit tested (23 tests). Image built and run on 19 Dec. A raise went Open to Launched under the keeper on testnet. **Still open:** `abortLaunch` and `abortStalledClose` on chain (the timed raises in Phase 5 cover these, 20 and 26 Dec), and a reverted `launch` reaching the abort branch on chain. The keeper is not yet hosted anywhere: the owner has not named the host |
+| 2 Meter | Wrap-step exposure only read in source | Unchanged |
+| 3 Slither, Echidna | `finalize` path, tax vault and the real Zama stack not fuzzed | Unchanged |
+| 4 Auditor view | Decrypt by the real auditor wallet | Done through the SDK on 19 Dec: the auditor wallet decrypted both contributions and their sum matched the public total; a stranger was refused. **Still open:** the `/auditor/:address` page itself was not driven with that wallet |
+| 5 Mainnet gate | One secondary source | Unchanged |
+
+Item 6 stays off.
