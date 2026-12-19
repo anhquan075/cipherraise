@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ambiguousAmounts, classifyDecrypt, scanForAmounts } from "./amount-leak.ts";
+import { ambiguousAmounts, classifyDecrypt, parseAmounts, scanForAmounts } from "./amount-leak.ts";
 
 const pad = (n: bigint) => n.toString(16).padStart(64, "0");
 const AMOUNT = 250_500_000n;
@@ -35,10 +35,46 @@ test("a clean log of handles and public numbers passes", () => {
   assert.deepEqual(found, []);
 });
 
-test("a word that straddles two others is not a match", () => {
+test("a word that straddles two others is found, at an odd nibble offset it is not", () => {
   const word = pad(AMOUNT);
-  const shifted = `${"0".repeat(1)}${word}${"0".repeat(63)}`; // odd nibble offset
-  assert.deepEqual(scanForAmounts([{ where: "x", hex: shifted }], { alice: AMOUNT.toString() }).length, 0);
+  const straddling = `${pad(1n).slice(32)}${word}${pad(2n).slice(0, 32)}`; // half a word either side
+  assert.equal(scanForAmounts([{ where: "x", hex: straddling }], { alice: AMOUNT.toString() }).length, 1);
+  const oddOffset = `0${word}${"0".repeat(63)}`; // shifted by one hex digit: not a byte boundary
+  assert.equal(scanForAmounts([{ where: "x", hex: oddOffset }], { alice: AMOUNT.toString() }).length, 0);
+});
+
+test("a first match at an odd offset does not hide a later one at an even offset", () => {
+  const word = pad(AMOUNT);
+  const hex = `0${word}${"0".repeat(63)}${word}`; // odd match first, real word after
+  assert.equal(scanForAmounts([{ where: "x", hex }], { alice: AMOUNT.toString() }).length, 1);
+});
+
+test("upper case hex and a 0x prefix are handled, and a topic is searched like data", () => {
+  const upper = `0X${pad(AMOUNT).toUpperCase()}`;
+  assert.equal(scanForAmounts([{ where: "topic", hex: upper }], { alice: AMOUNT.toString() }).length, 1);
+});
+
+test("a uint64 packed in a storage slot next to other fields is found, in a plain blob it is not", () => {
+  const u64 = AMOUNT.toString(16).padStart(16, "0");
+  const slot = `${"0".repeat(32)}${u64}${"00000000deadbeef"}`; // [16 zero bytes][amount, 8 bytes][other field, 8 bytes]
+  assert.equal(scanForAmounts([{ where: "slot 3", hex: slot, packed: true }], { alice: AMOUNT.toString() }).length, 1);
+  assert.equal(scanForAmounts([{ where: "tx", hex: slot }], { alice: AMOUNT.toString() }).length, 0);
+});
+
+test("a uint128 packed in a storage slot is found", () => {
+  const u128 = AMOUNT.toString(16).padStart(32, "0");
+  const slot = `${"1234".padStart(32, "0")}${u128}`;
+  assert.equal(scanForAmounts([{ where: "slot 4", hex: slot, packed: true }], { alice: AMOUNT.toString() }).length, 1);
+});
+
+test("a malformed amount is reported by its label and never by its value", () => {
+  for (const bad of ["250.5", "1,250,000", "-5", "12e8", ""]) {
+    assert.throws(
+      () => parseAmounts({ alice: bad }),
+      (err: Error) => /"alice"/.test(err.message) && (bad === "" || !err.message.includes(bad)),
+    );
+  }
+  assert.throws(() => parseAmounts({ alice: 250.5 as unknown as string }), (err: Error) => !err.message.includes("250"));
 });
 
 test("refuses a tiny amount, which would match by coincidence", () => {
@@ -56,6 +92,8 @@ test("only the access-control refusal counts as refused", () => {
   assert.equal(classifyDecrypt({ ok: true }), "decrypted");
   const wrapped = new Error("Public decryption failed", { cause: new Error("Handle 0xab is not allowed for public decryption") });
   assert.equal(classifyDecrypt({ ok: false, error: wrapped }), "refused");
+  const aggregate = Object.assign(new Error("all failed"), { errors: [new Error("User 0x1 is not entitled to decrypt")] });
+  assert.equal(classifyDecrypt({ ok: false, error: aggregate }), "refused");
   const outage = new Error("Public decryption failed", { cause: new Error("fetch failed") });
   assert.equal(classifyDecrypt({ ok: false, error: outage }), "inconclusive");
 });

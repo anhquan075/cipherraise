@@ -6,10 +6,12 @@
 // amounts.private.json ({ "contributions": { "<label>": "<base units>" }, "shares": { ... } }). The amounts file is
 // git-ignored (`*.private.json`) and is never committed or printed: only the labels of a leak are shown.
 // It scans every transaction input, every receipt log, every log the launcher and vault emitted, and the first 128
-// storage slots of the launcher and the vault. Exit 0: no amount found. Exit 1: a leak, or a check that proves nothing.
+// storage slots of the launcher and the vault, plus the mapping entries those contracts keep for each wallet listed in
+// addresses.json under "wallets" (a mapping value lives at keccak256(wallet . slot), so a plain slot walk never sees it).
+// Storage is searched for packed uint64 and uint128 values too. Exit 0: no amount found. Exit 1: a leak, or a check that proves nothing.
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createPublicClient, http, type Address, type Hex } from "viem";
+import { createPublicClient, encodeAbiParameters, http, keccak256, type Address, type Hex } from "viem";
 import { ambiguousAmounts, scanForAmounts, type AmountMap, type Blob } from "./amount-leak.ts";
 
 const rpc = process.env.BSC_TESTNET_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com";
@@ -19,6 +21,7 @@ const client = createPublicClient({
 });
 
 const STORAGE_SLOTS = 128;
+const MAPPING_SLOT_INDEXES = 64; // mapping declarations sit in the first slots of the layout
 const LOG_PAGE = 9_000n; // the public node has answered with limits of 50,000 and then 10,000 blocks
 const HASH = /^0x[0-9a-fA-F]{64}$/;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
@@ -76,10 +79,23 @@ async function main(runDir: string) {
     }
   }
 
+  const wallets = (addresses.wallets ?? []) as Address[];
   for (const address of [addresses.launcher, addresses.vault].filter(Boolean) as Address[]) {
-    for (let slot = 0; slot < STORAGE_SLOTS; slot++) {
-      const value = await client.getStorageAt({ address, slot: `0x${slot.toString(16)}` });
-      if (value) blobs.push({ where: `storage ${address} slot ${slot}`, hex: value });
+    const slots: Array<{ label: string; slot: Hex }> = [];
+    for (let i = 0; i < STORAGE_SLOTS; i++) slots.push({ label: `slot ${i}`, slot: `0x${i.toString(16)}` });
+    for (const wallet of wallets) {
+      for (let i = 0; i < MAPPING_SLOT_INDEXES; i++) {
+        const key = keccak256(encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [wallet, BigInt(i)]));
+        slots.push({ label: `mapping ${i} of ${wallet}`, slot: key });
+      }
+    }
+    for (let at = 0; at < slots.length; at += 32) {
+      const page = slots.slice(at, at + 32);
+      const values = await Promise.all(page.map((p) => client.getStorageAt({ address, slot: p.slot })));
+      page.forEach((p, i) => {
+        const value = values[i];
+        if (value) blobs.push({ where: `storage ${address} ${p.label}`, hex: value, packed: true });
+      });
     }
   }
 

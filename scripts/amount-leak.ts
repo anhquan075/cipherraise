@@ -4,6 +4,11 @@
 export interface Blob {
   where: string;
   hex: string;
+  /**
+   * True for a storage slot. The EVM packs small fields together, so an amount held as a uint64 or uint128 can sit
+   * next to other fields and not fill the slot. Packed blobs are also searched for the 8- and 16-byte forms.
+   */
+  packed?: boolean;
 }
 
 export interface LeakFinding {
@@ -15,30 +20,47 @@ export interface LeakFinding {
 export type AmountMap = Record<string, string>;
 
 const MIN_SCANNABLE = 1_000_000n;
-const toWord = (n: bigint): string => n.toString(16).padStart(64, "0");
+const toWord = (n: bigint, hexDigits = 64): string => n.toString(16).padStart(hexDigits, "0");
+
+/** Parses the saved amounts. A bad value is reported by label only: the value itself must never reach an error message. */
+export function parseAmounts(amounts: AmountMap): Array<{ label: string; value: bigint }> {
+  return Object.entries(amounts).map(([label, raw]) => {
+    if (typeof raw !== "string" || !/^\d+$/.test(raw)) {
+      throw new Error(`amount "${label}" must be a string of digits (base units, no decimal point or separator)`);
+    }
+    const value = BigInt(raw);
+    if (value < MIN_SCANNABLE) throw new Error(`amount "${label}" is too small for a meaningful scan`);
+    return { label, value };
+  });
+}
 
 /**
- * Looks for each amount as a 32-byte big-endian word, the way the EVM ABI encodes a uint, in every blob.
- * A blob is searched at byte alignment only, so a match is a whole word and not the middle of two.
+ * Looks for each amount as a 32-byte big-endian word, the way the EVM ABI encodes a uint, in every blob. The match is
+ * made at any byte offset, so a word that straddles two others is found too: a miss is the worse error here.
+ * A storage slot is also searched for the amount as a packed 8-byte and 16-byte integer, at every aligned offset.
  * Amounts below one whole token at 6 decimals (1,000,000 base units) are refused: a word that small is a flag,
- * a length or a count in too much data to prove anything. A full 32-byte word of a larger number is specific enough.
+ * a length or a count in too much data to prove anything. A full word of a larger number is specific enough.
  */
 export function scanForAmounts(blobs: Blob[], amounts: AmountMap): LeakFinding[] {
-  const needles = Object.entries(amounts).map(([label, value]) => {
-    const n = BigInt(value);
-    if (n < MIN_SCANNABLE) throw new Error(`amount "${label}" is too small for a meaningful scan`);
-    return { label, word: toWord(n) };
-  });
+  const needles = parseAmounts(amounts);
   const findings: LeakFinding[] = [];
+  const atByte = (hex: string, needle: string): boolean => {
+    for (let at = hex.indexOf(needle); at !== -1; at = hex.indexOf(needle, at + 1)) if (at % 2 === 0) return true;
+    return false;
+  };
+  const packedHit = (hex: string, needle: string, width: number): boolean => {
+    for (let at = 0; at + width <= hex.length; at += width) if (hex.slice(at, at + width) === needle) return true;
+    return false;
+  };
   for (const blob of blobs) {
     const hex = blob.hex.replace(/^0x/, "").toLowerCase();
-    for (const { label, word } of needles) {
-      for (let at = hex.indexOf(word); at !== -1; at = hex.indexOf(word, at + 1)) {
-        if (at % 2 === 0) {
-          findings.push({ where: blob.where, label });
-          break;
-        }
-      }
+    for (const { label, value } of needles) {
+      const hit =
+        atByte(hex, toWord(value)) ||
+        (blob.packed === true &&
+          // Storage words are 64 hex digits. 16 hex digits is a uint64, 32 is a uint128.
+          (packedHit(hex.padStart(64, "0"), toWord(value, 16), 16) || packedHit(hex.padStart(64, "0"), toWord(value, 32), 32)));
+      if (hit) findings.push({ where: blob.where, label });
     }
   }
   return findings;
@@ -50,9 +72,9 @@ export function scanForAmounts(blobs: Blob[], amounts: AmountMap): LeakFinding[]
  */
 export function ambiguousAmounts(amounts: AmountMap, publicValues: bigint[]): string[] {
   const pub = new Set(publicValues.map((v) => v.toString()));
-  return Object.entries(amounts)
-    .filter(([, v]) => pub.has(BigInt(v).toString()))
-    .map(([label]) => label);
+  return parseAmounts(amounts)
+    .filter(({ value }) => pub.has(value.toString()))
+    .map(({ label }) => label);
 }
 
 export type DecryptOutcome = "refused" | "decrypted" | "inconclusive";
@@ -61,12 +83,13 @@ export type DecryptOutcome = "refused" | "decrypted" | "inconclusive";
 // BSC testnet, 19 Dec 2026; the public refusal sits in the `cause` of a generic "Public decryption failed").
 const REFUSALS = [/not entitled to decrypt/i, /is not allowed for public decryption/i];
 
-function messagesOf(error: unknown): string[] {
-  const out: string[] = [];
-  let node: unknown = error;
-  for (let depth = 0; node && depth < 5; depth++) {
-    out.push(node instanceof Error ? node.message : String(node));
-    node = node instanceof Error ? (node as { cause?: unknown }).cause : undefined;
+function messagesOf(error: unknown, depth = 0): string[] {
+  if (error === undefined || error === null || depth > 5) return [];
+  const out = [error instanceof Error ? error.message : String(error)];
+  if (error instanceof Error) {
+    const withMore = error as { cause?: unknown; errors?: unknown[] };
+    out.push(...messagesOf(withMore.cause, depth + 1));
+    for (const inner of withMore.errors ?? []) out.push(...messagesOf(inner, depth + 1));
   }
   return out;
 }
