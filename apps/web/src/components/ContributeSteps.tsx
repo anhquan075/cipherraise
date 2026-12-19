@@ -3,7 +3,7 @@ import { Lock, ShieldCheck } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { parseEther } from "viem";
 import { bscTestnet } from "wagmi/chains";
-import { CQUOTE_ABI, ERC20_ABI, WBNB_ABI, txUrl } from "../lib/contracts";
+import { CQUOTE_ABI, ERC20_ABI, WBNB_ABI, WBNB_ADDRESS, txUrl } from "../lib/contracts";
 import { encryptUint64Value, parseUnits6 } from "../lib/zama";
 import type { RaiseSnapshot } from "./RaiseStatus";
 import { Stepper, StepperContent, StepperItem, StepperTrigger } from "./Stepper";
@@ -20,8 +20,15 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
 
-  const [wrapInput, setWrapInput] = useState("100");
-  const [contribInput, setContribInput] = useState("50");
+  // The OpenFour target raises in WBNB, an ERC-20 whose balance comes from depositing BNB; it has no mint. The Flap
+  // presets use either a mintable test USD (no deposit) or native BNB (deposit first).
+  const isWbnb = raise.underlyingToken.toLowerCase() === WBNB_ADDRESS.toLowerCase();
+  const depositFirst = raise.isNativeQuote || isWbnb;
+  const mintable = !raise.isNativeQuote && !isWbnb;
+  // Small default amounts only for the OpenFour raise (an ERC-20 WBNB quote); the Flap presets keep their own defaults.
+  const smallDefaults = isWbnb && !raise.isNativeQuote;
+  const [wrapInput, setWrapInput] = useState(smallDefaults ? "0.01" : "100");
+  const [contribInput, setContribInput] = useState(smallDefaults ? "0.004" : "50");
   const [status, setStatus] = useState("");
   const [lastHash, setLastHash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -32,7 +39,7 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   const isOpen = raise.state === 0;
 
   const runMintTestUsd = async () => {
-    if (!walletClient || !publicClient || !address || raise.isNativeQuote) return;
+    if (!walletClient || !publicClient || !address || !mintable) return;
     setBusy(true);
     setStatus("Minting 2,000 test USD to your wallet...");
     try {
@@ -60,7 +67,7 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
     setBusy(true);
     try {
       const rawWei = parseEther(wrapInput.trim());
-      if (raise.isNativeQuote) {
+      if (depositFirst) {
         setStatus("Depositing BNB into WBNB...");
         const depHash = await walletClient.writeContract({
           address: raise.underlyingToken,
@@ -182,7 +189,7 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
                 />
               </div>
               <div className="row-wrap">
-                {!raise.isNativeQuote && (
+                {mintable && (
                   <button type="button" className="btn btn--secondary btn--sm" disabled={busy || !address} onClick={runMintTestUsd}>
                     Mint 2,000 test USD
                   </button>

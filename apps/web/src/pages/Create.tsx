@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Check, Circle, Cpu, Lock, LockOpen, Rocket } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { decodeEventLog, encodeAbiParameters, isAddress, parseAbiParameters, zeroAddress } from "viem";
@@ -23,6 +23,7 @@ import { checkMinimumRaise } from "../lib/creation-floor";
 import { ConnectPrompt } from "../components/ConnectPrompt";
 import { usePageMeta } from "../lib/use-page-meta";
 import { waitForSuccess } from "../lib/wait-for-success";
+import { CreateOpenFour } from "../components/CreateOpenFour";
 
 /** The factory's fields, grouped by what they decide. A field the factory adds later lands in the last group. */
 const GROUPS = [
@@ -65,6 +66,8 @@ export function Create() {
     "Set the token, the raise terms and the launch salt, then deploy a confidential raise on BSC Testnet. Each wallet's amount stays encrypted; the pool total is revealed once at close.",
   );
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const target = searchParams.get("target") === "fourmeme" ? "fourmeme" : "flap";
   const { address } = useAccount();
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
@@ -327,9 +330,24 @@ export function Create() {
       <div className="container stack-lg">
         <div className="stack-xs">
           <h1>Create a confidential raise</h1>
-          <p className="lead">{schemaDesc}</p>
+          <p className="lead">{target === "flap" ? schemaDesc : "The same confidential raise, launched on our own fork of OpenFour's Four.meme bonding curve (testnet, our signer)."}</p>
         </div>
 
+        <div className="row-wrap" data-testid="launch-target-switch">
+          <span className="label-txt">Launch on</span>
+          <div className="seg-group" role="group" aria-label="Launch target">
+            <button type="button" className="seg-btn" aria-pressed={target === "flap"} onClick={() => setSearchParams({})}>
+              Flap Portal
+            </button>
+            <button type="button" className="seg-btn" aria-pressed={target === "fourmeme"} onClick={() => setSearchParams({ target: "fourmeme" })}>
+              Four.meme (OpenFour fork)
+            </button>
+          </div>
+        </div>
+
+        {target === "fourmeme" ? (
+          <CreateOpenFour />
+        ) : (
         <form className="wb-layout" onSubmit={handleSubmit} data-testid="create-raise-form">
           <div className="wb-main">
             {GROUPS.map((group, i) => (
@@ -482,6 +500,7 @@ export function Create() {
             </section>
           </aside>
         </form>
+        )}
       </div>
     </div>
   );
