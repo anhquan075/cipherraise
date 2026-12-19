@@ -25,3 +25,13 @@ This is **our own fork**, not OpenFour's production deployment. The deployer own
 Presets copied onto the fork Registry: `bondingV1` (1778027615722), `bondingTaxV1` (1778027615723), `stock4TaxV1` (1778027615733). Registry, Core and Tools have code on chain (checked by a read).
 
 **Not yet done:** a token made by hand on this fork. The plan's stop rule says to stop the phase if that cannot be done. The toolkit has a smoke script for it (`PRESET=bondingV1 RAISE_AMOUNT=0.005 npm run create-test-preset`); its signing scheme is `signMessage(keccak256(solidityPacked(["string","uint256","address","bytes32"], ["createOpenFourToken", chainId, caller, keccak256(createArgs)])))`, from `developer/skills/openfour-developer/lifecycle.md`.
+
+## What `createToken` takes (read from the toolkit's `create-test-preset.js`, not yet run by us)
+
+`Core.createToken(bytes createArgs, bytes signature) payable returns (address)`.
+
+`createArgs` is one ABI-encoded tuple: `requestId`, `presetId`, `validTimestamp` (now + 1 hour), `createFee` (0), `presaleQuote` (0), `antiSniperEnabled` (false), `partner` (zero address), then a nested tuple `name, symbol, tokenUri, maxSupply, saleAmount, raiseAmount, quoteAsset, tokenSalt, tokenParams, vaultParams, curveParams, tradeParams, migrateParams, customDataParams`. The six `*Params` blobs are encoded from the schemas that `Tools.getPresetEncodeSchemas(presetId)` returns, one per module (token, vault, curve, trade, migrate, custom data). The quote asset is WBNB for the bonding presets.
+
+Two points matter for CipherRaise:
+- The raise (curve) is a bonding curve with an open-ended `raiseAmount`, not a fixed-window sale. A confidential sale that ends at a deadline and then hands one lump of quote asset to the venue does not map one-to-one onto it.
+- The creating caller must be the address that signed, so a launcher contract would need its own signature path or the fork's `Core.signer` set to it. On mainnet the signer belongs to OpenFour.
