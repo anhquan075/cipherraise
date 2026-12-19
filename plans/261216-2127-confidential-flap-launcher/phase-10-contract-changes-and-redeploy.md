@@ -88,7 +88,7 @@ Consumers found by search on 18 Dec. The list is what must change together; none
 - [x] Vesting contract, deployer, config fields and the split in `launch()`
 - [x] Size check, unit tests, both fork suites, Slither and Echidna
 - [x] Web app and script on the new interface
-- [ ] Agent review of the diff on 2 Jan
+- [x] Agent review of the diff on 2 Jan (done 19 Dec, after the redeploy and not before it, by an Opus subagent with a fresh context; labelled an agent review, not an audit. The repo has no separate v2-to-v3 commit, so it read the current source against the checklist. No high or medium finding; 80 of 80 forge tests pass. One low and two informational findings, written into `docs/limits.md` and not fixed in code, because the contracts are deployed: a vault signed claim cannot be withdrawn before its deadline, the vault still reports `v2.0.0`, and the auditor guarantee depends on the Guardian)
 - [x] Redeploy, verify, both record copies, gas table (done 19 Dec; reused the live quote tokens and adapters; the two beacons were not submitted to Sourcify)
 - [x] README and app state the creator tranche and who pays for it, and that relayed claims pay no relayer
 
