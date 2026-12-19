@@ -39,6 +39,34 @@ const VISIBLE_ITEMS = [
       "When only a small set of wallets participates, anyone controlling all the other wallets can subtract their own contributions from totalRaised to deduce the remaining wallet's amount.",
   },
   {
+    title: "A failed raise still reveals its total",
+    kind: "size",
+    tag: "Reveals the total",
+    detail:
+      "close() publishes the total whether or not the raise reached its minimum, and a stalled raise that is aborted leaves it public too. With one contributor, the total is that wallet's amount.",
+  },
+  {
+    title: "The hard cap lets a contributor probe the running total",
+    kind: "inference",
+    tag: "Can be worked out",
+    detail:
+      "A contributor can decrypt whether its own contribution was accepted, and a refused one costs gas only. Within one wallet limit of the hard cap, a few refused tries narrow the room left, and with the public cap that gives the running total before the close.",
+  },
+  {
+    title: "Converting a dividend or a refund back to plain tokens",
+    kind: "size",
+    tag: "Reveals your size",
+    detail:
+      "Unwrapping a dividend or a refund shows its size, and from it your contribution. Unwrapping from a fresh recipient address hides which wallet it was, not how much.",
+  },
+  {
+    title: "The auditor can calculate shares and dividends",
+    kind: "inference",
+    tag: "Can be worked out",
+    detail:
+      "A named auditor decrypts each wallet's contribution. It is granted nothing on shares or dividends, but both follow from the contribution and public figures. The grant is permanent and the creator may name its own wallet.",
+  },
+  {
     title: "Full cTOKEN unwrap back to plain tokens",
     kind: "size",
     tag: "Reveals your size",
@@ -58,7 +86,7 @@ const MISUSE_RISKS = [
   {
     risk: "Insiders quietly capturing the entire raise",
     mitigation:
-      "Encrypted per-wallet cap enforced homomorphically on every transfer, creator pool allocation fixed publicly at launch, and optional read-only auditor ACL slot set atomically in RaiseConfig.",
+      "A per-wallet limit and a hard cap checked under encryption on every transfer (the two limits are public numbers; what is encrypted is each amount and the check). The creator's share, if any, is public and vests. An optional read-only auditor is named when the raise is created. None of this stops one party using many wallets.",
   },
   {
     risk: "Creator stalling after raise close",
@@ -84,6 +112,13 @@ export function Visible() {
           <h1>What stays visible</h1>
           <p className="lead">
             Exact cryptographic boundaries documented from CipherRaise&apos;s architecture and threat model.
+          </p>
+          <p className="meta-txt">
+            Every limit, with the code behind it, is in{" "}
+            <a href="https://github.com/anhquan075/cipherraise/blob/main/docs/limits.md" target="_blank" rel="noreferrer" className="accent-link">
+              docs/limits.md
+            </a>
+            .
           </p>
         </div>
 

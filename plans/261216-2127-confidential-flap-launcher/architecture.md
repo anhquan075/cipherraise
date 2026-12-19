@@ -175,7 +175,7 @@ A simpler version, one plain multiplier `reservedUnits / total` computed once, w
 
 | Risk | Mitigation in this design |
 |---|---|
-| Insiders quietly take most of the allocation | A per-wallet limit enforced on chain under encryption. It does not stop one party using many wallets. The creator buys nothing at launch (`creatorBuyQuote` is fixed at 0, `ConfidentialCrowdLauncher.sol:650`), but can contribute like anyone else. The auditor view helps only when the auditor is not the creator |
+| Insiders quietly take most of the allocation | A per-wallet limit checked on chain under encryption (the limit is a public number; the amount and the check are encrypted). It does not stop one party using many wallets. The creator buys nothing at launch (`creatorBuyQuote` is fixed at 0, `ConfidentialCrowdLauncher.sol:650`), but can contribute like anyone else. The auditor view helps only when the auditor is not the creator |
 <!-- Updated: Red Team Session 2 - Removed the claim that the creator's allocation is a public parameter -->
 | A creator stalls after the sale | Every step after the deadline is public; refund path when the minimum is missed |
 | Hidden amounts used to hide the source of funds | Addresses stay public; wraps are public; the tool hides amounts inside one raise only |
