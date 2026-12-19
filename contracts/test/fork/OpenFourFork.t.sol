@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.27;
+
+import {euint64} from "@fhevm/solidity/lib/FHE.sol";
+import {IERC20} from "@openzeppelin/contracts/interfaces/IERC20.sol";
+import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
+import {OpenFourCrowdLauncher, OpenFourCreateArgs, OpenFourRaiseConfig} from "src/adapters/OpenFourCrowdLauncher.sol";
+import {OpenFourCrowdLauncherFactory} from "src/adapters/OpenFourCrowdLauncherFactory.sol";
+import {ConfidentialQuoteToken} from "src/quote/ConfidentialQuoteToken.sol";
+import {Erc20QuoteAdapter} from "src/quote/Erc20QuoteAdapter.sol";
+import {BaseUnitTest} from "../unit/BaseUnitTest.sol";
+
+interface IWBNBFork {
+    function deposit() external payable;
+    function approve(address, uint256) external returns (bool);
+}
+
+interface ICoreFork {
+    function setSigner(address) external;
+    function signer() external view returns (address);
+}
+
+/// @notice Runs the launcher against OpenFour's REAL fork Core on a BSC testnet fork (nothing is sent on chain).
+///         The deployer is impersonated to point `Core.signer` at a test key, so no real key is used. The
+///         `createArgs` template is the exact call data of the hand-made token from the 19 Dec smoke run.
+///         Run: `forge test --match-contract OpenFourForkTest --fork-url $BSC_TESTNET_RPC_URL`.
+contract OpenFourForkTest is BaseUnitTest {
+    address internal constant CORE = 0x4C4ED54F3c9277d7284b115F42E02C4427B02999;
+    address internal constant DEPLOYER = 0xb892f92b1d9DC71Bcdca2F9C3342aabEd5e51A50;
+    address internal constant WBNB = 0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd;
+    uint256 internal constant SIGNER_PK = 0x0F0E0D;
+
+    bytes internal constant TEMPLATE = hex"0000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000001a28e94fb070000000000000000000000000000000000000000000000000000019dfab455ea000000000000000000000000000000000000000000000000000000006b2699d10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001c0000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000002400000000000000000000000000000000000000000204fce5e3e25026110000000000000000000000000000000000000000000000019d971e4fe8401e7400000000000000000000000000000000000000000000000000000000011c37937e08000000000000000000000000000ae13d989dac2f0debff460ac112a837c89baa7cd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000260000000000000000000000000000000000000000000000000000000000000028000000000000000000000000000000000000000000000000000000000000002a000000000000000000000000000000000000000000000000000000000000002c000000000000000000000000000000000000000000000000000000000000002e0000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000000000000000000064235373930360000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000642353739303600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
+
+    OpenFourCrowdLauncherFactory internal ofFactory;
+    Erc20QuoteAdapter internal wAdapter;
+    ConfidentialQuoteToken internal cWbnb;
+
+    function setUp() public override {
+        string memory rpc = vm.envOr("BSC_TESTNET_RPC_URL", string("https://bsc-testnet-rpc.publicnode.com"));
+        vm.createSelectFork(rpc);
+        super.setUp();
+
+        vm.prank(DEPLOYER);
+        ICoreFork(CORE).setSigner(vm.addr(SIGNER_PK));
+
+        cWbnb = new ConfidentialQuoteToken("Confidential WBNB", "cWBNB", "", IERC20(WBNB), fheConfig);
+        wAdapter = new Erc20QuoteAdapter(WBNB, address(cWbnb));
+        address[] memory adapters = new address[](1);
+        adapters[0] = address(wAdapter);
+        ofFactory = new OpenFourCrowdLauncherFactory(CORE, address(shareDeployer), fheConfig, adapters);
+    }
+
+    function _contributeWbnb(address user, OpenFourCrowdLauncher launcher, uint64 units6) internal {
+        uint256 raw = uint256(units6) * wAdapter.rate();
+        vm.deal(user, raw + 1 ether);
+        vm.startPrank(user);
+        IWBNBFork(WBNB).deposit{value: raw}();
+        IWBNBFork(WBNB).approve(address(cWbnb), raw);
+        euint64 wrapped = cWbnb.wrap(user, raw);
+        cWbnb.confidentialTransferAndCall(address(launcher), wrapped, "");
+        vm.stopPrank();
+        acl.cleanTransientStorage();
+    }
+
+    function _newLauncher(OpenFourCreateArgs memory t) internal returns (OpenFourCrowdLauncher launcher) {
+        OpenFourRaiseConfig memory cfg = OpenFourRaiseConfig({
+            name: "Cipher Fork Token",
+            symbol: "CFORK",
+            meta: t.initParams.tokenUri,
+            minRaise: 1000,
+            hardCap: 10_000,
+            walletCap: 5000,
+            saleDuration: 1 days,
+            quoteAdapter: address(wAdapter),
+            auditor: address(0),
+            creatorBps: 0,
+            vestingDuration: 0,
+            presetId: t.presetId,
+            maxSupply: t.initParams.maxSupply,
+            saleAmount: t.initParams.saleAmount,
+            paramsHash: bytes32(0)
+        });
+        vm.prank(creator);
+        launcher = OpenFourCrowdLauncher(ofFactory.create(cfg));
+        acl.cleanTransientStorage();
+    }
+
+    function _finalizeTotal(OpenFourCrowdLauncher launcher, uint64 total) internal {
+        vm.warp(launcher.saleDeadline());
+        launcher.close();
+        bytes32 handle = euint64.unwrap(launcher.totalRaised());
+        launcher.finalize(total, kms.signDecryptionProof(vm, KMS_SIGNER_PK, handle, total));
+        bytes32 reqId = launcher.unwrapRequestId();
+        cWbnb.finalizeUnwrap(reqId, total, kms.signDecryptionProof(vm, KMS_SIGNER_PK, reqId, total));
+    }
+
+    function _signedArgs(OpenFourCreateArgs memory t, OpenFourCrowdLauncher launcher, uint256 quoteWei)
+        internal
+        view
+        returns (bytes memory enc, bytes memory sig)
+    {
+        t.requestId = uint256(keccak256("openfour-fork-test")) % 1e18;
+        t.validTimestamp = block.timestamp + 1 hours;
+        t.initParams.name = "Cipher Fork Token";
+        t.initParams.symbol = "CFORK";
+        t.initParams.raiseAmount = quoteWei; // net target equals the budget, so the curve cannot take less
+        enc = abi.encode(t);
+        bytes32 digest =
+            keccak256(abi.encodePacked("createOpenFourToken", block.chainid, address(launcher), keccak256(enc)));
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(SIGNER_PK, MessageHashUtils.toEthSignedMessageHash(digest));
+        sig = abi.encodePacked(r, s, v);
+    }
+
+    function _shareOf(OpenFourCrowdLauncher launcher, address who) internal returns (uint256) {
+        vm.prank(who);
+        launcher.claim();
+        acl.cleanTransientStorage();
+        ConfidentialQuoteToken share = ConfidentialQuoteToken(launcher.shareToken());
+        return executor.clearValue(euint64.unwrap(share.confidentialBalanceOf(who)));
+    }
+
+    function test_launchOnTheRealForkCoreFromAContractCaller() public {
+        OpenFourCreateArgs memory t = abi.decode(TEMPLATE, (OpenFourCreateArgs));
+        OpenFourCrowdLauncher launcher = _newLauncher(t);
+
+        _contributeWbnb(alice, launcher, 2000); // 0.002 WBNB
+        _contributeWbnb(bob, launcher, 1200);
+        _contributeWbnb(carol, launcher, 800);
+        _finalizeTotal(launcher, 4000);
+
+        (bytes memory enc, bytes memory sig) = _signedArgs(t, launcher, 4000 * wAdapter.rate());
+        vm.prank(address(0x574A9)); // a stranger sends launch
+        launcher.launch(enc, sig);
+
+        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Launched));
+        address token = launcher.launchedToken();
+        assertGt(token.code.length, 0, "token exists on the real Core");
+        // tokens(address) returns a struct whose head word 1 is the creator and word 17 is `exists`
+        (bool ok, bytes memory ret) = CORE.staticcall(abi.encodeWithSignature("tokens(address)", token));
+        assertTrue(ok);
+        assertEq(address(uint160(uint256(_word(ret, 1)))), address(launcher), "the launcher is the creator on Core");
+        assertEq(uint256(_word(ret, 17)), 1, "Core knows the token");
+        assertGt(launcher.reservedTokens(), 0);
+        emit log_named_uint("tokens bought", launcher.reservedTokens());
+        emit log_named_uint("quote left in launcher", IERC20(WBNB).balanceOf(address(launcher)));
+
+        uint256 units = launcher.reservedUnits();
+        assertEq(_shareOf(launcher, alice), units / 2);
+        assertEq(_shareOf(launcher, bob), (units * 3) / 10);
+        assertEq(_shareOf(launcher, carol), units / 5);
+    }
+
+    function _word(bytes memory data, uint256 i) internal pure returns (bytes32 w) {
+        assembly {
+            w := mload(add(add(data, 32), mul(i, 32)))
+        }
+    }
+}

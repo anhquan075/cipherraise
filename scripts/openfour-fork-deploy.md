@@ -47,7 +47,5 @@ Differences a reader must know:
 - **Launch is only as permissionless as the signature.** Anyone can call `launch`, but the arguments need a signature from `Core.signer`. On our fork that is the deployer. On OpenFour's production Core it is OpenFour.
 - **Up to 0.1% of the total may stay unspent** in the launcher, with no sweep. Quote sent in from outside is not counted (spend is measured as a balance change).
 
-Tested with a mock `Core` (`test/mocks/MockOpenFourCore.sol`) that checks the signature the way OpenFour's toolkit signs: 19 tests, 84 in the unit suite. A mock cannot show these, so they are **not yet tested**:
-- Whether the real `Core` accepts a contract as the caller. The toolkit always signs and sends from the same wallet. If the real `Core` uses `tx.origin`, rejects contract callers or needs caller == signer, every raise ends in `abortLaunch` (funds are safe, nothing launches).
-- The real curve's migration inside our transaction (on the fork, the buy that sold out also migrated).
+Tested with a mock `Core` (`test/mocks/MockOpenFourCore.sol`) that checks the signature the way OpenFour's toolkit signs: 19 tests, 84 in the unit suite. A mock cannot show these. The first two were then checked on a Foundry fork of the real fork `Core` (`contracts/test/fork/OpenFourFork.t.sol`, nothing sent on chain; the deployer is impersonated to point `Core.signer` at a test key): **a contract caller works, and the buy that creates the token and the migration run inside `launch`**; three wallets claimed pro rata shares, and under 1e-9 WBNB was left unspent. The third is still untested:
 - Creator rewards or founder fees that `Core` might send to the launcher, which has no sweep and no `receive()`.
