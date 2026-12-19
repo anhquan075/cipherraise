@@ -246,7 +246,7 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
         <AlertTriangle size={16} aria-hidden="true" />
         <p className="meta-txt">
           Unwrapping your whole c{raise.symbol} share to plain {raise.symbol} in one transaction reveals its size, and
-          with it your contribution.
+          with it your contribution. So does unwrapping a dividend or a refund, also from a fresh address.
         </p>
       </div>
 

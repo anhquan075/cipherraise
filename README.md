@@ -17,6 +17,8 @@ Zama hides amounts, not addresses. This is not wallet anonymity.
 
 The web app lists who can do what on the Visibility page (`/visible`) and separates proven claims from untested ones on the proof page (`/proof`).
 
+The full list of limits, each with the code behind it, is in [docs/limits.md](docs/limits.md). The ones people most often miss: a failed raise still reveals its total (with one contributor, that is the wallet's amount); the hard cap lets a contributor probe the running total near the cap; converting a dividend or refund back to a plain token shows its size; a named auditor can calculate every wallet's share and dividend; and the hosted app keeps decryption keys in the browser. The two test runs of 18 Dec used public demonstration amounts.
+
 ## Current deployment (v3.0.0)
 
 Deployed on BSC Testnet on 18 Dec 2026. The confidential cUSD and cWBNB tokens and their quote adapters are the ones already live from the first deployment; only the launcher side is new. Source for the five contracts below matches on Sourcify, and a live end-to-end run on 19 Dec 2026 is described in the next section.
