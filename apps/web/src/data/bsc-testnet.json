@@ -212,7 +212,7 @@
       "checkedOn": "2026-12-19"
     },
     "evidence": {
-      "note": "Recorded on 19 Dec 2026 on the v3.0.0 launcher. ev1 and ev2 come from scripts/evidence-run.ts (evidence/ folders hold the full records and check outputs); keeper_* is the keeper-driven raise 0x369d8adb5966e723921FfB6979E05dB0C890dc81 (keeper sent close, finalize, finalizeUnwrap and launch); lp_* are from scripts/live-path-checks.ts quick on that raise.",
+      "note": "Recorded on 19 Dec 2026 on the v3.0.0 launcher. ev1 and ev2 come from scripts/evidence-run.ts (evidence/ folders hold the full records and check outputs); keeper_* is the keeper-driven raise 0x369d8adb5966e723921FfB6979E05dB0C890dc81 (keeper sent close, finalize, finalizeUnwrap and launch); lp_* are from scripts/live-path-checks.ts quick on that raise. ev3 is the stranger test: two fresh browser profiles drove the app (apps/web/e2e-live) on 19 Dec 2026; the wallets were injected test wallets, not a wallet extension.",
       "runs": {
         "ev1": {
           "kind": "launch",
@@ -235,6 +235,18 @@
             "0x2deA1e5E45097476AbCbB9f325c646d4e87FdF2C",
             "0x24F72475b837a99d135D2F23482D6c075cd07b25",
             "0x1Cdf7fbb34562891199F53b5815e1bBa2d733Dfe"
+          ]
+        },
+        "ev3": {
+          "kind": "app",
+          "folder": "evidence/testnet-run-3-app",
+          "launcher": "0x6e0a48d913aBf257c17a7ef5580CfDC462602FaA",
+          "token": "0xE76A435dd00fFE17fC3FA16f6c4E6De377017777",
+          "shareToken": "0x0f70E8f2326489bd5C3a578B06948E4F38128068",
+          "taxVault": "0x2A96C87f75E220A8BA6CE9B4Dd7fC37E01544Ec9",
+          "wallets": [
+            "0x455C27d3D2216b69d6f18CEa41d3d5B0aA923CFD",
+            "0x6Ad07C5c7DF10d739A8C753FDa821db1144eE022"
           ]
         }
       },
@@ -292,7 +304,15 @@
         "keeper_launch": "0x1efb73e8f36f92f381952095093efffaf0bd2cdc1673495485c3e204cf463600",
         "lp_vaultClaimToWithSig": "0x4e6cd309b2e78ca593047b179d6171973fcbaa7dae5e6f9841a5433a4f5c9ec1",
         "lp_unwrapShare": "0xa0ac745b59774880857ecbbce1211c00f2edef8b95ea2d989844e713ea286a43",
-        "lp_finalizeUnwrapShare": "0x0e0a188c6bd13267c513c7225626821d2b8d50907ce236fbc82d9d8140b4477f"
+        "lp_finalizeUnwrapShare": "0x0e0a188c6bd13267c513c7225626821d2b8d50907ce236fbc82d9d8140b4477f",
+        "ev3_newLauncher": "0xb6f99bbf18bb9db8cedcb6597d7b86bbc86d6dff6a1d602921686f9b2075afb6",
+        "ev3_contributeA": "0xc4199fa1037ff2abb4f3ae639a62ccb9c712bd310a95b57a5a49fa45af0d5588",
+        "ev3_contributeB": "0x7519c02943ce1e4d67d4d1b2199e039fd2cdb6d73f56868689d7a4c1b1d676a4",
+        "ev3_close": "0xb09d8de05d61eeb9b31636c825228649f1b3395c60936428a0e6b8a2300110f1",
+        "ev3_finalize": "0x9e1bfcce685f4e7efcc9295eb069f68af79cef5da371b5a85511cbfc9563c916",
+        "ev3_launch": "0x030b71afcb261355d24b087d5e7cdef08c32fea1c4024d4323b073c04cbf2eaf",
+        "ev3_claimToWithSig": "0x6e34a57d91cdefe88b5456e49ae2758b0b8c6b5d5a18a713fc242f845836b262",
+        "ev3_claim": "0xa7a4722074980ccdcda8ed0609b02ae97781b047fd53990ac15dadc87c2b5155"
       }
     }
   },
