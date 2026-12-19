@@ -2,7 +2,7 @@ import { usePageMeta } from "../lib/use-page-meta";
 import { EVIDENCE_DEPLOYMENT, shortHex, txUrl } from "../lib/contracts";
 import { buildProofRows, type ProofRow, type ProofStatus } from "../lib/proof-ledger";
 
-const ROWS = buildProofRows(EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes, undefined, EVIDENCE_DEPLOYMENT.verification);
+const ROWS = buildProofRows({ ...EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes, ...EVIDENCE_DEPLOYMENT.evidence.txHashes }, undefined, EVIDENCE_DEPLOYMENT.verification);
 
 const SECTIONS: { status: ProofStatus; title: string; lead: string }[] = [
   {

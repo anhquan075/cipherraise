@@ -101,6 +101,60 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: { kind: "tx", keys: ["run2_newLauncher", "run2_close", "run2_finalize", "run2_refund"] },
   },
   {
+    claim: "Three wallets with different encrypted amounts contribute, the raise launches, and each wallet claims its share.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      keys: ["ev1_wallet1_contribute", "ev1_wallet2_contribute", "ev1_wallet3_contribute", "ev1_launch", "ev1_wallet1_claimTo", "ev1_wallet2_claimTo", "ev1_wallet3_claimTo"],
+      note: "Recorded by script on 19 Dec 2026 (evidence/testnet-run-1), not through the app and not on video. Every wallet wraps the same amount, so a wrap says nothing about a contribution.",
+    },
+  },
+  {
+    claim: "A three-wallet raise that misses its minimum refunds every wallet, and each wallet's balance is back to what it wrapped.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      keys: ["ev2_close", "ev2_finalize", "ev2_wallet1_refund", "ev2_wallet2_refund", "ev2_wallet3_refund"],
+      note: "evidence/testnet-run-2-refund. Each wallet decrypted its own balance after the refund; the result is evidence/testnet-run-2-refund/balances-restored.txt (yes or no, no amount).",
+    },
+  },
+  {
+    claim: "No private amount appears in the transactions, their logs, or the first 128 storage slots and per-wallet entries of the launcher and the vault, for two recorded runs.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      keys: ["ev1_launch", "ev2_finalize"],
+      note: "scripts/check-no-amount-leak.ts, output in evidence/testnet-run-1/leak-check.txt and evidence/testnet-run-2-refund/leak-check.txt. It does not see amounts passed between contracts inside one call, and it is not a proof about all storage.",
+    },
+  },
+  {
+    claim: "A wallet that is not the contributor is refused decryption of a contribution (user and public decryption) and of a share, while the contributor can decrypt its own.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      keys: ["ev1_wallet1_contribute", "ev1_wallet1_claimTo"],
+      note: "scripts/check-decrypt-denied.ts, output in evidence/testnet-run-1/decrypt-denied.txt. Only the access-control refusal counts; a relayer outage fails the check.",
+    },
+  },
+  {
+    claim: "The keeper takes a raise from open to launched: after the contributions, nobody else sent a transaction.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      keys: ["keeper_close", "keeper_finalize", "keeper_finalizeUnwrap", "keeper_launch"],
+      note: "The keeper ran in its Docker image on 19 Dec 2026 and watched the factory with no launcher configured. The same run left two problems fixed in the code: zero-fee transactions, and a Dockerfile that cannot build behind a TLS-intercepting proxy.",
+    },
+  },
+  {
+    claim: "A signed vault claim is submitted by a separate relayer, and a share is converted back to the plain token.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      keys: ["lp_vaultClaimToWithSig", "lp_unwrapShare", "lp_finalizeUnwrapShare"],
+      note: "scripts/live-path-checks.ts quick, 19 Dec 2026. Converting a share back publishes its size.",
+    },
+  },
+  {
     claim: "The Flap launch path works on forks of BSC mainnet and BSC testnet.",
     status: "tests",
     evidence: { kind: "file", path: "contracts/test/fork/", note: "Runs on forks, not on the live chains. Zama is not on mainnet." },
@@ -129,36 +183,21 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
-    claim: "No amount appears in any transaction input, event or storage slot of a run.",
-    status: "open",
-    evidence: { kind: "none", reason: "The leak-check script is planned for the evidence phase and has not been run." },
-  },
-  {
-    claim: "A wallet that is not the contributor cannot decrypt a contribution.",
-    status: "open",
-    evidence: { kind: "none", reason: "The decrypt-denied script is planned for the evidence phase and has not been run." },
-  },
-  {
     claim: "A raise that reveals its total but cannot launch aborts after 24 hours and refunds.",
     status: "open",
-    evidence: { kind: "none", reason: "Not recorded on testnet yet. It is the third planned evidence run." },
-  },
-  {
-    claim: "The keeper takes a raise from open to launched with nobody clicking.",
-    status: "open",
-    evidence: { kind: "none", reason: "The keeper has passed read-only checks and unit tests, but has not driven a live raise." },
+    evidence: { kind: "none", reason: "Not recorded on testnet yet. A raise that cannot launch was set up on 19 Dec 2026 and abortLaunch opens on 20 Dec; abortStalledClose opens on 26 Dec." },
   },
   {
     claim: "A named auditor decrypts a wallet's contribution on testnet.",
     status: "open",
-    evidence: { kind: "none", reason: "Built and tested in the browser; not yet run with a real auditor wallet." },
+    evidence: { kind: "none", reason: "Through the SDK on 19 Dec 2026 the auditor wallet decrypted both contributions and they added up to the public total, and a stranger was refused. Not yet driven through the /auditor page, and no output file is committed." },
   },
   {
-    claim: "A live raise with more than two wallets.",
+    claim: "A live raise with ten or more wallets.",
     status: "open",
     evidence: {
       kind: "none",
-      reason: "Only one- and two-wallet raises have run live, so live gas and the coprocessor's limits at a larger crowd are unmeasured.",
+      reason: "Raises of up to three wallets have run live, so live gas and the coprocessor's limits at a larger crowd are unmeasured.",
     },
   },
   {
