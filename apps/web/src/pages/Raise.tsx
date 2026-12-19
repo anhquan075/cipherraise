@@ -21,6 +21,7 @@ import { ConnectPrompt } from "../components/ConnectPrompt";
 import { RaiseBlock } from "../components/RaiseBlock";
 import { PrivacyFloor } from "../components/PrivacyFloor";
 import { AuditorNote } from "../components/AuditorNote";
+import { formatDuration } from "../lib/raise-form-validation";
 import { waitForSuccess } from "../lib/wait-for-success";
 
 export function Raise() {
@@ -311,6 +312,13 @@ export function Raise() {
                   {raise.state === 0 && (
                     <RaiseBlock title="Contribute" privacy="locked" wide>
                       <AuditorNote auditor={raise.auditor} launcher={raise.address} />
+                      {raise.creatorBps > 0 && (
+                        <p className="meta-txt" data-testid="tranche-notice">
+                          Creator share: {raise.creatorBps / 100}% of the distributed supply goes to the creator, vesting over{" "}
+                          {formatDuration(raise.vestingDuration)}. It is public. It comes out of the supply, so contributors share the
+                          rest.
+                        </p>
+                      )}
                       <ContributeSteps raise={raise} onSuccess={() => void loadRaise()} />
                     </RaiseBlock>
                   )}

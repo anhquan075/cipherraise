@@ -315,22 +315,26 @@ export function VaultPanel({ taxVault, quoteSymbol }: { taxVault: Address; quote
             </button>
           </div>
 
-          {voucherJson && (
-            <div className="field-group">
-              <textarea
-                rows={4}
-                className="input num"
-                value={voucherJson}
-                onChange={(e) => setVoucherJson(e.target.value)}
-                aria-label="Vault EIP-712 claim voucher JSON"
-              />
-              <div>
-                <button type="button" className="btn btn--secondary btn--sm" disabled={busy || !address} onClick={handleRelayTaxVoucher}>
-                  Relay vault claimToWithSig
-                </button>
-              </div>
+          <div className="field-group">
+            <textarea
+              rows={4}
+              className="input num"
+              value={voucherJson}
+              placeholder="Paste a voucher a contributor signed for you, or sign your own above"
+              onChange={(e) => setVoucherJson(e.target.value)}
+              aria-label="Vault EIP-712 claim voucher JSON"
+            />
+            <div>
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                disabled={busy || !address || !voucherJson.trim()}
+                onClick={handleRelayTaxVoucher}
+              >
+                Relay vault claimToWithSig
+              </button>
             </div>
-          )}
+          </div>
           </>
           )}
         </div>

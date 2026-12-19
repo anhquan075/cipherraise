@@ -119,6 +119,15 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
+    claim: "With the deployer account as creator, a raise with a 10% creator tranche is created, closed and launched through the app (reloading part-way), a claim goes to a third address, a relayed claim and a relayed vault dividend claim succeed, all through the app alone.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      keys: ["ev4_newLauncher", "ev4_contributeA", "ev4_contributeB", "ev4_close", "ev4_finalize", "ev4_finalizeUnwrap", "ev4_launch", "ev4_claimTo", "ev4_claimToWithSig", "ev4_buy", "ev4_sell", "ev4_vaultSync", "ev4_vaultClaim", "ev4_vaultClaimToWithSig"],
+      note: "apps/web/e2e-live/full-flow.spec.ts, 19 Dec 2026: the deployer account created the raise on the Create page (10% tranche over 30 days, shown on the Open raise before any contribution); a second wallet sent close, finalize and launch, with the page reloaded while Closing, and no other wallet sent a step after the reload. The deployer claimed to a third address, relayed a second wallet's claim voucher and its vault dividend voucher. The two shares stood in the ratio of the contributions. A string search of each side's page, console, network and wallet calls found no other amount (one response body of the second wallet could not be read). The size of the dividend was not decrypted. Injected test wallets, not an extension; no hosted app or recording.",
+    },
+  },
+  {
     claim: "A three-wallet raise that misses its minimum refunds every wallet, and each wallet's balance is back to what it wrapped.",
     status: "testnet",
     evidence: {

@@ -2,122 +2,17 @@
 // through the app alone. Wallet A creates the raise. Both contribute. Wallet B, which did not create it, runs "Close and
 // launch". Both claim, one through a signed voucher that the other relays. No amount is printed: the test knows the two
 // amounts and only checks that each stays on its owner's side.
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { createWalletClient, http, parseAbi, parseEther, type Address, type Hex } from "viem";
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { bscTestnet } from "viem/chains";
+import { expect, test } from "@playwright/test";
+import { type Address } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { connect, contribute, decryptMine, fund, launcherAbi, loadState, openWithWallet, saveState, SALE_SECONDS, shareOf } from "./helpers";
 import { mentions } from "./mentions";
-import { RPC, gasPrice, installWallet, publicClient } from "./wallet";
+import { publicClient } from "./wallet";
 
-const STATE_FILE = resolve(fileURLToPath(new URL(".", import.meta.url)), "run.private.json"); // wallet keys and the raise; git-ignored (*.private.json)
-const SALE_SECONDS = "600";
-
-const launcherAbi = parseAbi([
-  "function saleDeadline() view returns (uint64)",
-  "function state() view returns (uint8)",
-  "function launchedToken() view returns (address)",
-]);
-
-interface State {
-  keys: { a: Hex; b: Hex };
-  /** The two contributions. Made fresh for each run and kept only in the git-ignored state file, never in the code. */
-  amounts: { a: string; b: string };
-  raise?: Address;
-}
-
-const between = (low: number, high: number) => String(low + Math.floor(Math.random() * (high - low + 1)));
-
-function loadState(): State {
-  if (existsSync(STATE_FILE)) return JSON.parse(readFileSync(STATE_FILE, "utf8")) as State;
-  // Each wallet stays within the 1,500 wallet limit, and together they pass the 2,000 minimum without reaching the
-  // 3,000 hard cap. The ranges do not overlap, so the two amounts always differ.
-  const s: State = { keys: { a: generatePrivateKey(), b: generatePrivateKey() }, amounts: { a: between(1100, 1400), b: between(900, 1090) } };
-  writeFileSync(STATE_FILE, JSON.stringify(s));
-  return s;
-}
-const save = (s: State) => writeFileSync(STATE_FILE, JSON.stringify(s));
-
-/** Everything a page showed or sent: visible text, console lines, and the text of every request and response. */
-class Capture {
-  readonly chunks: string[] = [];
-  private readonly pending: Promise<void>[] = [];
-  /** Response bodies that could not be read. They are reported, because the search cannot have seen them. */
-  unreadBodies = 0;
-  constructor(page: Page) {
-    page.on("console", (m) => this.chunks.push(m.text()));
-    page.on("request", (r) => r.postData() && this.chunks.push(r.postData()!));
-    page.on("response", (r) => {
-      const type = r.headers()["content-type"] ?? "";
-      if (!/json|text/.test(type) || /javascript|css|html/.test(type)) return;
-      this.pending.push(
-        r.text().then(
-          (t) => void this.chunks.push(t),
-          () => void this.unreadBodies++, // a body that is gone, e.g. after a navigation
-        ),
-      );
-    });
-  }
-  /** The wallet channel (calls made through window.ethereum) is not network traffic, so it is fed in here. */
-  readonly wallet = (line: string) => void this.chunks.push(line);
-  async text() {
-    await Promise.all(this.pending);
-    return this.chunks.join("\n");
-  }
-}
-
-async function fund(to: Address, eth: string) {
-  const key = process.env.PRIVATE_KEY as Hex | undefined;
-  if (!key) throw new Error("PRIVATE_KEY (a funded BSC Testnet key) is needed to fund the test wallets");
-  const have = await publicClient.getBalance({ address: to });
-  if (have >= parseEther(eth)) return;
-  const funder = createWalletClient({ account: privateKeyToAccount(key), chain: bscTestnet, transport: http(RPC) });
-  const hash = await funder.sendTransaction({ to, value: parseEther(eth) - have, gasPrice: await gasPrice() });
-  await publicClient.waitForTransactionReceipt({ hash });
-}
-
-async function openWithWallet(context: BrowserContext, key: Hex, path: string) {
-  const page = await context.newPage();
-  const capture = new Capture(page);
-  const account = await installWallet(page, key, capture.wallet);
-  await page.goto(path);
-  return { page, account, capture };
-}
-
-async function connect(page: Page) {
-  await page.getByRole("button", { name: "Connect testnet wallet" }).first().click();
-  await expect(page.getByRole("button", { name: "Connect testnet wallet" })).toHaveCount(0, { timeout: 20_000 });
-}
-
-async function contribute(page: Page, amount: string) {
-  await page.getByRole("button", { name: "Mint 2,000 test USD" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Minted 2,000 test USD cleanly" })).toBeVisible({ timeout: 90_000 });
-  await page.locator("#wrap-amt").fill("1500");
-  await page.getByRole("button", { name: /^Wrap to c/ }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Wrapped cleanly" })).toBeVisible({ timeout: 180_000 });
-  await page.locator("#contrib-amt").fill(amount);
-  await page.getByRole("button", { name: "Encrypt and contribute" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Encrypted contribution mined" })).toBeVisible({ timeout: 300_000 });
-}
-
-/** The "cCIPHER share" row of the page's own-side panel, in 6-decimal units. The page shows it as 1,234.567890. */
-function shareOf(text: string): bigint {
-  const m = text.match(/share\s*([0-9][0-9,]*(?:\.[0-9]{1,6})?)/);
-  if (!m) throw new Error("the own-side panel shows no share value");
-  const [whole, frac = ""] = m[1].replace(/,/g, "").split(".");
-  return BigInt(whole) * 1_000_000n + BigInt(frac.padEnd(6, "0"));
-}
-
-async function decryptMine(page: Page) {
-  await page.getByRole("button", { name: "Decrypt mine" }).click();
-  await expect(page.getByTestId("my-amount").getByRole("button", { name: "Decrypt mine" })).toBeEnabled({ timeout: 180_000 });
-  return page.getByTestId("my-amount").innerText();
-}
+const STATE_FILE = "run.private.json"; // wallet keys, amounts and the raise; git-ignored (*.private.json)
 
 test("a stranger creates, contributes, launches and claims through the app alone", async ({ browser }) => {
-  const state = loadState();
+  const state = loadState(STATE_FILE);
   const a = privateKeyToAccount(state.keys.a);
   const b = privateKeyToAccount(state.keys.b);
   await fund(a.address, "0.02");
@@ -138,7 +33,7 @@ test("a stranger creates, contributes, launches and claims through the app alone
     await A.page.getByRole("button", { name: /^Deploy/ }).first().click();
     await A.page.waitForURL(/\/raise\/0x[0-9a-fA-F]{40}/, { timeout: 120_000 });
     state.raise = A.page.url().match(/\/raise\/(0x[0-9a-fA-F]{40})/)![1] as Address;
-    save(state);
+    saveState(STATE_FILE, state);
   } else {
     await connect(A.page);
   }
@@ -250,11 +145,11 @@ test("a stranger creates, contributes, launches and claims through the app alone
   // ratio of the two contributions, to within the one-unit rounding of each. Neither share may be empty.
   const shareA = shareOf(aAfter);
   const shareB = shareOf(bAfter);
-  expect(shareA, "A reads a share").toBeGreaterThan(0n);
-  expect(shareB, "B reads a share").toBeGreaterThan(0n);
+  expect(shareA > 0n, "A reads a share").toBe(true);
+  expect(shareB > 0n, "B reads a share").toBe(true);
   const cross = shareA * BigInt(state.amounts.b) - shareB * BigInt(state.amounts.a);
   const bound = BigInt(state.amounts.a) > BigInt(state.amounts.b) ? BigInt(state.amounts.a) : BigInt(state.amounts.b);
-  expect(cross < 0n ? -cross : cross, "the shares are in the ratio of the contributions").toBeLessThanOrEqual(bound);
+  expect((cross < 0n ? -cross : cross) <= bound, "the shares are in the ratio of the contributions").toBe(true);
 
   // ---- nothing A's side saw or sent mentions B's amount, and the reverse ----
   const seenByA = `${await A.capture.text()}\n${await A.page.locator("body").innerText()}`;

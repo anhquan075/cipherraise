@@ -248,6 +248,19 @@
             "0x4E99f7fABbf69b333f6126F4b2bA12571F7Ef109",
             "0x17f3ca7DC5cB493A36B1E73aaB66BCe16dA19455"
           ]
+        },
+        "ev4": {
+          "kind": "app",
+          "folder": "evidence/testnet-run-4-full-flow",
+          "launcher": "0x8C3e607EdCA2B064D55cdE19428d0fC9d0D861f5",
+          "token": "0xFFcc9612cEfd4C50A5aE5443FdF54Edf60147777",
+          "shareToken": "0x8a5f99DE560700e71E4aCE1C527C49c9937f30fc",
+          "taxVault": "0xB3EA1f4AffEd5857CFBE9BaAD817Fe1DA1b5F6c1",
+          "wallets": [
+            "0xb892f92b1d9DC71Bcdca2F9C3342aabEd5e51A50",
+            "0x7723Fa48d4aBF15FC3B5d5498eF5E883f1c2f698",
+            "0x7aCC481cBA36c9aA4efD38d58e25b0EEFcceB971"
+          ]
         }
       },
       "txHashes": {
@@ -313,7 +326,21 @@
         "ev3_launch": "0xfa71e6298c1e0e60cdfcc810e2bee43dcfc045f8dcca36ec151d4ef18527b4d9",
         "ev3_claimToWithSig": "0x4d54b9f3849e3f2500adf392a5e640bd885b1bb3abf457e4f02a0bb9dec29134",
         "ev3_claim": "0xa87bfbf62b2c4971429597ea0fc545fb6cab85aa74b7380b41e53c1a6aaf0380",
-        "ev3_finalizeUnwrap": "0xde8559d016e54a931a2a7f141926b0deb4892fc2b7a6d991d6406cc2c5505280"
+        "ev3_finalizeUnwrap": "0xde8559d016e54a931a2a7f141926b0deb4892fc2b7a6d991d6406cc2c5505280",
+        "ev4_newLauncher": "0x76da62fd6b452ff94c5fb1eae70f5fba189339221daa59c39a42fe12d4be6b25",
+        "ev4_contributeA": "0x61a13f612a6323d586c6dadaea5e007f23a27fe89a4414eac7b155a4a0474644",
+        "ev4_contributeB": "0xeb04329b98cb21f3a2c5cf3515254de8202ee8c634bbb30fab2f62e9a0d06331",
+        "ev4_close": "0x2497901e04a32e525172a6f2168123e23d68014e244dc64b710ed6bce364776d",
+        "ev4_finalize": "0xbc28ac976d0d7e32e6dfefc2a76f9f8f8977404e06388051fd3cce2265a999ff",
+        "ev4_finalizeUnwrap": "0x9a577f3faff0ad9d6bdbe2d1f5c59bb9dea23190ce2ade09cd6eecf5ac7aa011",
+        "ev4_launch": "0x20760a5f993be1a9da013403081c839ecdd42c098effcac644a4b2f1ff46681f",
+        "ev4_claimTo": "0xa510bfc258cade180d13d75c80f2f6e5871d43759b6d5608af74366c1602c80c",
+        "ev4_claimToWithSig": "0x30c7e9d5054feea5dc54a7f313f1e370e904a8bee6c020af08b4780ab6de0f5b",
+        "ev4_buy": "0x9af5c7fe241f33e6952d6c55fe00cacf15a1b0f3cc89f0a3dd9aa53599291ab6",
+        "ev4_sell": "0x5b3243bc9ae90044769801128b5ebf41298b0118273ceecc1c3d16a1812f2763",
+        "ev4_vaultSync": "0x7973d995b3d9fb3ae464bea5b0e7f035853556d25b6d0b01d8fcd51f04145fb0",
+        "ev4_vaultClaim": "0x26dd8ce6dbb4e482ae3a10c0bb17087dc2fd8569a1384f9015412ab1b2edd107",
+        "ev4_vaultClaimToWithSig": "0x76ce9c1fea123da29c9c8ab500475fb2502692fccfc9278e473d661272230f5e"
       }
     }
   },
