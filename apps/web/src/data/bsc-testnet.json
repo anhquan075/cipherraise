@@ -210,6 +210,90 @@
         "run2_refund": "507706"
       },
       "checkedOn": "2026-12-19"
+    },
+    "evidence": {
+      "note": "Recorded on 19 Dec 2026 on the v3.0.0 launcher. ev1 and ev2 come from scripts/evidence-run.ts (evidence/ folders hold the full records and check outputs); keeper_* is the keeper-driven raise 0x369d8adb5966e723921FfB6979E05dB0C890dc81 (keeper sent close, finalize, finalizeUnwrap and launch); lp_* are from scripts/live-path-checks.ts quick on that raise.",
+      "runs": {
+        "ev1": {
+          "kind": "launch",
+          "folder": "evidence/testnet-run-1",
+          "launcher": "0x00C5a8aa64636B49Bf6D079DFa31F1b8145C849a",
+          "token": "0xE72059835D679906F7484A751703908de14a7777",
+          "shareToken": "0x8630Ce7736B3578537d0Eed430203A6abdd91615",
+          "taxVault": "0x44F02349ddd18aF05b9AebB824A52d41B8E92dec",
+          "wallets": [
+            "0x288fB8C403c97962d8B4C4a77144bfBA8C3563dF",
+            "0x70068b97B0Ef11038C04104b5b486e3818837F69",
+            "0x148a6d42824EAD2115A1CC2aa964E4ECd31B9b30"
+          ]
+        },
+        "ev2": {
+          "kind": "refund",
+          "folder": "evidence/testnet-run-2-refund",
+          "launcher": "0x83ad0E86d23C55FedD0f44D11980006Bd1B3f023",
+          "wallets": [
+            "0x2deA1e5E45097476AbCbB9f325c646d4e87FdF2C",
+            "0x24F72475b837a99d135D2F23482D6c075cd07b25",
+            "0x1Cdf7fbb34562891199F53b5815e1bBa2d733Dfe"
+          ]
+        }
+      },
+      "txHashes": {
+        "ev1_create": "0xf45f5ec4c28ef64aef8b6f45942ffbddd1f6a37e943074af38ca31216351da7e",
+        "ev1_wallet1_fundGas": "0x25b4f387ceea1bae2672c3d8f4cf50b13fec2700954e22726e744eb8da9d77fa",
+        "ev1_wallet1_mint": "0x278fd3e1932d5adb0451ea854dd67c2645bf52787d0e1964f5154ab05387f8c6",
+        "ev1_wallet1_approve": "0x83bb73100612c8d014610c9785f1de41ed088e5ccd89beb1e13e0672b62d5387",
+        "ev1_wallet1_wrap": "0xfa6f0bfb7067a5515357b2d8db8ad81065133b7feddda8f43ac9e4587f7ae194",
+        "ev1_wallet1_contribute": "0x787455b56eb42bffff15fe649d7df00d79aad1928181d0abda4aab0e48d2cdf7",
+        "ev1_wallet2_fundGas": "0x80cdfe445493233391654c52c6b5872006ab03abc338b1c01a2acde7c3907718",
+        "ev1_wallet2_mint": "0x9616298632d0a2da69e5b4a30551f064a5c1f8567a04d7da2df13236459915c3",
+        "ev1_wallet2_approve": "0x4a038d0b036d4b5ca1a2384d36c1b32a89c0a60b9abbf35563f1ca047b0be0e7",
+        "ev1_wallet2_wrap": "0xf7e62ad8cd32b82c2c1737b22222c920876698f7f7bc2299f290c283bdf6002d",
+        "ev1_wallet2_contribute": "0x1c8bdae739c18f453c78133d044201ba309f0a887e01499dbafaba9dc7ba2eba",
+        "ev1_wallet3_fundGas": "0x1c545929ef6881bad3cb05eb55dd73afcae147387abd727e527ad3cafadffee7",
+        "ev1_wallet3_mint": "0x8ab3ea7fa54889ca505d017c14daf1699a592d565cef4662df346ea7656b4aa9",
+        "ev1_wallet3_approve": "0x7672b9a0676ffa195af4db3928864e2786a680fa49c73c60139e70bef7fe8ab6",
+        "ev1_wallet3_wrap": "0x63acce598353b30950f24c117f8c2a798caafe142f7374e21adea490e6d9df4f",
+        "ev1_wallet3_contribute": "0x8551658bd38c68ad3171f082d7b378432d00d601c572ca56ffb5945474d7dc2b",
+        "ev1_close": "0xd6d8ad9b7023ff1346b05c33da58eb33a23fd2f2b66aa4ee0439ca0b78a10244",
+        "ev1_finalize": "0x8ee4ae2e0cfed841b6ed904c8be688beee97932eff0ba51bc5985c507804ce25",
+        "ev1_finalizeUnwrap": "0x969576e6ae26fb94196102f0e32f898f26595b02c76780fe365d004accf44d82",
+        "ev1_launch": "0x3a8930c54c48d6eb5dd2b430cd12b6bbc44c9c7174dd2350af309f2a7ef4450d",
+        "ev1_wallet1_claimTo": "0x5991c9811c1b137484c66046fe6ff6592f9999244c62a781a4f154374b529c57",
+        "ev1_wallet2_claimTo": "0x1a40939ec23899904368986bde5a31f847c7c2f2a7f2be828696c68904a76493",
+        "ev1_wallet3_claimTo": "0x8a8787f407076a8668f6129493dab07087534ee27b7ff1936ab97be9eec63271",
+        "ev2_create": "0xe6411bee2bcd6946578ba00936418f857a8d967b31f9f45a832c90af1e14ebda",
+        "ev2_wallet1_fundGas": "0xddc8d1944061b406e31889019e6d72111b18dedf9dd59d693a6e06ee45c40a20",
+        "ev2_wallet1_mint": "0xabc340c7a130d7270a815413e8502edfab775ee035b9aa04aa6ce59558eddb29",
+        "ev2_wallet1_approve": "0x7460cefa88eb346eeac7418941f4f5e0807420f736d1c96565a365a548eb1811",
+        "ev2_wallet1_wrap": "0x8d99a32b72e1bd66af5bf285e5951b94b370d6e973c3ab35ece620a90cb89922",
+        "ev2_wallet1_contribute": "0x2d46280d7de2489cea45c85a614b839acaace257376f465f37cd5be28bbc8014",
+        "ev2_wallet2_fundGas": "0xa6ece04c35764f4406da2f086ec9bc9fab14abd4336931682b09663492cbe988",
+        "ev2_wallet2_mint": "0x09528edb43e8a9f982387d1133ef22019bc02d34095009fd9016ce6f849ba8a9",
+        "ev2_wallet2_approve": "0xaa0ed0af33ed387f78a0bdfe786c14850e177585f1ed8caf5fa8b30703a69ace",
+        "ev2_wallet2_wrap": "0xf1c5a1b9485f3d5f20bd03650377bc8d1f705ec2c4e4a585e5b14f0427156a47",
+        "ev2_wallet2_contribute": "0x0e299ac505f1f8d82df026150001f0b926eae004efedd6dc18914d1b077be006",
+        "ev2_wallet3_fundGas": "0x9ca5e13c09ca1a26226d3a849f9981ed1c3d550910d4eec9a7a23a58b5db0ac3",
+        "ev2_wallet3_mint": "0x124ac0955b2671fe1b41fe70c54b0d3e5f4b28c10fbb0fe80f353050e4fbe833",
+        "ev2_wallet3_approve": "0x96308ed4b682f559f8a03a90ade0e7fa64bf3281c16d8299a2c2d144406a7e4b",
+        "ev2_wallet3_wrap": "0x6cf148e12943303c1ca69874a3ee91ea0b19693226494805a727a2dbea7abdbc",
+        "ev2_wallet3_contribute": "0xdce68ce051c11b97041b606cb6cdfc28d613c4db893fee8725d8491a00751cf9",
+        "ev2_close": "0xc154d074f405f1c7e287f428ea9ca5c7de166aca1e3ff71879ae6250e9775545",
+        "ev2_finalize": "0x2da58b9281effb8dfaecac02f267646915e67e1a1769c89899a64e17a1cd92e7",
+        "ev2_wallet1_refund": "0x3372f6c96b06c240e063dccc90fd0787f596a1e2a6b534b8ecdb4ee7b8bc7c9a",
+        "ev2_wallet2_refund": "0xb61753046460e26c1c3b70471f56815fa3c22d8e12adf812a599fd46665a4e25",
+        "ev2_wallet3_refund": "0x318cded05c914b7c088b1b4722f1daea193c48b819031c1139a2f7f9d04d2b09",
+        "keeper_create": "0x645ca61c55c2d1a6988d550e9a3d49b1f8e3e39bd3dafdb63a5dc3b46dd03cc6",
+        "keeper_contributeA": "0xa3ab4e22212ecc917e742207de0cf9d29d2bd0d3a6fb078468e2c3bf0a90bc51",
+        "keeper_contributeB": "0xd473a112d55ee19397d88f2f6943293e6f312bf414e53f30b3c0978c7d4aa24a",
+        "keeper_close": "0xfc73d80f505d71bacc5669621de1fe39d4df73d3b35497b1666fe76445660bf7",
+        "keeper_finalize": "0x06e456aaea02721f11a060df8cc25625c1ab8012c678d10ba491fe67833c1787",
+        "keeper_finalizeUnwrap": "0x6c5da4e5978c9628bb1a3312b9ecc9c80a569c4fb3f20d33c1b031dafcde9bb4",
+        "keeper_launch": "0x1efb73e8f36f92f381952095093efffaf0bd2cdc1673495485c3e204cf463600",
+        "lp_vaultClaimToWithSig": "0x4e6cd309b2e78ca593047b179d6171973fcbaa7dae5e6f9841a5433a4f5c9ec1",
+        "lp_unwrapShare": "0xa0ac745b59774880857ecbbce1211c00f2edef8b95ea2d989844e713ea286a43",
+        "lp_finalizeUnwrapShare": "0x0e0a188c6bd13267c513c7225626821d2b8d50907ce236fbc82d9d8140b4477f"
+      }
     }
   },
   "previousDeployments": {

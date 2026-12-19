@@ -16,8 +16,8 @@
 //   transactions.md        the same as a table with explorer links.
 //   wallets.private.json   the test wallets' keys.            git-ignored (*.private.json): never commit
 //   amounts.private.json   the plain amounts each wallet used. git-ignored: read by check-no-amount-leak.ts
-// Amounts are never printed or written to a committed file (the wraps are public on chain but are kept out too). Each wallet wraps a different amount from the one it contributes, so the public wrap does
-// not equal the contribution. Do not run a keeper on the factory during a recorded run: two senders for one step make
+// Amounts are never printed or written to a committed file (the wraps are public on chain but are kept out too). Every wallet wraps the same amount, the wallet limit, so a public wrap says nothing about
+// the contribution. Do not run a keeper on the factory during a recorded run: two senders for one step make
 // one of them revert.
 import { randomInt } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -89,6 +89,7 @@ const WRAPPER_ABI = parseAbi([
   "function finalizeUnwrap(bytes32 unwrapRequestId, uint64 unwrapAmountCleartext, bytes decryptionProof)",
 ]);
 const State = { Open: 0, Closing: 1, Refunding: 2, Unwrapping: 3, Launched: 4 } as const;
+const WALLET_CAP = 3_000_000_000n; // 3,000 tokens at 6 decimals, the wallet limit and the hard cap of these raises
 const RATE = 1_000_000_000_000n; // the quote token has 18 decimals, the confidential one 6
 
 const rpc = process.env.BSC_TESTNET_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com";
@@ -111,7 +112,8 @@ interface Step {
   step: string;
   wallet: string;
   hash: Hex;
-  status: "sent" | "ok";
+  status: "sent" | "ok" | "failed";
+  attempts?: number;
   at: string;
 }
 
@@ -134,27 +136,52 @@ class Run {
     writeFileSync(this.file(name), `${JSON.stringify(value, null, 2)}\n`);
   }
 
-  /** Sends one transaction as step `step`, once. The hash is on disk before the receipt is awaited. */
+  /**
+   * Sends one transaction as step `step`, once. The hash is on disk before the receipt is awaited.
+   * A step recorded as "ok" is skipped. One recorded as "sent" is looked up by hash, not sent again. One recorded as
+   * "failed" (it reverted, or its transaction is gone) is sent again and its attempt count goes up.
+   */
   async tx(step: string, label: string, send: (gasPrice: bigint) => Promise<Hex>) {
-    const known = this.steps.find((s) => s.step === step);
+    let known = this.steps.find((s) => s.step === step);
     if (known?.status === "ok") {
       console.log(`[skip] ${step} already done (${known.hash})`);
       return publicClient.getTransactionReceipt({ hash: known.hash });
     }
-    let hash: Hex;
-    if (known) {
-      hash = known.hash; // sent earlier, outcome not recorded: look it up instead of sending twice
-      console.log(`[resume] ${step} was sent as ${hash}`);
-    } else {
-      hash = await send(gasPriceWithFloor(await publicClient.getGasPrice()));
-      this.steps.push({ step, wallet: label, hash, status: "sent", at: new Date().toISOString() });
-      this.save();
+    if (known?.status === "sent") {
+      console.log(`[resume] ${step} was sent as ${known.hash}`);
+      const receipt = await publicClient.getTransactionReceipt({ hash: known.hash }).catch(() => undefined);
+      if (!receipt) {
+        // not mined and no longer known to the node: dropped or replaced. Send it again.
+        known.status = "failed";
+        this.save();
+      } else {
+        return this.settle(known, receipt);
+      }
     }
-    const receipt = await publicClient.waitForTransactionReceipt({ hash });
-    if (receipt.status !== "success") throw new Error(`${step} reverted (tx=${hash})`);
-    this.steps.find((s) => s.step === step)!.status = "ok";
+    const gasPrice = gasPriceWithFloor(await publicClient.getGasPrice());
+    const hash = await send(gasPrice);
+    if (known) {
+      known.hash = hash;
+      known.status = "sent";
+      known.attempts = (known.attempts ?? 1) + 1;
+      known.at = new Date().toISOString();
+    } else {
+      known = { step, wallet: label, hash, status: "sent", at: new Date().toISOString() };
+      this.steps.push(known);
+    }
     this.save();
-    console.log(`[tx OK] ${step}: ${hash}`);
+    return this.settle(known, await publicClient.waitForTransactionReceipt({ hash }));
+  }
+
+  private settle(step: Step, receipt: Awaited<ReturnType<typeof publicClient.getTransactionReceipt>>) {
+    if (receipt.status !== "success") {
+      step.status = "failed"; // the next run sends it again
+      this.save();
+      throw new Error(`${step.step} reverted (tx=${step.hash}); start the run again to retry it`);
+    }
+    step.status = "ok";
+    this.save();
+    console.log(`[tx OK] ${step.step}: ${step.hash}`);
     return receipt;
   }
 
@@ -237,17 +264,26 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
 
   type Amounts = { contributions: Record<string, string>; wraps: Record<string, string> };
   let amounts = run.readJson<Amounts>("amounts.private.json", { contributions: {}, wraps: {} });
-  if (Object.keys(amounts.contributions).length === 0) {
+  if (Object.keys(amounts.contributions).length !== n) {
     const [low, high] = mode === "launch" ? [2_100, 2_900] : [500, 900]; // the minimum is 2,000 and the hard cap 3,000
     const picks = randomAmounts(n, low, high);
     amounts = { contributions: {}, wraps: {} };
     names.forEach((name, i) => {
       amounts.contributions[name] = picks[i].toString();
-      // wrap more than is contributed, by a random amount, so the public wrap never equals the contribution
-      amounts.wraps[name] = (picks[i] + BigInt(randomInt(10, 200)) * 1_000_000n + BigInt(randomInt(1, 1_000_000))).toString();
+      // Every wallet wraps the same amount, the wallet limit. A wrap is public, so a wrap tied to the contribution would
+      // narrow it down. The limit is above every contribution, so a wrap never equals one.
+      amounts.wraps[name] = WALLET_CAP.toString();
     });
     run.writeJson("amounts.private.json", amounts);
   }
+
+  // A folder belongs to one mode, wallet count and sale length. Starting it again with other settings is refused.
+  const meta = { mode, wallets: n, saleSeconds };
+  const savedMeta = run.readJson<typeof meta | undefined>("run.json", undefined);
+  if (savedMeta && JSON.stringify(savedMeta) !== JSON.stringify(meta)) {
+    throw new Error(`${dir} was started as ${JSON.stringify(savedMeta)}, not ${JSON.stringify(meta)}; use a new folder`);
+  }
+  run.writeJson("run.json", meta);
 
   // 1. Create the raise.
   let addrs = run.readJson<Record<string, unknown>>("addresses.json", {});
@@ -265,8 +301,8 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
           meta: "ipfs://cipherraise-evidence-run",
           salt: mineTaxTokenSalt(),
           minRaise: 2_000_000_000n,
-          hardCap: 3_000_000_000n,
-          walletCap: 3_000_000_000n,
+          hardCap: WALLET_CAP,
+          walletCap: WALLET_CAP,
           saleDuration: saleSeconds,
           quoteAdapter,
           vaultFactory,
@@ -301,6 +337,12 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
   const L = launcher as Address;
   const sdks = wallets.map(sdkFor);
   const creatorSdk = sdkFor(creator);
+
+  const deadline = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "saleDeadline" });
+  const hasContributions = run.steps.some((s) => s.step.endsWith(".contribute") && s.status === "ok");
+  if ((await publicClient.getBlock({ blockTag: "latest" })).timestamp >= deadline && !hasContributions) {
+    throw new Error("the sale deadline passed before any wallet contributed: start a new folder");
+  }
 
   // 2. Each wallet: gas, mint, approve, wrap, contribute.
   for (let i = 0; i < n; i++) {
@@ -348,6 +390,23 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
       const done = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "refunded", args: [wallets[i].account!.address] });
       if (!done) throw new Error(`${names[i]} refund() succeeded but refunded() is false`);
     }
+    // Each wallet decrypts its own balance: after the refund it must hold what it wrapped. Only yes or no is written.
+    const lines: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const addr = wallets[i].account!.address;
+      const handle = (await publicClient.readContract({
+        address: cUsd,
+        abi: parseAbi(["function confidentialBalanceOf(address) view returns (bytes32)"]),
+        functionName: "confidentialBalanceOf",
+        args: [addr],
+      })) as Hex;
+      const clear = await sdks[i].decryption.decryptValues([{ encryptedValue: handle, contractAddress: cUsd }]);
+      const restored = BigInt(clear[handle] as bigint) === BigInt(amounts.wraps[names[i]]);
+      lines.push(`${names[i]}: balance equals what it wrapped, so the refund restored it: ${restored ? "yes" : "NO"}`);
+      if (!restored) process.exitCode = 1;
+    }
+    writeFileSync(run.file("balances-restored.txt"), `${lines.join("\n")}\n`);
+    console.log(lines.join("\n"));
     writeAddresses({});
     console.log("[proven] the raise ended in Refunding and every wallet took its refund");
   } else {
@@ -391,6 +450,8 @@ if (!key || !dir || (mode !== "launch" && mode !== "refund")) {
 main(mode, dir, Number(wallets), Number(seconds), key as Hex)
   .then(() => process.exit(0))
   .catch((err) => {
-    console.error(err instanceof Error ? err.message : String(err));
+    // viem puts the call arguments in `message`, and an argument here can be a wrap amount: print the short form only.
+    const short = (err as { shortMessage?: string }).shortMessage;
+    console.error(short ?? (err instanceof Error ? err.message.split("\n")[0] : String(err).split("\n")[0]));
     process.exit(1);
   });

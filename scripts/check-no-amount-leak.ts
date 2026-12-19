@@ -81,7 +81,7 @@ async function main(runDir: string) {
   }
 
   const wallets = (addresses.wallets ?? []) as Address[];
-  for (const address of [addresses.launcher, addresses.vault].filter(Boolean) as Address[]) {
+  for (const address of [addresses.launcher, addresses.taxVault ?? addresses.vault].filter(Boolean) as Address[]) {
     const slots: Array<{ label: string; slot: Hex }> = [];
     for (let i = 0; i < STORAGE_SLOTS; i++) slots.push({ label: `slot ${i}`, slot: `0x${i.toString(16)}` });
     for (const wallet of wallets) {
