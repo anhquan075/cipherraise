@@ -172,7 +172,7 @@ export function Raise() {
     if (!publicClient || !walletClient) return;
     setBusy(true);
     try {
-      await runAllPostDeadlineSteps({
+      const last = await runAllPostDeadlineSteps({
         publicClient,
         walletClient,
         launcher: raise.address,
@@ -181,6 +181,7 @@ export function Raise() {
           if (hash) setLastHash(hash);
         },
       });
+      setStatus(last.detail);
       await loadRaise();
     } catch (err) {
       setStatus(describeError(err, "Post-deadline step failed"));
