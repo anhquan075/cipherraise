@@ -161,7 +161,7 @@ export function RaiseDetails({ data }: { data: RaiseSnapshot }) {
             <span>None</span>
           ) : (
             <span className="num raise-mono">
-              {data.creatorBps / 100}% vesting over {formatDuration(data.vestingDuration)}, public
+              {data.creatorBps / 100}% of the distributed supply, vesting over {formatDuration(data.vestingDuration)}, public; contributors share the rest
               {data.vestingWallet !== ZERO && <>, held in {link(data.vestingWallet, "this wallet")}</>}
             </span>
           )}

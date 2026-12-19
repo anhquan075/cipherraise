@@ -102,6 +102,14 @@ async function contribute(page: Page, amount: string) {
   await expect(page.getByRole("status").filter({ hasText: "Encrypted contribution mined" })).toBeVisible({ timeout: 300_000 });
 }
 
+/** The "cCIPHER share" row of the page's own-side panel, in 6-decimal units. The page shows it as 1,234.567890. */
+function shareOf(text: string): bigint {
+  const m = text.match(/share\s*([0-9][0-9,]*(?:\.[0-9]{1,6})?)/);
+  if (!m) throw new Error("the own-side panel shows no share value");
+  const [whole, frac = ""] = m[1].replace(/,/g, "").split(".");
+  return BigInt(whole) * 1_000_000n + BigInt(frac.padEnd(6, "0"));
+}
+
 async function decryptMine(page: Page) {
   await page.getByRole("button", { name: "Decrypt mine" }).click();
   await expect(page.getByTestId("my-amount").getByRole("button", { name: "Decrypt mine" })).toBeEnabled({ timeout: 180_000 });
@@ -237,6 +245,16 @@ test("a stranger creates, contributes, launches and claims through the app alone
   expect(mentions(bAfter, state.amounts.b)).toBe(true);
   expect(mentions(aAfter, state.amounts.b)).toBe(false);
   expect(mentions(bAfter, state.amounts.a)).toBe(false);
+
+  // "My share" is the right size: floor(contribution * reserve / total) for each wallet, so the two shares stand in the
+  // ratio of the two contributions, to within the one-unit rounding of each. Neither share may be empty.
+  const shareA = shareOf(aAfter);
+  const shareB = shareOf(bAfter);
+  expect(shareA, "A reads a share").toBeGreaterThan(0n);
+  expect(shareB, "B reads a share").toBeGreaterThan(0n);
+  const cross = shareA * BigInt(state.amounts.b) - shareB * BigInt(state.amounts.a);
+  const bound = BigInt(state.amounts.a) > BigInt(state.amounts.b) ? BigInt(state.amounts.a) : BigInt(state.amounts.b);
+  expect(cross < 0n ? -cross : cross, "the shares are in the ratio of the contributions").toBeLessThanOrEqual(bound);
 
   // ---- nothing A's side saw or sent mentions B's amount, and the reverse ----
   const seenByA = `${await A.capture.text()}\n${await A.page.locator("body").innerText()}`;
