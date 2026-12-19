@@ -147,8 +147,8 @@ export function CreateOpenFour() {
               <p className="meta-txt" data-testid="openfour-note">
                 This raises on the same confidential contract code, then launches a token on <strong>our own fork of OpenFour</strong> on
                 BSC Testnet, not on OpenFour&apos;s production deployment. The launch needs a signature from the fork&apos;s Core signer, which is
-                the CipherRaise deployer, so only that key&apos;s holder can finish the raise. There is no tax vault and no pool: the raise buys tokens
-                on the fork&apos;s bonding curve (the Core takes about 1% as a fee, and up to 0.1% of the total may stay unspent in the launcher).
+                the CipherRaise deployer, so only that key&apos;s holder can finish the raise. There is no tax vault and no pool at launch: the raise buys tokens
+                on the fork&apos;s bonding curve, and a pool could only appear later if others buy the rest of the curve (the Core takes about 1% as a fee, and up to 0.1% of the total may stay unspent in the launcher).
                 Contribution amounts are encrypted; wallet addresses, timing and the revealed total are public. Contributors put in WBNB: the
                 page deposits your BNB into WBNB for you in step 1.
               </p>
@@ -185,7 +185,7 @@ export function CreateOpenFour() {
             })}
           </div>
           <p className="meta-txt">
-            Fixed by the factory: preset {OPENFOUR_TEMPLATE.presetId.toString()}, the quote asset WBNB, the supply and the sale amount of the
+            Fixed by this form and committed into the raise when it is created: preset {OPENFOUR_TEMPLATE.presetId.toString()}, the quote asset WBNB, the supply, the sale amount and the hash of the preset blobs, all taken from the
             token the fork&apos;s smoke script made. Core:{" "}
             <a className="accent-link" href={addressUrl(OPENFOUR_CORE_ADDRESS)} target="_blank" rel="noreferrer">
               {OPENFOUR_CORE_ADDRESS.slice(0, 8)}…{OPENFOUR_CORE_ADDRESS.slice(-4)}
