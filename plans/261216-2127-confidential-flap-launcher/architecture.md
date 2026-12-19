@@ -191,7 +191,7 @@ ciperraise/
         adapters/OpenFourRaiseAdapter.sol (P3)
     src/flap/            Flap's base contracts and interfaces, copied with attribution
     test/unit/           FHE mock + Portal mock (incl. EIP-712 claim & vault tests)
-    test/fork/           Dual-chain BSC Mainnet (56) & Testnet (97) fork suite, five tests per chain, FHE mocked
+    test/fork/           Dual-chain BSC Mainnet (56) & Testnet (97) fork suite, seven tests per chain, FHE mocked
     script/              Deploy.s.sol, deployments/bsc-testnet.json
   apps/web/              Vite + React, @zama-fhe/sdk, viem, Flap launcher component, 30s Judge Sandbox & leak comparator
   scripts/               keeper.ts, mine-salt.ts, e2e-testnet.ts, check-no-amount-leak.ts, check-decrypt-denied.ts
