@@ -30,6 +30,12 @@
     "status": "success"
   },
   {
+    "step": "finalizeUnwrap",
+    "sender": "B (stranger)",
+    "hash": "0xd7a02bca5c02a40f3e66729ba24a206ef802057eb34f8acb6d6a55217433d989",
+    "status": "success"
+  },
+  {
     "step": "launch",
     "sender": "B (stranger)",
     "hash": "0x030b71afcb261355d24b087d5e7cdef08c32fea1c4024d4323b073c04cbf2eaf",
