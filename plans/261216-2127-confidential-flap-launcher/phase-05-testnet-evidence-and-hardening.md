@@ -131,3 +131,25 @@ Review checklist for the contracts. The reviewer should be someone who did not w
 <!-- Updated: Red Team Session 3 - Three more risk rows: Flap's live settings, Zama's testnet, the keeper racing the run tool -->
 
 Rollback: there is no redeploy to roll back. If the frozen deployment cannot complete a run, the 18 Dec recorded runs stay as the evidence, and the README says which commit each run was built from.<!-- Updated: Red Team Session 2 - No 8 Jan redeploy -->
+
+
+## Live path checks (19 Dec 2026, BSC Testnet)
+
+Script: `scripts/live-path-checks.ts`. Contribution amounts are random per run and are not printed or stored. State for the timed checks: `docs/evidence/live-path-checks-state.json`.
+
+**Proven live, 19 Dec** (raise `0x369d8adb5966e723921FfB6979E05dB0C890dc81`, via `quick`):
+
+- The vault's relayed claim: a separate relayer wallet submitted Alice's signed claim (`0x4e6cd309b2e78ca593047b179d6171973fcbaa7dae5e6f9841a5433a4f5c9ec1`); a submission from any other wallet reverted first. In `v3.0.0` there is no tip, so this is the claim without one.
+- A share converted back to the plain token: `unwrap` `0xa0ac745b59774880857ecbbce1211c00f2edef8b95ea2d989844e713ea286a43`, `finalizeUnwrap` `0x0e0a188c6bd13267c513c7225626821d2b8d50907ce236fbc82d9d8140b4477f`; the plain balance rose by exactly the converted share. This published that share's size, which is the limit `docs/limits.md` describes.
+- Earlier the same day: the auditor decrypt (see Phase 8).
+
+**Waiting on the clock** (set up 19 Dec with `timed-setup`, no keeper watching the factory; both guards were checked to revert early):
+
+| Check | Raise | Opens (chain time) | Command |
+|---|---|---|---|
+| `abortLaunch`, then Alice's refund after the abort | `0xdf5C2977cAf65366305aA579b67B533418c1A641` (closed, finalized, unwrapped, never launched) | 2026-12-20 08:54:12 UTC | `tsx scripts/live-path-checks.ts abort-launch docs/evidence/live-path-checks-state.json` |
+| `abortStalledClose`, then a refund | `0xC48b130D11f284FF9964A63F238cc8E69f71D446` (closed, never finalized) | 2026-12-26 08:54:00 UTC | `tsx scripts/live-path-checks.ts abort-stalled docs/evidence/live-path-checks-state.json` |
+
+Both commands print `NOT YET` and exit 3 if the delay has not passed. Do not point the keeper at these two raises: it would launch the first and finalize the second.
+
+Correction: an earlier note here said `abortStalledClose` cannot run live in time. A raise closed on 19 Dec reaches its 7-day timeout on 26 Dec, before the 4 Jan freeze, so it can.
