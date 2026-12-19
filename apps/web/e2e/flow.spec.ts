@@ -23,6 +23,7 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
 
   test("sandbox walks through five steps and keeps the technical proofs behind one disclosure", async ({ page }) => {
     const errors: string[] = [];
+    const startedAt = Date.now();
     page.on("pageerror", (err) => errors.push(err.message));
 
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -50,6 +51,12 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     await expect(page.getByTestId("contract-flow")).not.toContainText("750");
     await page.getByRole("button", { name: "Observer" }).click();
 
+    // Steps 2 and 4 open too
+    await page.getByRole("button", { name: /^Step 2/ }).click();
+    await expect(page.getByTestId("sandbox-stepper")).toContainText("Close and reveal the total");
+    await page.getByRole("button", { name: /^Step 4/ }).click();
+    await expect(page.getByTestId("sandbox-stepper")).toContainText("Claim into a fresh wallet");
+
     // Jump to the last call of the launch step: the launcher is Launched and knows the tax vault
     await page.getByRole("button", { name: /^Step 3/ }).click();
     await page.getByRole("button", { name: /^Call 4/ }).click();
@@ -76,15 +83,26 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     // In-browser Web Worker CREATE2 0x7777 salt miner
     await page.getByRole("tab", { name: /Vanity-address miner/ }).click();
     await page.getByRole("button", { name: "Mine 0x7777 salt" }).click();
-    await expect(page.getByTestId("sandbox-salt-miner")).toContainText("7777", { timeout: 20_000 });
+    // The result block only renders once the worker has found a salt
+    const mined = page.getByTestId("sandbox-salt-miner");
+    await expect(mined.getByText("Predicted 0x7777 address")).toBeVisible({ timeout: 20_000 });
+    await expect(mined).toContainText(/0x[0-9a-fA-F]{36}7777/);
 
     // Dual-chain Portal telemetry (BSC Testnet 97 & Mainnet 56)
     await page.getByRole("tab", { name: /Live contract reads/ }).click();
-    await expect(page.getByTestId("portal-telemetry")).toContainText("BSC Testnet (97)");
-    await expect(page.getByTestId("portal-telemetry")).toContainText("BSC Mainnet (56)");
-    await expect(page.getByTestId("portal-telemetry")).toContainText("v1.3.0", { timeout: 15_000 });
+    // Each chain's section must hold a real read: a block number, no error, and no "unavailable"
+    for (const label of ["BSC Testnet Portal", "BSC Mainnet Portal"]) {
+      const section = page.getByTestId("portal-telemetry").getByLabel(label);
+      await expect(section).toBeVisible({ timeout: 15_000 });
+      await expect(section.getByRole("alert")).toHaveCount(0);
+      await expect(section).not.toContainText("unavailable");
+      await expect(section.getByText("Latest block").locator("xpath=following-sibling::dd")).toHaveText(/^[\d,]+$/);
+      await expect(section).toContainText(/v\d+\.\d+\.\d+/);
+    }
 
     expect(errors).toEqual([]);
+    // The box in the plan says the whole walkthrough runs in under 30 seconds
+    expect(Date.now() - startedAt).toBeLessThan(30_000);
   });
 
   test("live BSC Testnet v2.0.0 raise page shows launched 0x7777 token, CrowdTaxVault, and Flap card without leaks", async ({
