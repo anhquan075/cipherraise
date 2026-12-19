@@ -49,7 +49,7 @@ test("the visibility page lists who can do what, each row with its source file",
   await expect(trust.getByRole("heading", { name: "Who can do what" })).toBeVisible();
 
   const rows = trust.locator("tbody tr");
-  expect(await rows.count()).toBe(8);
+  expect(await rows.count()).toBe(9);
   for (const who of [
     "Anyone watching the chain",
     "A contributor",
@@ -57,12 +57,13 @@ test("the visibility page lists who can do what, each row with its source file",
     "The auditor, if one is named",
     "Zama's key holders",
     "Flap's Guardian",
+    "Whoever serves the web app",
     "The keeper",
     "A relayer of a signed claim",
   ]) {
     await expect(trust.getByRole("cell", { name: who, exact: true })).toBeVisible();
   }
   // Every row names a source, and none claims anonymity.
-  expect(await trust.locator("tbody code").count()).toBe(8);
+  expect(await trust.locator("tbody code").count()).toBe(9);
   await expect(trust).not.toContainText(/anonymous|untraceable|unlinkable/i);
 });
