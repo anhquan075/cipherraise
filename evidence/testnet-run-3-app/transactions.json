@@ -1,0 +1,50 @@
+[
+  {
+    "step": "newLauncher",
+    "sender": "A (creator and contributor)",
+    "hash": "0xb6f99bbf18bb9db8cedcb6597d7b86bbc86d6dff6a1d602921686f9b2075afb6",
+    "status": "success"
+  },
+  {
+    "step": "confidentialTransferAndCall",
+    "sender": "A (creator and contributor)",
+    "hash": "0xc4199fa1037ff2abb4f3ae639a62ccb9c712bd310a95b57a5a49fa45af0d5588",
+    "status": "success"
+  },
+  {
+    "step": "confidentialTransferAndCall",
+    "sender": "B (stranger)",
+    "hash": "0x7519c02943ce1e4d67d4d1b2199e039fd2cdb6d73f56868689d7a4c1b1d676a4",
+    "status": "success"
+  },
+  {
+    "step": "close",
+    "sender": "B (stranger)",
+    "hash": "0xb09d8de05d61eeb9b31636c825228649f1b3395c60936428a0e6b8a2300110f1",
+    "status": "success"
+  },
+  {
+    "step": "finalize",
+    "sender": "B (stranger)",
+    "hash": "0x9e1bfcce685f4e7efcc9295eb069f68af79cef5da371b5a85511cbfc9563c916",
+    "status": "success"
+  },
+  {
+    "step": "launch",
+    "sender": "B (stranger)",
+    "hash": "0x030b71afcb261355d24b087d5e7cdef08c32fea1c4024d4323b073c04cbf2eaf",
+    "status": "success"
+  },
+  {
+    "step": "claimToWithSig",
+    "sender": "B (stranger)",
+    "hash": "0x6e34a57d91cdefe88b5456e49ae2758b0b8c6b5d5a18a713fc242f845836b262",
+    "status": "success"
+  },
+  {
+    "step": "claim",
+    "sender": "B (stranger)",
+    "hash": "0xa7a4722074980ccdcda8ed0609b02ae97781b047fd53990ac15dadc87c2b5155",
+    "status": "success"
+  }
+]

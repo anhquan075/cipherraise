@@ -12,8 +12,6 @@ import { bscTestnet } from "viem/chains";
 import { RPC, gasPrice, installWallet, publicClient } from "./wallet";
 
 const STATE_FILE = resolve(fileURLToPath(new URL(".", import.meta.url)), "run.private.json"); // wallet keys and the raise; git-ignored (*.private.json)
-const AMOUNT_A = "1234";
-const AMOUNT_B = "1010";
 const SALE_SECONDS = "600";
 
 const launcherAbi = parseAbi([
@@ -24,12 +22,18 @@ const launcherAbi = parseAbi([
 
 interface State {
   keys: { a: Hex; b: Hex };
+  /** The two contributions. Made fresh for each run and kept only in the git-ignored state file, never in the code. */
+  amounts: { a: string; b: string };
   raise?: Address;
 }
 
+const between = (low: number, high: number) => String(low + Math.floor(Math.random() * (high - low + 1)));
+
 function loadState(): State {
   if (existsSync(STATE_FILE)) return JSON.parse(readFileSync(STATE_FILE, "utf8")) as State;
-  const s: State = { keys: { a: generatePrivateKey(), b: generatePrivateKey() } };
+  // Each wallet stays within the 1,500 wallet limit, and together they pass the 2,000 minimum without reaching the
+  // 3,000 hard cap. The ranges do not overlap, so the two amounts always differ.
+  const s: State = { keys: { a: generatePrivateKey(), b: generatePrivateKey() }, amounts: { a: between(1100, 1400), b: between(900, 1090) } };
   writeFileSync(STATE_FILE, JSON.stringify(s));
   return s;
 }
@@ -38,18 +42,26 @@ const save = (s: State) => writeFileSync(STATE_FILE, JSON.stringify(s));
 /** Everything a page showed or sent: visible text, console lines, and the text of every request and response. */
 class Capture {
   readonly chunks: string[] = [];
+  private readonly pending: Promise<void>[] = [];
   constructor(page: Page) {
     page.on("console", (m) => this.chunks.push(m.text()));
     page.on("request", (r) => r.postData() && this.chunks.push(r.postData()!));
-    page.on("response", async (r) => {
+    page.on("response", (r) => {
       const type = r.headers()["content-type"] ?? "";
       if (!/json|text/.test(type) || /javascript|css|html/.test(type)) return;
-      try {
-        this.chunks.push(await r.text());
-      } catch {
-        /* a body that is gone */
-      }
+      this.pending.push(
+        r.text().then(
+          (t) => void this.chunks.push(t),
+          () => undefined, // a body that is gone
+        ),
+      );
     });
+  }
+  /** The wallet channel (calls made through window.ethereum) is not network traffic, so it is fed in here. */
+  readonly wallet = (line: string) => void this.chunks.push(line);
+  async text() {
+    await Promise.all(this.pending);
+    return this.chunks.join("\n");
   }
 }
 
@@ -57,9 +69,11 @@ class Capture {
 function mentions(text: string, amount: string): boolean {
   const grouped = Number(amount).toLocaleString("en-US");
   const decimal = new RegExp(`(?<![0-9A-Za-z.])(${amount}|${grouped})(\\.0+)?(?![0-9A-Za-z])`);
-  const word = BigInt(amount) * 1_000_000n;
-  const hex = new RegExp(`${word.toString(16).padStart(64, "0")}`, "i");
-  return decimal.test(text) || hex.test(text);
+  // The same amount in the contract's 6-decimal units: as a decimal integer, as unpadded hex, and as a padded word.
+  const units = BigInt(amount) * 1_000_000n;
+  const unitsDecimal = new RegExp(`(?<![0-9A-Za-z])${units}(?![0-9A-Za-z])`);
+  const hexForms = new RegExp(`(?<![0-9a-fA-F])(0x)?0*${units.toString(16)}(?![0-9a-fA-F])`, "i");
+  return decimal.test(text) || unitsDecimal.test(text) || hexForms.test(text);
 }
 
 async function fund(to: Address, eth: string) {
@@ -74,8 +88,8 @@ async function fund(to: Address, eth: string) {
 
 async function openWithWallet(context: BrowserContext, key: Hex, path: string) {
   const page = await context.newPage();
-  const account = await installWallet(page, key);
   const capture = new Capture(page);
+  const account = await installWallet(page, key, capture.wallet);
   await page.goto(path);
   return { page, account, capture };
 }
@@ -131,28 +145,32 @@ test("a stranger creates, contributes, launches and claims through the app alone
   const raise = state.raise!;
   console.log(`[raise] created through the Create page: ${raise}`);
   const deadline = await publicClient.readContract({ address: raise, abi: launcherAbi, functionName: "saleDeadline" });
+  const startBlock = (await publicClient.getBlockNumber()) - 2_000n; // the raise was made within the last 2,000 blocks of a fresh run
 
   // A run that stopped after the raise left Open is resumed from where it stands. Its capture of the early steps is
   // then partial, so a record meant as evidence comes from a fresh run (delete run.private.json).
   const startState = await publicClient.readContract({ address: raise, abi: launcherAbi, functionName: "state" });
   const resumed = startState !== 0;
-  if (resumed) console.log(`[resume] the raise is already in state ${startState}; contributions are not repeated`);
+  if (resumed) {
+    console.log(`[resume] the raise is already in state ${startState}; contributions are not repeated: NOT EVIDENCE`);
+    test.info().annotations.push({ type: "not-evidence", description: "resumed run: the early steps were not captured" });
+  }
 
   // ---- A contributes ----
-  if (!resumed) await contribute(A.page, AMOUNT_A);
+  if (!resumed) await contribute(A.page, state.amounts.a);
   const aMine = await decryptMine(A.page);
-  expect(mentions(aMine, AMOUNT_A), "A sees its own contribution").toBe(true);
-  expect(mentions(aMine, AMOUNT_B), "A sees nothing of B").toBe(false);
+  expect(mentions(aMine, state.amounts.a), "A sees its own contribution").toBe(true);
+  expect(mentions(aMine, state.amounts.b), "A sees nothing of B").toBe(false);
 
   // ---- B, a stranger in a fresh profile, opens the raise by address ----
   const B = await openWithWallet(ctxB, state.keys.b, `/raise/${raise}`);
   await connect(B.page);
   if (!resumed) await expect(B.page.getByTestId("contribute-steps")).toBeVisible();
-  expect(mentions(await B.page.locator("body").innerText(), AMOUNT_A), "B's page does not show A's amount").toBe(false);
-  if (!resumed) await contribute(B.page, AMOUNT_B);
+  expect(mentions(await B.page.locator("body").innerText(), state.amounts.a), "B's page does not show A's amount").toBe(false);
+  if (!resumed) await contribute(B.page, state.amounts.b);
   const bMine = await decryptMine(B.page);
-  expect(mentions(bMine, AMOUNT_B), "B sees its own contribution").toBe(true);
-  expect(mentions(bMine, AMOUNT_A), "B sees nothing of A").toBe(false);
+  expect(mentions(bMine, state.amounts.b), "B sees its own contribution").toBe(true);
+  expect(mentions(bMine, state.amounts.a), "B sees nothing of A").toBe(false);
 
   // ---- a reload during the waiting state resumes ----
   if (!resumed) {
@@ -180,6 +198,20 @@ test("a stranger creates, contributes, launches and claims through the app alone
     await new Promise((r) => setTimeout(r, 5_000));
   }
   expect(await publicClient.readContract({ address: raise, abi: launcherAbi, functionName: "state" })).toBe(4);
+  if (!resumed) {
+    // The app itself ran the steps, and B sent them: every launcher transaction after the deadline came from B, so no
+    // keeper or other wallet did the work. The page ends on its final status, not on "Launching ...".
+    await expect(B.page.getByRole("status").filter({ hasText: "Token launched on Flap Portal." })).toBeVisible({ timeout: 60_000 });
+    const logs = await publicClient.getLogs({ address: raise, fromBlock: startBlock });
+    const afterDeadline: string[] = [];
+    for (const h of [...new Set(logs.map((l) => l.transactionHash))]) {
+      const tx = await publicClient.getTransaction({ hash: h });
+      const block = await publicClient.getBlock({ blockNumber: tx.blockNumber! });
+      if (block.timestamp >= deadline) afterDeadline.push(tx.from.toLowerCase());
+    }
+    expect(afterDeadline.length, "close, finalize and launch each left a launcher event").toBeGreaterThan(0);
+    expect(new Set(afterDeadline), "only B sent the post-deadline steps").toEqual(new Set([b.address.toLowerCase()]));
+  }
   const token = await publicClient.readContract({ address: raise, abi: launcherAbi, functionName: "launchedToken" });
   console.log(`[launched] token ${token}`);
   expect(token.toLowerCase().endsWith("7777")).toBe(true);
@@ -209,14 +241,14 @@ test("a stranger creates, contributes, launches and claims through the app alone
   const aAfter = await decryptMine(A.page);
   await B.page.reload();
   const bAfter = await decryptMine(B.page);
-  expect(mentions(aAfter, AMOUNT_A)).toBe(true);
-  expect(mentions(bAfter, AMOUNT_B)).toBe(true);
-  expect(mentions(aAfter, AMOUNT_B)).toBe(false);
-  expect(mentions(bAfter, AMOUNT_A)).toBe(false);
+  expect(mentions(aAfter, state.amounts.a)).toBe(true);
+  expect(mentions(bAfter, state.amounts.b)).toBe(true);
+  expect(mentions(aAfter, state.amounts.b)).toBe(false);
+  expect(mentions(bAfter, state.amounts.a)).toBe(false);
 
   // ---- nothing A's side saw or sent mentions B's amount, and the reverse ----
-  const seenByA = `${A.capture.chunks.join("\n")}\n${await A.page.locator("body").innerText()}`;
-  const seenByB = `${B.capture.chunks.join("\n")}\n${await B.page.locator("body").innerText()}`;
-  expect(mentions(seenByA, AMOUNT_B), "nothing A saw, sent or logged names B's amount").toBe(false);
-  expect(mentions(seenByB, AMOUNT_A), "nothing B saw, sent or logged names A's amount").toBe(false);
+  const seenByA = `${await A.capture.text()}\n${await A.page.locator("body").innerText()}`;
+  const seenByB = `${await B.capture.text()}\n${await B.page.locator("body").innerText()}`;
+  expect(mentions(seenByA, state.amounts.b), "nothing A saw, sent or logged names B's amount").toBe(false);
+  expect(mentions(seenByB, state.amounts.a), "nothing B saw, sent or logged names A's amount").toBe(false);
 });
