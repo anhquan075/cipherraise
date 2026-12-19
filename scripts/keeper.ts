@@ -13,7 +13,15 @@ import {
   type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { assertReceiptSucceeded, decideAction, LAUNCH_GAS_LIMIT, type LauncherSnapshot } from "./keeper-decision.ts";
+import {
+  assertReceiptSucceeded,
+  decideAction,
+  gasPriceWithFloor,
+  LAUNCH_GAS_LIMIT,
+  runFinalizeStep,
+  runLaunchStep,
+  type LauncherSnapshot,
+} from "./keeper-decision.ts";
 
 const deployments = JSON.parse(
   readFileSync(new URL("../apps/web/src/data/bsc-testnet.json", import.meta.url), "utf8"),
@@ -154,7 +162,9 @@ type StepResult =
   | { kind: "done" };
 
 async function send(ctx: Ctx, label: string, request: Parameters<WalletClient["writeContract"]>[0]) {
-  const hash = await ctx.walletClient.writeContract(request);
+  // Explicit legacy gas price: a zero fee estimate from the RPC would otherwise strand the transaction.
+  const gasPrice = gasPriceWithFloor(await ctx.publicClient.getGasPrice());
+  const hash = await ctx.walletClient.writeContract({ ...request, gasPrice } as never);
   const receipt = await ctx.publicClient.waitForTransactionReceipt({ hash });
   assertReceiptSucceeded(receipt, label, hash);
   log(`${label} tx=${hash}`);
@@ -222,31 +232,36 @@ async function stepLauncher(ctx: Ctx, launcher: Address): Promise<StepResult> {
       return { kind: "progressed" };
 
     case "finalize": {
-      try {
-        const handle = (await ctx.publicClient.readContract({
-          address: launcher,
-          abi: LAUNCHER_ABI,
-          functionName: "totalRaised",
-        })) as Hex;
-        const res = await decryptWithRetry(ctx.sdk, handle, "totalRaised");
-        const plainTotal = clearBigInt(res.clearValues, handle, "totalRaised");
-        await send(ctx, `${launcher} finalized plainTotal=${plainTotal}`, {
-          address: launcher,
-          abi: LAUNCHER_ABI,
-          functionName: "finalize",
-          args: [plainTotal, res.decryptionProof],
-          gas: 2_000_000n,
-        } as never);
-      } catch (err) {
-        if (!action.abortIfFails) throw err;
-        log(`${launcher} finalize failed after CLOSE_TIMEOUT (${errorText(err)}); aborting so contributors can refund`);
-        await send(ctx, `${launcher} aborted stalled close`, {
-          address: launcher,
-          abi: LAUNCHER_ABI,
-          functionName: "abortStalledClose",
-          gas: 500_000n,
-        } as never);
-      }
+      await runFinalizeStep(
+        {
+          finalize: async () => {
+            const handle = (await ctx.publicClient.readContract({
+              address: launcher,
+              abi: LAUNCHER_ABI,
+              functionName: "totalRaised",
+            })) as Hex;
+            const res = await decryptWithRetry(ctx.sdk, handle, "totalRaised");
+            const plainTotal = clearBigInt(res.clearValues, handle, "totalRaised");
+            await send(ctx, `${launcher} finalized plainTotal=${plainTotal}`, {
+              address: launcher,
+              abi: LAUNCHER_ABI,
+              functionName: "finalize",
+              args: [plainTotal, res.decryptionProof],
+              gas: 2_000_000n,
+            } as never);
+          },
+          abortStalledClose: () =>
+            send(ctx, `${launcher} aborted stalled close`, {
+              address: launcher,
+              abi: LAUNCHER_ABI,
+              functionName: "abortStalledClose",
+              gas: 500_000n,
+            } as never),
+        },
+        action.abortIfFails,
+        (err) =>
+          log(`${launcher} finalize failed after CLOSE_TIMEOUT (${errorText(err)}); aborting so contributors can refund`),
+      );
       return { kind: "progressed" };
     }
 
@@ -268,23 +283,37 @@ async function stepLauncher(ctx: Ctx, launcher: Address): Promise<StepResult> {
     }
 
     case "launch": {
-      try {
-        await send(ctx, `${launcher} launched token on Flap Portal`, {
-          address: launcher,
-          abi: LAUNCHER_ABI,
-          functionName: "launch",
-          gas: LAUNCH_GAS_LIMIT,
-        } as never);
-      } catch (err) {
-        if (!action.abortIfFails) throw err;
-        log(`${launcher} launch failed after the abort delay (${errorText(err)}); aborting so contributors can refund`);
-        await send(ctx, `${launcher} aborted launch`, {
-          address: launcher,
-          abi: LAUNCHER_ABI,
-          functionName: "abortLaunch",
-          gas: 1_500_000n,
-        } as never);
-      }
+      await runLaunchStep(
+        {
+          launch: async () => {
+            // Simulate first: a launch that would revert costs nothing this way, instead of up to
+            // LAUNCH_GAS_LIMIT of gas on every retry. A revert here is what justifies an abort after the window.
+            await ctx.publicClient.simulateContract({
+              address: launcher,
+              abi: LAUNCHER_ABI,
+              functionName: "launch",
+              account: ctx.walletClient.account,
+              gas: LAUNCH_GAS_LIMIT,
+            } as never);
+            await send(ctx, `${launcher} launched token on Flap Portal`, {
+              address: launcher,
+              abi: LAUNCHER_ABI,
+              functionName: "launch",
+              gas: LAUNCH_GAS_LIMIT,
+            } as never);
+          },
+          abortLaunch: () =>
+            send(ctx, `${launcher} aborted launch`, {
+              address: launcher,
+              abi: LAUNCHER_ABI,
+              functionName: "abortLaunch",
+              gas: 1_500_000n,
+            } as never),
+        },
+        action.abortIfFails,
+        (err) =>
+          log(`${launcher} launch reverted after the abort delay (${errorText(err)}); aborting so contributors can refund`),
+      );
       return { kind: "progressed" };
     }
 
