@@ -17,16 +17,16 @@ Status of this document: written by the author of the contracts and checked by a
 
 ## Who can see or do what
 
-Each row says what the party can do and which test or script shows it. The source lines are in `limits.md`.
+Each row says what the party can do and which test or script shows it. Source lines are in `limits.md` where it covers the row.
 
 | Party | Sees | Can do | Shown by |
 |---|---|---|---|
-| Anyone watching the chain | Addresses, timing, wraps, the total after close, the launch, all trading | Nothing to a raise | `check-no-amount-leak.ts` finds no amount in inputs, logs or storage; `Contribute.t.sol` (the event carries no amount) |
+| Anyone watching the chain | Addresses, timing, wraps, the total after close, the launch, all trading | Send the public lifecycle steps (close, finalize, unwrap, abort) and contribute; cannot change any amount | `check-no-amount-leak.ts` finds no amount in inputs, logs or storage; `Contribute.t.sol` (the event carries no amount) |
 | A contributor | Their own amount, and whether a contribution was accepted | Learn the running total near the hard cap by probing | `Cap.t.sol` `test_hardCapIsAnOracle_refusedProbesRevealTheRunningTotal` |
 | A stranger asking Zama to decrypt | Nothing | Nothing | `check-decrypt-denied.ts`: refused for the contribution (user and public decryption) and the share |
 | The auditor, if named | Every wallet's running contribution and refunds | Derive each wallet's share and dividend from public figures. Fixed when the raise is created | `Access.t.sol`; live `verify` in `keeper-live-raise.ts` |
 | The raise creator | Public data only | Name an auditor once; take a stated, vested tranche up to 20%; contribute like anyone | `CreatorVesting.t.sol` |
-| A relayer of a signed claim | The claim's contributor, recipient and deadline | Submit only the claim that names it. No tip, so it learns no amount | `Eip712Claim.t.sol`; live relayed claim, 19 Dec |
+| A relayer of a signed claim | The claim's contributor, recipient and deadline | Submit only the claim that names it. No tip, so it learns no amount | `Eip712Claim.t.sol` (the launcher's relayed claim); the vault's relayed claim ran live on 19 Dec |
 | The keeper | Public data only | Send close, finalize, unwrap, launch and the aborts, which anyone may send | `keeper-decision.test.ts`; live run, 19 Dec |
 | Zama's key holders | Everything, acting together | Decrypt; stall an unwrap | A trust assumption, not a property of the code |
 | Flap's Guardian | Everything it chooses to grant itself | Upgrade the launcher and vault implementations with no delay | A trust assumption: Flap's factory rule |
@@ -40,7 +40,7 @@ Each row says what the party can do and which test or script shows it. The sourc
 | Learn from reverts, gas or event order whether an amount was accepted | An accepted, a wallet-limit-refused, a hard-cap-refused and an uncovered contribution run the same FHE operations and emit the same events: `Inference.t.sol`. Gas is not compared, because the mock's gas depends on stored values |
 | Credit an amount that was refused, or return and credit the same funds | Only the quote token may call the contribution callback, and a refused amount is credited as zero: `Contribute.t.sol`, `Cap.t.sol` |
 | Replay or redirect a signed claim | The signature binds contributor, recipient, submitter, nonce, deadline, chain and contract: `Eip712Claim.t.sol`. A vault signature cannot be withdrawn before its deadline (a limit) |
-| Claim more than the reserve | Shares are computed from the revealed total and cannot sum above the reserve: `ShareMath.t.sol`, `FuzzAndInvariant.t.sol`, five Echidna properties |
+| Claim more than the reserve | Shares are computed from the revealed total and cannot sum above the reserve: `ShareMath.t.sol` (`testFuzz_proRataShareConservation`, two wallets); the tranche split is checked in `CreatorVesting.t.sol`. No Echidna property reaches `finalize` or the shares |
 | Strand the funds | `abortLaunch` after 24 h and `abortStalledClose` after 7 days return them. A stalled Zama unwrap has no on-chain exit (a limit). Both aborts are unit tested (`AbortLaunch.t.sol`, `CloseFinalize.t.sol`); the live runs on testnet are scheduled for 20 and 26 Dec |
 | Take the creator's tranche early or redirect it | Owned by the creator, linear release: `CreatorVesting.t.sol` |
 | Many wallets controlled by one party | Not prevented. A per-wallet limit is checked under encryption but does not stop it |
@@ -57,6 +57,6 @@ Each row says what the party can do and which test or script shows it. The sourc
 ## Not covered
 
 - Flap's own contracts (`contracts/src/flap/`) are taken as correct.
-- No Slither or Echidna run covers the `finalize` path, the tax vault or the real Zama stack ([audit-phase4](./audit-phase4.md)).
+- No Echidna run covers the `finalize` path or the tax vault's revenue accounting, and neither Slither nor Echidna runs against the real Zama stack ([audit-phase4](./audit-phase4.md)).
 - Zama's decryption service, its key management and its testnet contracts.
 - The browser, the wallet and the machine of whoever uses the app.
