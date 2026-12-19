@@ -104,7 +104,9 @@ contract OpenFourForkTest is BaseUnitTest {
         t.validTimestamp = block.timestamp + 1 hours;
         t.initParams.name = "Cipher Fork Token";
         t.initParams.symbol = "CFORK";
-        t.initParams.raiseAmount = quoteWei; // net target equals the budget, so the curve cannot take less
+        // The launcher requires raiseAmount >= the total. Core takes ~1% fee out of the budget, so the curve is not
+        // sold out by this buy (it stays in Trading, nothing migrates); this test does not assert either.
+        t.initParams.raiseAmount = quoteWei;
         enc = abi.encode(t);
         bytes32 digest =
             keccak256(abi.encodePacked("createOpenFourToken", block.chainid, address(launcher), keccak256(enc)));

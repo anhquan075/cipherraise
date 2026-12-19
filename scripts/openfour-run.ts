@@ -242,7 +242,11 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
   let amounts = run.readJson<Amounts>("amounts.private.json", { contributions: {}, wraps: {} });
   if (Object.keys(amounts.contributions).length !== n) {
     const picks = new Set<bigint>();
-    while (picks.size < n) picks.add(BigInt(randomInt(300, 600))); // total lands between the minimum and the cap
+    // The total must land between the minimum and the cap, whatever n is: n distinct values in [lo, hi] sum to [n*lo, n*hi].
+    const lo = Math.ceil((Number(MIN_RAISE) * 1.1) / n);
+    const hi = Math.floor((Number(WALLET_CAP) * 0.95) / n);
+    if (hi - lo + 1 < n) throw new Error(`${n} wallets do not fit between the minimum and the cap`);
+    while (picks.size < n) picks.add(BigInt(randomInt(lo, hi + 1)));
     amounts = { contributions: {}, wraps: {} };
     names.forEach((name, i) => {
       amounts.contributions[name] = [...picks][i].toString();
