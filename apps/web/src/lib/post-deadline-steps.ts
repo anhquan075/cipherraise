@@ -159,6 +159,7 @@ export async function runAllPostDeadlineSteps(params: {
       });
       const { clearValue, decryptionProof } = await decryptPublicHandleWithRetry({
         publicClient,
+        walletClient,
         handle: totalHandle,
         label: "totalRaised",
         onAttempt: (a, max, err) =>
@@ -189,6 +190,7 @@ export async function runAllPostDeadlineSteps(params: {
       ]);
       const { clearValue, decryptionProof } = await decryptPublicHandleWithRetry({
         publicClient,
+        walletClient,
         handle: reqId,
         label: "unwrapRequestId",
         onAttempt: (a, max, err) =>

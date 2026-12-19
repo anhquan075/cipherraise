@@ -184,6 +184,7 @@ export function Wallet() {
       setPendingReqId(unwrapTopic);
       const { clearValue, decryptionProof } = await decryptPublicHandleWithRetry({
         publicClient,
+        walletClient,
         handle: unwrapTopic,
         label: "unwrapAmount",
         onAttempt: (a, max) => setStatus(`Step 2/2: Waiting for Zama KMS unwrap proof (${a}/${max})...`),
