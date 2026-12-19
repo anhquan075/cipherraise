@@ -50,7 +50,8 @@ async function main(runDir: string) {
   const dir = resolve(runDir);
   const addresses = readJson(`${dir}/addresses.json`);
   const hashes = [...new Set(collectStrings(readJson(`${dir}/transactions.json`), HASH))] as Hex[];
-  const amounts = flattenAmounts(readJson(`${dir}/amounts.private.json`));
+  const amountsFile = readJson(`${dir}/amounts.private.json`);
+  const amounts = flattenAmounts(amountsFile);
   if (hashes.length === 0) throw new Error("transactions.json holds no transaction hash: nothing to scan");
   if (Object.keys(amounts).length === 0) throw new Error("amounts.private.json holds no amount: the scan would prove nothing");
 
@@ -108,7 +109,8 @@ async function main(runDir: string) {
       .catch(() => undefined);
     if (total !== undefined) publicValues.push(BigInt(total as bigint));
   }
-  for (const v of (addresses.publicValues ?? []) as string[]) publicValues.push(BigInt(v));
+  // The amounts each wallet wrapped are public on chain. They are read from the private file, never from a committed one.
+  for (const v of Object.values((amountsFile.wraps ?? {}) as Record<string, string>)) publicValues.push(BigInt(v));
   const ambiguous = ambiguousAmounts(amounts, publicValues);
 
   const findings = scanForAmounts(blobs, amounts);
