@@ -82,7 +82,7 @@ The app holds no secret. A reload reads the launcher's state from the chain and 
 ## Success Criteria
 
 - [x] From a clean browser profile, a user creates a raise, contributes, and after the deadline launches and claims, on BSC testnet. (19 Dec 2026, `evidence/testnet-run-3-app`: two fresh profiles with injected test wallets in headless Chromium, through the app alone. Not a wallet extension, not a hosted app, not recorded.)
-- [ ] "My contribution" and "My share" show the right values to their owner and nothing to anyone else. (Open. Run 3: each wallet decrypts its own contribution and the other's amount is not on its page. The share value was displayed but its size was not asserted, so "My share" is not yet shown to be right.)
+- [x] "My contribution" and "My share" show the right values to their owner and nothing to anyone else. (19 Dec 2026, run 3: each wallet decrypts its own contribution; the two shares are non-zero and in the ratio of the contributions to within the share formula's rounding; the other wallet's amount is not on its page. A string check; the public total lets a wallet subtract.)
 - [x] No screen, network request or console log shows another wallet's amount. (run 3: page text, console, network responses and wallet calls of both sides searched for the other's amount in four forms. Dedicated-worker traffic may not be captured.)
 - [ ] A reload during any waiting state resumes correctly. (Open. Run 3 reloaded during the sale wait and after launch. A reload during close, finalize, finalizeUnwrap or launch is not tested.)
 - [ ] The raise renders in our Flap-style launcher component. (Open: no test asserts the component yet.)

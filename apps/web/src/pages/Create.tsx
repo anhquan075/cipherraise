@@ -18,7 +18,7 @@ import {
 } from "../lib/contracts";
 import { parseUnits6 } from "../lib/zama";
 import { describeError } from "../lib/friendly-error";
-import { formatDuration, validateRaiseForm } from "../lib/raise-form-validation";
+import { formatDuration, validateRaiseForm, walletLimitWarning } from "../lib/raise-form-validation";
 import { checkMinimumRaise } from "../lib/creation-floor";
 import { ConnectPrompt } from "../components/ConnectPrompt";
 import { usePageMeta } from "../lib/use-page-meta";
@@ -286,6 +286,7 @@ export function Create() {
             : field.name === "salt" && !form.salt
           ? "Required before deploying. Press “Mine 0x7777 salt” to create one."
           : null;
+    const warning = field.name === "walletCap" && !error ? walletLimitWarning(form) : null;
     const helpId = `create-${field.name}-help`;
     return (
       <div key={field.name} className={`field-group${WIDE_FIELDS.has(field.name) ? " wb-field--wide" : ""}${field.name === "salt" ? " wb-field--salt" : ""}`}>
@@ -301,7 +302,7 @@ export function Create() {
             onChange={(e) => setForm((p) => ({ ...p, [field.name]: e.target.value }))}
             onBlur={() => setTouched((t) => ({ ...t, [field.name]: true }))}
             aria-invalid={error ? true : undefined}
-            aria-describedby={error || hint ? helpId : undefined}
+            aria-describedby={error || hint || warning ? helpId : undefined}
             autoComplete="off"
             spellCheck={false}
           />
@@ -312,9 +313,9 @@ export function Create() {
             </button>
           )}
         </div>
-        {(error || hint) && (
-          <p id={helpId} className={`meta-txt${error ? " err-txt" : ""}`}>
-            {error ?? hint}
+        {(error || hint || warning) && (
+          <p id={helpId} className={`meta-txt${error ? " err-txt" : ""}`} data-testid={warning && !error ? "wallet-limit-warning" : undefined}>
+            {error ?? warning ?? hint}
           </p>
         )}
       </div>

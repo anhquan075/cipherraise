@@ -23,6 +23,21 @@ function toMicroUnits(text: string): bigint | null {
   return BigInt(whole) * 1_000_000n + BigInt(frac.padEnd(6, "0"));
 }
 
+/**
+ * A warning, not an error: a wallet limit above half the hard cap. Within one wallet limit of the hard cap, a refused
+ * probe tells a contributor how much room is left, and so the running total (docs/limits.md). The more of the raise sits
+ * inside that range, the more it reveals. Half is guidance, never a guarantee; a limit equal to the cap is the widest case.
+ */
+export function walletLimitWarning(form: Record<string, string>): string | null {
+  const max = toMicroUnits((form.hardCap ?? "").trim());
+  const wallet = toMicroUnits((form.walletCap ?? "").trim());
+  if (max === null || wallet === null || max === 0n || wallet === 0n || wallet > max) return null;
+  if (wallet * 2n <= max) return null;
+  return wallet === max
+    ? "The wallet limit equals the maximum raise. A wallet that can fill the whole raise can learn the running total from whether its contribution is accepted. A limit well below the maximum keeps most of the raise out of that range."
+    : "The wallet limit is more than half the maximum raise. Near the maximum, a wallet can learn the running total from whether its contribution is accepted. A lower limit keeps more of the raise out of that range.";
+}
+
 /** Returns a message for every field the launcher would reject, keyed by field name. Fields that are fine are absent. */
 export function validateRaiseForm(form: Record<string, string>): Record<string, string> {
   const errors: Record<string, string> = {};
