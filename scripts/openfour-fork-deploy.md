@@ -1,0 +1,27 @@
+# OpenFour fork on BSC Testnet (Phase 7, step 2)
+
+Made on 19 Dec 2026 with OpenFour's own toolkit (`developer/fork-deploy` in the public repo `four-meme-community/openfour-docs`), by the CipherRaise deployer account on chain 97. The key was passed through the environment and is not in any file here. Nothing was changed in the toolkit.
+
+```bash
+git clone --depth 1 https://github.com/four-meme-community/openfour-docs.git
+cd openfour-docs/developer/fork-deploy
+npm install
+DEPLOYER_PRIVATE_KEY=... npm run fork:dry   # reads the chain, sends nothing
+DEPLOYER_PRIVATE_KEY=... npm run fork       # about 50 transactions, a few minutes, under 0.01 tBNB
+```
+
+This is **our own fork**, not OpenFour's production deployment. The deployer owns the fork Registry and is `Core.signer`, so the signature `createToken` needs is ours. Production Registry and Core exist only on mainnet and are registered by OpenFour after an audit.
+
+| Contract | Address |
+|---|---|
+| Registry (ours) | `0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50` |
+| Core (ours) | `0x4C4ED54F3c9277d7284b115F42E02C4427B02999` |
+| Tools | `0x781eE0d82563DdB524F2A2BD2198f3206202F271` |
+| FeeRouter | `0xd8CcbE8dFE5089c94bF2e02F8317ddee59A79Aef` |
+| CreateDeployer | `0x6212EdC589B14008C7Acfa63cc33572F7Ced42d0` |
+| WBNB | `0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd` |
+| Deployer, treasury, signer, preset author | `0xb892f92b1d9DC71Bcdca2F9C3342aabEd5e51A50` |
+
+Presets copied onto the fork Registry: `bondingV1` (1778027615722), `bondingTaxV1` (1778027615723), `stock4TaxV1` (1778027615733). Registry, Core and Tools have code on chain (checked by a read).
+
+**Not yet done:** a token made by hand on this fork. The plan's stop rule says to stop the phase if that cannot be done. The toolkit has a smoke script for it (`PRESET=bondingV1 RAISE_AMOUNT=0.005 npm run create-test-preset`); its signing scheme is `signMessage(keccak256(solidityPacked(["string","uint256","address","bytes32"], ["createOpenFourToken", chainId, caller, keccak256(createArgs)])))`, from `developer/skills/openfour-developer/lifecycle.md`.
