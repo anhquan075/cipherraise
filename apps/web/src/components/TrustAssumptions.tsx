@@ -24,8 +24,8 @@ const TRUST_ROWS = [
   {
     who: "The auditor, if one is named",
     can: "Decrypt each wallet's running contribution. The auditor's address is public on chain.",
-    cannot: "Decrypt claimed shares or tax dividends. The auditor is granted access to contribution handles only, and the claim and dividend code grants it none.",
-    source: "ConfidentialCrowdLauncher.sol:338, 534-554; CrowdTaxVault.sol:290",
+    cannot: "Decrypt claimed shares or tax dividends: the auditor is granted contribution handles only. It can still calculate both from a contribution and public figures, and the grant cannot be withdrawn.",
+    source: "ConfidentialCrowdLauncher.sol:280-282, 351-352; CrowdTaxVault.sol:280; docs/limits.md",
   },
   {
     who: "Zama's key holders",
@@ -36,8 +36,14 @@ const TRUST_ROWS = [
   {
     who: "Flap's Guardian",
     can: "Upgrade the launcher and vault implementation that existing launchers run, and change which quote adapters are allowed. Contributors trust it as well as the code.",
-    cannot: "Call a launcher or vault function directly. The upgrade is the lever, and it can change what a launcher does.",
-    source: "ConfidentialCrowdLauncherFactory.sol:85,129; CrowdTaxVaultFactory.sol:85,171",
+    cannot: "Call a launcher or vault function directly. The upgrade is the lever, and it can change what a launcher does, for example grant itself decryption of every contribution in every raise. One transaction, no delay.",
+    source: "ConfidentialCrowdLauncherFactory.sol:85,129-131; CrowdTaxVaultFactory.sol:85,171; docs/limits.md",
+  },
+  {
+    who: "Whoever serves the web app",
+    can: "Read what a connected wallet can decrypt. The app keeps the wallet's Zama decryption keypair and signed permit in the browser's IndexedDB, so the served code, or any script on its origin, can use them.",
+    cannot: "Move funds without a wallet signature. Running your own build of the app removes this trust.",
+    source: "apps/web/src/lib/zama.ts:29; docs/limits.md",
   },
   {
     who: "The keeper",
