@@ -114,6 +114,8 @@ interface Step {
   hash: Hex;
   status: "sent" | "ok" | "failed";
   attempts?: number;
+  /** Hashes of earlier attempts, kept so the leak check still scans a reverted or dropped transaction. */
+  previous?: Hex[];
   at: string;
 }
 
@@ -150,17 +152,17 @@ class Run {
     if (known?.status === "sent") {
       console.log(`[resume] ${step} was sent as ${known.hash}`);
       const receipt = await publicClient.getTransactionReceipt({ hash: known.hash }).catch(() => undefined);
-      if (!receipt) {
-        // not mined and no longer known to the node: dropped or replaced. Send it again.
-        known.status = "failed";
-        this.save();
-      } else {
-        return this.settle(known, receipt);
-      }
+      if (receipt) return this.settle(known, receipt);
+      // No receipt: the transaction is either still pending or gone. Only a transaction the node no longer knows is sent again.
+      const pending = await publicClient.getTransaction({ hash: known.hash }).catch(() => undefined);
+      if (pending) return this.settle(known, await publicClient.waitForTransactionReceipt({ hash: known.hash }));
+      known.status = "failed";
+      this.save();
     }
     const gasPrice = gasPriceWithFloor(await publicClient.getGasPrice());
     const hash = await send(gasPrice);
     if (known) {
+      known.previous = [...(known.previous ?? []), known.hash];
       known.hash = hash;
       known.status = "sent";
       known.attempts = (known.attempts ?? 1) + 1;
@@ -255,6 +257,14 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
   const creatorAddr = creator.account!.address;
   const label = `evidence-${mode}`;
 
+  // A folder belongs to one mode, wallet count and sale length. Starting it again with other settings is refused.
+  const meta = { mode, wallets: n, saleSeconds };
+  const savedMeta = run.readJson<typeof meta | undefined>("run.json", undefined);
+  if (savedMeta && JSON.stringify(savedMeta) !== JSON.stringify(meta)) {
+    throw new Error(`${dir} was started as ${JSON.stringify(savedMeta)}, not ${JSON.stringify(meta)}; use a new folder`);
+  }
+  run.writeJson("run.json", meta);
+
   // Wallets and amounts are made once and kept, so a resumed run uses the same ones.
   const stored = run.readJson<{ keys: Hex[] }>("wallets.private.json", { keys: [] });
   while (stored.keys.length < n) stored.keys.push(generatePrivateKey());
@@ -276,14 +286,6 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
     });
     run.writeJson("amounts.private.json", amounts);
   }
-
-  // A folder belongs to one mode, wallet count and sale length. Starting it again with other settings is refused.
-  const meta = { mode, wallets: n, saleSeconds };
-  const savedMeta = run.readJson<typeof meta | undefined>("run.json", undefined);
-  if (savedMeta && JSON.stringify(savedMeta) !== JSON.stringify(meta)) {
-    throw new Error(`${dir} was started as ${JSON.stringify(savedMeta)}, not ${JSON.stringify(meta)}; use a new folder`);
-  }
-  run.writeJson("run.json", meta);
 
   // 1. Create the raise.
   let addrs = run.readJson<Record<string, unknown>>("addresses.json", {});
@@ -339,10 +341,7 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
   const creatorSdk = sdkFor(creator);
 
   const deadline = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "saleDeadline" });
-  const hasContributions = run.steps.some((s) => s.step.endsWith(".contribute") && s.status === "ok");
-  if ((await publicClient.getBlock({ blockTag: "latest" })).timestamp >= deadline && !hasContributions) {
-    throw new Error("the sale deadline passed before any wallet contributed: start a new folder");
-  }
+  const pastDeadline = async () => (await publicClient.getBlock({ blockTag: "latest" })).timestamp >= deadline;
 
   // 2. Each wallet: gas, mint, approve, wrap, contribute.
   for (let i = 0; i < n; i++) {
@@ -356,6 +355,11 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
     await run.tx(`${name}.mint`, name, call(w, { address: quoteUsd, abi: ERC20_ABI, functionName: "mint", args: [addr, wrapAmount * RATE], gas: 200_000n }));
     await run.tx(`${name}.approve`, name, call(w, { address: quoteUsd, abi: ERC20_ABI, functionName: "approve", args: [cUsd, wrapAmount * RATE], gas: 100_000n }));
     await run.tx(`${name}.wrap`, name, call(w, { address: cUsd, abi: WRAPPER_ABI, functionName: "wrap", args: [addr, wrapAmount * RATE], gas: 1_500_000n }));
+    // A contribution after the deadline reverts with SaleClosed, and so would every restart. Stop with a clear message.
+    const contributed = run.steps.some((x) => x.step === `${name}.contribute` && x.status === "ok");
+    if (!contributed && (await pastDeadline())) {
+      throw new Error(`the sale deadline passed before ${name} contributed: start a new folder`);
+    }
     // The encryption happens inside the send function, so a resumed run that already sent this step does not redo it.
     await run.tx(`${name}.contribute`, name, async (gasPrice) => {
       const enc = await sdks[i].encrypt({ values: [{ value: BigInt(amounts.contributions[name]), type: "euint64" }], contractAddress: cUsd, userAddress: addr });
@@ -375,6 +379,11 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
   const totalHandle = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "totalRaised" });
   const dec = await decryptPublic(creatorSdk, totalHandle, "total");
   const plainTotal = clearOf(dec, totalHandle, "total");
+  // The revealed total must equal the sum of what the wallets sent. Neither side is printed.
+  const expectedTotal = Object.values(amounts.contributions).reduce((acc, v) => acc + BigInt(v), 0n);
+  if (plainTotal !== expectedTotal) {
+    throw new Error("the revealed total does not equal the sum of the contributions: a contribution moved nothing or was refused");
+  }
   await run.tx("finalize", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "finalize", args: [plainTotal, dec.decryptionProof], gas: 2_000_000n }));
 
   const writeAddresses = (extra: Record<string, unknown>) => {
@@ -410,6 +419,10 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
     writeAddresses({});
     console.log("[proven] the raise ended in Refunding and every wallet took its refund");
   } else {
+    const stateAfter = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "state" });
+    if (stateAfter !== State.Unwrapping && stateAfter !== State.Launched) {
+      throw new Error(`state after finalize is ${stateAfter}, expected Unwrapping: the total must reach the minimum`);
+    }
     const reqId = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "unwrapRequestId" });
     const dec2 = await decryptPublic(creatorSdk, reqId, "unwrap");
     await run.tx("finalizeUnwrap", "creator", call(creator, {
