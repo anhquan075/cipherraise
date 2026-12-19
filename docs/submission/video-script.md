@@ -8,7 +8,7 @@
 | 0:25-1:10 | A wallet contributes in the app; then the explorer page of that transaction | "The amount is encrypted in the browser. The transaction on the explorer carries no amount, only a handle." |
 | 1:10-1:40 | The raise after the deadline: the total revealed, the proof | "At the deadline only the total is revealed, with a proof the contract checks." |
 | 1:40-2:15 | The launch on Flap's Portal; the token ending in 7777; pool liquidity | "The raise launches a real token through Flap's Portal. Pool liquidity equals the total." |
-| 2:15-2:40 | A claim (\`claimTo\` or the relayed signature); the tax vault dividend; the Judge Sandbox; the proof page | "Contributors claim encrypted shares and encrypted tax dividends. The proof page separates what ran on testnet from what is only simulated." |
+| 2:15-2:40 | A claim (`claimTo` or the relayed signature); the tax vault dividend; the Judge Sandbox; the proof page | "Contributors claim encrypted shares and encrypted tax dividends. The proof page separates what ran on testnet from what is only simulated." |
 | 2:40-3:00 | The Visibility page | "What stays public: addresses, timing, wraps and the total. This is amount privacy, not wallet anonymity. Limits and next steps are in the repo." |
 
 Facts to keep true on camera: the fork suite is five tests per chain with the FHE layer mocked; the Sandbox is a simulation; there is no third-party audit; nothing is on mainnet.

@@ -6,12 +6,12 @@ Status of each item on 19 Dec 2026. A subagent with a fresh context checks this 
 |---|---|
 | Code, README, limits, threat model, proof page | Done in the repo |
 | Recorded testnet runs with hashes | Run 1 (launch) and run 2 (refund) by script on v3.0.0. Not through the hosted app; no video |
-| Abort runs on testnet | Raises set up; run on 20 Dec (\`abortLaunch\`) and 26 Dec (\`abortStalledClose\`) |
+| Abort runs on testnet | Raises set up; run on 20 Dec (`abortLaunch`) and 26 Dec (`abortStalledClose`) |
 | Hosted app link | **[owner]** name the host. The preview artifact is a static simulation with no on-chain reads |
-| Video, three minutes at most, a real person and voice | **[owner]** script in \`video-script.md\` |
-| X thread posted and linked | **[owner]** draft in \`x-thread.md\` |
-| Flap write-up with screenshots of Flap's own form and listing | Text in \`flap-track.md\`; **[owner]** try Flap's creation form and add screenshots |
-| Zama write-up | Text in \`zama-track.md\` |
+| Video, three minutes at most, a real person and voice | **[owner]** script in `video-script.md` |
+| X thread posted and linked | **[owner]** draft in `x-thread.md` |
+| Flap write-up with screenshots of Flap's own form and listing | Text in `flap-track.md`; **[owner]** try Flap's creation form and add screenshots |
+| Zama write-up | Text in `zama-track.md` |
 | Questions to the organisers (two tracks, factory enabled, HackQuest votes) | **[owner]** post in the hackathon Telegram; nothing has been posted |
 | Re-read every track page for changes | **[owner]** on 11 Jan |
 | HackQuest entry with four links, submitted 12 hours before the deadline | **[owner]** |
