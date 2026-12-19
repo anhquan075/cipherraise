@@ -112,15 +112,17 @@ export async function decryptUserHandles(params: {
 
 export async function decryptPublicHandleWithRetry(params: {
   publicClient: PublicClient;
+  /** Needed by the SDK's config even though a public decryption signs nothing: without it the SDK throws on `.account`. */
+  walletClient: WalletClient;
   handle: Hex;
   label: string;
   onAttempt?: (attempt: number, max: number, detail?: string) => void;
 }): Promise<{ clearValue: bigint; decryptionProof: Hex }> {
-  const { publicClient, handle, label, onAttempt } = params;
+  const { publicClient, walletClient, handle, label, onAttempt } = params;
   if (isEncryptedValueZero(handle)) {
     throw new Error(`${label} handle is uninitialized zero`);
   }
-  const sdk = buildSdk(publicClient);
+  const sdk = buildSdk(publicClient, walletClient);
   const max = 14;
   for (let attempt = 1; attempt <= max; attempt++) {
     try {
