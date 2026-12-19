@@ -16,12 +16,21 @@ export async function gasPrice(): Promise<bigint> {
   return quoted > GAS_PRICE_FLOOR ? quoted : GAS_PRICE_FLOOR;
 }
 
-export async function installWallet(page: Page, key: Hex) {
+/** Every wallet call, its parameters and its result, as text, so a test can search the wallet channel too. */
+export type WalletSink = (line: string) => void;
+
+export async function installWallet(page: Page, key: Hex, sink: WalletSink = () => {}) {
   const account = privateKeyToAccount(key);
   const wallet = createWalletClient({ account, chain: bscTestnet, transport: http(RPC) });
   let connected = false;
 
   await page.exposeFunction("__walletRequest", async (method: string, params: unknown[] = []) => {
+    const result = await handle(method, params);
+    sink(JSON.stringify({ method, params, result }, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
+    return result;
+  });
+
+  const handle = async (method: string, params: unknown[]): Promise<unknown> => {
     switch (method) {
       case "eth_requestAccounts":
         connected = true;
@@ -63,7 +72,7 @@ export async function installWallet(page: Page, key: Hex) {
       default:
         return publicClient.request({ method, params } as never);
     }
-  });
+  };
 
   await page.addInitScript(() => {
     const call = (window as unknown as { __walletRequest: (m: string, p?: unknown[]) => Promise<unknown> }).__walletRequest;

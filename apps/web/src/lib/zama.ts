@@ -34,7 +34,7 @@ function buildSdk(publicClient: PublicClient, walletClient?: WalletClient): Zama
   return sdk;
 }
 
-export async function warmZamaSdk(publicClient: PublicClient, walletClient?: WalletClient) {
+export async function warmZamaSdk(publicClient: PublicClient, walletClient: WalletClient) {
   return buildSdk(publicClient, walletClient);
 }
 
