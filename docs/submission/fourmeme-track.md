@@ -2,16 +2,16 @@
 
 Status: **draft for the owner to review and edit.** Every claim points to a file, a transaction or a test in this repository. Anything marked **[owner]** needs a person. Nothing here has been submitted, OpenFour has not seen this, and **the integration runs on our own fork of OpenFour, not on OpenFour's production deployment.**
 
-CipherRaise is a confidential crowd-raise launcher. Contribution amounts are encrypted with Zama FHE; the contract reveals only the total, then launches. For this track the launch goes to OpenFour: the launcher creates a token on OpenFour's `Core` and buys with the whole revealed total. It hides amounts, not addresses.
+CipherRaise is a confidential crowd-raise launcher. Contribution amounts are encrypted with Zama FHE; the contract reveals only the total, then launches. For this track the launch goes to OpenFour: the launcher creates a token on our fork of OpenFour's `Core` and buys with the whole revealed total. It hides amounts, not addresses.
 
 ## What is real, what is a fork, what is simulated
 
 | Part | Status |
 |---|---|
-| OpenFour contracts | **A fork we deployed** with OpenFour's own toolkit (`developer/fork-deploy`, public repo `four-meme-community/openfour-docs`), by our deployer on BSC testnet (chain 97). Registry `0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50`, Core `0x4C4ED54F3c9277d7284b115F42E02C4427B02999`. Commands and addresses: [`scripts/openfour-fork-deploy.md`](../../scripts/openfour-fork-deploy.md). OpenFour's production Registry and Core are registered by OpenFour after an audit and are closed to us. |
+| OpenFour contracts | **A fork we deployed** with OpenFour's own toolkit (`developer/fork-deploy`, public repo `four-meme-community/openfour-docs`), by our deployer on BSC testnet (chain 97). Registry `0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50`, Core `0x4C4ED54F3c9277d7284b115F42E02C4427B02999`. Commands and addresses: [`scripts/openfour-fork-deploy.md`](../../scripts/openfour-fork-deploy.md). OpenFour's plan says production registration is done by OpenFour after an audit; we have not tried to register anything there. |
 | The signature `createToken` needs | **Ours.** On the fork, `Core.signer` is our deployer. On OpenFour's production Core it would be OpenFour's. Without it, no launcher can create a token. |
-| Confidential raise (contribute, close, reveal, unwrap, claim, refund) | **Real, on Zama's live BSC testnet coprocessor.** The source is the same as the Flap launcher's, which the other runs exercised. |
-| The launcher variant | **Real, new code**: [`OpenFourCrowdLauncher`](../../contracts/src/adapters/OpenFourCrowdLauncher.sol) and its [factory](../../contracts/src/adapters/OpenFourCrowdLauncherFactory.sol), deployed at `0x435F0FD04AB2eBd785F295F7C6ED2D932EeFCdF4`. The deployed Flap launcher is frozen and untouched. |
+| Confidential raise (contribute, close, reveal, unwrap, claim, refund) | **Real, on Zama's live BSC testnet coprocessor.** The code is copied unchanged from the Flap launcher, but it is a separately compiled contract with a different `initialize` and `launch`. Run 5 exercised contribute to claim. Refund and `abortLaunch` of this variant ran only in unit tests. |
+| The launcher variant | **Real, new code**: [`OpenFourCrowdLauncher`](../../contracts/src/adapters/OpenFourCrowdLauncher.sol) and its [factory](../../contracts/src/adapters/OpenFourCrowdLauncherFactory.sol). The factory is `0x435F0FD04AB2eBd785F295F7C6ED2D932EeFCdF4`, the implementation `0xAC655E6c80157561ec5BbC1337aC5f4bCcE5Acb4` and run 5's launcher clone `0x42EDA21cC9ecAC7CAe9d1fF5c0F034C48fe38F17`. The deployed Flap launcher is frozen and untouched. |
 | The token and its curve | OpenFour's bonding preset (`bondingV1`) on the fork. Token `0xeDc915f3349228fAC5c2D227D731190727aFA530`. |
 | Tax and dividends | **Not in this path.** The bonding preset has no tax vault. |
 | Web app | **Nothing for OpenFour.** The runs are scripts with script-held keys. |
@@ -20,11 +20,11 @@ CipherRaise is a confidential crowd-raise launcher. Contribution amounts are enc
 
 - [Run 5](../../evidence/testnet-run-5-openfour/README.md): one raise, three fresh wallets, encrypted contributions, close, public decrypt of the total, unwrap. **wallet1 (not the creator) sent `launch`**; the launcher created the token on the fork Core as its creator and bought with the whole total in the same transaction. Each wallet then claimed an encrypted share, decrypted its own, and it equalled `floor(contribution x reserved units / total)`. Every hash is in `transactions.md`.
 - A Foundry fork test against the real fork Core (`contracts/test/fork/OpenFourFork.t.sol`) showed before the live run that a contract can be the caller of `createToken`.
-- 19 unit tests against a mock Core (`contracts/test/unit/OpenFourLauncher.t.sol`); 84 in the unit suite.
+- 19 unit tests against a mock Core (`contracts/test/unit/OpenFourLauncher.t.sol`); 84 non-fork tests pass in total (80 in `test/unit`, 4 gas tests).
 
 ## How the launcher keeps the token what the raise promised
 
-`launch(createArgs, signature)` is open to anyone, but the arguments are fixed at creation of the raise: the preset, max supply, sale amount, token URI and an optional hash of the six preset parameter blobs. Name, symbol and quote asset must match; fee, presale, partner and anti-sniper must be off; `raiseAmount` must be between 1x and 2x the total. The signature holder cannot change what is launched. Quote sent to the launcher from outside cannot block a launch (the review found that hole; it is closed and tested).
+`launch(createArgs, signature)` is open to anyone, but the arguments are fixed at creation of the raise: the preset, max supply, sale amount, token URI and an optional hash of the six preset parameter blobs. Name, symbol and quote asset must match; fee, presale, partner and anti-sniper must be off; `raiseAmount` must be between 1x and 2x the total. The signature holder cannot change the preset, supply, sale amount, token URI, name, symbol or quote asset, nor the six preset blobs if the creator committed their hash (run 5 did; an empty hash accepts any blobs). It still chooses `raiseAmount` (1x to 2x the total, which changes how many tokens the total buys), the salt and the timing, and anyone holding a valid signature can send it. Quote sent to the launcher from outside cannot block a launch (the review found that hole; it is closed and tested).
 
 ## Differences from the Flap path (stated, not hidden)
 
@@ -35,7 +35,7 @@ CipherRaise is a confidential crowd-raise launcher. Contribution amounts are enc
 
 ## Misuse risks and limits
 
-- **Whoever holds Core's signature decides whether a raise launches.** If the signer never signs, the raise ends in `abortLaunch` after 24 hours and contributors are refunded. Funds are safe; the launch is not guaranteed.
+- **Whoever holds Core's signature decides whether a raise launches.** If the signer never signs, anyone can call `abortLaunch` once 24 hours have passed since the reveal, and then each contributor calls `refund`. Neither happens by itself. Funds are safe; the launch is not guaranteed.
 - A real `Core` might behave differently from the fork on creator rewards or founder fees sent to the launcher, which has no sweep. Not tested.
 - Amounts are hidden, addresses are not. The amount-leak scan was **not run** on run 5: its amounts were below the scanner's 1 WBNB minimum, because the deployer holds little testnet BNB.
 - No third-party audit. The launcher variant had an agent review (a subagent with a fresh context); that is not an independent audit.
