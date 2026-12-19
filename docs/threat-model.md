@@ -41,7 +41,7 @@ Each row says what the party can do and which test or script shows it. The sourc
 | Credit an amount that was refused, or return and credit the same funds | Only the quote token may call the contribution callback, and a refused amount is credited as zero: `Contribute.t.sol`, `Cap.t.sol` |
 | Replay or redirect a signed claim | The signature binds contributor, recipient, submitter, nonce, deadline, chain and contract: `Eip712Claim.t.sol`. A vault signature cannot be withdrawn before its deadline (a limit) |
 | Claim more than the reserve | Shares are computed from the revealed total and cannot sum above the reserve: `ShareMath.t.sol`, `FuzzAndInvariant.t.sol`, five Echidna properties |
-| Strand the funds | `abortLaunch` after 24 h and `abortStalledClose` after 7 days return them. A stalled Zama unwrap has no on-chain exit (a limit). Both aborts have run in the fork suite; the live runs are scheduled |
+| Strand the funds | `abortLaunch` after 24 h and `abortStalledClose` after 7 days return them. A stalled Zama unwrap has no on-chain exit (a limit). Both aborts are unit tested (`AbortLaunch.t.sol`, `CloseFinalize.t.sol`); the live runs on testnet are scheduled for 20 and 26 Dec |
 | Take the creator's tranche early or redirect it | Owned by the creator, linear release: `CreatorVesting.t.sol` |
 | Many wallets controlled by one party | Not prevented. A per-wallet limit is checked under encryption but does not stop it |
 | A tiny crowd gives amounts away | Not prevented. The app's privacy-floor meter warns. A failed raise still reveals its total |
