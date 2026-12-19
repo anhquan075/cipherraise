@@ -1,0 +1,25 @@
+| Step | Wallet | Transaction | Status |
+|---|---|---|---|
+| create | creator | [0xf45f5ec4…](https://testnet.bscscan.com/tx/0xf45f5ec4c28ef64aef8b6f45942ffbddd1f6a37e943074af38ca31216351da7e) | ok |
+| wallet1.fundGas | creator | [0x25b4f387…](https://testnet.bscscan.com/tx/0x25b4f387ceea1bae2672c3d8f4cf50b13fec2700954e22726e744eb8da9d77fa) | ok |
+| wallet1.mint | wallet1 | [0x278fd3e1…](https://testnet.bscscan.com/tx/0x278fd3e1932d5adb0451ea854dd67c2645bf52787d0e1964f5154ab05387f8c6) | ok |
+| wallet1.approve | wallet1 | [0x83bb7310…](https://testnet.bscscan.com/tx/0x83bb73100612c8d014610c9785f1de41ed088e5ccd89beb1e13e0672b62d5387) | ok |
+| wallet1.wrap | wallet1 | [0xfa6f0bfb…](https://testnet.bscscan.com/tx/0xfa6f0bfb7067a5515357b2d8db8ad81065133b7feddda8f43ac9e4587f7ae194) | ok |
+| wallet1.contribute | wallet1 | [0x787455b5…](https://testnet.bscscan.com/tx/0x787455b56eb42bffff15fe649d7df00d79aad1928181d0abda4aab0e48d2cdf7) | ok |
+| wallet2.fundGas | creator | [0x80cdfe44…](https://testnet.bscscan.com/tx/0x80cdfe445493233391654c52c6b5872006ab03abc338b1c01a2acde7c3907718) | ok |
+| wallet2.mint | wallet2 | [0x96162986…](https://testnet.bscscan.com/tx/0x9616298632d0a2da69e5b4a30551f064a5c1f8567a04d7da2df13236459915c3) | ok |
+| wallet2.approve | wallet2 | [0x4a038d0b…](https://testnet.bscscan.com/tx/0x4a038d0b036d4b5ca1a2384d36c1b32a89c0a60b9abbf35563f1ca047b0be0e7) | ok |
+| wallet2.wrap | wallet2 | [0xf7e62ad8…](https://testnet.bscscan.com/tx/0xf7e62ad8cd32b82c2c1737b22222c920876698f7f7bc2299f290c283bdf6002d) | ok |
+| wallet2.contribute | wallet2 | [0x1c8bdae7…](https://testnet.bscscan.com/tx/0x1c8bdae739c18f453c78133d044201ba309f0a887e01499dbafaba9dc7ba2eba) | ok |
+| wallet3.fundGas | creator | [0x1c545929…](https://testnet.bscscan.com/tx/0x1c545929ef6881bad3cb05eb55dd73afcae147387abd727e527ad3cafadffee7) | ok |
+| wallet3.mint | wallet3 | [0x8ab3ea7f…](https://testnet.bscscan.com/tx/0x8ab3ea7fa54889ca505d017c14daf1699a592d565cef4662df346ea7656b4aa9) | ok |
+| wallet3.approve | wallet3 | [0x7672b9a0…](https://testnet.bscscan.com/tx/0x7672b9a0676ffa195af4db3928864e2786a680fa49c73c60139e70bef7fe8ab6) | ok |
+| wallet3.wrap | wallet3 | [0x63acce59…](https://testnet.bscscan.com/tx/0x63acce598353b30950f24c117f8c2a798caafe142f7374e21adea490e6d9df4f) | ok |
+| wallet3.contribute | wallet3 | [0x8551658b…](https://testnet.bscscan.com/tx/0x8551658bd38c68ad3171f082d7b378432d00d601c572ca56ffb5945474d7dc2b) | ok |
+| close | creator | [0xd6d8ad9b…](https://testnet.bscscan.com/tx/0xd6d8ad9b7023ff1346b05c33da58eb33a23fd2f2b66aa4ee0439ca0b78a10244) | ok |
+| finalize | creator | [0x8ee4ae2e…](https://testnet.bscscan.com/tx/0x8ee4ae2e0cfed841b6ed904c8be688beee97932eff0ba51bc5985c507804ce25) | ok |
+| finalizeUnwrap | creator | [0x969576e6…](https://testnet.bscscan.com/tx/0x969576e6ae26fb94196102f0e32f898f26595b02c76780fe365d004accf44d82) | ok |
+| launch | creator | [0x3a8930c5…](https://testnet.bscscan.com/tx/0x3a8930c54c48d6eb5dd2b430cd12b6bbc44c9c7174dd2350af309f2a7ef4450d) | ok |
+| wallet1.claimTo | wallet1 | [0x5991c981…](https://testnet.bscscan.com/tx/0x5991c9811c1b137484c66046fe6ff6592f9999244c62a781a4f154374b529c57) | ok |
+| wallet2.claimTo | wallet2 | [0x1a40939e…](https://testnet.bscscan.com/tx/0x1a40939ec23899904368986bde5a31f847c7c2f2a7f2be828696c68904a76493) | ok |
+| wallet3.claimTo | wallet3 | [0x8a8787f4…](https://testnet.bscscan.com/tx/0x8a8787f407076a8668f6129493dab07087534ee27b7ff1936ab97be9eec63271) | ok |

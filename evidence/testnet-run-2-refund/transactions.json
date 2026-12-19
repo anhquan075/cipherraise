@@ -1,0 +1,149 @@
+[
+  {
+    "step": "create",
+    "wallet": "creator",
+    "hash": "0xe6411bee2bcd6946578ba00936418f857a8d967b31f9f45a832c90af1e14ebda",
+    "status": "ok",
+    "at": "2026-12-19T09:34:36.290Z"
+  },
+  {
+    "step": "wallet1.fundGas",
+    "wallet": "creator",
+    "hash": "0xddc8d1944061b406e31889019e6d72111b18dedf9dd59d693a6e06ee45c40a20",
+    "status": "ok",
+    "at": "2026-12-19T09:34:40.864Z"
+  },
+  {
+    "step": "wallet1.mint",
+    "wallet": "wallet1",
+    "hash": "0xabc340c7a130d7270a815413e8502edfab775ee035b9aa04aa6ce59558eddb29",
+    "status": "ok",
+    "at": "2026-12-19T09:34:45.314Z"
+  },
+  {
+    "step": "wallet1.approve",
+    "wallet": "wallet1",
+    "hash": "0x7460cefa88eb346eeac7418941f4f5e0807420f736d1c96565a365a548eb1811",
+    "status": "ok",
+    "at": "2026-12-19T09:34:49.712Z"
+  },
+  {
+    "step": "wallet1.wrap",
+    "wallet": "wallet1",
+    "hash": "0x8d99a32b72e1bd66af5bf285e5951b94b370d6e973c3ab35ece620a90cb89922",
+    "status": "ok",
+    "at": "2026-12-19T09:34:54.149Z"
+  },
+  {
+    "step": "wallet1.contribute",
+    "wallet": "wallet1",
+    "hash": "0x2d46280d7de2489cea45c85a614b839acaace257376f465f37cd5be28bbc8014",
+    "status": "ok",
+    "at": "2026-12-19T09:35:07.236Z"
+  },
+  {
+    "step": "wallet2.fundGas",
+    "wallet": "creator",
+    "hash": "0xa6ece04c35764f4406da2f086ec9bc9fab14abd4336931682b09663492cbe988",
+    "status": "ok",
+    "at": "2026-12-19T09:35:11.806Z"
+  },
+  {
+    "step": "wallet2.mint",
+    "wallet": "wallet2",
+    "hash": "0x09528edb43e8a9f982387d1133ef22019bc02d34095009fd9016ce6f849ba8a9",
+    "status": "ok",
+    "at": "2026-12-19T09:35:16.447Z"
+  },
+  {
+    "step": "wallet2.approve",
+    "wallet": "wallet2",
+    "hash": "0xaa0ed0af33ed387f78a0bdfe786c14850e177585f1ed8caf5fa8b30703a69ace",
+    "status": "ok",
+    "at": "2026-12-19T09:35:21.091Z"
+  },
+  {
+    "step": "wallet2.wrap",
+    "wallet": "wallet2",
+    "hash": "0xf1c5a1b9485f3d5f20bd03650377bc8d1f705ec2c4e4a585e5b14f0427156a47",
+    "status": "ok",
+    "at": "2026-12-19T09:35:21.796Z"
+  },
+  {
+    "step": "wallet2.contribute",
+    "wallet": "wallet2",
+    "hash": "0x0e299ac505f1f8d82df026150001f0b926eae004efedd6dc18914d1b077be006",
+    "status": "ok",
+    "at": "2026-12-19T09:35:32.586Z"
+  },
+  {
+    "step": "wallet3.fundGas",
+    "wallet": "creator",
+    "hash": "0x9ca5e13c09ca1a26226d3a849f9981ed1c3d550910d4eec9a7a23a58b5db0ac3",
+    "status": "ok",
+    "at": "2026-12-19T09:35:37.152Z"
+  },
+  {
+    "step": "wallet3.mint",
+    "wallet": "wallet3",
+    "hash": "0x124ac0955b2671fe1b41fe70c54b0d3e5f4b28c10fbb0fe80f353050e4fbe833",
+    "status": "ok",
+    "at": "2026-12-19T09:35:41.568Z"
+  },
+  {
+    "step": "wallet3.approve",
+    "wallet": "wallet3",
+    "hash": "0x96308ed4b682f559f8a03a90ade0e7fa64bf3281c16d8299a2c2d144406a7e4b",
+    "status": "ok",
+    "at": "2026-12-19T09:35:46.002Z"
+  },
+  {
+    "step": "wallet3.wrap",
+    "wallet": "wallet3",
+    "hash": "0x6cf148e12943303c1ca69874a3ee91ea0b19693226494805a727a2dbea7abdbc",
+    "status": "ok",
+    "at": "2026-12-19T09:35:50.553Z"
+  },
+  {
+    "step": "wallet3.contribute",
+    "wallet": "wallet3",
+    "hash": "0xdce68ce051c11b97041b606cb6cdfc28d613c4db893fee8725d8491a00751cf9",
+    "status": "ok",
+    "at": "2026-12-19T09:36:01.033Z"
+  },
+  {
+    "step": "close",
+    "wallet": "creator",
+    "hash": "0xc154d074f405f1c7e287f428ea9ca5c7de166aca1e3ff71879ae6250e9775545",
+    "status": "ok",
+    "at": "2026-12-19T09:39:37.331Z"
+  },
+  {
+    "step": "finalize",
+    "wallet": "creator",
+    "hash": "0x2da58b9281effb8dfaecac02f267646915e67e1a1769c89899a64e17a1cd92e7",
+    "status": "ok",
+    "at": "2026-12-19T09:39:45.036Z"
+  },
+  {
+    "step": "wallet1.refund",
+    "wallet": "wallet1",
+    "hash": "0x3372f6c96b06c240e063dccc90fd0787f596a1e2a6b534b8ecdb4ee7b8bc7c9a",
+    "status": "ok",
+    "at": "2026-12-19T09:39:49.542Z"
+  },
+  {
+    "step": "wallet2.refund",
+    "wallet": "wallet2",
+    "hash": "0xb61753046460e26c1c3b70471f56815fa3c22d8e12adf812a599fd46665a4e25",
+    "status": "ok",
+    "at": "2026-12-19T09:39:54.050Z"
+  },
+  {
+    "step": "wallet3.refund",
+    "wallet": "wallet3",
+    "hash": "0x318cded05c914b7c088b1b4722f1daea193c48b819031c1139a2f7f9d04d2b09",
+    "status": "ok",
+    "at": "2026-12-19T09:39:58.534Z"
+  }
+]

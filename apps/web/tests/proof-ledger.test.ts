@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { buildProofRows, problems, PROOF_SPECS, type ProofSpec } from "../src/lib/proof-ledger.ts";
 
 const record = JSON.parse(readFileSync(new URL("../src/data/bsc-testnet.json", import.meta.url), "utf8"));
-const realHashes: Record<string, string> = record.cipherraise.livePhase3E2E.txHashes;
+const realHashes: Record<string, string> = { ...record.cipherraise.livePhase3E2E.txHashes, ...record.cipherraise.evidence.txHashes };
 
 test("the ledger built from the deployment record keeps every rule", () => {
   assert.deepEqual(problems(buildProofRows(realHashes, undefined, record.cipherraise.verification)), []);
