@@ -272,7 +272,7 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
   const wallets = stored.keys.slice(0, n).map(walletFor);
   const names = wallets.map((_, i) => `wallet${i + 1}`);
 
-  type Amounts = { contributions: Record<string, string>; wraps: Record<string, string> };
+  type Amounts = { contributions: Record<string, string>; wraps: Record<string, string>; shares?: Record<string, string> };
   let amounts = run.readJson<Amounts>("amounts.private.json", { contributions: {}, wraps: {} });
   if (Object.keys(amounts.contributions).length !== n) {
     const [low, high] = mode === "launch" ? [2_100, 2_900] : [500, 900]; // the minimum is 2,000 and the hard cap 3,000
@@ -446,6 +446,22 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
         throw new Error(`${names[i]} claimTo succeeded but claimed() is false`);
       }
     }
+    // Each wallet decrypts its own share balance and the plain figure goes to the git-ignored amounts file, so that
+    // check-no-amount-leak.ts also scans for the share amounts. Nothing is printed.
+    const shares: Record<string, string> = { ...(amounts.shares ?? {}) };
+    for (let i = 0; i < n; i++) {
+      if (shares[names[i]]) continue;
+      const handle = (await publicClient.readContract({
+        address: shareToken as Address,
+        abi: parseAbi(["function confidentialBalanceOf(address) view returns (bytes32)"]),
+        functionName: "confidentialBalanceOf",
+        args: [wallets[i].account!.address],
+      })) as Hex;
+      const clear = await sdks[i].decryption.decryptValues([{ encryptedValue: handle, contractAddress: shareToken as Address }]);
+      shares[names[i]] = BigInt(clear[handle] as bigint).toString();
+    }
+    amounts.shares = shares;
+    run.writeJson("amounts.private.json", amounts);
     console.log(`[proven] launched ${token}; ${n} wallets claimed their shares`);
   }
 
