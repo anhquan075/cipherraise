@@ -77,7 +77,9 @@ pnpm exec tsx apps/web/scripts/check-source-coverage.ts
 pnpm exec tsx apps/web/scripts/check-demo-targets.ts
 ```
 
-The first command checks events and sampled permissions, not amounts. The second follows factory pointers and compares [deployment records](contracts/deployments/bsc-testnet.json) with Sourcify. On 20 Dec 2026, 11 contracts had runtime matches, not exact metadata matches. Neither Flap beacon nor the OpenFour Core, Registry or WBNB adapter had a record. No BscScan source verification is claimed.
+The first command checks 23 selected receipts across the three runs, including both trades in the launched Flap pool. It reconciles the public OpenFour budget against spend, rewrapped quote and rounding residue. It also checks sampled permissions, not private amounts.
+
+The second follows factory pointers and compares [deployment records](contracts/deployments/bsc-testnet.json) with Sourcify. On 20 Dec 2026, 11 contracts had runtime matches, not exact metadata matches. Neither Flap beacon nor the OpenFour Core, Registry or WBNB adapter had a record. No BscScan source verification is claimed.
 
 The last command simulates creation for two Flap and three OpenFour presets. Add `--snapshot` to replay [the recorded block](apps/web/src/data/preset-checks.json) with a historical `BSC_TESTNET_RPC_URL`. A simulation does not reserve a salt or deploy a token.
 
@@ -87,7 +89,7 @@ The last command simulates creation for two Flap and three OpenFour presets. Add
 pnpm --filter @cipherraise/web typecheck
 pnpm --filter @cipherraise/web test:unit
 node --test scripts/*.test.ts
-forge test --root contracts --match-path 'test/unit/*'
+forge test --root contracts --no-match-path 'test/fork/*'
 forge test --root contracts --match-path 'test/fork/*'
 pnpm web:build
 pnpm web:preview

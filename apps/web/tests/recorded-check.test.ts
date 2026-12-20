@@ -1,16 +1,45 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { encodeEventTopics, parseAbi, zeroHash, type PublicClient, type TransactionReceipt } from "viem";
-import { checkRecordedRun, matchesPayout } from "../src/lib/recorded-check.ts";
+import { encodeAbiParameters, encodeEventTopics, parseAbi, parseAbiParameters, zeroHash, type PublicClient, type TransactionReceipt } from "viem";
+import { checkRecordedRun, matchesBudget, matchesPayout, matchesTrade, runFourPool } from "../src/lib/recorded-check.ts";
+import deployment from "../src/data/bsc-testnet.json" with { type: "json" };
 
 const owner = "0x1111111111111111111111111111111111111111";
 const token = "0x2222222222222222222222222222222222222222";
 const vault = "0x3333333333333333333333333333333333333333";
 const relay = "0x4444444444444444444444444444444444444444";
 const abi = parseAbi([
+  "event Swap(address indexed sender, uint256 amount0In, uint256 amount1In, uint256 amount0Out, uint256 amount1Out, address indexed to)",
   "event TaxClaimed(address indexed contributor, address indexed recipient)",
   "event ConfidentialTransfer(address indexed from, address indexed to, bytes32 indexed amount)",
 ]);
+
+test("the recorded buy needs the right pool, trader, router and direction", () => {
+  const router = deployment.flap.v2Router as `0x${string}`;
+  const trader = deployment.cipherraise.evidence.runs.ev4.wallets[2] as `0x${string}`;
+  const log = {
+    address: runFourPool,
+    data: encodeAbiParameters(parseAbiParameters("uint256,uint256,uint256,uint256"), [10n, 0n, 0n, 7n]),
+    topics: encodeEventTopics({ abi, eventName: "Swap", args: { sender: router, to: trader } }),
+  };
+  const buy = { status: "success", from: trader, to: router, logs: [log] } as TransactionReceipt;
+  assert.ok(matchesTrade(buy, "buy"));
+  assert.equal(matchesTrade(buy, "sell"), false);
+  for (const change of [
+    { from: relay }, { to: token }, { status: "reverted" }, { logs: [{ ...log, address: token }] },
+    { logs: [{ ...log, topics: encodeEventTopics({ abi, eventName: "Swap", args: { sender: router, to: relay } }) }] },
+  ]) assert.equal(matchesTrade({ ...buy, ...change } as TransactionReceipt, "buy"), false);
+});
+
+test("the recorded purchase reconciles wei before flooring to confidential units", () => {
+  const spent = 1_854_374_999_999_998n;
+  const leftover = 20_625_000_000_002n;
+  assert.ok(matchesBudget(1875n, spent, leftover, 20n));
+  assert.equal(matchesBudget(1875n, spent + 1n, leftover, 20n), false);
+  assert.equal(matchesBudget(1875n, spent + 1n, leftover - 1n, 20n), false);
+  assert.equal(matchesBudget(1875n, spent, leftover, 21n), false);
+  assert.equal(matchesBudget(1874n, spent, leftover, 20n), false);
+});
 const claim = {
   address: vault, data: "0x", topics: encodeEventTopics({ abi, eventName: "TaxClaimed", args: [owner, owner] }),
 };
@@ -56,7 +85,7 @@ test("run 7 starts every receipt and field read before any of them returns", asy
   const client = { getChainId: async () => 97, getTransactionReceipt: read, readContract: read } as unknown as PublicClient;
   const result = checkRecordedRun(client, 7);
   await new Promise(resolve => setTimeout(resolve));
-  assert.equal(calls, 13);
+  assert.equal(calls, 14);
   release();
   assert.equal(await result, "mismatch");
 });

@@ -117,6 +117,25 @@ function ObserverLimits() {
   );
 }
 
+function SmallPoolExample() {
+  const [pair, setPair] = useState(true);
+  return (
+    <section className="wb-section stack-sm" aria-labelledby="small-pool-example">
+      <div className="row-between">
+        <h3 id="small-pool-example">Can you work out another wallet’s deposit?</h3>
+        <div className="seg-group" role="group" aria-label="Example pool size">
+          <button type="button" className="seg-btn" aria-pressed={pair} onClick={() => setPair(true)}>2 wallets</button>
+          <button type="button" className="seg-btn" aria-pressed={!pair} onClick={() => setPair(false)}>3 wallets</button>
+        </div>
+      </div>
+      <p className="meta-txt">Fictional example: the public total is 2,000 cUSD. You know your wallet contributed 800.</p>
+      <p aria-live="polite">{pair
+        ? "The other wallet contributed 1,200 cUSD. You can subtract your deposit without decrypting theirs."
+        : "The other two wallets contributed 1,200 cUSD together. Both 500 + 700 and 400 + 800 fit. Public wraps or later withdrawals may narrow the possibilities."}</p>
+    </section>
+  );
+}
+
 export function Visible() {
   const [tab, setTab] = useState<VisibleTab>("limits");
   usePageMeta(
@@ -245,6 +264,7 @@ export function Visible() {
             {tab === "limits" && (
               <section id="visible-panel-limits" role="tabpanel" tabIndex={0} aria-labelledby="visible-tab-limits" className="stack-md">
                 <h2 id="visible-list-title" className="wb-section__title">What an observer can still learn</h2>
+                <SmallPoolExample />
                 <ObserverLimits />
               </section>
             )}

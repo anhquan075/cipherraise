@@ -1,9 +1,13 @@
-import { parseAbi, parseEventLogs, zeroHash, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
+import { padHex, parseAbi, parseEventLogs, zeroHash, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
 import deployment from "../data/bsc-testnet.json" with { type: "json" };
 
 const { evidence, confidentialQuoteToken, confidentialWbnbToken } = deployment.cipherraise;
 const { ev2, ev4 } = evidence.runs;
 const seven = deployment.openfour.run;
+export const runFourPool = "0x208c9e67b54824fe11ce30f06fb02338346c644e";
+export const quoteRate = 10n ** 12n;
+export const runSevenBudget = { total: 1875n, leftoverWei: 20_625_000_000_002n };
+const portalTopic = "0x1cd955dcdd7a83382ee57896bcbc339565a84f9c8a35d2f70cf6c797bcce3aad";
 const accessAbi = parseAbi([
   "function aclAddress() view returns (address)",
   "function claimedTax(address) view returns (bytes32)",
@@ -14,11 +18,13 @@ const accessAbi = parseAbi([
 const flapEvents = parseAbi([
   "event TokenLaunched(address indexed token, address indexed pool, address indexed shareToken, address taxVault, uint256 poolQuoteWei)",
   "event RevenueSynced(uint64 addedUnits, uint256 accRevenuePerUnit)",
+  "event Swap(address indexed sender, uint256 amount0In, uint256 amount1In, uint256 amount0Out, uint256 amount1Out, address indexed to)",
 ]);
 const forkAbi = parseAbi([
   "event TokenLaunched(address indexed token, address indexed shareToken, uint256 quoteSpent, uint256 tokensBought)",
   "function saleAmount() view returns (uint256)",
   "function leftoverUnits() view returns (uint64)",
+  "function leftoverWei() view returns (uint256)",
   "function revealedTotal() view returns (uint64)",
 ]);
 const payouts = parseAbi([
@@ -32,6 +38,23 @@ const payouts = parseAbi([
 
 export type RecordedRun = 2 | 4 | 7;
 const same = (a: string | null, b: string) => a?.toLowerCase() === b.toLowerCase();
+
+export function matchesBudget(total: bigint, spent: bigint, leftoverWei: bigint, units: bigint) {
+  return total === runSevenBudget.total && leftoverWei === runSevenBudget.leftoverWei
+    && spent + leftoverWei === total * quoteRate && units === leftoverWei / quoteRate;
+}
+
+export function matchesTrade(tx: TransactionReceipt, direction: "buy" | "sell") {
+  const trader = ev4.wallets[2];
+  const router = deployment.flap.v2Router;
+  if (tx.status !== "success" || !same(tx.to, router) || !same(tx.from, trader)) return false;
+  // For this recorded pair, token0 is test USD and token1 is the launched token.
+  return parseEventLogs({ abi: flapEvents, logs: tx.logs, eventName: "Swap" }).some(({ address, args }) =>
+    same(address, runFourPool) && same(args.sender, router) && same(args.to, trader)
+      && (direction === "buy"
+        ? args.amount0In > 0n && args.amount1Out > 0n && args.amount1In === 0n && args.amount0Out === 0n
+        : args.amount1In > 0n && args.amount0Out > 0n && args.amount0In === 0n && args.amount1Out === 0n));
+}
 
 // Sample one encrypted record. These flags do not enumerate every authorized account.
 export async function checkPermissions(client: PublicClient, run: 4 | 7) {
@@ -99,17 +122,24 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
   }
   if (run === 4) {
     const { launcher, shareToken, taxVault, wallets: [a, b, c] } = ev4;
-    const [launch, share, relay, sync, direct, relayed, first, second] = await Promise.all([
+    const [launch, share, relay, sync, direct, relayed, first, second, buy, sell] = await Promise.all([
       receipt(hashes.ev4_launch, launcher), receipt(hashes.ev4_claimTo, launcher), receipt(hashes.ev4_claimToWithSig, launcher),
       receipt(hashes.ev4_vaultSync, taxVault), receipt(hashes.ev4_vaultClaim, taxVault), receipt(hashes.ev4_vaultClaimToWithSig, taxVault),
       contributed(hashes.ev4_contributeA, confidentialQuoteToken, launcher, a),
       contributed(hashes.ev4_contributeB, confidentialQuoteToken, launcher, b),
+      receipt(hashes.ev4_buy, deployment.flap.v2Router), receipt(hashes.ev4_sell, deployment.flap.v2Router),
     ]);
-    if (!launch || !share || !relay || !sync || !direct || !relayed || !first || !second) return "mismatch";
+    if (!launch || !share || !relay || !sync || !direct || !relayed || !first || !second || !buy || !sell) return "mismatch";
     const launched = parseEventLogs({ abi: flapEvents, logs: launch.logs, eventName: "TokenLaunched" });
     const synced = parseEventLogs({ abi: flapEvents, logs: sync.logs, eventName: "RevenueSynced" });
-    return launched.some(({ address, args }) => same(address, launcher) && same(args.token, ev4.token)
-        && same(args.shareToken, shareToken) && same(args.taxVault, taxVault))
+    const tokenWord = padHex(ev4.token as Address).toLowerCase();
+    return launch.logs.some(log => same(log.address, deployment.flap.portal) && log.topics[0] === portalTopic
+        && log.data.toLowerCase().startsWith(tokenWord))
+      && launched.some(({ address, args }) => same(address, launcher) && same(args.token, ev4.token)
+        && same(args.pool, runFourPool) && same(args.shareToken, shareToken) && same(args.taxVault, taxVault))
+      && launch.blockNumber < buy.blockNumber && buy.blockNumber < sell.blockNumber && sell.blockNumber < sync.blockNumber
+      && sync.blockNumber < direct.blockNumber && sync.blockNumber < relayed.blockNumber
+      && matchesTrade(buy, "buy") && matchesTrade(sell, "sell")
       && synced.some(({ address, args }) => same(address, taxVault) && args.addedUnits > 0n)
       && matchesPayout(share, "Claimed", launcher, shareToken, a, c)
       && matchesPayout(relay, "Claimed", launcher, shareToken, b, b, a)
@@ -133,17 +163,17 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
       ])] as const;
     });
     const launchReceipt = receipt(seven.txHashes.launch, address);
-    const fields = Promise.all((["saleAmount", "revealedTotal", "leftoverUnits"] as const)
+    const fields = Promise.all((["saleAmount", "revealedTotal", "leftoverUnits", "leftoverWei"] as const)
       .map(async functionName => client.readContract({ abi: forkAbi, address, functionName })));
     // Reads run concurrently but are checked in order, so an early mismatch leaves later results unobserved.
     for (const pending of [launchReceipt, fields, ...wallets.map(([, reads]) => reads)]) pending.catch(() => {});
     const tx = await launchReceipt;
     if (!tx) return "mismatch";
     const launch = parseEventLogs({ abi: forkAbi, logs: tx.logs, eventName: "TokenLaunched" });
-    const [sale, total, unused] = await fields;
-    if (sale <= 0n || total !== 1875n || unused !== 20n || !launch.some(log => same(log.address, address)
+    const [sale, total, unused, leftover] = await fields;
+    if (sale <= 0n || !launch.some(log => same(log.address, address)
       && same(log.args.token, seven.token) && same(log.args.shareToken, seven.shareToken)
-      && log.args.tokensBought === sale)) return "mismatch";
+      && log.args.tokensBought === sale && matchesBudget(total, log.args.quoteSpent, leftover, unused))) return "mismatch";
     for (const [owner, reads] of wallets) {
       const [deposit, share, returned] = await reads;
       if (!deposit || !share || !returned || !matchesPayout(share, "Claimed", address, seven.shareToken, owner)
