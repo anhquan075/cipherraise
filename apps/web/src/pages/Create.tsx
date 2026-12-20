@@ -1,3 +1,4 @@
+import { HintButton, walletHint } from "../components/HintButton";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronDown, Circle, Cpu, ExternalLink, Rocket } from "lucide-react";
@@ -291,10 +292,10 @@ export function Create() {
             spellCheck={false}
           />
           {field.name === "salt" && (
-            <button type="button" className="btn btn--secondary btn--sm" onClick={mineSalt} disabled={mining}>
+            <HintButton type="button" className="btn btn--secondary btn--sm" onClick={mineSalt} reason={mining && "Wait while your browser generates an address salt."}>
               <Cpu size={14} aria-hidden="true" />
               <span>{mining ? "Mining" : "Mine 0x7777 salt"}</span>
-            </button>
+            </HintButton>
           )}
         </div>
         {field.name === "saleDuration" && (
@@ -449,10 +450,10 @@ export function Create() {
               ) : null}
             </p>
             {address ? (
-              <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>
+              <HintButton type="submit" className="btn btn--primary btn--sm" reason={busy && "Wait for this raise to finish deploying."}>
                 <Rocket size={14} aria-hidden="true" />
                 <span>{busy ? "Creating launcher" : "Deploy"}</span>
-              </button>
+              </HintButton>
             ) : <ConnectButton compact primary />}
           </div>
 
@@ -501,10 +502,10 @@ export function Create() {
                 </div>
                 <p className="meta-txt">Deposits are encrypted. Wallet addresses and the final pool total are public.</p>
                 <ConnectPrompt primary>Deploy with a BSC Testnet wallet.</ConnectPrompt>
-                <button type="submit" className="btn btn--primary" disabled={busy || !address}>
+                <HintButton type="submit" className="btn btn--primary" reason={busy ? "Wait for this raise to finish deploying." : walletHint(false, address)}>
                   <Rocket size={14} aria-hidden="true" />
                   <span>{busy ? "Creating launcher" : "Deploy via Flap Portal"}</span>
-                </button>
+                </HintButton>
                 {status && (
                   <p className="meta-txt" role="status">
                     {status}

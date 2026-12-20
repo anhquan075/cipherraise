@@ -1,3 +1,4 @@
+import { HintButton } from "./HintButton";
 import { useCallback, useEffect, useState } from "react";
 import { formatEther } from "viem";
 import { RefreshCw, ExternalLink } from "lucide-react";
@@ -110,10 +111,10 @@ export function PortalTelemetry() {
           <h3>Network comparison</h3>
           <p className="meta-txt">CipherRaise uses <strong className="net__highlight">BSC Testnet</strong>. Mainnet is shown for comparison.</p>
         </div>
-        <button type="button" className="btn btn--ghost btn--sm" onClick={loadTelemetry} disabled={loading}>
+        <HintButton type="button" className="btn btn--ghost btn--sm" onClick={loadTelemetry} reason={loading && "Wait for the Portal data to refresh."}>
           <RefreshCw size={14} aria-hidden="true" />
           <span>{loading ? "Refreshing" : "Refresh"}</span>
-        </button>
+        </HintButton>
       </div>
 
       {loadFailed ? (

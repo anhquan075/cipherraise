@@ -1,3 +1,4 @@
+import { HintButton, walletHint } from "./HintButton";
 import { AlertTriangle, Play, RotateCcw } from "lucide-react";
 import type { PostDeadlineInspection } from "../lib/post-deadline-steps";
 
@@ -19,6 +20,7 @@ interface RaiseActionsProps {
  */
 export function RaiseActions({ state, stepInfo, busy, connected, onRefund, refunded, onStep, openFour, onEscapeHatch }: RaiseActionsProps) {
   const refund = state === 2;
+  const reason = walletHint(busy, connected);
   const step = stepInfo?.nextAction;
   const label = step === "close" ? "Close raise" : step === "finalize" ? "Finalize total" :
     step === "finalize-unwrap" ? "Complete unwrap" : step === "launch" && !openFour ? "Launch on Flap" : null;
@@ -30,29 +32,29 @@ export function RaiseActions({ state, stepInfo, busy, connected, onRefund, refun
   return (
     <div className="raise-actions" data-testid="raise-actions">
       {refund && (
-        <button type="button" className="btn btn--primary" disabled={busy || !connected || refunded} onClick={onRefund}>
+        <HintButton type="button" className="btn btn--primary" reason={refunded ? "This wallet already claimed its refund." : reason} onClick={onRefund}>
           <RotateCcw size={14} aria-hidden="true" />
           <span>{refunded ? "Refund claimed" : "Claim refund"}</span>
-        </button>
+        </HintButton>
       )}
       {waiting && <p className="meta-txt">Closing opens after the deadline.</p>}
       {label && (
-        <button type="button" className="btn btn--primary" disabled={busy || !connected} onClick={onStep}>
+        <HintButton type="button" className="btn btn--primary" reason={reason} onClick={onStep}>
           <Play size={14} aria-hidden="true" />
           <span>{label}</span>
-        </button>
+        </HintButton>
       )}
       {abortClose && (
-        <button type="button" className="btn btn--secondary" disabled={busy || !connected} onClick={() => onEscapeHatch("abortStalledClose")}>
+        <HintButton type="button" className="btn btn--secondary" reason={reason} onClick={() => onEscapeHatch("abortStalledClose")}>
           <AlertTriangle size={14} aria-hidden="true" />
           <span>Abort close</span>
-        </button>
+        </HintButton>
       )}
       {abortLaunch && (
-        <button type="button" className="btn btn--secondary" disabled={busy || !connected} onClick={() => onEscapeHatch("abortLaunch")}>
+        <HintButton type="button" className="btn btn--secondary" reason={reason} onClick={() => onEscapeHatch("abortLaunch")}>
           <AlertTriangle size={14} aria-hidden="true" />
           <span>Abort launch</span>
-        </button>
+        </HintButton>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { HintButton } from "./HintButton";
 import { Check } from "lucide-react";
 
 /**
@@ -180,7 +181,8 @@ export function StepperTrigger({ children }: { children: ReactNode }) {
   const { value, selectStep } = useStepper();
   const { step, completed } = useItem();
   return (
-    <button
+    <HintButton
+      reason={null}
       type="button"
       className="step__trigger"
       data-step-trigger
@@ -192,7 +194,7 @@ export function StepperTrigger({ children }: { children: ReactNode }) {
       </span>
       <span className="step__title">{children}</span>
       {completed && <span className="visually-hidden">completed</span>}
-    </button>
+    </HintButton>
   );
 }
 

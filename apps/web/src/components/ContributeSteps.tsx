@@ -1,3 +1,4 @@
+import { HintButton, walletHint } from "./HintButton";
 import { useState } from "react";
 import { Lock, ShieldCheck } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
@@ -236,15 +237,15 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
               </div>
               <div className="row-wrap">
                 {mintable && (
-                  <button type="button" className="btn btn--secondary btn--sm" disabled={busy || !walletClient} onClick={runMintTestUsd}>
+                  <HintButton type="button" className="btn btn--secondary btn--sm" reason={walletHint(busy, walletClient)} onClick={runMintTestUsd}>
                     Mint 2,000 test USD
-                  </button>
+                  </HintButton>
                 )}
-                <button type="button" className="btn btn--secondary btn--sm" disabled={busy || !walletClient} onClick={runWrap}>
+                <HintButton type="button" className="btn btn--secondary btn--sm" reason={walletHint(busy, walletClient)} onClick={runWrap}>
                   <ShieldCheck size={14} aria-hidden="true" />
                   <span>{next === "check" ? "Check balance and allowance" : next === "deposit" ? "Deposit BNB" :
                     next === "approve" ? "Approve wrapper" : `Wrap to ${wrappedSymbol}`}</span>
-                </button>
+                </HintButton>
               </div>
             </div>
           </StepperContent>
@@ -268,15 +269,15 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
                 />
               </div>
               <div className="row-wrap">
-                <button
+                <HintButton
                   type="button"
                   className="btn btn--primary btn--sm"
-                  disabled={busy || !walletClient || !isOpen}
+                  reason={!isOpen ? "Contributions are closed for this raise." : walletHint(busy, walletClient)}
                   onClick={runContribute}
                 >
                   <Lock size={14} aria-hidden="true" />
                   <span>{isOpen ? "Encrypt and contribute" : "Sale closed"}</span>
-                </button>
+                </HintButton>
               </div>
             </div>
           </StepperContent>

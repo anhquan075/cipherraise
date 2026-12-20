@@ -1,3 +1,4 @@
+import { HintButton, walletHint } from "./HintButton";
 import { useCallback, useEffect, useState } from "react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { bscTestnet } from "wagmi/chains";
@@ -74,9 +75,9 @@ export function OpenFourLeftoverPanel({ raise }: { raise: RaiseSnapshot }) {
         The curve sold out. Your share of the unused funds is paid in encrypted c{quoteSymbol},
         rounded down. The total returned and recipient addresses are public.
       </p>
-      <button type="button" className="btn btn--primary" disabled={busy || !address || claimed} onClick={() => void claim()}>
+      <HintButton type="button" className="btn btn--primary" reason={claimed ? "This wallet already claimed its returned quote." : walletHint(busy, address)} onClick={() => void claim()}>
         {claimed ? "Returned quote claimed" : busy ? "Claiming" : "Claim returned quote"}
-      </button>
+      </HintButton>
       {status && <p className="meta-txt">{status}</p>}
       {lastHash && (
         <a className="meta-txt" href={txUrl(lastHash)} target="_blank" rel="noreferrer">

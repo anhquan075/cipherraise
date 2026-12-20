@@ -1,3 +1,4 @@
+import { HintButton } from "./HintButton";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type SubmitEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Search, X } from "lucide-react";
@@ -162,9 +163,9 @@ export function HeaderSearch({ onOpen }: { onOpen: () => void }) {
               spellCheck={false}
               enterKeyHint="go"
             />
-            <button type="submit" className="btn btn--primary btn--sm" disabled={!query}>
+            <HintButton type="submit" className="btn btn--primary btn--sm" reason={!query && "Enter a launcher address or paste a BscScan link."}>
               Open <ArrowRight size={16} aria-hidden="true" />
-            </button>
+            </HintButton>
           </div>
           <p
             id={helpId}
