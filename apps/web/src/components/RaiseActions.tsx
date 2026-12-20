@@ -41,13 +41,13 @@ export function RaiseActions({ state, stepInfo, busy, connected, onRefund, onClo
       {abortClose && (
         <button type="button" className="btn btn--secondary" disabled={busy || !connected} onClick={() => onEscapeHatch("abortStalledClose")}>
           <AlertTriangle size={14} aria-hidden="true" />
-          <span>Abort close (7d)</span>
+          <span>Abort close</span>
         </button>
       )}
       {abortLaunch && (
         <button type="button" className="btn btn--secondary" disabled={busy || !connected} onClick={() => onEscapeHatch("abortLaunch")}>
           <AlertTriangle size={14} aria-hidden="true" />
-          <span>Abort launch (24h)</span>
+          <span>Abort launch</span>
         </button>
       )}
     </div>

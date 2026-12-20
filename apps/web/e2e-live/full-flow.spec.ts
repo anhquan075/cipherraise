@@ -45,6 +45,7 @@ test("the full flow with the deployer as creator: tranche, resume, claimTo, rela
   // ---- A creates a raise with a creator tranche ----
   await connect(A.page);
   await A.page.locator("#create-saleDuration").fill(SALE_SECONDS);
+  await A.page.getByRole("button", { name: /^Advanced options/ }).click();
   await A.page.locator("#create-creatorBps").fill("1000");
   await A.page.locator("#create-vestingDuration").fill("2592000");
   await A.page.getByRole("button", { name: "Mine 0x7777 salt" }).click();
@@ -192,7 +193,19 @@ test("the full flow with the deployer as creator: tranche, resume, claimTo, rela
   const accrued = (await publicClient.readContract({ address: taxVault, abi: parseAbi(["function accRevenuePerUnit() view returns (uint256)"]), functionName: "accRevenuePerUnit" })) as bigint;
   expect(accrued > 0n, "the vault has synced revenue before A claims, so the dividend is not an empty claim").toBe(true);
   await A.page.getByRole("button", { name: "Claim dividends" }).click();
-  await expect(A.page.getByRole("status").filter({ hasText: "tax dividends sent to" })).toBeVisible({ timeout: 240_000 });
+  await expect(A.page.getByRole("status").filter({ hasText: "Dividend claim confirmed" })).toBeVisible({ timeout: 240_000 });
+  const vaultA = A.page.getByTestId("vault-panel");
+  const latestClaim = async () => {
+    const href = await vaultA.getByRole("link", { name: /View transaction/ }).getAttribute("href");
+    const hash = href?.split("/").pop();
+    if (!hash || !/^0x[0-9a-f]{64}$/i.test(hash)) throw new Error("Missing vault claim transaction");
+    return hash;
+  };
+  const directHash = await latestClaim();
+  await vaultA.getByText("Verify my dividend balance").click();
+  await expect(vaultA.getByLabel("Claim transaction hash")).toHaveValue(directHash);
+  await vaultA.getByRole("button", { name: "Check balance change" }).click();
+  await expect(vaultA.getByText(/Pass: your dividend/)).toBeVisible({ timeout: 240_000 });
 
   await B.page.reload();
   await expect(B.page.getByTestId("vault-panel")).toContainText("CrowdTaxVault", { timeout: 60_000 });
@@ -205,7 +218,14 @@ test("the full flow with the deployer as creator: tranche, resume, claimTo, rela
   await A.page.getByText("Another address, voucher or details").click();
   await A.page.getByLabel("Vault EIP-712 claim voucher JSON").fill(vaultVoucher);
   await A.page.getByRole("button", { name: "Relay vault claimToWithSig" }).click();
-  await expect(A.page.getByRole("status").filter({ hasText: "Relayed vault tax dividend claim succeeded" })).toBeVisible({ timeout: 240_000 });
+  await expect(A.page.getByRole("status").filter({ hasText: "Relayed dividend claim confirmed" })).toBeVisible({ timeout: 240_000 });
+  const relayed = B.page.getByTestId("vault-panel");
+  const relayedHash = await latestClaim();
+  expect(relayedHash).not.toBe(directHash);
+  await relayed.getByText("Verify my dividend balance").click();
+  await relayed.getByLabel("Claim transaction hash").fill(relayedHash);
+  await relayed.getByRole("button", { name: "Check balance change" }).click();
+  await expect(relayed.getByText(/Pass: your dividend/)).toBeVisible({ timeout: 240_000 });
 
   console.log("[stage] final checks");
   // ---- who sent the post-deadline steps that emit launcher events, and no cross-leak ----

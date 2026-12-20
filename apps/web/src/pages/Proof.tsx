@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { MotionSwap } from "../components/MotionSwap";
+import { ChevronDown, FileCheck2, Receipt } from "lucide-react";
+import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
+import { ReceiptTrail } from "../components/ReceiptTrail";
 import { usePageMeta } from "../lib/use-page-meta";
 import deployment from "../data/bsc-testnet.json";
 import { shortHex, txUrl } from "../lib/contracts";
@@ -15,7 +17,7 @@ const SECTIONS: { status: ProofStatus; title: string; lead: string }[] = [
   {
     status: "testnet",
     title: "Shown on testnet",
-    lead: "Verified on-chain transactions on BSC Testnet.",
+    lead: "BSC Testnet receipts and verified source",
   },
   {
     status: "tests",
@@ -68,6 +70,28 @@ function Evidence({ row }: { row: ProofRow }) {
   return <span className="meta-txt">{row.reason}</span>;
 }
 
+function EvidenceEntry({ row }: { row: ProofRow }) {
+  const [expanded, setExpanded] = useState(false);
+  const Icon = row.links ? FileCheck2 : Receipt;
+  const count = row.links?.length ?? row.hashes.length;
+  return (
+    <li>
+      <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <Icon size={18} aria-hidden="true" />
+        <span>{row.title ?? row.claim}</span>
+        <span className="meta-txt">{count} {row.links ? "sources" : count === 1 ? "receipt" : "receipts"}</span>
+        <ChevronDown size={18} aria-hidden="true" />
+      </button>
+      <MotionCollapse open={expanded}>
+        <div className="ledger-entry stack-sm">
+          <p>{row.claim}</p>
+          <Evidence row={row} />
+        </div>
+      </MotionCollapse>
+    </li>
+  );
+}
+
 export function Proof() {
   const [active, setActive] = useState<ProofStatus>("testnet");
   usePageMeta(
@@ -77,19 +101,18 @@ export function Proof() {
 
   const section = SECTIONS.find((s) => s.status === active) ?? SECTIONS[0];
   const rows = ROWS.filter((r) => r.status === section.status);
-  const titleId = `proof-${section.status}-title`;
 
   return (
     <div className="section-pad-tight">
       <div className="container stack-xl">
-        <div className="stack-xs">
+        <div className="row-between">
           <h1>Proof</h1>
-          <p className="lead">Live BSC Testnet evidence, local test coverage, and open gaps.</p>
           <p className="meta-txt" data-testid="proof-deployment-note">
-            19–20 Dec 2026 · Flap {deployment.cipherraise.version} · Our OpenFour fork ({deployment.openfour.run.version})
+            19 to 20 Dec 2026: Flap {deployment.cipherraise.version} and our OpenFour fork ({deployment.openfour.run.version})
           </p>
         </div>
 
+        <ReceiptTrail />
         <div className="stack-md">
           <div className="seg-group" role="tablist" aria-label="Proof category">
             {SECTIONS.map((s, idx) => {
@@ -134,30 +157,31 @@ export function Proof() {
               className="wb-section"
               data-testid={`proof-${section.status}`}
             >
-              <div className="stack-xs">
-                <h2 id={titleId} className="wb-section__title">
-                  {section.title}
-                </h2>
-                <p className="meta-txt">{section.lead}</p>
-              </div>
+              <h2 className="wb-section__title">{section.lead}</h2>
+              {active === "testnet" ? (
+                <ul className="ledger-list">
+                  {rows.map(row => <EvidenceEntry key={row.claim} row={row} />)}
+                </ul>
+              ) : (
               <table className="data-table data-table--stack">
                 <thead>
                   <tr>
                     <th>Claim</th>
-                    <th>{section.status === "testnet" ? "Transactions" : section.status === "tests" ? "Where" : "Why not yet"}</th>
+                    <th>{active === "tests" ? "Where" : "Why not yet"}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.claim}>
                       <td data-label="Claim">{row.claim}</td>
-                      <td data-label={section.status === "testnet" ? "Transactions" : section.status === "tests" ? "Where" : "Why not yet"}>
+                      <td data-label={active === "tests" ? "Where" : "Why not yet"}>
                         <Evidence row={row} />
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              )}
             </section>
           </MotionSwap>
         </div>

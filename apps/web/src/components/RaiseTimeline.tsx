@@ -3,10 +3,11 @@ import { RAISE_STATE_LABELS } from "../lib/contracts";
 
 type StopStatus = "done" | "current" | "upcoming";
 
-/** The path a raise takes. A raise that falls short leaves it at the close and ends in a refund. */
-export function lifecycleStops(state: number): { label: string; status: StopStatus }[] {
-  const path = state === 2 ? ["Open", "Closing", "Refunding"] : ["Open", "Closing", "Unwrapping", "Launched"];
-  const at = state === 2 ? 2 : state === 3 ? 2 : state === 4 ? 3 : state;
+export function lifecycleStops(state: number, afterUnwrap = false): { label: string; status: StopStatus }[] {
+  const path = state === 2
+    ? ["Open", "Closing", ...(afterUnwrap ? ["Unwrapping"] : []), "Refunding"]
+    : ["Open", "Closing", "Unwrapping", "Launched"];
+  const at = path.indexOf(RAISE_STATE_LABELS[state]);
   return path.map((label, i) => ({ label, status: i < at ? "done" : i === at ? "current" : "upcoming" }));
 }
 
@@ -14,21 +15,21 @@ export function lifecycleStops(state: number): { label: string; status: StopStat
 export const RAISE_NEXT_STEP: Record<number, string> = {
   0: "Sealed contributions are open.",
   1: "Closed. Decrypting the total.",
-  2: "Under the minimum. Refunds are open.",
-  3: "Total revealed. Releasing the quote.",
-  4: "Live on Flap.",
+  2: "Refunds are open.",
+  3: "Total revealed.",
+  4: "Token launched.",
 };
 
 /**
  * The lifecycle as one horizontal strip: a ticked disc for each stop passed, a gold ring on the stop the raise is
  * at, a dashed ring for what is still ahead.
  */
-export function RaiseTimeline({ state }: { state: number }) {
+export function RaiseTimeline({ state, afterUnwrap }: { state: number; afterUnwrap: boolean }) {
   const stateLabel = RAISE_STATE_LABELS[state] ?? `State ${state}`;
   return (
     <div className="timeline-wrap">
       <ol className="timeline" aria-label={`Raise lifecycle, now ${stateLabel}`} data-testid="raise-timeline">
-        {lifecycleStops(state).map((stop, index) => (
+        {lifecycleStops(state, afterUnwrap).map((stop, index) => (
           <li
             key={stop.label}
             className="timeline__item"
