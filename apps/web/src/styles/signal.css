@@ -10,11 +10,11 @@
   align-items: center;
 }
 .hero-console .hero-copy {
+  container-type: inline-size;
   align-items: flex-start;
   text-align: start;
   margin-inline: 0;
 }
-.hero-console .hero-copy h1 { font-size: clamp(2.6rem, 5.25vw, 5rem); }
 .hero-console .hero-actions { justify-content: flex-start; }
 .hero-console .hero-actions .btn { padding-inline: clamp(var(--space-md), 2vw, var(--space-xl)); }
 .hero-console .hero-copy .lead { font-size: var(--text-lead); }
@@ -29,7 +29,6 @@
   .hero-console { grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); }
   .hero-console .hero-copy { align-items: center; text-align: center; gap: var(--space-md); }
   .hero-console .hero-actions { justify-content: center; }
-  .hero-console .hero-copy h1 { font-size: clamp(2.15rem, 10.4vw, 3.8rem); }
   .hero-console .hero-copy .lead { font-size: var(--text-md); max-width: 28ch; }
   .hero-console .signal-core { max-height: clamp(11rem, 29svh, 20rem); width: 100%; grid-row: 1; }
 }
