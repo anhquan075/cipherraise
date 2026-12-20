@@ -1,37 +1,44 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
 import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { MotionConfig } from "motion/react";
 import { Wallet as WalletIcon, AlertTriangle, Menu, X } from "lucide-react";
-import { BrandMark } from "./BrandMark";
+import { BrandMark, Wordmark } from "./BrandMark";
 import { HeaderSearch } from "./HeaderSearch";
 import { SiteFooter } from "./SiteFooter";
-import { useAccount, useChainId, useConnect, useDisconnect, useSwitchChain } from "wagmi";
+import { useAccount, useDisconnect, useSwitchChain } from "wagmi";
+import { ConnectButton, WalletConnection } from "./WalletConnection";
 import { bscTestnet } from "wagmi/chains";
-import { shortHex, VERIFIED_E2E_RUN1 } from "../lib/contracts";
+import { shortHex } from "../lib/contracts";
+import { PAGES } from "../lib/navigation";
 import { usePageTransition } from "../lib/use-page-transition";
 
 gsap.registerPlugin(ScrollTrigger);
 
+const HEADER_PAGES = PAGES.filter(({ path }) => path !== "/");
+
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  const { address, isConnected } = useAccount();
-  const chainId = useChainId();
-  const { connect, connectors, isPending } = useConnect();
+  const { address, chainId, isConnected } = useAccount();
   const { disconnect } = useDisconnect();
-  const { switchChain } = useSwitchChain();
+  const { switchChain, error: switchError, isPending: switching } = useSwitchChain();
   usePageTransition();
   // Phones only: the page links sit behind a menu button; wider screens always show them.
   const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setMenuOpen(false), [pathname]);
 
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuButton.current?.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -60,14 +67,15 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <MotionConfig reducedMotion="user">
+      <WalletConnection onOpen={closeMenu}>
       <div className="app-shell">
         <header className="nav-bar">
           <div className="container nav-bar__rail">
           <div className="nav-inner" data-menu-open={menuOpen}>
             <div className="nav-left">
-              <Link to="/" className="brand-mark">
+              <Link to="/" className="brand-mark" aria-label="CipherRaise home" aria-current={pathname === "/" ? "page" : undefined}>
                 <BrandMark size={26} className="brand-prism" />
-                <span>CipherRaise</span>
+                <Wordmark />
               </Link>
               <nav
                 id="primary-nav"
@@ -77,49 +85,36 @@ export function Layout({ children }: { children: ReactNode }) {
                 }}
               >
                 <ul className="nav-links">
-                  <li>
-                    <NavLink to="/sandbox" className="nav-link">
-                      Sandbox
-                    </NavLink>
-                  </li>
-                  <li>
-                    {/* A raise page needs an address, so this opens the verified live run; any /raise/... page keeps it lit. */}
-                    <Link
-                      to={`/raise/${VERIFIED_E2E_RUN1.launcher}`}
-                      className="nav-link"
-                      aria-current={pathname.startsWith("/raise") ? "page" : undefined}
-                    >
-                      Raise
-                    </Link>
-                  </li>
-                  <li>
-                    <NavLink to="/create" className="nav-link">
-                      Create
-                    </NavLink>
-                  </li>
-                  <li>
-                    <NavLink to="/wallet" className="nav-link">
-                      Wallet
-                    </NavLink>
-                  </li>
-                  <li>
-                    <NavLink to="/visible" className="nav-link">
-                      Visibility
-                    </NavLink>
-                  </li>
+                  {HEADER_PAGES.map(({ label, path, to }) => (
+                    <li key={path}>
+                      <Link
+                        to={to ?? path}
+                        className="nav-link"
+                        aria-current={pathname === path || pathname.startsWith(`${path}/`) ? "page" : undefined}
+                      >
+                        {label}
+                      </Link>
+                    </li>
+                  ))}
                 </ul>
               </nav>
             </div>
 
-            <HeaderSearch />
+            <HeaderSearch onOpen={closeMenu} />
 
             <button
               type="button"
+              ref={menuButton}
               className="nav-menu-btn"
               aria-expanded={menuOpen}
               aria-controls="primary-nav"
               aria-label={menuOpen ? "Close menu" : "Open menu"}
-              onClick={() => setMenuOpen((open) => !open)}
+              onClick={(event) => {
+                setMenuOpen(!menuOpen);
+                if (!menuOpen && event.detail === 0) {
+                  requestAnimationFrame(() => document.querySelector<HTMLElement>("#primary-nav a")?.focus());
+                }
+              }}
             >
               {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
             </button>
@@ -130,10 +125,12 @@ export function Layout({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   className="btn btn--primary btn--sm"
+                  aria-label="Switch to BSC Testnet"
+                  disabled={switching}
                   onClick={() => switchChain({ chainId: bscTestnet.id })}
                 >
                   <AlertTriangle size={14} aria-hidden="true" />
-                  <span>Switch to BSC Testnet</span>
+                  <span>Switch<span className="nav-connect__more"> to testnet</span></span>
                 </button>
               ) : isConnected && address ? (
                 <button
@@ -147,16 +144,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   <span>{shortHex(address, 4, 4)}</span>
                 </button>
               ) : (
-                <button
-                  type="button"
-                  className="btn btn--primary btn--sm"
-                  aria-label={isPending ? "Connecting" : "Connect testnet"}
-                  disabled={isPending || connectors.length === 0}
-                  onClick={() => connect({ connector: connectors[0], chainId: bscTestnet.id })}
-                >
-                  <WalletIcon size={14} aria-hidden="true" />
-                  <span>{isPending ? "Connecting" : <>Connect<span className="nav-connect__more"> testnet</span></>}</span>
-                </button>
+                <ConnectButton header />
               )}
             </div>
           </div>
@@ -164,13 +152,15 @@ export function Layout({ children }: { children: ReactNode }) {
           {wrongChain && (
             <div className="notice-band notice-band--warn" role="alert">
               <div className="row-between">
-                <span>Wrong network selected. CipherRaise operates strictly on BSC Testnet (chain 97).</span>
+                <span>{switching ? "Approve the network switch in your wallet."
+                  : switchError ? "Network switch failed. Select BSC Testnet (chain 97) in your wallet or retry."
+                  : "Wrong network. Switch to BSC Testnet (chain 97)."}</span>
                 <button
                   type="button"
-                  className="btn btn--primary btn--sm"
-                  onClick={() => switchChain({ chainId: bscTestnet.id })}
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => disconnect()}
                 >
-                  Switch to chain 97
+                  Disconnect
                 </button>
               </div>
             </div>
@@ -182,6 +172,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
         <SiteFooter />
       </div>
+      </WalletConnection>
     </MotionConfig>
   );
 }

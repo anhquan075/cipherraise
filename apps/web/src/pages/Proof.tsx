@@ -105,15 +105,16 @@ export function Proof() {
   return (
     <div className="section-pad-tight">
       <div className="container stack-xl">
-        <div className="row-between">
-          <h1>Proof</h1>
-          <p className="meta-txt" data-testid="proof-deployment-note">
-            19 to 20 Dec 2026: Flap {deployment.cipherraise.version} and our OpenFour fork ({deployment.openfour.run.version})
-          </p>
-        </div>
+        <h1>Proof</h1>
 
         <ReceiptTrail />
         <div className="stack-md">
+          <div className="row-between">
+            <h2 className="wb-section__title">All evidence</h2>
+            <p className="meta-txt" data-testid="proof-deployment-note">
+              19 to 20 Dec 2026: Flap {deployment.cipherraise.version} and our OpenFour fork ({deployment.openfour.run.version})
+            </p>
+          </div>
           <div className="seg-group" role="tablist" aria-label="Proof category">
             {SECTIONS.map((s, idx) => {
               const count = ROWS.filter((r) => r.status === s.status).length;

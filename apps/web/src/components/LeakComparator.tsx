@@ -1,13 +1,11 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { DESIGNS, STAGES, type StageKey } from "../lib/design-comparison";
 import { HighlightedCall } from "./HighlightedCall";
+import { ChevronDown } from "lucide-react";
+import { MotionCollapse } from "./MotionSwap";
 
-/**
- * The three designs side by side at one lifecycle stage. The stage is chosen on a row of numbered tabs (arrow keys,
- * Home and End move between them); under it each design has the same four rows at the same height: who it is, the
- * call it puts on chain, what an observer can read from that, and what it gives away.
- */
 export function LeakComparator() {
+  const [showCalls, setShowCalls] = useState(false);
   const [stageKey, setStageKey] = useState<StageKey>("contribute");
   /** Which way the last move went: 1 forward, -1 back, 0 before any move (the first paint does not animate). */
   const [dir, setDir] = useState<0 | 1 | -1>(0);
@@ -40,9 +38,6 @@ export function LeakComparator() {
       if (!tab) return;
       wrap.style.setProperty("--ind-x", `${tab.offsetLeft}px`);
       wrap.style.setProperty("--ind-w", String(tab.offsetWidth));
-      // On a phone the strip scrolls sideways; bring the chosen tab into view inside the strip only.
-      const left = tab.offsetLeft - (wrap.clientWidth - tab.offsetWidth) / 2;
-      if (wrap.scrollWidth > wrap.clientWidth) wrap.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
     };
     place();
     const frame = requestAnimationFrame(() => {
@@ -70,14 +65,6 @@ export function LeakComparator() {
 
   return (
     <div className="well cmp" data-testid="leak-comparator">
-      <div className="stack-xs">
-        <h3>Privacy leak comparator</h3>
-        <p className="meta-txt">
-          Pick a stage of a raise. Each column shows the call that design puts on chain and what an observer can learn
-          from it.
-        </p>
-      </div>
-
       <div ref={tabsRef} className="cmp__tabs" role="tablist" aria-label="Lifecycle stage" onKeyDown={onKeyDown}>
         {STAGES.map((s, i) => (
           <button
@@ -104,38 +91,30 @@ export function LeakComparator() {
       <div
         key={stage.key}
         id="cmp-panel"
-        className="cmp__cols"
+        className="cmp__panel"
         data-dir={dir === 0 ? undefined : dir}
         role="tabpanel"
         aria-labelledby={`cmp-tab-${stage.key}`}
       >
+        <h3 aria-live="polite">{stage.question}</h3>
         {DESIGNS.map((design, column) => {
           const reading = stage.readings[design.key];
           return (
-            <article key={design.key} className="cmp__col" data-tone={design.tone} style={{ "--col": column } as CSSProperties}>
-              <header className="cmp__head">
-                <div className="cmp__who">
-                  <h4 className="cmp__name">{design.name}</h4>
-                  <span className="meta-txt">{design.sub}</span>
-                </div>
-                <span className="cmp__verdict">{design.verdict}</span>
-              </header>
-              <div className="cmp__block">
-                <span className="cmp__label">Call on chain</span>
+            <article key={design.key} className="cmp__row" data-design={design.key} style={{ "--col": column } as CSSProperties}>
+              <h4>{design.name}</h4>
+              <strong>{reading.outcome}</strong>
+              <p>{reading.visibility}</p>
+              <MotionCollapse open={showCalls} className="cmp__detail">
                 <HighlightedCall source={reading.calldata} />
-              </div>
-              <div className="cmp__block">
-                <span className="cmp__label">What an observer sees</span>
-                <p className="cmp__text">{reading.visibility}</p>
-              </div>
-              <div className="cmp__block">
-                <span className="cmp__label">What it gives away</span>
-                <p className="cmp__text cmp__takeaway">{reading.leak}</p>
-              </div>
+              </MotionCollapse>
             </article>
           );
         })}
       </div>
+      <button type="button" className="adv-toggle" aria-expanded={showCalls} onClick={() => setShowCalls(!showCalls)}>
+        Example contract calls
+        <ChevronDown size={16} className="adv-toggle__chev" aria-hidden="true" />
+      </button>
     </div>
   );
 }

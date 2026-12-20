@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
 import { ArrowUp } from "lucide-react";
-import { BrandMark } from "./BrandMark";
+import { BrandMark, Wordmark } from "./BrandMark";
 import { FlapMark } from "./FlapMark";
 import { FourMemeMark } from "./FourMemeMark";
 import { FooterWordmark } from "./FooterWordmark";
-import { addressUrl, DEPLOYMENTS, shortHex, VERIFIED_E2E_RUN1 } from "../lib/contracts";
+import { addressUrl, DEPLOYMENTS, shortHex } from "../lib/contracts";
+import { PAGES } from "../lib/navigation";
 
 interface StackEntry {
   name: string;
@@ -52,30 +53,20 @@ export function SiteFooter() {
           <div className="footer-brand stack-sm">
             <span className="footer-lockup">
               <BrandMark size={28} className="brand-prism" />
-              <span>CipherRaise</span>
+              <Wordmark />
             </span>
             <p className="meta-txt">
               {cipherraise.version} on BSC Testnet (chain {DEPLOYMENTS.chainId})
             </p>
           </div>
 
-          <nav className="footer-col stack-xs" aria-label="Explore">
+          <nav className="footer-col footer-pages stack-xs" aria-label="Explore">
             <span className="label-txt">Explore</span>
-            <Link to="/sandbox" className="footer-link">
-              Sandbox
-            </Link>
-            <Link to={`/raise/${VERIFIED_E2E_RUN1.launcher}`} className="footer-link">
-              Verified raise
-            </Link>
-            <Link to="/create" className="footer-link">
-              Create a raise
-            </Link>
-            <Link to="/visible" className="footer-link">
-              What stays visible
-            </Link>
-            <Link to="/proof" className="footer-link">
-              Proof ledger
-            </Link>
+            {PAGES.map(({ label, path, to }) => (
+              <Link key={path} to={to ?? path} className="footer-link">
+                {label}
+              </Link>
+            ))}
           </nav>
 
           <nav className="footer-col stack-xs" aria-label="Contracts on BSC Testnet">
