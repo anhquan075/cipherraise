@@ -115,7 +115,7 @@ export function PortalTelemetry() {
       </div>
 
       {rows.length === 0 ? (
-        <p className="meta-txt">Reading both chains…</p>
+        <p role="status">Reading both chains…</p>
       ) : (
         <div className="net-grid">
           {rows.map((row) => (

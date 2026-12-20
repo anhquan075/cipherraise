@@ -13,6 +13,7 @@ import { PrivacyMap } from "../components/PrivacyMap";
 import { RaiseNextStep } from "../components/RaiseNextStep";
 import { ClaimPanel } from "../components/ClaimPanel";
 import { VaultPanel } from "../components/VaultPanel";
+import { PayoutCheck } from "../components/PayoutCheck";
 import { FlapLauncher } from "../components/FlapLauncher";
 import { OpenFourLaunchPanel } from "../components/OpenFourLaunchPanel";
 import { OpenFourLeftoverPanel } from "../components/OpenFourLeftoverPanel";
@@ -39,6 +40,7 @@ export function Raise() {
   const [tab, setTab] = useState<"workbench" | "flap">("workbench");
   const [status, setStatus] = useState("");
   const [lastHash, setLastHash] = useState<string | null>(null);
+  const [refundHash, setRefundHash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<RaiseLoadFailure | null>(null);
   const [loadStage, setLoadStage] = useState(0);
@@ -136,6 +138,7 @@ export function Raise() {
         walletCap,
         contributorCount,
         revealedTotal,
+        totalFinalized: Number(state) >= 3 || (Number(state) === 2 && (revealedTotal > 0n || (info?.state === 2 && !!info.finalizedAt))),
         creator,
         auditor,
         cQuote,
@@ -154,7 +157,7 @@ export function Raise() {
         vaultFactory,
         launcherKind: kind,
       });
-      setStepInfo(info);
+      setStepInfo(info?.state === Number(state) ? info : null);
     } catch (err) {
       const kind = classifyError(err);
       setLoadError({
@@ -172,7 +175,7 @@ export function Raise() {
     return <RaiseLoadError failure={loadError} address={paramAddr} onRetry={() => void loadRaise()} />;
   }
 
-  if (!raise) {
+  if (!raise || raise.address.toLowerCase() !== paramAddr?.toLowerCase()) {
     return <RaiseLoadSkeleton stage={loadStage} address={paramAddr} />;
   }
 
@@ -215,7 +218,8 @@ export function Raise() {
       });
       setLastHash(hash);
       await waitForSuccess(publicClient, hash);
-      setStatus("Confidential quote refund transferred back to your cQUOTE balance.");
+      setRefundHash(hash);
+      setStatus("Refund transaction confirmed. Check your balance change to verify the amount.");
       await loadRaise();
     } catch (err) {
       setStatus(describeError(err, "Refund failed"));
@@ -320,9 +324,19 @@ export function Raise() {
           </div>
 
           <aside className="raise-rail" aria-label="Your next step and your side">
-            <RaiseNextStep data={raise}>{actions}</RaiseNextStep>
+            <RaiseNextStep data={raise} step={stepInfo}>
+              {actions}
+              {(raise.state === 1 || raise.state === 3) && (
+                <button type="button" className="btn btn--secondary btn--sm" disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try { await loadRaise(); } finally { setBusy(false); }
+                  }}>Refresh recovery status</button>
+              )}
+            </RaiseNextStep>
             <RaiseBlock title="Your side" privacy="locked">
-              <MyAmount raise={raise} />
+              <MyAmount key={`${raise.address}:${userAddr}:${refundHash}`} raise={raise} />
+              {raise.state === 2 && <PayoutCheck raise={raise} kind="refund" lastHash={refundHash} />}
             </RaiseBlock>
           </aside>
 
@@ -358,7 +372,7 @@ export function Raise() {
                       )}
                       {raise.launcherKind === "flap" && (
                         <RaiseBlock title="Tax dividends">
-                          <VaultPanel taxVault={raise.taxVault} quoteSymbol={raise.quoteSymbol} />
+                          <VaultPanel raise={raise} />
                         </RaiseBlock>
                       )}
                     </>

@@ -20,7 +20,7 @@ const ZERO = "0x0000000000000000000000000000000000000000";
  * the page's own live reads; locked ones are masks, never numbers. Addresses are public, so the map says so.
  */
 export function PrivacyMap({ data }: { data: RaiseSnapshot }) {
-  const revealed = data.state >= 2 && data.revealedTotal > 0n;
+  const revealed = data.totalFinalized;
   const claimable = data.state === 4 && data.shareToken !== ZERO;
   const hasAuditor = data.auditor.toLowerCase() !== ZERO;
 
@@ -28,10 +28,10 @@ export function PrivacyMap({ data }: { data: RaiseSnapshot }) {
   const cells: Cell[] = [
     {
       key: "total",
-      access: revealed ? "public" : "locked",
+      access: data.state === 0 ? "locked" : "public",
       label: "Pool total",
-      value: revealed ? `${formatUnits6(data.revealedTotal)} ${data.quoteSymbol}` : undefined,
-      why: revealed ? "Revealed once, when the raise closed." : "Sealed until the raise closes.",
+      value: revealed ? `${formatUnits6(data.revealedTotal)} ${data.quoteSymbol}` : "Not finalized",
+      why: data.state === 0 ? "Sealed until the raise closes." : "Close authorizes public decryption, even if finalization stalls.",
     },
     {
       key: "wallets",

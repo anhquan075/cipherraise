@@ -37,6 +37,45 @@ export interface ProofRow {
 
 const HASH = /^0x[0-9a-fA-F]{64}$/;
 
+type RunStep = {
+  title: string;
+  summary: string;
+  receipts: [string, keyof typeof import("../data/bsc-testnet.json").cipherraise.evidence.txHashes][];
+};
+
+export const RUN_FOUR: RunStep[] = [
+  {
+    title: "Raise",
+    summary: "Flap created the launcher. Two wallets contributed encrypted amounts. The addresses and timing are public.",
+    receipts: [["Create", "ev4_newLauncher"], ["Wallet A", "ev4_contributeA"], ["Wallet B", "ev4_contributeB"]],
+  },
+  {
+    title: "Launch",
+    summary: "The pool total became public. After the quote unwrapped, Flap launched the token and pool.",
+    receipts: [["Close", "ev4_close"], ["Reveal", "ev4_finalize"], ["Unwrap", "ev4_finalizeUnwrap"], ["Launch", "ev4_launch"]],
+  },
+  {
+    title: "Shares",
+    summary: "A sent its share to C. A also relayed B’s signed claim. The recipients are public, but their share balances are encrypted.",
+    receipts: [["To C", "ev4_claimTo"], ["Relay for B", "ev4_claimToWithSig"]],
+  },
+  {
+    title: "Trade",
+    summary: "A script bought and sold the new token on PancakeSwap. These trades generated tax outside the app.",
+    receipts: [["Buy", "ev4_buy"], ["Sell", "ev4_sell"]],
+  },
+  {
+    title: "Vault",
+    summary: "The sync moved test USD from the tax processor to the vault and into the confidential wrapper. Total revenue is public.",
+    receipts: [["Sync revenue", "ev4_vaultSync"]],
+  },
+  {
+    title: "Dividends",
+    summary: "A claimed directly and relayed B’s claim. Both receipts succeeded. Neither wallet checked its encrypted balance change in this run.",
+    receipts: [["Direct", "ev4_vaultClaim"], ["Relayed", "ev4_vaultClaimToWithSig"]],
+  },
+];
+
 export function proofHashes(record: typeof import("../data/bsc-testnet.json")): Record<string, string> {
   const { livePhase3E2E, evidence } = record.cipherraise;
   const hashes: Record<string, string> = { ...livePhase3E2E.txHashes, ...evidence.txHashes };
@@ -100,7 +139,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
-    claim: "Trading tax reaches the vault and a contributor claims a dividend.",
+    claim: "Trading tax reaches the vault. A dividend claim succeeds, but the receipt does not prove its amount.",
     status: "testnet",
     evidence: { kind: "tx", keys: ["run1_v2BuyToken", "run1_vaultSyncRevenue", "run1_vaultAliceClaimTo"] },
   },
@@ -132,7 +171,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     status: "testnet",
     evidence: {
       kind: "tx",
-      keys: ["ev4_newLauncher", "ev4_contributeA", "ev4_contributeB", "ev4_close", "ev4_finalize", "ev4_finalizeUnwrap", "ev4_launch", "ev4_claimTo", "ev4_claimToWithSig", "ev4_buy", "ev4_sell", "ev4_vaultSync", "ev4_vaultClaim", "ev4_vaultClaimToWithSig"],
+      keys: RUN_FOUR.flatMap((step) => step.receipts.map(([, key]) => key)),
       note: "apps/web/e2e-live/full-flow.spec.ts, 19 Dec 2026: the deployer account created the raise on the Create page (10% tranche over 30 days, shown on the Open raise before any contribution); a second wallet sent close, finalize and launch, with the page reloaded while Closing (the test does not show which page load sent finalize), and no other wallet sent a launcher event after the reload. The pool trades that made the tax were sent by the test script, not the app. The deployer claimed to a third address, relayed a second wallet's claim voucher and its vault dividend voucher. The two shares stood in the ratio of the contributions. A string search of each side's page, console, network and wallet calls found no other amount (one response body of the second wallet could not be read). The size of the dividend was not decrypted. Injected test wallets, not an extension; no hosted app or recording.",
     },
   },
@@ -187,7 +226,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: {
       kind: "tx",
       keys: ["abortLaunch", "abortLaunchRefund"],
-      note: "20 Dec 2026 · Flap raise A. The raise was left unlaunched on purpose. This was not a keeper recovery.",
+      note: "20 Dec 2026 · Flap raise A. The raise was left unlaunched on purpose. This was not a keeper recovery. The refund receipt alone does not prove balance restoration.",
     },
   },
   {
@@ -244,6 +283,20 @@ export const PROOF_SPECS: ProofSpec[] = [
       kind: "none",
       reason: "Raises of up to three wallets have run live, so live gas and the coprocessor's limits at a larger crowd are unmeasured.",
     },
+  },
+  {
+    claim: "In Run 4, only the holder among the three test wallets had persistent access to each checked share balance, dividend record and quote balance.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      keys: ["ev4_claimTo", "ev4_claimToWithSig", "ev4_vaultClaim", "ev4_vaultClaimToWithSig"],
+      note: "Block 149577966: public decryption was off for all six handles. See evidence/testnet-run-4-full-flow/permissions.txt. Permission flags do not prove the amounts paid.",
+    },
+  },
+  {
+    claim: "Five hosted wallets verify the dividends they received.",
+    status: "open",
+    evidence: { kind: "none", reason: "Run 4 recorded successful claims, not decrypted payout amounts. The five-wallet balance checks and privacy checks are pending." },
   },
   {
     claim: "A stranger completes the whole flow in the hosted app.",

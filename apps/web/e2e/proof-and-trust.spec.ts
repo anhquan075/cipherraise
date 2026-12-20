@@ -1,5 +1,32 @@
 import { expect, test } from "@playwright/test";
 
+for (const width of [360, 1440]) {
+  test(`wallet-free receipt trail and cap comparison at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/proof");
+    const trail = page.getByRole("region", { name: "From raise to dividend" });
+    for (const [name, count] of [["Raise", 3], ["Launch", 4], ["Shares", 2], ["Trade", 2], ["Vault", 1], ["Dividends", 2]] as const) {
+      await trail.getByRole("button", { name: new RegExp(`^0\\d\\s*${name}$`) }).click();
+      await expect(trail.locator('a[href*="/tx/0x"]')).toHaveCount(count);
+    }
+    await expect(trail).toContainText("Neither wallet checked");
+    await trail.getByRole("button", { name: "What if launch fails?" }).click();
+    await expect(trail).toContainText("No guaranteed exit");
+    await expect(trail).toContainText("balance not checked");
+    await expect(trail).toContainText("all three wallets verified");
+    await expect(trail).toBeInViewport();
+    await trail.getByRole("link", { name: "Try the simulation" }).click();
+    const cap = page.getByRole("region", { name: "Did both transfers count?" });
+    await expect(cap.getByText("Credit encrypted")).toHaveCount(2);
+    await cap.getByRole("button", { name: "Holder view" }).click();
+    await expect(cap).toContainText("300 cUSD · Accepted");
+    await expect(cap).toContainText("350 cUSD · Returned in full");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await cap.getByRole("button", { name: "Public view" }).click();
+    await expect(cap).not.toContainText("350 cUSD");
+  });
+}
+
 test("the proof page separates shown, tested and not-shown claims, and every shown claim links a transaction", async ({
   page,
 }) => {

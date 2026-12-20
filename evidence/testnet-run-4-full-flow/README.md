@@ -16,6 +16,10 @@ What this does not show: a real wallet extension, a hosted app, a recording, or 
 
 Caveat on the vault: the dividend paid to A was not decrypted, so the run shows that the claims succeeded and that revenue had been recorded, not the size of the dividend.
 
+**Follow-up, 20 Dec 2026.** [Permission snapshot](permissions.txt) at [block 149577966](https://testnet.bscscan.com/block/149577966): among A, B and C, only the holder had persistent access to each checked share balance, cumulative claimed dividend and quote balance. Public decryption was not enabled on any of those six handles. This is a snapshot, not a check of every possible account or a successful decryption. The quote balance includes other funds. Reproduce with `node scripts/check-run4-permissions.ts 149577966` on a chain 97 archive RPC (`BSC_TESTNET_RPC_URL`), or omit the block to check current state.
+
+For a new run, keep claim recipients equal to contributors for the local balance checks. Open **Verify my dividend balance** on each contributor's Raise page. For relayed claims paste the relayer's transaction hash, not the signed voucher. Record only the transaction and pass/fail result. Missing historical state, unavailable decryption and ambiguous blocks are not evidence of payment. The same check is available for Flap shares and refunds.
+
 Raises made while building this test and not cited: `0xCB130B65aA31b570256A456D63E4f44E891cCB8A` (launched; the run stopped at the vault relay step because the voucher box was not shown to a relayer, which is fixed in this commit) and `0xE6fec2Bdc64f1F41e8574fe04E857B34b4A7bb2f` (stuck in Unwrapping when the test gave up waiting, 10 minutes). Others from earlier attempts were abandoned before the launch.
 
 | File | Content |

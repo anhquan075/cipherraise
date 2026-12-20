@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { buildProofRows, problems, PROOF_SPECS, proofHashes, type ProofSpec } from "../src/lib/proof-ledger.ts";
+import { buildProofRows, problems, PROOF_SPECS, proofHashes, RUN_FOUR, type ProofSpec } from "../src/lib/proof-ledger.ts";
 
 const record = JSON.parse(readFileSync(new URL("../src/data/bsc-testnet.json", import.meta.url), "utf8"));
 const realHashes = proofHashes(record);
+
+test("the walkthrough follows one recorded launch through both dividend receipts in order", () => {
+  const source = new URL("../../../evidence/testnet-run-4-full-flow/transactions.json", import.meta.url);
+  const receipts: { status: string; hash: string }[] = JSON.parse(readFileSync(source, "utf8"));
+  const trail = RUN_FOUR.flatMap((step) => step.receipts.map(([, key]) => realHashes[key]));
+  assert.deepEqual(trail, receipts.filter((tx) => tx.status === "success").map((tx) => tx.hash));
+  assert.ok(buildProofRows(realHashes).some((r) => r.status === "open" && r.claim.includes("dividends")));
+});
 
 test("the app and contract deployment records agree", () => {
   const source = new URL("../../../contracts/deployments/bsc-testnet.json", import.meta.url);

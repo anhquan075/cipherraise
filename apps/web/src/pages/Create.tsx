@@ -451,7 +451,7 @@ export function Create() {
                       </button>
                     </div>
                   </div>
-                  <p className="meta-txt">Fills defaults below — adjust any field freely.</p>
+                  <p className="meta-txt">You can edit every preset value.</p>
                   </div>
                 )}
 

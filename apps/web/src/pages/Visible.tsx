@@ -61,7 +61,7 @@ const VISIBLE_ITEMS = [
     kind: "size",
     tag: "Reveals size",
     detail:
-      "Unwrapping back to plain ERC-20 exposes the unwrapped size — and a full cTOKEN unwrap reveals your original deposit. Unwrap in stages or hold cTOKEN.",
+      "Unwrapping to ERC-20 exposes the amount you unwrap. A full unwrap may reveal your original deposit.",
   },
   {
     title: "Optional read-only auditor",
@@ -88,12 +88,12 @@ const MISUSE_RISKS = [
   {
     risk: "Creator stalling after close",
     mitigation:
-      "Every post-deadline action (close, finalize, launch, abort after 24h/7d, refund) is completely permissionless.",
+      "Anyone can abort a stalled close after 7 days. Launch abort needs 24 hours from finalization and the full quote. Each wallet claims its own refund.",
   },
   {
     risk: "Claiming FHE provides wallet anonymity",
     mitigation:
-      "CipherRaise hides contribution, share, and dividend amounts only — wallet addresses and public wraps stay transparent on-chain.",
+      "CipherRaise hides contribution, share and dividend amounts. Wallet addresses and wraps stay public.",
   },
 ];
 
@@ -182,7 +182,7 @@ export function Visible() {
             </div>
           </div>
           <p className="meta-txt">
-            Aggregate totals only — per-wallet deposits and shares stayed encrypted.{" "}
+            Only totals are public. Individual deposits and shares stayed encrypted.{" "}
             <Link to={`/raise/${VERIFIED_E2E_RUN1.launcher}`} className="accent-link">
               Inspect this run
             </Link>

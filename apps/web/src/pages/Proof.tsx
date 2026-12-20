@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MotionSwap } from "../components/MotionSwap";
+import { ReceiptTrail } from "../components/ReceiptTrail";
 import { usePageMeta } from "../lib/use-page-meta";
 import deployment from "../data/bsc-testnet.json";
 import { shortHex, txUrl } from "../lib/contracts";
@@ -86,10 +87,11 @@ export function Proof() {
           <h1>Proof</h1>
           <p className="lead">Live BSC Testnet evidence, local test coverage, and open gaps.</p>
           <p className="meta-txt" data-testid="proof-deployment-note">
-            19–20 Dec 2026 · Flap {deployment.cipherraise.version} · Our OpenFour fork ({deployment.openfour.run.version})
+            19 to 20 Dec 2026: Flap {deployment.cipherraise.version} and our OpenFour fork ({deployment.openfour.run.version})
           </p>
         </div>
 
+        <ReceiptTrail />
         <div className="stack-md">
           <div className="seg-group" role="tablist" aria-label="Proof category">
             {SECTIONS.map((s, idx) => {

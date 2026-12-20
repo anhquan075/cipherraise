@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { PayoutCheck } from "./PayoutCheck";
+import type { RaiseSnapshot } from "./RaiseStatus";
 import { RefreshCw, Send, FileSignature, ExternalLink } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, type Address, type Hex } from "viem";
@@ -20,7 +22,8 @@ interface VaultState {
   accRevenuePerUnit: bigint;
 }
 
-export function VaultPanel({ taxVault, quoteSymbol }: { taxVault: Address; quoteSymbol: string }) {
+export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
+  const { taxVault, quoteSymbol } = raise;
   const { address } = useAccount();
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
@@ -33,6 +36,7 @@ export function VaultPanel({ taxVault, quoteSymbol }: { taxVault: Address; quote
   const [voucherJson, setVoucherJson] = useState("");
   const [status, setStatus] = useState("");
   const [lastHash, setLastHash] = useState<string | null>(null);
+  const [claimHash, setClaimHash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const hasVault = taxVault !== "0x0000000000000000000000000000000000000000";
@@ -124,7 +128,8 @@ export function VaultPanel({ taxVault, quoteSymbol }: { taxVault: Address; quote
       setLastHash(hash);
       await waitForSuccess(publicClient, hash);
       await refreshVault();
-      setStatus(`Encrypted c${quoteSymbol} tax dividends sent to ${dest}.`);
+      setClaimHash(hash);
+      setStatus(`Dividend claim confirmed for ${dest}. The receipt does not show the amount.`);
     } catch (err) {
       setStatus(describeError(err, "Vault claim reverted"));
     } finally {
@@ -208,7 +213,8 @@ export function VaultPanel({ taxVault, quoteSymbol }: { taxVault: Address; quote
       setLastHash(hash);
       await waitForSuccess(publicClient, hash);
       await refreshVault();
-      setStatus("Relayed vault tax dividend claim succeeded cleanly.");
+      setClaimHash(hash);
+      setStatus("Relayed dividend claim confirmed. Share this transaction hash with the contributor.");
     } catch (err) {
       setStatus(describeError(err, "Relayed vault claim reverted"));
     } finally {
@@ -245,6 +251,7 @@ export function VaultPanel({ taxVault, quoteSymbol }: { taxVault: Address; quote
         </button>
       </div>
 
+      <PayoutCheck raise={raise} kind="dividend" lastHash={claimHash} />
       <details className="advanced">
         <summary>Another address, voucher or details</summary>
         <div className="stack-md advanced__body">
@@ -344,7 +351,7 @@ export function VaultPanel({ taxVault, quoteSymbol }: { taxVault: Address; quote
         <div className="stack-xs">
           <p className="meta-txt" role="status">{status}</p>
           {lastHash && (
-            <a href={txUrl(lastHash)} target="_blank" rel="noreferrer" className="accent-link meta-txt num">
+            <a href={txUrl(lastHash)} target="_blank" rel="noreferrer" className="accent-link meta-txt raise-mono">
               View transaction {lastHash}
             </a>
           )}
