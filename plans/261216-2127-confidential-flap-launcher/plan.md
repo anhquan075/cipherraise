@@ -224,7 +224,7 @@ Flap's criteria are marked preliminary; no weights are published.
 
 1. May one project enter both Flap and Zama? Asked in the BNB Hack Telegram on 17 Dec.
 2. Resolved 18 Dec: a launch from our factory completed on testnet through the live Portal (run 1 in `apps/web/src/data/bsc-testnet.json`). Phase 1 notes that testnet does not require Flap to enable the factory; mainnet does.
-3. Resolved 18 Dec: an ERC-20 test quote wrapped as cUSD (`erc20QuoteAdapter` and `confidentialQuoteToken` in `bsc-testnet.json`); a native BNB adapter is deployed too. Whether the ERC-20 is Zama's `USDCMock` is not recorded in the repository.
+3. Resolved 18 Dec: an ERC-20 test quote wrapped as cUSD (`erc20QuoteAdapter` and `confidentialQuoteToken` in `bsc-testnet.json`); a native BNB adapter is deployed too. The ERC-20 is Flap's testnet `USD` (`0x190C989D5665a0e404B444b53CAE9AbCfb600157`, `contracts/script/Deploy.s.sol`), not Zama's `USDCMock` (20 Dec correction).
 4. Is Phase 7 (Four.meme) worth doing? Seven entries, two prizes. Decide on 5 Jan, only if Phases 2-4 are green and Phase 5 has dedicated cover.
 5. Who are X and Y? Confirm final owner assignments (standalone P1 team). On 18 Dec the repository had one author, so every "second person" step (contract review, fresh-clone check, submission checklist) has nobody assigned. Answered 18 Dec: a subagent with a fresh context does these steps, and they are labelled agent reviews. The keeper runs in a hosted container; which host, and which key, is still open.
 6. Resolved in Validation Session 1: CipherRaise runs as a standalone P1 project in `ciperraise`.
