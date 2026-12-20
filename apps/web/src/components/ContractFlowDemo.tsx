@@ -16,11 +16,6 @@ interface Props {
   stepIdx: number;
   callIdx: number;
   onSelectCall: (idx: number) => void;
-  onPrev: () => void;
-  onNext: () => void;
-  hasPrev: boolean;
-  hasNext: boolean;
-  nextCrossesStep: boolean;
 }
 
 /** The interactive diagram: contracts, the calls between them, and the launcher's state after each call. */
@@ -28,16 +23,11 @@ export function ContractFlowDemo(props: Props) {
   const { stepIdx, callIdx } = props;
   const [selected, setSelected] = useState<NodeKey | null>(null);
   const [view, setView] = useState<View>("observer");
-  const phone = useMediaQuery("(max-width: 56rem)");
+  const compact = useMediaQuery("(max-width: 75rem)");
   const node = selected ? FLOW_NODES[selected] : null;
 
   return (
     <div className="flow-layout" data-testid="contract-flow">
-      <aside className="flow-timeline stack-sm" aria-label="Timeline">
-        <FlowCalls {...props} />
-      </aside>
-
-      <div className="flow-main stack-lg">
       <div className="flow-stage stack-sm">
         <div className="flow-stage__bar">
           <div className="flow-views" role="group" aria-label="Whose view">
@@ -65,8 +55,8 @@ export function ContractFlowDemo(props: Props) {
             </li>
           </ul>
         </div>
-        <MotionSwap swapKey={`${stepIdx}-${view}`}>
-          {phone ? (
+        <MotionSwap swapKey={compact ? view : `${stepIdx}-${view}`}>
+          {compact ? (
             <FlowFocus stepIdx={stepIdx} callIdx={callIdx} view={view} selected={selected} onSelectNode={setSelected} />
           ) : (
             <FlowDiagram stepIdx={stepIdx} callIdx={callIdx} view={view} selected={selected} onSelectNode={setSelected} onSelectCall={props.onSelectCall} />
@@ -74,6 +64,9 @@ export function ContractFlowDemo(props: Props) {
         </MotionSwap>
       </div>
 
+      <aside className="flow-timeline" aria-label="Timeline">
+        <FlowCalls {...props} />
+      </aside>
       {node && (
         <div data-testid="flow-inspector">
           <StatusCard
@@ -131,8 +124,7 @@ export function ContractFlowDemo(props: Props) {
         </div>
       )}
 
-      {phone && <LauncherPanel stepIdx={stepIdx} callIdx={callIdx} />}
-      </div>
+      {compact && <LauncherPanel stepIdx={stepIdx} callIdx={callIdx} />}
     </div>
   );
 }
