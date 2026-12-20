@@ -16,7 +16,6 @@ import {
 import { decryptPublicHandleWithRetry, decryptUserHandle, formatUnits6, parseUnits6 } from "../lib/zama";
 import { describeError } from "../lib/friendly-error";
 import { ConnectPrompt } from "../components/ConnectPrompt";
-import { SignalCore } from "../components/SignalCore";
 import { MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
 import { waitForSuccess } from "../lib/wait-for-success";
@@ -230,7 +229,6 @@ export function Wallet() {
   };
 
   const cannotAct = busy || !address || !activeConfidentialToken;
-  // Says why the buttons are off, in words next to them, because a disabled button cannot explain itself.
   const actionHint = !address
     ? "Wallet connection required."
     : !activeConfidentialToken
@@ -344,66 +342,46 @@ export function Wallet() {
                 <div>
                   <h2 id="wallet-sec-actions" className="wb-section__title">Wallet actions</h2>
                   <p className="meta-txt" id="wallet-action-hint" aria-live="polite">
-                    {actionHint ?? "Each action says what it does before you press it."}
+                    {actionHint}
                   </p>
                 </div>
               </header>
-              <MotionSwap swapKey={assetMode}>
-              <div className="wb-actions">
+              <MotionSwap swapKey={assetMode} className="wb-actions">
                 {assetMode === "cusd" && (
                   <div className="wb-action">
-                    <h3 className="wb-action__title">
-                      <Coins size={16} aria-hidden="true" />
-                      Get test USD
-                    </h3>
-                    <p className="meta-txt">Mint free testnet USD to wrap.</p>
+                    <p className="meta-txt">Testnet only. No monetary value.</p>
                     <button type="button" className="btn btn--secondary btn--sm" disabled={busy || !address} onClick={handleMintUsd}>
+                      <Coins size={14} aria-hidden="true" />
                       Mint 2,000 test USD
                     </button>
                   </div>
                 )}
                 <div className="wb-action">
-                  <h3 className="wb-action__title">
-                    <Shield size={16} aria-hidden="true" />
-                    Wrap
-                  </h3>
-                  <p className="meta-txt">Public wrap, encrypted balance.</p>
+                  <p className="meta-txt">The wrap amount is public. Your new balance is encrypted.</p>
                   <button type="button" className="btn btn--primary btn--sm" disabled={cannotAct} onClick={handleWrap}>
                     <Shield size={14} aria-hidden="true" />
                     <span>Wrap to confidential</span>
                   </button>
                 </div>
                 <div className="wb-action">
-                  <h3 className="wb-action__title">
-                    <Eye size={16} aria-hidden="true" />
-                    Decrypt
-                  </h3>
-                  <p className="meta-txt">Sign to view locally.</p>
+                  <p className="meta-txt">Sign a request to view your balance in this browser.</p>
                   <button type="button" className="btn btn--secondary btn--sm" disabled={cannotAct} onClick={handleDecryptBalance}>
                     <Eye size={14} aria-hidden="true" />
                     <span>Decrypt my balance</span>
                   </button>
                 </div>
                 <div className="wb-action">
-                  <h3 className="wb-action__title">
-                    <Unlock size={16} aria-hidden="true" />
-                    Unwrap
-                  </h3>
                   <p className="meta-txt">Return to public tokens in two transactions.</p>
                   <button type="button" className="btn btn--secondary btn--sm" disabled={cannotAct} onClick={handleUnwrapTwoStep}>
                     <Unlock size={14} aria-hidden="true" />
                     <span>Two-step unwrap</span>
                   </button>
                 </div>
-              </div>
               </MotionSwap>
             </section>
           </div>
 
           <aside className="wb-rail" aria-label="Connection, privacy note and result">
-            <MotionSwap swapKey={`${assetMode}-${!!activeDecrypted}`} className="wallet-core">
-              <SignalCore>{activeDecrypted ? <Unlock size={56} /> : <Lock size={56} />}</SignalCore>
-            </MotionSwap>
             <ConnectPrompt>Use a BSC Testnet wallet.</ConnectPrompt>
 
             <div className="notice-band notice-band--warn row-wrap">

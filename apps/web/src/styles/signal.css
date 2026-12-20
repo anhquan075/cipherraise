@@ -1,9 +1,4 @@
-/* Hallmark · waive 80 · .signal-core displays the CR mark or a labelled transaction route with the operation on its top plate · the vector mark and diagram scale down without hiding the selected operation */
-.signal-core {
-  width: 100%;
-  color: var(--color-accent);
-  mask-image: radial-gradient(ellipse, black 52%, transparent 76%);
-}
+/* Hallmark · waive 80 · .signal-core renders the CR logo on the processor · The SVG keeps the brand mark sharp at phone and desktop sizes. */
 @media (prefers-reduced-motion: no-preference) {
   .signal-core__pulse { animation: signal-travel 3.6s linear infinite; }
 }
@@ -24,6 +19,7 @@
 .hero-console .hero-actions .btn { padding-inline: clamp(var(--space-md), 2vw, var(--space-xl)); }
 .hero-console .hero-copy .lead { font-size: var(--text-lead); }
 .hero-console .signal-core {
+  color: var(--color-accent);
   background: radial-gradient(ellipse, var(--color-paper) 24%, transparent 72%);
   width: 112%;
   justify-self: center;
@@ -47,11 +43,37 @@
   border: 1px solid var(--color-rule-2);
   padding: var(--space-lg);
 }
-.receipt-scene .signal-core { max-height: 16rem; }
 .receipt-scene h3 { font-size: var(--text-section); line-height: var(--lh-heading); }
 .receipt-scene h3 svg, .ledger-list button > svg:first-child { color: var(--color-accent); }
 .receipt-scene p { color: var(--color-ink-2); }
-.receipt-scene a { min-height: 44px; }
+.receipt-events { margin: 0; padding: 0; list-style: none; }
+.receipt-events li { position: relative; }
+.receipt-events li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  height: 100%;
+  width: 1px;
+  background: var(--color-accent);
+  pointer-events: none;
+}
+.receipt-events a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 48px;
+  color: var(--color-ink);
+}
+.receipt-events a::before {
+  content: "";
+  position: relative;
+  width: 7px;
+  height: 7px;
+  background: var(--color-accent);
+}
+.receipt-events .num { margin-inline-start: auto; color: var(--color-accent); }
+.receipt-events a:hover .num, .receipt-events a:focus-visible .num { text-decoration: underline; }
 .ledger-list { list-style: none; margin: 0; padding: 0; }
 .ledger-list li { border-top: 1px solid var(--color-rule); }
 .ledger-list button, .call-details {
@@ -90,7 +112,6 @@
 .cap-track--hidden { height: 24px; }
 .ledger-list button .vis-tag { min-width: 8rem; justify-content: center; }
 .ledger-list button .vis-tag ~ svg { margin-inline-start: auto; }
-.wallet-core .signal-core { max-height: 11rem; }
 .vault-readout .wb-balance__num { font-size: clamp(1.6rem, 2.2vw, 2rem); }
 @media (max-width: 56rem) {
   .flow-call-list.status-list {
@@ -128,9 +149,7 @@
 }
 @media (max-width: 48rem) {
   .ledger-list button .vis-tag { min-width: 0; flex: 0 0 5.25rem; text-align: center; white-space: normal; }
-  .wallet-core .signal-core { max-height: 7rem; }
   .receipt-scene { grid-template-columns: minmax(0, 1fr); padding: var(--space-md); gap: var(--space-sm); }
-  .receipt-scene .signal-core { max-height: 10rem; }
   .receipt-scene h3 { font-size: var(--text-lg); gap: var(--space-xs); }
   .ledger-list button { padding-inline: 0; font-size: var(--text-sm); gap: var(--space-xs); }
   .ledger-list button .meta-txt { display: none; }

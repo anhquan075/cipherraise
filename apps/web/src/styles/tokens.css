@@ -18,7 +18,6 @@
   --color-slot: oklch(16% 0.010 78);
   --color-field-edge: oklch(50% 0.022 80);
   --color-flap: #D0FF00; --color-four: #43E3A7;
-  /* Secondary accents: exchange teal and sealed-core violet (OKLCH). Primary UI signal is sovereign cyber gold (--color-accent). */
   --mark-amber: #CFA11B; --mark-teal: #1FC7D4; --mark-violet: oklch(62% 0.19 292);
   --surface-glass: color-mix(in oklab, var(--color-paper-2) 78%, transparent);
   --surface-panel: linear-gradient(180deg, var(--color-paper-2), color-mix(in oklab, var(--color-paper-2) 84%, var(--color-paper)));
