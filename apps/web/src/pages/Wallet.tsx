@@ -320,7 +320,7 @@ export function Wallet() {
                         aria-pressed={amountInput.trim() === amt}
                         onClick={() => setAmountInput(amt)}
                       >
-                        {amt} {assetMode === "cwbnb" ? "BNB" : "USD"}
+                        {amt} {assetMode === "cwbnb" ? "BNB" : assetMode === "custom" ? "tokens" : "USD"}
                       </button>
                     ))}
                   </div>
