@@ -18,6 +18,7 @@ export function RaiseNextStep({ data, step, children }: {
   const abortDate = step?.abortAt ? new Date(Number(step.abortAt) * 1000) : null;
   const headline = data.state === 2 && step?.finalizedAt !== undefined
     ? `${refundReason(step.finalizedAt, data.revealedTotal, data.minRaise)}. Refunds are open.` :
+    step?.nextAction === "close" ? "Contributions closed. Start settlement." :
     pending ? "Waiting for the quote to unwrap." :
       step?.nextAction === "launch" ? "Quote received. Ready to launch." : RAISE_NEXT_STEP[data.state];
   return (
@@ -40,7 +41,7 @@ export function RaiseNextStep({ data, step, children }: {
             </div>
           )}
           {!step && (data.state === 1 || data.state === 3) && <p className="meta-txt">Recovery status unavailable. Refresh before acting.</p>}
-          {data.state === 2 && <p className="meta-txt">Claim once per wallet. A receipt confirms execution. Verify the amount under Your side.</p>}
+          {data.state === 2 && <p className="meta-txt">Claim once per wallet. Verify the amount under Your balances after confirmation.</p>}
         </MotionSwap>
         {children}
       </div>

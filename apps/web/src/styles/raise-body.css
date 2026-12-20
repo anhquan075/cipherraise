@@ -61,6 +61,11 @@
   gap: var(--space-xs) var(--space-lg);
 }
 
+.raise-head__title .raise-mono {
+  flex: none;
+  white-space: nowrap;
+}
+
 .raise-head__name {
   display: flex;
   flex-wrap: wrap;
@@ -278,9 +283,8 @@
 }
 
 .raise-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   gap: var(--space-sm);
 }
 
@@ -297,6 +301,88 @@
   padding: 0;
   border: 0;
   background: transparent;
+}
+
+.claim-guide.raise-card {
+  border-color: var(--accent-border);
+}
+
+.claim-guide h2 {
+  margin: 0;
+  font-size: var(--text-title);
+}
+
+.claim-guide ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: step;
+}
+
+.claim-guide li {
+  counter-increment: step;
+  position: relative;
+  display: grid;
+  gap: var(--space-xs);
+  padding-left: 2rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.claim-guide li + li {
+  margin-top: var(--space-lg);
+}
+
+.claim-guide li::before {
+  content: counter(step);
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--space-lg);
+  height: var(--space-lg);
+  border: var(--rule-hair) solid var(--color-field-edge);
+  border-radius: 50%;
+  font-size: var(--text-sm);
+}
+
+.claim-guide li[aria-current]::before {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.claim-guide .connect-prompt {
+  display: grid;
+  gap: var(--space-sm);
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.claim-guide .btn {
+  padding-inline: var(--space-sm);
+  min-height: 44px;
+}
+
+.claim-guide__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-md);
+  font-size: var(--text-label);
+}
+
+.claim-guide__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.raise-deck .raise-card:target {
+  border-color: var(--color-accent);
+}
+
+.raise-deck .raise-card__title {
+  font-size: var(--text-lead);
+  color: var(--color-ink);
 }
 
 /* ---------- Deck: short cards, one figure and one action each ---------- */
