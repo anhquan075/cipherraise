@@ -399,6 +399,16 @@ export function verifiedSources({ cipherraise, openfour }: typeof import("../dat
   return { contracts: { ...cipherraise.verification.contracts, ...openfour.verification.contracts } };
 }
 
+export function unmatchedSources({ cipherraise, openfour }: typeof import("../data/bsc-testnet.json")) {
+  return [
+    ["Flap launcher beacon", cipherraise.launcherBeacon],
+    ["Flap vault beacon", cipherraise.vaultBeacon],
+    ["OpenFour Core", openfour.core],
+    ["OpenFour Registry", openfour.registry],
+    ["OpenFour WBNB adapter", openfour.wbnbQuoteAdapter],
+  ] as const;
+}
+
 /** Resolve transaction keys to hashes. A key missing from the record becomes an empty list, which `problems` reports. */
 export function buildProofRows(
   txHashes: Record<string, string>,
