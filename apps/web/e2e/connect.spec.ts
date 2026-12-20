@@ -77,6 +77,10 @@ test("embedded HTTPS preview offers a new tab and a mobile link to the current r
   await frame.getByRole("button", { name: "Connect testnet" }).click();
   await expect(frame.getByRole("link", { name: "Open in a new tab" })).toHaveAttribute("href", `${origin}/visible`);
   await expect(frame.getByRole("link", { name: "Open in MetaMask Mobile" })).toHaveAttribute("href", "https://link.metamask.io/dapp/preview.example/visible");
+  await page.goto(`${origin}/create?target=fourmeme&extra=ignored`);
+  await connect(page).click();
+  await expect(dialog(page).getByRole("link", { name: "Open in MetaMask Mobile" }))
+    .toHaveAttribute("href", "https://link.metamask.io/dapp/preview.example/create?target=fourmeme");
 });
 
 test("a single extension can reject, retry, switch to 97 and disconnect", async ({ page }) => {
