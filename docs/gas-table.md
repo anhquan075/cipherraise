@@ -78,7 +78,33 @@ The mock figures and the live figures differ, in both directions, so the mock is
 Three things are not measured at all:
 
 - **Live cost at more than two wallets.** No live raise has had more.
-- **The live coprocessor's own limits.** The Zama service limits how much encrypted work one transaction or block may carry. The mock does not model this, and this document states no figure for it.
+- **The live coprocessor's own limits.** The Zama service limits how much encrypted work one transaction or block may carry. The mock does not model this. The count of each transaction type against Zama's published limits is in [the FHE cost count](#fhe-cost-by-transaction-a-count-not-a-measurement); it is a count from a price table, not a measurement.
 - **Block space.** Whether many contributions in the same block would crowd each other out was not tested.
 
 Closing these gaps needs live raises with more wallets. The proof page lists that as not yet shown.
+
+## FHE cost by transaction (a count, not a measurement)
+
+Counted by hand on 20 Dec 2026 from the source, not measured. Zama's coprocessor refuses a transaction whose encrypted work exceeds 20,000,000 HCU (homomorphic complexity units) in total or 5,000,000 HCU along its longest chain of dependent operations ([HCU limits](https://docs.zama.org/protocol/solidity-guides/development-guide/hcu)). The same two figures were read on 20 Dec from the BSC testnet `HCULimit` contract (`0x7bDfa66E82659de3e47C6bc69E97B82f7142441E`, `HCULimit v0.5.0`) with `getMaxHCUPerTx()` and `getMaxHCUDepthPerTx()`. Prices come from Zama's [costs per operation](https://docs.zama.org/protocol/solidity-guides/fhe-computation-costs/costs) table. A "token move" is one ERC-7984 transfer, mint or burn in OpenZeppelin's confidential contracts 0.5.3: on `euint64`, one `ge`, two `add` or `sub`, two `select` and one encrypted zero, which comes to 586,032 HCU.
+
+| Transaction | Encrypted operations counted | HCU | Share of 20,000,000 | Longest chain (share of 5,000,000) | Run live |
+|---|---|---|---|---|---|
+| Create a raise | 3 encrypted constants | 96 | under 0.1% | 32 | yes |
+| contribute (token transfer and our callback, one transaction) | 2 token moves; callback: 2 `le`, 1 `and`, 2 `select`, 1 `sub`, 1 `add` on the total, plus 1 `sub` and 1 `add` when the wallet has contributed before; refund amount `select`; final `sub` | 2,146,128 (first from a wallet), 2,470,096 (later) | 10.7%, 12.4% | about 805,000 (16%) | yes, including one refused over the wallet limit |
+| `close` | none | 0 | 0% | 0 | yes |
+| `finalize` | launch path: 1 token move (the unwrap burn); refund path: none | 586,032 or 0 | 2.9% or 0% | about 369,000 (7%) | yes, both paths |
+| `finalizeUnwrap` | none | 0 | 0% | 0 | yes |
+| `launch` | wrap into the new share token: 1 `select`, 1 `add`, 4 encrypted constants | 217,128 | 1.1% | about 217,000 (4%) | yes |
+| `claim`, `claimTo`, `claimToWithSig` | 2 casts, `euint128` multiply by a plain number (696,000), `euint128` divide by a plain number (1,225,000); 1 token move | 2,507,128 | 12.5% | about 2,290,000 (46%) | `claimTo` and `claimToWithSig` yes; `claim` not in the records read (same internal code) |
+| Vault `syncRevenue` | wrap: 1 token move and 1 encrypted constant; none when there is no new revenue | 586,064 or 0 | 2.9% | about 531,000 (11%) | yes |
+| Vault dividend `claim`, `claimTo`, `claimToWithSig` | the sync above; the same 128-bit multiply and divide; `gt`, `sub` (from the second claim), 2 `select`, 1 encrypted zero; 1 token move | up to 3,517,224 | 17.6% | about 2,507,000 (50%) | `claimTo` and the relayed claim (no tip) yes |
+| `refund` | 1 encrypted zero; 1 token move | 586,064 | 2.9% | about 369,000 (7%) | yes |
+| `abortLaunch` | wrap: 1 token move and 1 encrypted constant | 586,064 | 2.9% | about 531,000 (11%) | ran on 20 Dec (the waiting raise now reads `Refunding`); the transaction itself was not read |
+| `abortStalledClose` | none | 0 | 0% | 0 | no, possible from 26 Dec |
+
+- Figures are the most expensive case: balances already set, and a wallet's second contribution or second dividend claim. Each value the library finds unset and replaces with an encrypted zero adds 32 HCU.
+- Zama's table gives no price for checking an encrypted input (`fromExternal` in `contribute`), for access grants, for marking a value publicly decryptable or for checking a decryption signature. They are counted as zero.
+- The chain length follows Zama's rule: each result costs its operation plus its costliest input. Values read from storage are taken to start at zero.
+- The OpenFour launcher's `claimTo` and `claimLeftoverTo` do the same work as `claim` (2,507,128 HCU). Its `claimTo` has run live.
+- Every live transaction in this document succeeded, so for those types the true cost was under both limits. For the types that have not run live, this count is the only figure.
+- Read this way, no transaction comes near either limit. The dividend claim is the largest, and its chain length (half of 5,000,000) is closer to a limit than its total is.
