@@ -1,5 +1,6 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { ExternalLink, Wallet, X } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import { useConnect, type Connector } from "wagmi";
 import { bscTestnet } from "wagmi/chains";
 import { describeError } from "../lib/friendly-error";
@@ -37,6 +38,9 @@ async function availableWallets(connectors: readonly Connector[]) {
 }
 
 export function WalletConnection({ children, onOpen }: { children: ReactNode; onOpen: () => void }) {
+  const { pathname, search } = useLocation();
+  const target = pathname === "/create" && new URLSearchParams(search).get("target") === "fourmeme"
+    ? "?target=fourmeme" : "";
   const dialog = useRef<HTMLDialogElement>(null);
   const { connectors, connectAsync, isPending } = useConnect();
   const [wallets, setWallets] = useState<Connector[]>([]);
@@ -99,7 +103,7 @@ export function WalletConnection({ children, onOpen }: { children: ReactNode; on
               </a>
             )}
             {window.location.protocol === "https:" && (
-              <a className="btn btn--secondary" href={`https://link.metamask.io/dapp/${window.location.host}${window.location.pathname}`}
+              <a className="btn btn--secondary" href={`https://link.metamask.io/dapp/${window.location.host}${pathname}${target}`}
                 target="_blank" rel="noreferrer">
                 Open in MetaMask Mobile <ExternalLink size={16} aria-hidden="true" />
               </a>
