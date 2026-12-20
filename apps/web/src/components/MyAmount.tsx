@@ -78,7 +78,9 @@ export function MyAmount({ raise }: { raise: RaiseSnapshot }) {
       }
 
       setStatus(
-        clearContrib === 0n
+        clearContrib === 0n && raise.state === 2
+          ? "No credit remains. Verify your refund against its receipt to confirm the balance change."
+          : clearContrib === 0n
           ? "Your credited contribution is 0. If you submitted a transfer and it did not grow, either walletCap/hardCap or your wrapped balance triggered a silent refund and returned funds to your cQUOTE balance."
           : "Decrypted locally for your connected wallet only."
       );

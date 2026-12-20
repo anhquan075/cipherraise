@@ -1,4 +1,6 @@
-import { Eye, ShieldAlert, TriangleAlert } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, Eye, ShieldAlert, TriangleAlert } from "lucide-react";
+import { MotionCollapse } from "./MotionSwap";
 import { RichText } from "./RichText";
 
 /** Who can read each piece of data, taken from the launcher's access rules (`FHE.allow` calls) and its close step. */
@@ -15,8 +17,8 @@ const ATTACKS: { attacker: string; tries: string; stops: string; left: string }[
   {
     attacker: "Copy bidder",
     tries: "Read other people's amounts and copy the biggest.",
-    stops: "Amounts are encrypted and never decrypted, not even after launch.",
-    left: "They can see that a wallet took part.",
+    stops: "The launcher does not publish individual amounts, even after launch.",
+    left: "Addresses, wraps and a small pool can give amounts away.",
   },
   {
     attacker: "Sniper at the close",
@@ -28,7 +30,7 @@ const ATTACKS: { attacker: string; tries: string; stops: string; left: string }[
     attacker: "Whale over the cap",
     tries: "Send more than the wallet cap or the hard cap.",
     stops: "Caps are checked on the encrypted amount. An over-cap payment is refunded, and the size is never shown.",
-    left: "Nothing about the size leaks.",
+    left: "A sender can infer remaining capacity from their own credited amount.",
   },
   {
     attacker: "Claim redirector",
@@ -40,7 +42,7 @@ const ATTACKS: { attacker: string; tries: string; stops: string; left: string }[
     attacker: "Decryption stalls at close",
     tries: "Zama's key service never answers after the raise closes.",
     stops: "After 7 days anyone can abort the close, and every contributor takes a refund.",
-    left: "Funds can wait up to 7 days.",
+    left: "The seven days start at close. Someone still has to submit the abort.",
   },
   {
     attacker: "Unwrap stalls after the total is known",
@@ -51,8 +53,8 @@ const ATTACKS: { attacker: string; tries: string; stops: string; left: string }[
   {
     attacker: "Launch cannot go through",
     tries: "The unwrapped quote has arrived but the launch never happens.",
-    stops: "After 24 hours anyone can abort the launch, and every contributor takes a refund.",
-    left: "Funds can wait up to 24 hours.",
+    stops: "Anyone can abort 24 hours after finalization if the full quote has arrived.",
+    left: "Refunds are not automatic. Contributors claim after the abort.",
   },
   {
     attacker: "Failed raise",
@@ -104,6 +106,8 @@ const LIMITS: { title: string; detail: string }[] = [
 ];
 
 export function ThreatModel() {
+  const [attacks, setAttacks] = useState(false);
+  const [limits, setLimits] = useState(false);
   return (
     <div className="stack-lg" data-testid="threat-model">
       <section className="stack-sm">
@@ -134,47 +138,57 @@ export function ThreatModel() {
       </section>
 
       <section className="stack-sm">
-        <h3 className="threat__title">
-          <ShieldAlert size={18} aria-hidden="true" />
-          Attacks and what stops them
+        <h3>
+          <button className="threat__title" type="button" aria-expanded={attacks} onClick={() => setAttacks(!attacks)}>
+            <ShieldAlert size={18} aria-hidden="true" />
+            Risks and recovery
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
         </h3>
-        <table className="data-table data-table--stack">
-          <thead>
-            <tr>
-              <th>Attacker</th>
-              <th>Tries to</th>
-              <th>What stops it</th>
-              <th>What is left</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ATTACKS.map((a) => (
-              <tr key={a.attacker}>
-                <td data-label="Attacker">{a.attacker}</td>
-                <td data-label="Tries to">{a.tries}</td>
-                <td data-label="What stops it">
-                  <RichText>{a.stops}</RichText>
-                </td>
-                <td data-label="What is left">{a.left}</td>
+        <MotionCollapse open={attacks}>
+          <table className="data-table data-table--stack">
+            <thead>
+              <tr>
+                <th>Risk</th>
+                <th>Scenario</th>
+                <th>Response</th>
+                <th>What is left</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {ATTACKS.map((a) => (
+                <tr key={a.attacker}>
+                  <td data-label="Risk">{a.attacker}</td>
+                  <td data-label="Scenario">{a.tries}</td>
+                  <td data-label="Response">
+                    <RichText>{a.stops}</RichText>
+                  </td>
+                  <td data-label="What is left">{a.left}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </MotionCollapse>
       </section>
 
       <section className="stack-sm">
-        <h3 className="threat__title">
-          <TriangleAlert size={18} aria-hidden="true" />
-          Limits we state up front
+        <h3>
+          <button className="threat__title" type="button" aria-expanded={limits} onClick={() => setLimits(!limits)}>
+            <TriangleAlert size={18} aria-hidden="true" />
+            Privacy limits
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
         </h3>
-        <ul className="threat__limits">
-          {LIMITS.map((limit) => (
-            <li key={limit.title} className="threat__limit">
-              <strong className="threat__limit-title">{limit.title}</strong>
-              <span className="threat__limit-detail">{limit.detail}</span>
-            </li>
-          ))}
-        </ul>
+        <MotionCollapse open={limits}>
+          <ul className="threat__limits">
+            {LIMITS.map((limit) => (
+              <li key={limit.title} className="threat__limit">
+                <strong className="threat__limit-title">{limit.title}</strong>
+                <span className="threat__limit-detail">{limit.detail}</span>
+              </li>
+            ))}
+          </ul>
+        </MotionCollapse>
       </section>
     </div>
   );

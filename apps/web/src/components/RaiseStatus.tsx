@@ -18,6 +18,7 @@ export interface RaiseSnapshot {
   walletCap: bigint;
   contributorCount: bigint;
   revealedTotal: bigint;
+  totalFinalized: boolean;
   creator: `0x${string}`;
   /** Wallet that can decrypt each wallet's credited amount, or the zero address when none was named. */
   auditor: `0x${string}`;
@@ -51,7 +52,7 @@ const ZERO = "0x0000000000000000000000000000000000000000";
  */
 export function RaiseStatus({ data }: { data: RaiseSnapshot }) {
   const stateLabel = RAISE_STATE_LABELS[data.state] ?? `State ${data.state}`;
-  const revealed = data.state >= 2 && data.revealedTotal > 0n;
+  const revealed = data.totalFinalized;
 
   return (
     <section className="raise-head" data-testid="raise-status">
@@ -80,7 +81,7 @@ export function RaiseStatus({ data }: { data: RaiseSnapshot }) {
         <div className="raise-total">
           <span className="label-txt">Revealed total</span>
           <p className="raise-total__num num">
-            {revealed ? formatUnits6(data.revealedTotal) : "Sealed"}
+            {revealed ? formatUnits6(data.revealedTotal) : data.state === 0 ? "Sealed" : "Not finalized"}
             {revealed && <span className="raise-total__unit">{data.quoteSymbol}</span>}
           </p>
           {revealed && (
@@ -102,7 +103,7 @@ export function RaiseStatus({ data }: { data: RaiseSnapshot }) {
         </dl>
       </div>
 
-      <RaiseTimeline state={data.state} />
+      <RaiseTimeline state={data.state} afterUnwrap={revealed && data.revealedTotal >= data.minRaise} />
     </section>
   );
 }

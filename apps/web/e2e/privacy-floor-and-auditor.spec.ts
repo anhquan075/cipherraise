@@ -168,7 +168,8 @@ test.describe("privacy floor meter and auditor view", () => {
     await showRaiseAs(page, { auditor: FAKE_AUDITOR });
     await page.goto(`/auditor/${LAUNCHER}`);
 
-    await expect(page.getByTestId("auditor-scope")).toContainText("Not a wallet's token share");
+    await expect(page.getByTestId("auditor-scope")).toContainText("Reads credited contributions, not outside balances");
+    await expect(page.getByTestId("auditor-scope")).toContainText("can infer shares and dividends");
     await expect(page.getByTestId("auditor-named")).toContainText(FAKE_AUDITOR, { ignoreCase: true, timeout: 20_000 });
     // Decryption stays off without the named auditor's wallet.
     await expect(page.getByRole("button", { name: /Decrypt all amounts/ })).toBeDisabled();

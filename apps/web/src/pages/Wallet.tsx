@@ -407,7 +407,7 @@ export function Wallet() {
                     <Eye size={16} aria-hidden="true" />
                     Decrypt
                   </h3>
-                  <p className="meta-txt">Reveal your balance locally — nobody else sees it.</p>
+                  <p className="meta-txt">Reveal your balance on this screen only.</p>
                   <button type="button" className="btn btn--secondary btn--sm" disabled={cannotAct} onClick={handleDecryptBalance}>
                     <Eye size={14} aria-hidden="true" />
                     <span>Decrypt my balance</span>
