@@ -1,12 +1,12 @@
-import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent, type SubmitEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type SubmitEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Search } from "lucide-react";
+import { ArrowRight, Search, X } from "lucide-react";
 import { shortHex, VERIFIED_E2E_RUN1, VERIFIED_E2E_RUN2 } from "../lib/contracts";
 import { checkLauncherInput } from "../lib/launcher-address";
 
 const VERIFIED_RAISES = [
-  { name: "CipherRaiseLive", address: VERIFIED_E2E_RUN1.launcher },
-  { name: "CipherRefund", address: VERIFIED_E2E_RUN2.launcher },
+  { name: "CipherRaiseLive", outcome: "Launched", address: VERIFIED_E2E_RUN1.launcher },
+  { name: "CipherRefund", outcome: "Refunded", address: VERIFIED_E2E_RUN2.launcher },
 ];
 
 /** True when the key press is going into a text field, so the "/" shortcut must not steal it. */
@@ -15,84 +15,69 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
-/**
- * Header search: a trigger in the nav pill that opens a small panel for jumping to a raise.
- * Opens with "/" or Ctrl/Cmd+K, closes with Esc, a click outside, tabbing away or a route change.
- * Accepts a bare address or a BscScan link, and explains what is wrong with an input that fails.
- */
-export function HeaderSearch() {
+export function HeaderSearch({ onOpen }: { onOpen: () => void }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [attempted, setAttempted] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelId = useId();
   const inputId = useId();
   const helpId = useId();
 
-  const result = checkLauncherInput(value);
+  const query = value.trim().toLowerCase();
+  const match = VERIFIED_RAISES.find(({ name }) => name.toLowerCase() === query);
+  const result = checkLauncherInput(match?.address ?? value);
 
-  useEffect(() => {
-    setOpen(false);
+  useLayoutEffect(() => {
+    panelRef.current?.close();
   }, [pathname]);
 
-  useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
+  const openSearch = useCallback(() => {
+    if (panelRef.current?.open) return;
+    onOpen();
+    setValue("");
+    setAttempted(false);
+    setOpen(true);
+    panelRef.current?.showModal();
+    inputRef.current?.focus();
+  }, [onOpen]);
 
   useEffect(() => {
     const onKeyDown = (ev: globalThis.KeyboardEvent) => {
+      if (!panelRef.current?.open && document.querySelector("dialog[open]")) return;
       const mod = ev.metaKey || ev.ctrlKey;
       if (mod && ev.key.toLowerCase() === "k") {
         ev.preventDefault();
-        setOpen((o) => !o);
+        if (panelRef.current?.open) panelRef.current.close();
+        else openSearch();
         return;
       }
       if (ev.key === "/" && !mod && !ev.altKey && !isTypingTarget(ev.target)) {
         ev.preventDefault();
-        setOpen(true);
+        openSearch();
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [openSearch]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (ev: PointerEvent) => {
-      if (!rootRef.current?.contains(ev.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open]);
-
-  const close = (returnFocus: boolean) => {
-    setOpen(false);
-    if (returnFocus) triggerRef.current?.focus();
-  };
-
-  const handleKeyDown = (ev: KeyboardEvent<HTMLDivElement>) => {
-    if (ev.key === "Escape" && open) {
-      ev.stopPropagation();
-      close(true);
-    }
-  };
-
-  const handleBlur = (ev: FocusEvent<HTMLDivElement>) => {
-    const next = ev.relatedTarget as Node | null;
-    if (next && !ev.currentTarget.contains(next)) setOpen(false);
+  const handleKeyDown = (ev: KeyboardEvent<HTMLDialogElement>) => {
+    if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return;
+    const items = Array.from(ev.currentTarget.querySelectorAll<HTMLElement>("input, a"));
+    const index = items.indexOf(ev.target as HTMLElement);
+    if (index < 0) return;
+    ev.preventDefault();
+    items[(index + (ev.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
   };
 
   const handleSubmit = (ev: SubmitEvent<HTMLFormElement>) => {
     ev.preventDefault();
     setAttempted(true);
     if (result.status === "valid") {
-      setValue("");
-      setAttempted(false);
-      setOpen(false);
+      panelRef.current?.close();
       navigate(`/raise/${result.address}`);
     } else {
       inputRef.current?.focus();
@@ -100,10 +85,10 @@ export function HeaderSearch() {
   };
 
   const typedEnough = value.trim().length >= 42;
-  let message = "Paste a launcher address or a BscScan link.";
+  let message = "Paste an address or pick a verified raise below.";
   let tone: "hint" | "ok" | "error" = "hint";
   if (result.status === "valid") {
-    message = "Address found. Press Enter to open this raise.";
+    message = `Open ${match?.name ?? shortHex(result.address)} on BSC Testnet.`;
     tone = "ok";
   } else if (result.status === "invalid" && (attempted || typedEnough)) {
     message = result.reason;
@@ -114,17 +99,16 @@ export function HeaderSearch() {
   }
 
   return (
-    <div className="nav-search" ref={rootRef} onKeyDown={handleKeyDown} onBlur={handleBlur}>
+    <div className="nav-search">
       <button
         type="button"
-        ref={triggerRef}
         className="btn btn--ghost btn--sm nav-search-trigger"
         aria-expanded={open}
         aria-controls={panelId}
         aria-haspopup="dialog"
         aria-keyshortcuts="/ Control+K Meta+K"
         aria-label="Find a raise"
-        onClick={() => setOpen((o) => !o)}
+        onClick={openSearch}
       >
         <Search size={16} aria-hidden="true" />
         <span className="nav-search-label">Find a raise</span>
@@ -133,7 +117,28 @@ export function HeaderSearch() {
         </kbd>
       </button>
 
-      <div id={panelId} className="search-panel" role="dialog" aria-label="Find a raise" hidden={!open}>
+      <dialog
+        id={panelId}
+        ref={panelRef}
+        className="search-panel"
+        aria-label="Find a raise"
+        data-lenis-prevent
+        onKeyDown={handleKeyDown}
+        onClose={(event) => setOpen(event.currentTarget.open)}
+        onClick={(event) => {
+          if (event.target !== event.currentTarget) return;
+          const box = event.currentTarget.getBoundingClientRect();
+          if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {
+            event.currentTarget.close();
+          }
+        }}
+      >
+        <div className="row-between">
+          <h2>Find a raise</h2>
+          <button type="button" className="btn btn--ghost" aria-label="Close search" onClick={() => panelRef.current?.close()}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
         <form role="search" onSubmit={handleSubmit} noValidate>
           <label htmlFor={inputId} className="search-panel__label">
             Launcher address
@@ -146,7 +151,10 @@ export function HeaderSearch() {
               className="input num"
               placeholder="0x… or a BscScan link"
               value={value}
-              onChange={(e) => setValue(e.target.value)}
+              onChange={(e) => {
+                setValue(e.target.value);
+                setAttempted(false);
+              }}
               aria-invalid={tone === "error"}
               aria-describedby={helpId}
               autoComplete="off"
@@ -155,8 +163,8 @@ export function HeaderSearch() {
               spellCheck={false}
               enterKeyHint="go"
             />
-            <button type="submit" className="btn btn--primary btn--sm">
-              Open raise
+            <button type="submit" className="btn btn--primary btn--sm" disabled={!query}>
+              Open <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
           <p
@@ -169,19 +177,20 @@ export function HeaderSearch() {
         </form>
 
         <div className="search-panel__list">
-          <p className="meta-txt">Verified runs</p>
+          <p className="label-txt">Verified on BSC Testnet</p>
           <ul>
             {VERIFIED_RAISES.map((raise) => (
               <li key={raise.address}>
-                <Link to={`/raise/${raise.address}`} className="search-panel__item">
-                  <span>{raise.name}</span>
-                  <span className="num meta-txt">{shortHex(raise.address)}</span>
+                <Link to={`/raise/${raise.address}`} className="search-panel__item" onClick={() => panelRef.current?.close()}>
+                  <span>{raise.name}<span className="num meta-txt">{shortHex(raise.address)}</span></span>
+                  <span className="meta-txt">{raise.outcome}</span>
+                  <ArrowRight size={16} aria-hidden="true" />
                 </Link>
               </li>
             ))}
           </ul>
         </div>
-      </div>
+      </dialog>
     </div>
   );
 }

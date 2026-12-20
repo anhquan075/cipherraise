@@ -21,6 +21,7 @@ import { describeError } from "../lib/friendly-error";
 import { formatDuration, validateRaiseForm, walletLimitWarning } from "../lib/raise-form-validation";
 import { checkMinimumRaise } from "../lib/creation-floor";
 import { ConnectPrompt } from "../components/ConnectPrompt";
+import { QuoteMark } from "../components/QuoteMark";
 import { usePageMeta } from "../lib/use-page-meta";
 import { waitForSuccess } from "../lib/wait-for-success";
 import { CreateOpenFour } from "../components/CreateOpenFour";
@@ -292,6 +293,13 @@ export function Create() {
   const duration = Number(form.saleDuration);
   const creatorShareBps = Number(form.creatorBps.trim() || "0");
   const vestingSeconds = Number(form.vestingDuration.trim() || "0");
+  const fieldLabels: Record<string, string> = {
+    minRaise: `Minimum to launch (${quoteSymbol})`,
+    hardCap: `Maximum raise (${quoteSymbol})`,
+    walletCap: `Per-wallet limit (${quoteSymbol})`,
+    saleDuration: "Duration (seconds)",
+    salt: "Salt for a token address ending in 7777",
+  };
 
   const renderField = (field: LauncherFieldSchema) => {
     const error = touched[field.name] || submitted ? errors[field.name] : undefined;
@@ -310,7 +318,7 @@ export function Create() {
     return (
       <div key={field.name} className={`field-group${WIDE_FIELDS.has(field.name) ? " wb-field--wide" : ""}${field.name === "salt" ? " wb-field--salt" : ""}`}>
         <label htmlFor={`create-${field.name}`} className="label-txt">
-          {field.description || field.name}
+          {fieldLabels[field.name] ?? (field.description || field.name)}
         </label>
         <div className="row-wrap">
           <input
@@ -373,21 +381,21 @@ export function Create() {
 
   return (
     <div className="section-pad-tight">
-      <div className="container stack-lg">
+      <div className="container stack-lg create-page">
         <div className="stack-xs">
           <h1>Create a confidential raise</h1>
         </div>
 
-        <div className="row-wrap" data-testid="launch-target-switch">
+        <div className="stack-xs launch-target" data-testid="launch-target-switch">
           <span className="label-txt">Launch on</span>
-          <div className="seg-group" role="group" aria-label="Launch target">
-            <button type="button" className="seg-btn" aria-pressed={target === "flap"} onClick={() => setSearchParams({})}>
+          <div className="choice-grid" role="group" aria-label="Launch target">
+            <button type="button" className="quick-chip" aria-pressed={target === "flap"} onClick={() => setSearchParams({})}>
               <FlapMark className="target-pill-mark" />
               <span>Flap Portal</span>
             </button>
-            <button type="button" className="seg-btn" aria-pressed={target === "fourmeme"} onClick={() => setSearchParams({ target: "fourmeme" })}>
+            <button type="button" className="quick-chip" aria-pressed={target === "fourmeme"} onClick={() => setSearchParams({ target: "fourmeme" })}>
               <FourMemeMark className="target-pill-mark" />
-              <span>Four.meme (OpenFour fork)</span>
+              <span>Four.meme <small>OpenFour fork</small></span>
             </button>
           </div>
         </div>
@@ -413,31 +421,31 @@ export function Create() {
 
                 {group.key === "terms" && (
                   <div className="stack-xs">
-                  <div className="row-wrap">
-                    <span className="label-txt">Quote preset</span>
-                    <div className="seg-group">
+                    <span className="label-txt">Contribution token</span>
+                    <div className="choice-grid asset-choices" role="group" aria-label="Contribution token">
                       <button
                         type="button"
-                        className="seg-btn"
+                        className="quick-chip"
                         aria-pressed={!isNative}
                         onClick={() =>
                           setForm((p) => ({ ...p, quoteAdapter: ERC20_ADAPTER_ADDRESS, minRaise: "2000", hardCap: "3000", walletCap: "1500" }))
                         }
                       >
-                        cUSD (mintable testnet USD)
+                        <QuoteMark token="cUSD" />
+                        <span>cUSD <small>Testnet USD</small></span>
                       </button>
                       <button
                         type="button"
-                        className="seg-btn"
+                        className="quick-chip"
                         aria-pressed={isNative}
                         onClick={() =>
                           setForm((p) => ({ ...p, quoteAdapter: NATIVE_ADAPTER_ADDRESS, minRaise: "3.5", hardCap: "10", walletCap: "5" }))
                         }
                       >
-                        cWBNB (native BNB pool)
+                        <QuoteMark token="cWBNB" />
+                        <span>cWBNB <small>Native BNB pool</small></span>
                       </button>
                     </div>
-                  </div>
                   </div>
                 )}
 

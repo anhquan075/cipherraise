@@ -1,7 +1,7 @@
-/* Design comparison: five lifecycle stages as tabs, the three designs side by side, the on-chain call set as code. */
-
 .cmp {
+  container-type: inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-lg);
 }
 
@@ -20,7 +20,7 @@
   align-content: start;
   min-height: 44px;
   margin-bottom: calc(-1 * var(--rule-hair));
-  padding: var(--space-sm) var(--space-md) var(--space-sm) 0;
+  padding: var(--space-sm) 0;
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -77,109 +77,40 @@
   transition: color var(--dur-short) var(--ease-out);
 }
 
-/* ---------- The three designs: the same four rows in every column, aligned across them ---------- */
-.cmp__cols {
+.cmp__panel h3 {
+  margin-bottom: var(--space-lg);
+  font-size: var(--text-display-s);
+  text-wrap: balance;
+}
+
+.cmp__row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(4, auto);
-  gap: 0 var(--space-xl);
+  grid-template-columns: 1fr 1.25fr 3fr;
+  align-items: baseline;
+  gap: var(--space-xs) var(--space-lg);
+  padding: var(--space-md);
+  border-top: var(--rule-hair) solid var(--color-rule-2);
 }
 
-.cmp__col {
-  display: grid;
-  grid-row: span 4;
-  grid-template-rows: subgrid;
-  gap: var(--space-md);
-  min-width: 0;
-  padding-top: var(--space-sm);
-  padding-bottom: var(--space-md);
-  border-top: 2px solid var(--color-rule-2);
-}
-
-/* The rule above each design says where it stands before a word is read; the verdict says it in words. */
-.cmp__col[data-tone="bad"] {
-  border-top-color: var(--color-error);
-}
-
-.cmp__col[data-tone="mixed"] {
-  border-top-color: var(--color-muted);
-}
-
-.cmp__col[data-tone="good"] {
-  border-top-color: var(--color-success);
-}
-
-.cmp__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-xs) var(--space-sm);
-}
-
-.cmp__who {
-  display: grid;
-  gap: var(--space-3xs);
-  min-width: 0;
-}
-
-.cmp__name {
+.cmp__row h4, .cmp__row strong {
+  font-size: var(--text-body);
+  font-weight: 500;
   margin: 0;
-  max-width: none;
-  font-size: var(--text-title);
-  line-height: 1.2;
 }
 
-.cmp__col[data-tone="good"] .cmp__name {
+.cmp__row p {
+  margin: 0;
+  color: var(--color-ink-2);
+}
+
+.cmp__row[data-design="cipherRaise"] {
   color: var(--color-accent);
+  background: var(--accent-tint);
+  border-color: var(--accent-border);
 }
 
-.cmp__verdict {
-  padding: var(--space-3xs) var(--space-xs);
-  border: var(--rule-hair) solid currentColor;
-  border-radius: var(--radius-pill);
-  color: var(--color-muted);
-  font-size: var(--text-caption);
-  line-height: var(--lh-label);
-  white-space: nowrap;
-}
-
-.cmp__col[data-tone="bad"] .cmp__verdict {
-  color: var(--color-error);
-}
-
-.cmp__col[data-tone="good"] .cmp__verdict {
-  color: var(--color-success);
-}
-
-.cmp__block {
-  display: grid;
-  gap: var(--space-2xs);
-  align-content: start;
-  min-width: 0;
-}
-
-.cmp__label {
-  color: var(--color-muted);
-  font-size: var(--text-caption);
-}
-
-.cmp__text {
-  margin: 0;
-  max-width: none;
-  color: var(--color-ink);
-  font-size: var(--text-label);
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-
-.cmp__col[data-tone="bad"] .cmp__takeaway {
-  color: var(--color-error);
-}
-
-.cmp__col[data-tone="good"] .cmp__takeaway {
-  color: var(--color-success);
-}
+.cmp__row h4 { color: inherit; }
+.cmp__detail { grid-column: 1 / -1; min-width: 0; }
 
 /* ---------- The call: monospace on the page colour, one tone per kind of token ---------- */
 .cmp__code {
@@ -247,17 +178,17 @@
     transition: transform var(--dur-long) var(--ease-out);
   }
 
-  .cmp__cols[data-dir] .cmp__col {
+  .cmp__panel[data-dir] .cmp__row {
     animation: cmp-in var(--dur-long) var(--ease-out) backwards;
     animation-delay: calc(var(--col, 0) * 70ms);
   }
 
-  .cmp__cols[data-dir="1"] {
-    --cmp-from: 28px;
+  .cmp__panel[data-dir="1"] {
+    --cmp-from: 10px;
   }
 
-  .cmp__cols[data-dir="-1"] {
-    --cmp-from: -28px;
+  .cmp__panel[data-dir="-1"] {
+    --cmp-from: -10px;
   }
 }
 
@@ -268,25 +199,20 @@
   }
 }
 
-@media (max-width: 64rem) {
-  .cmp__cols {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
+@container (max-width: 54rem) {
+  .cmp__row {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    padding: var(--space-sm) var(--space-xs);
+    gap: var(--space-xs);
+    font-size: var(--text-sm);
   }
-
-  .cmp__col {
-    grid-row: auto;
-    grid-template-rows: none;
-    padding-bottom: var(--space-lg);
-  }
+  .cmp__row p { grid-column: 1 / -1; }
+  .cmp__row h4, .cmp__row strong { font-size: inherit; }
+  .cmp__row strong { text-align: end; }
 }
 
-@media (max-width: 48rem) {
-  .cmp__tabs {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(9rem, max-content);
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
+@container (max-width: 23rem) {
+  .cmp__tab { justify-items: center; font-size: var(--text-xs); }
+  .cmp__tabs { grid-template-columns: 1.3fr 1fr 1fr 1.2fr 1fr; }
 }

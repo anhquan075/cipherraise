@@ -8,7 +8,7 @@ import type { RaiseSnapshot } from "./RaiseStatus";
 import { ObserverYouLens } from "./ObserverYouLens";
 import { describeError } from "../lib/friendly-error";
 
-export function MyAmount({ raise }: { raise: RaiseSnapshot }) {
+export function MyAmount({ raise, onChecked }: { raise: RaiseSnapshot; onChecked?: () => void }) {
   const { address } = useAccount();
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
@@ -77,6 +77,7 @@ export function MyAmount({ raise }: { raise: RaiseSnapshot }) {
         }
       }
 
+      onChecked?.();
       setStatus(
         clearContrib === 0n && raise.state === 2
           ? "No credit remains. Verify your refund against its receipt to confirm the balance change."

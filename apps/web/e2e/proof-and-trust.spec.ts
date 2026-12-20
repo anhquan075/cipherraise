@@ -5,8 +5,21 @@ for (const width of [360, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/proof");
     const trail = page.getByRole("region", { name: "From raise to dividend" });
+    const map = trail.getByRole("group", { name: "Recorded milestones" });
+    const stages = map.getByRole("button");
+    await expect(stages).toHaveCount(6);
+    const positions = await stages.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
+    expect(positions[3].top > positions[2].top).toBe(width === 360);
+    expect(positions[5].left < positions[3].left).toBe(width === 360);
+    await trail.getByRole("button", { name: "Next: Launch" }).press("Enter");
+    await expect(trail.getByRole("button", { name: "Next: Shares" })).toBeFocused();
     for (const [name, count] of [["Raise", 3], ["Launch", 4], ["Shares", 2], ["Trade", 2], ["Vault", 1], ["Dividends", 2]] as const) {
-      await trail.getByRole("button", { name: new RegExp(`^0\\d\\s*${name}$`) }).click();
+      const stage = map.getByRole("button", { name: new RegExp(`^0\\d\\s*${name}$`) });
+      await stage.click();
+      await expect(stage).toHaveAttribute("aria-pressed", "true");
+      await expect(map.getByRole("button", { pressed: true })).toHaveCount(1);
+      await expect(trail).toContainText(`${count} of 14 receipts`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       const receipts = trail.locator('a[href*="/tx/0x"]');
       await expect(receipts).toHaveCount(count);
       for (const link of await receipts.all()) {

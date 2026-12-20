@@ -103,10 +103,8 @@ export function PortalTelemetry() {
     <div className="well stack-md" data-testid="portal-telemetry">
       <div className="row-between">
         <div className="stack-xs">
-          <h3>Live dual-chain Flap Portal telemetry</h3>
-          <p className="meta-txt num">
-            Direct browser RPC calls to {shortHex(PORTAL_ADDRESS)} across chains 97 and 56
-          </p>
+          <h3>Network comparison</h3>
+          <p className="meta-txt">CipherRaise uses <strong className="net__highlight">BSC Testnet</strong>. Mainnet is shown for comparison.</p>
         </div>
         <button type="button" className="btn btn--ghost btn--sm" onClick={loadTelemetry} disabled={loading}>
           <RefreshCw size={14} aria-hidden="true" />
@@ -119,13 +117,13 @@ export function PortalTelemetry() {
       ) : (
         <div className="net-grid">
           {rows.map((row) => (
-            <section key={row.chainId} className="net" aria-label={`${row.label} Portal`}>
+            <section key={row.chainId} className="net" data-network={row.chainId} aria-label={`${row.label} Portal`}>
               <header className="net__head">
                 <h4 className="net__name num">
                   {row.label} ({row.chainId})
                 </h4>
                 <a href={addressUrl(PORTAL_ADDRESS, row.chainId)} target="_blank" rel="noreferrer" className="accent-link row-wrap">
-                  <span>Portal</span>
+                  <span>Portal {shortHex(PORTAL_ADDRESS)}</span>
                   <ExternalLink size={12} aria-hidden="true" />
                 </a>
               </header>
@@ -141,7 +139,7 @@ export function PortalTelemetry() {
                 </div>
                 <div>
                   <dt>Salt lock fee</dt>
-                  <dd className="num">{row.saltLockFee}</dd>
+                  <dd className="num" data-highlight={!row.error}>{row.saltLockFee}</dd>
                 </div>
                 <div>
                   <dt>Feature flags</dt>
@@ -149,7 +147,7 @@ export function PortalTelemetry() {
                 </div>
                 <div>
                   <dt>Latest block</dt>
-                  <dd className="num">{row.blockNumber}</dd>
+                  <dd className="num" data-highlight={!row.error}>{row.blockNumber}</dd>
                 </div>
               </dl>
             </section>

@@ -1,0 +1,67 @@
+import { expect, test } from "@playwright/test";
+import deployments from "../src/data/bsc-testnet.json" with { type: "json" };
+
+const { run1, run2 } = deployments.cipherraise.livePhase3E2E;
+const paths = ["/", "/sandbox", `/raise/${run1.launcher}`, "/create", "/wallet", "/visible", "/proof", "/auditor"];
+
+for (const width of [320, 390, 768, 1153, 1281, 1361, 1440]) {
+  test(`the logo replaces Home in the header but not the footer at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/create");
+    const primary = page.getByRole("navigation", { name: "Primary navigation" });
+    const logo = page.getByRole("banner").getByRole("link", { name: "CipherRaise home" });
+    await expect(logo).toHaveAttribute("href", "/");
+    const footer = page.getByRole("navigation", { name: "Explore" });
+    const toggle = page.getByRole("button", { name: "Open menu" });
+    if (width <= 672) {
+      await toggle.press("Enter");
+      await expect(primary.getByRole("link", { name: "Sandbox" })).toBeFocused();
+    }
+    await page.evaluate(() => document.fonts.ready);
+    for (const [menu, expected] of [[primary, paths.slice(1)], [footer, paths]] as const) {
+      const links = menu.getByRole("link");
+      await expect(links).toHaveCount(expected.length);
+      expect(await links.evaluateAll((items) => items.map((link) => link.getAttribute("href")))).toEqual(expected);
+      expect(await links.evaluateAll((items) => items.every((link) => {
+        const { left, right, height } = link.getBoundingClientRect();
+        return left >= 0 && right <= window.innerWidth && height > 0;
+      }))).toBe(true);
+    }
+    await expect(primary.locator('[aria-current="page"]')).toHaveText("Create");
+    if (width > 1152) {
+      const last = await primary.getByRole("link").last().boundingBox();
+      const search = await page.getByRole("button", { name: "Find a raise" }).boundingBox();
+      expect(last!.x + last!.width).toBeLessThan(search!.x);
+    }
+    await primary.getByRole("link", { name: "Auditor" }).click();
+    await expect(page).toHaveURL(/\/auditor$/);
+    if (width <= 672) await expect(primary).toBeHidden();
+    await footer.getByRole("link", { name: "Proof" }).click();
+    await expect(page).toHaveURL(/\/proof$/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await logo.click();
+    await expect(logo).toHaveAttribute("aria-current", "page");
+  });
+}
+
+test("search validates an address and supports keyboard selection of a verified refund", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/wallet");
+  await expect(page.getByRole("button", { name: "Find a raise" })).toBeVisible();
+  await page.keyboard.press("/");
+  const dialog = page.getByRole("dialog", { name: "Find a raise" });
+  const input = dialog.getByRole("textbox");
+  await expect(input).toBeFocused();
+  await input.fill("0x12");
+  await input.press("Enter");
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await input.press("ArrowUp");
+  await expect(dialog.getByRole("link", { name: /CipherRefund/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(`/raise/${run2.launcher}`);
+  await expect(dialog).toBeHidden();
+  await page.keyboard.press("Control+k");
+  await expect(input).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
