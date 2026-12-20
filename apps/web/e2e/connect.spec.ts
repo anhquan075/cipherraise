@@ -100,7 +100,8 @@ test("each wallet asset keeps its own amount", async ({ page }) => {
   await amount.fill("250");
   await assets.getByRole("button", { name: /cWBNB/ }).click();
   await expect(amount).toHaveValue("0.01");
-  await amount.fill("0.02");
+  await amount.fill("0,02");
+  await expect(amount).toHaveValue("0.02");
   await assets.getByRole("button", { name: /Custom/ }).click();
   await expect(amount).toHaveValue("");
   await assets.getByRole("button", { name: /cUSD/ }).click();
