@@ -101,7 +101,8 @@
   gap: var(--space-xs);
 }
 
-.create-page .quick-chip {
+.create-page .quick-chip,
+.asset-choices .quick-chip {
   min-width: 0;
   min-height: 44px;
   padding: var(--space-xs) var(--space-2xs);
@@ -112,7 +113,8 @@
 }
 
 .create-page .quick-chip:hover,
-.create-page .quick-chip[aria-pressed="true"] {
+.create-page .quick-chip[aria-pressed="true"],
+.asset-choices .quick-chip:is(:hover, [aria-pressed="true"]) {
   border-color: var(--color-accent);
   color: var(--color-accent);
 }
@@ -125,7 +127,23 @@
   font-size: var(--text-body);
 }
 
-.create-page .quick-chip small {
+.asset-choices .quick-chip {
+  text-align: start;
+}
+
+.asset-choices svg { flex: none; }
+
+@media (max-width: 42rem) {
+  .asset-choices .quick-chip {
+    flex-direction: column;
+    justify-content: start;
+    text-align: center;
+    font-size: var(--text-sm);
+  }
+}
+
+.create-page .quick-chip small,
+.asset-choices .quick-chip small {
   display: block;
   color: var(--color-ink-2);
   font-weight: 400;
