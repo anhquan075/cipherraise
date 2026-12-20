@@ -91,16 +91,32 @@ export function Proof() {
 
         <div className="stack-md">
           <div className="seg-group" role="tablist" aria-label="Proof category">
-            {SECTIONS.map((s) => {
+            {SECTIONS.map((s, idx) => {
               const count = ROWS.filter((r) => r.status === s.status).length;
+              const isSelected = active === s.status;
               return (
                 <button
                   key={s.status}
+                  id={`proof-tab-${s.status}`}
                   type="button"
                   role="tab"
                   className="seg-btn"
-                  aria-selected={active === s.status}
+                  aria-selected={isSelected}
+                  aria-controls={`proof-panel-${s.status}`}
+                  tabIndex={isSelected ? 0 : -1}
                   onClick={() => setActive(s.status)}
+                  onKeyDown={(e) => {
+                    let nextIdx = idx;
+                    if (e.key === "ArrowRight") nextIdx = (idx + 1) % SECTIONS.length;
+                    else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + SECTIONS.length) % SECTIONS.length;
+                    else if (e.key === "Home") nextIdx = 0;
+                    else if (e.key === "End") nextIdx = SECTIONS.length - 1;
+                    else return;
+                    e.preventDefault();
+                    const next = SECTIONS[nextIdx]!;
+                    setActive(next.status);
+                    document.getElementById(`proof-tab-${next.status}`)?.focus();
+                  }}
                 >
                   {s.title} ({count})
                 </button>
@@ -110,8 +126,10 @@ export function Proof() {
 
           <MotionSwap swapKey={section.status}>
             <section
+              id={`proof-panel-${section.status}`}
+              role="tabpanel"
+              aria-labelledby={`proof-tab-${section.status}`}
               className="wb-section"
-              aria-labelledby={titleId}
               data-testid={`proof-${section.status}`}
             >
               <div className="stack-xs">
