@@ -1,6 +1,9 @@
 /** The minimal client surface this helper needs, so tests can pass a plain object. */
-type ReceiptClient<R extends { status: "success" | "reverted" }> = {
-  waitForTransactionReceipt: (args: { hash: `0x${string}` }) => Promise<R>;
+export type ReceiptClient<R extends { status: "success" | "reverted" }> = {
+  waitForTransactionReceipt: (args: {
+    hash: `0x${string}`;
+    onReplaced?: (replacement: { reason: string }) => void;
+  }) => Promise<R>;
 };
 
 /**
@@ -19,11 +22,16 @@ export class RevertedTransactionError extends Error {
 }
 
 /** Waits for the receipt and returns it only if the transaction succeeded; otherwise throws. */
-export async function waitForSuccess<R extends { status: "success" | "reverted" }>(
+export async function waitForSuccess<R extends { status: "success" | "reverted"; transactionHash: `0x${string}` }>(
   client: ReceiptClient<R>,
   hash: `0x${string}`,
 ): Promise<R> {
-  const receipt = await client.waitForTransactionReceipt({ hash });
-  if (receipt.status !== "success") throw new RevertedTransactionError(hash);
+  let replaced = false;
+  const receipt = await client.waitForTransactionReceipt({
+    hash,
+    onReplaced: ({ reason }) => { if (reason !== "repriced") replaced = true; },
+  });
+  if (replaced) throw new Error("The wallet replaced this transaction with a different action. Check BscScan.");
+  if (receipt.status !== "success") throw new RevertedTransactionError(receipt.transactionHash);
   return receipt;
 }

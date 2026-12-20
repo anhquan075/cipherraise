@@ -26,6 +26,7 @@ import { ConnectButton } from "../components/WalletConnection";
 import { QuoteMark } from "../components/QuoteMark";
 import { usePageMeta } from "../lib/use-page-meta";
 import { waitForSuccess } from "../lib/wait-for-success";
+import { receiptKey, saveReceipt } from "../lib/raise-receipts";
 import { CreateOpenFour } from "../components/CreateOpenFour";
 import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { RaiseVisualPreview } from "../components/RaiseVisualPreview";
@@ -221,6 +222,7 @@ export function Create() {
         }
       }
       if (created) {
+        saveReceipt(receiptKey(created, address), { action: "create", hash: receipt.transactionHash, status: "confirmed" });
         navigate(`/raise/${created}`);
       } else {
         setStatus(

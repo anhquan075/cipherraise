@@ -9,7 +9,7 @@ import {
   type Hex,
 } from "viem";
 
-// A verified launched raise on BSC Testnet. Its real data is read as usual; only the three reads below are
+// A verified launched raise on BSC Testnet. Its real data is read as usual; only the reads below are
 // rewritten in flight, so the page can be shown a raise with any crowd size, state or auditor without a transaction.
 const LAUNCHER = "0xA379fB1eD945acd2859D83678e77009dC05D7bFa";
 const FAKE_AUDITOR = "0x00000000000000000000000000000000000a0d17";
@@ -18,11 +18,13 @@ const abi = parseAbi([
   "function contributorCount() view returns (uint64)",
   "function state() view returns (uint8)",
   "function auditor() view returns (address)",
+  "function saleDeadline() view returns (uint64)",
 ]);
 const SELECTOR = {
   contributorCount: toFunctionSelector(abi[0]),
   state: toFunctionSelector(abi[1]),
   auditor: toFunctionSelector(abi[2]),
+  saleDeadline: toFunctionSelector(abi[3]),
 };
 
 interface RpcCall {
@@ -44,6 +46,10 @@ const multicallAbi = parseAbi([
 
 /** The answer to override for one launcher call, or undefined to leave it alone. */
 function overrideFor(callData: Hex, overrides: Overrides): Hex | undefined {
+  // An open contract with the recorded (past) deadline is ready to close, not accept contributions.
+  if (overrides.state === 0 && callData.startsWith(SELECTOR.saleDeadline)) {
+    return encodeAbiParameters([{ type: "uint64" }], [BigInt(Math.floor(Date.now() / 1000) + 3600)]);
+  }
   if (callData.startsWith(SELECTOR.contributorCount) && overrides.contributorCount !== undefined) {
     return encodeAbiParameters([{ type: "uint64" }], [BigInt(overrides.contributorCount)]);
   }
@@ -57,7 +63,7 @@ function overrideFor(callData: Hex, overrides: Overrides): Hex | undefined {
 }
 
 /**
- * Rewrites the launcher's `contributorCount()`, `state()` and `auditor()` answers, whether they are sent alone or
+ * Rewrites the launcher's crowd, state, deadline and auditor answers, whether they are sent alone or
  * inside a Multicall3 batch. Any call that does not target the launcher passes through untouched, whichever RPC
  * host the app was built with.
  */

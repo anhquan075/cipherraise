@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { RAISE_STATE_LABELS, addressUrl, shortHex } from "../lib/contracts";
 import { formatUnits6 } from "../lib/zama";
 import { formatDuration } from "../lib/raise-form-validation";
 import { RaiseMeter } from "./RaiseMeter";
-import { RaiseTimeline } from "./RaiseTimeline";
 
 export interface RaiseSnapshot {
   address: `0x${string}`;
@@ -50,7 +49,7 @@ const ZERO = "0x0000000000000000000000000000000000000000";
  * The raise as a summary card: its name and state, the revealed pool total as the largest figure, where it sits
  * between the minimum and the cap, the lifecycle as a strip and two plain figures. Actions live in the rail.
  */
-export function RaiseStatus({ data }: { data: RaiseSnapshot }) {
+export function RaiseStatus({ data, children }: { data: RaiseSnapshot; children: ReactNode }) {
   const stateLabel = RAISE_STATE_LABELS[data.state] ?? `State ${data.state}`;
   const revealed = data.totalFinalized;
 
@@ -103,7 +102,7 @@ export function RaiseStatus({ data }: { data: RaiseSnapshot }) {
         </dl>
       </div>
 
-      <RaiseTimeline state={data.state} afterUnwrap={revealed && data.revealedTotal >= data.minRaise} />
+      {children}
     </section>
   );
 }

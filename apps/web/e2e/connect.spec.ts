@@ -1,23 +1,28 @@
 import { expect, test, type Page } from "@playwright/test";
-import { decodeFunctionData, encodeFunctionResult, multicall3Abi, toFunctionSelector, type Hex } from "viem";
-import { PORTAL_ABI, PORTAL_ADDRESS, VERIFIED_E2E_RUN1 } from "../src/lib/contracts";
+import { decodeFunctionData, encodeAbiParameters, encodeFunctionResult, multicall3Abi, parseEther, toFunctionSelector, zeroAddress, type AbiParameter, type Hex } from "viem";
+import { ADAPTER_ABI, ERC20_ABI, LAUNCHER_ABI, PORTAL_ABI, PORTAL_ADDRESS, VERIFIED_E2E_RUN1, WBNB_ADDRESS } from "../src/lib/contracts";
 import { OPENFOUR_FACTORY_ABI, OPENFOUR_FACTORY_ADDRESS } from "../src/lib/openfour";
 
 const connect = (page: Page) => page.getByRole("button", { name: "Connect testnet", exact: true });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Connect wallet" });
 
-function installWallet(page: Page, mode: "retry" | "multiple" | "wrong-chain" | "preflight") {
+function installWallet(page: Page, mode: "retry" | "multiple" | "wrong-chain" | "preflight" | "settle") {
   return page.addInitScript((mode) => {
     function provider(digit: string) {
       let rejected = false;
-      let chain = "0x1";
-      let connected = false;
+      let connected = mode === "settle" && sessionStorage.getItem("connected") === "true";
+      let chain = connected ? "0x61" : "0x1";
       const accounts = [`0x${digit.repeat(40)}`];
       return {
         on() {},
         removeListener() {},
-        async request({ method, params }: { method: string; params?: { chainId: string }[] }) {
+        async request({ method, params }: { method: string; params?: { chainId: string; data?: string }[] }) {
           if (method === "eth_sendTransaction") {
+            if (mode === "settle") {
+              const writes = [...JSON.parse(sessionStorage.getItem("writes") ?? "[]"), params![0].data];
+              sessionStorage.setItem("writes", JSON.stringify(writes));
+              return `0x${(8 + writes.length).toString(16).repeat(64)}`;
+            }
             document.body.dataset.walletWrite = "true";
             throw { code: 4001, message: "User rejected the request" };
           }
@@ -29,6 +34,7 @@ function installWallet(page: Page, mode: "retry" | "multiple" | "wrong-chain" | 
               throw { code: 4001, message: "User rejected the request" };
             }
             connected = true;
+            if (mode === "settle") sessionStorage.setItem("connected", "true");
             return accounts;
           }
           if (method === "wallet_switchEthereumChain") {
@@ -55,6 +61,106 @@ function installWallet(page: Page, mode: "retry" | "multiple" | "wrong-chain" | 
     });
   }, mode);
 }
+
+async function mockRaise(page: Page, funding = false) {
+  const launcher = `0x${"3".repeat(40)}`;
+  const hash = `0x${"9".repeat(64)}`;
+  const chain = { state: 0, mined: funding, balance: 0n, allowance: 0n };
+  const abi = [...LAUNCHER_ABI, ...ADAPTER_ABI, ...ERC20_ABI];
+  function read(data: Hex) {
+    const { functionName } = decodeFunctionData({ abi, data });
+    const values = {
+      version: "v3.0.0", name: "Test raise", symbol: "USD", meta: "", state: chain.state,
+      minRaise: 2000_000000n, hardCap: 3000_000000n, walletCap: 1500_000000n,
+      saleDeadline: funding ? 2000n : 1000n, closedAt: 1001n, CLOSE_TIMEOUT: 604800n, isNative: funding,
+      underlyingToken: funding ? WBNB_ADDRESS : zeroAddress, balanceOf: chain.balance, allowance: chain.allowance,
+    };
+    const outputs: readonly AbiParameter[] = abi.find(f => f.name === functionName)!.outputs;
+    const result = values[functionName as keyof typeof values] ?? (outputs[0].type === "address" ? zeroAddress : 0n);
+    return encodeAbiParameters(outputs, [result]);
+  }
+  await installWallet(page, "settle");
+  await page.route("**/*", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    const { id, method, params } = route.request().postDataJSON();
+    const reply = (result: unknown) => route.fulfill({ json: { jsonrpc: "2.0", id, result } });
+    if (method === "eth_call") {
+      const data = params[0].data;
+      if (!data.startsWith(toFunctionSelector("aggregate3((address,bool,bytes)[])"))) return reply(read(data));
+      const batch = decodeFunctionData({ abi: multicall3Abi, data });
+      if (batch.functionName !== "aggregate3") throw new Error("Unexpected batch");
+      const result = batch.args[0].map(({ callData }) => ({ success: true, returnData: read(callData) }));
+      return reply(encodeFunctionResult({ abi: multicall3Abi, functionName: "aggregate3", result }));
+    }
+    if (method === "eth_getBlockByNumber") return reply({ timestamp: "0x400", number: "0x4", transactions: [] });
+    if (method === "eth_getTransactionReceipt") {
+      if (!chain.mined) return reply(null);
+      if (funding && params[0] === hash) chain.balance = parseEther("2");
+      if (funding && params[0] === `0x${"a".repeat(64)}`) chain.allowance = chain.balance;
+      return reply({ status: "0x1", transactionHash: params[0], blockNumber: "0x4", logs: [], type: "0x0" });
+    }
+    if (method === "eth_getTransactionByHash") return reply({ hash, blockNumber: null, nonce: "0x0", type: "0x0" });
+    if (method === "eth_blockNumber") return reply(chain.mined ? "0x4" : "0x3");
+    if (method === "eth_chainId") return reply("0x61");
+    return route.abort();
+  });
+  await page.goto(`/raise/${launcher}`);
+  await connect(page).click();
+  const close = page.getByRole("button", { name: "Close raise", exact: true });
+  if (!funding) await expect(close).toBeEnabled();
+  return { close, chain, hash };
+}
+
+test("Close waits for its receipt across reload and never auto-submits Finalize", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const { close, chain, hash } = await mockRaise(page);
+  await close.click();
+  const evidence = page.getByRole("region", { name: "Close evidence" });
+  await expect(evidence).toContainText("pending");
+  await expect(evidence.getByRole("link")).toHaveCount(0);
+  await expect(close).toBeDisabled();
+  await page.reload();
+  await expect(evidence).toContainText("pending");
+  await expect(close).toBeDisabled();
+  chain.state = 1;
+  chain.mined = true;
+  await expect(evidence).toContainText("confirmed", { timeout: 15_000 });
+  await expect(evidence.getByRole("link")).toHaveAttribute("href", `https://testnet.bscscan.com/tx/${hash}`);
+  await expect(page.getByRole("button", { name: "Finalize total" })).toBeEnabled();
+  await page.reload();
+  await expect(evidence).toContainText("confirmed");
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("writes")!))).toEqual([toFunctionSelector("close()")]);
+});
+
+test("stale Close refreshes to Finalize without a wallet write", async ({ page }) => {
+  const { close, chain } = await mockRaise(page);
+  chain.state = 1;
+  await close.click();
+  await expect(page.getByText(/The raise advanced/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Finalize total" })).toBeEnabled();
+  expect(await page.evaluate(() => sessionStorage.getItem("writes"))).toBeNull();
+});
+
+test("funding resumes from WBNB balance and allowance without repeating a deposit", async ({ page }) => {
+  await mockRaise(page, true);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const check = button("Check balance and allowance");
+  const evidence = page.getByRole("region", { name: "Fund evidence" });
+  await check.click();
+  await button("Deposit BNB").click();
+  await expect(evidence.getByText("confirmed")).toHaveCount(1);
+  await page.reload();
+  await check.click();
+  await button("Approve wrapper").click();
+  await expect(evidence.getByText("confirmed")).toHaveCount(2);
+  await button("Wrap to cWBNB").click();
+  await expect(evidence.getByText("confirmed")).toHaveCount(3);
+  await expect(button("Encrypt and contribute")).toBeEnabled();
+  const writes: string[] = await page.evaluate(() => JSON.parse(sessionStorage.getItem("writes")!));
+  expect(writes.map(data => data.slice(0, 10))).toEqual([
+    toFunctionSelector("deposit()"), toFunctionSelector("approve(address,uint256)"), toFunctionSelector("wrap(address,uint256)"),
+  ]);
+});
 
 for (const fork of [false, true]) {
   test(`${fork ? "OpenFour" : "Flap"} stops before wallet approval if creation simulation reverts`, async ({ page }) => {

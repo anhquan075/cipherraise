@@ -20,6 +20,7 @@ import { formatDuration, validateRaiseForm, walletLimitWarning } from "../lib/ra
 import { ConnectPrompt } from "./ConnectPrompt";
 import { ConnectButton } from "./WalletConnection";
 import { waitForSuccess } from "../lib/wait-for-success";
+import { receiptKey, saveReceipt } from "../lib/raise-receipts";
 
 const CORE_FIELDS: { name: string; label: string; wide?: boolean }[] = [
   { name: "name", label: "Token name" },
@@ -111,8 +112,10 @@ export function CreateOpenFour() {
           // not the factory's creation event
         }
       }
-      if (created) navigate(`/raise/${created}`);
-      else
+      if (created) {
+        saveReceipt(receiptKey(created, address), { action: "create", hash: receipt.transactionHash, status: "confirmed" });
+        navigate(`/raise/${created}`);
+      } else
         setStatus(
           `The raise was created in transaction ${hash}, but its address could not be read from the receipt. Open the transaction on BscScan, copy the launcher address, and paste it into Find a raise (press /).`,
         );
