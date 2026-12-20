@@ -1,15 +1,25 @@
-import { Component, lazy, Suspense, type ReactNode } from "react";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Layout } from "./components/Layout";
+import { pages } from "./pages";
 
-const Home = lazy(() => import("./pages/Home").then(({ Home }) => ({ default: Home })));
-const Sandbox = lazy(() => import("./pages/Sandbox").then(({ Sandbox }) => ({ default: Sandbox })));
-const Create = lazy(() => import("./pages/Create").then(({ Create }) => ({ default: Create })));
-const Raise = lazy(() => import("./pages/Raise").then(({ Raise }) => ({ default: Raise })));
-const Wallet = lazy(() => import("./pages/Wallet").then(({ Wallet }) => ({ default: Wallet })));
-const Visible = lazy(() => import("./pages/Visible").then(({ Visible }) => ({ default: Visible })));
-const Proof = lazy(() => import("./pages/Proof").then(({ Proof }) => ({ default: Proof })));
-const Auditor = lazy(() => import("./pages/Auditor").then(({ Auditor }) => ({ default: Auditor })));
+// Paint as soon as the module arrives, without Suspense's fallback delay.
+function Page({ name }: { name: keyof typeof pages }) {
+  const page = pages[name];
+  const [Screen, setScreen] = useState(() => page.component);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (Screen) return;
+    let active = true;
+    page.load().then(
+      result => { if (active) setScreen(() => result); },
+      () => { if (active) setFailed(true); },
+    );
+    return () => { active = false; };
+  }, [page, Screen]);
+  if (failed) throw new Error("Could not load page");
+  return Screen ? <Screen /> : <div className="page-loader" role="status">Loading page</div>;
+}
 
 class PageBoundary extends Component<{ children: ReactNode }> {
   state = { failed: false };
@@ -33,20 +43,17 @@ function Pages() {
   const { pathname } = useLocation();
   return (
     <PageBoundary key={pathname}>
-      <Suspense fallback={<div className="page-loader" role="status">Loading page</div>}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/sandbox" element={<Sandbox />} />
-          <Route path="/create" element={<Create />} />
-          <Route path="/raise/:address" element={<Raise />} />
-          <Route path="/auditor" element={<Auditor />} />
-          <Route path="/auditor/:address" element={<Auditor />} />
-          <Route path="/wallet" element={<Wallet />} />
-          <Route path="/visible" element={<Visible />} />
-          <Route path="/proof" element={<Proof />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
+      <Routes>
+        <Route path="/" element={<Page name="" />} />
+        <Route path="/sandbox" element={<Page name="sandbox" />} />
+        <Route path="/create" element={<Page name="create" />} />
+        <Route path="/raise/:address" element={<Page name="raise" />} />
+        <Route path="/auditor/:address?" element={<Page name="auditor" />} />
+        <Route path="/wallet" element={<Page name="wallet" />} />
+        <Route path="/visible" element={<Page name="visible" />} />
+        <Route path="/proof" element={<Page name="proof" />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </PageBoundary>
   );
 }

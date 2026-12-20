@@ -1,19 +1,13 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { WagmiProvider } from "wagmi";
-import { wagmiConfig } from "./lib/wagmi";
-import { App } from "./App";
 import "./styles/app.css";
+import { preloadPage } from "./pages";
 
-const queryClient = new QueryClient();
-
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <WagmiProvider config={wagmiConfig}>
-      <QueryClientProvider client={queryClient}>
-        <App />
-      </QueryClientProvider>
-    </WagmiProvider>
-  </StrictMode>
-);
+// Fetch the entry page alongside React and the wallet provider.
+void import("./bootstrap").catch(() => {
+  const loader = document.querySelector(".page-loader");
+  if (!loader) return;
+  const retry = document.createElement("a");
+  retry.href = window.location.href;
+  retry.textContent = "Reload page";
+  loader.replaceChildren("Could not start CipherRaise.", retry);
+});
+preloadPage(window.location.pathname);
