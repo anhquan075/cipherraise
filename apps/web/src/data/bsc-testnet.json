@@ -664,7 +664,19 @@
       "verifier": "sourcify",
       "checkedOn": "2026-12-20",
       "launcherImplementation": "match (runtime bytecode matches the repository source)",
-      "launcherFactory": "match (creation and runtime bytecode match the repository source)"
+      "launcherFactory": "match (creation and runtime bytecode match the repository source)",
+      "contracts": {
+        "openFourFactory": {
+          "contract": "OpenFourCrowdLauncherFactory",
+          "address": "0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962",
+          "url": "https://repo.sourcify.dev/97/0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962"
+        },
+        "openFourImplementation": {
+          "contract": "OpenFourCrowdLauncher",
+          "address": "0x66fD0d04812A0c05A12a8e60f44e0771fC571901",
+          "url": "https://repo.sourcify.dev/97/0x66fD0d04812A0c05A12a8e60f44e0771fC571901"
+        }
+      }
     },
     "run": {
       "folder": "evidence/testnet-run-7-openfour",

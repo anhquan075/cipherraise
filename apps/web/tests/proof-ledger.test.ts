@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { buildProofRows, problems, PROOF_SPECS, proofHashes, RUN_FOUR, RUN_SEVEN, type ProofSpec } from "../src/lib/proof-ledger.ts";
 
+import { verifiedSources } from "../src/lib/proof-ledger.ts";
+
 const record = JSON.parse(readFileSync(new URL("../src/data/bsc-testnet.json", import.meta.url), "utf8"));
 const realHashes = proofHashes(record);
 
@@ -48,8 +50,16 @@ test("the OpenFour fork row cites run 7's launch and all three leftover claims",
   assert.deepEqual(row.hashes, expected.map((tx) => tx.hash));
 });
 
-test("the ledger built from the deployment record keeps every rule", () => {
-  assert.deepEqual(problems(buildProofRows(realHashes, undefined, record.cipherraise.verification)), []);
+test("the ledger links only the matched contracts from the current deployments", () => {
+  const rows = buildProofRows(realHashes, undefined, verifiedSources(record));
+  assert.deepEqual(problems(rows), []);
+  const links = rows.flatMap(row => row.links ?? []);
+  const expected = [
+    ...Object.values<{ address: string }>(record.cipherraise.verification.contracts).map(c => c.address),
+    record.openfour.launcherFactory,
+    record.openfour.launcherImplementation,
+  ];
+  assert.deepEqual(links.map(link => link.url).sort(), expected.map(a => `https://repo.sourcify.dev/97/${a}`).sort());
 });
 
 test("every transaction key a testnet row names exists in the deployment record", () => {
