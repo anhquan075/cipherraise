@@ -336,7 +336,7 @@ export function CreateOpenFour() {
       <div className="wb-bar" aria-label="Deploy">
         <div className="wb-bar__text">
           <strong className="wb-bar__name">{form.symbol.trim() || "New raise"}</strong>
-          <span className="meta-txt num">
+          <span className="meta-txt num wb-bar__cap">
             {form.minRaise || "—"}–{form.hardCap || "—"} WBNB
           </span>
           {status && (
@@ -347,7 +347,7 @@ export function CreateOpenFour() {
         </div>
         <button type="submit" className="btn btn--primary" disabled={busy || !address}>
           <Rocket size={14} aria-hidden="true" />
-          <span>{busy ? "Creating raise" : "Deploy on OpenFour fork"}</span>
+          <span>{busy ? "Creating raise" : "Deploy OpenFour"}</span>
         </button>
       </div>
     </form>

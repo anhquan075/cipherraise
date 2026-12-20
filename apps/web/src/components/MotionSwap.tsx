@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 
 interface MotionSwapProps {
@@ -36,23 +36,29 @@ interface MotionCollapseProps {
   children: ReactNode;
 }
 
+function CollapseInner({ className, children }: { className?: string; children: ReactNode }) {
+  const reduced = useReducedMotion();
+  const isPresent = useIsPresent();
+  return (
+    <motion.div
+      className={className}
+      style={{ overflow: "hidden", pointerEvents: isPresent ? "auto" : "none" }}
+      inert={!isPresent ? true : undefined}
+      initial={reduced ? false : { opacity: 0, height: 0, y: -4 }}
+      animate={{ opacity: 1, height: "auto", y: 0 }}
+      exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0, y: -4 }}
+      transition={reduced ? { duration: 0 } : { duration: 0.22, ease: EASE }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
 /** Smooth open/close disclosure transition for collapsible drawers (reduced-motion safe). */
 export function MotionCollapse({ open, className, children }: MotionCollapseProps) {
-  const reduced = useReducedMotion();
   return (
     <AnimatePresence initial={false}>
-      {open && (
-        <motion.div
-          className={className}
-          style={{ overflow: "hidden" }}
-          initial={reduced ? false : { opacity: 0, height: 0, y: -4 }}
-          animate={{ opacity: 1, height: "auto", y: 0 }}
-          exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0, y: -4 }}
-          transition={reduced ? { duration: 0 } : { duration: 0.22, ease: EASE }}
-        >
-          {children}
-        </motion.div>
-      )}
+      {open && <CollapseInner className={className}>{children}</CollapseInner>}
     </AnimatePresence>
   );
 }
