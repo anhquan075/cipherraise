@@ -236,6 +236,33 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     expect(errors).toEqual([]);
   });
 
+  test("share and dividend disclosures grow independently and retain draft vouchers", async ({ page }) => {
+    await page.goto("/raise/0xB0f59D04E32f921500407c7aFd3eA7f2c370ac63");
+    await expect(page.locator(".vault-figure__num")).toBeVisible({ timeout: 15_000 });
+    const share = page.locator("#claim-share");
+    const tax = page.locator("#claim-proceeds");
+    for (const width of [1440, 1024, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      const height = (panel: typeof share) => panel.evaluate(el => el.clientHeight);
+      const closedShare = await height(share);
+      const closedTax = await height(tax);
+      await tax.locator("summary").click();
+      await expect(tax.locator("#vault-recipient")).toBeVisible();
+      await tax.locator("textarea").fill("draft");
+      expect(await height(share)).toBe(closedShare);
+      await share.locator("summary").click();
+      await expect(share.locator("#claim-voucher")).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await tax.locator("summary").click();
+      expect(await height(tax)).toBe(closedTax);
+      await share.locator("summary").click();
+      expect(await height(share)).toBe(closedShare);
+      await tax.locator("summary").click();
+      await expect(tax.locator("textarea")).toHaveValue("draft");
+      await tax.locator("summary").click();
+    }
+  });
+
   test("create, wallet, and visibility routes render cleanly across desktop and mobile", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));

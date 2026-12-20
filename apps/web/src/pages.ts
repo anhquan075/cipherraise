@@ -1,0 +1,35 @@
+import type { ComponentType } from "react";
+
+function page(load: () => Promise<ComponentType>) {
+  let pending: Promise<ComponentType> | undefined;
+  let component: ComponentType | undefined;
+  return {
+    load() {
+      pending ??= load().then((result) => {
+        component = result;
+        return result;
+      });
+      return pending;
+    },
+    get component() { return component; },
+  };
+}
+
+export const pages = {
+  "": page(() => import("./pages/Home").then(m => m.Home)),
+  sandbox: page(() => import("./pages/Sandbox").then(m => m.Sandbox)),
+  create: page(() => import("./pages/Create").then(m => m.Create)),
+  raise: page(() => import("./pages/Raise").then(m => m.Raise)),
+  wallet: page(() => import("./pages/Wallet").then(m => m.Wallet)),
+  visible: page(() => import("./pages/Visible").then(m => m.Visible)),
+  proof: page(() => import("./pages/Proof").then(m => m.Proof)),
+  auditor: page(() => import("./pages/Auditor").then(m => m.Auditor)),
+};
+
+export function preloadPage(pathname: string) {
+  const key = pathname.split("/")[1].toLowerCase();
+  if (Object.hasOwn(pages, key)) {
+    // The route's error boundary handles a failed import on navigation.
+    void pages[key as keyof typeof pages].load().catch(() => {});
+  }
+}

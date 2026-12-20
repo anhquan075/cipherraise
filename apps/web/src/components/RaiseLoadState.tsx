@@ -7,10 +7,10 @@ export type RaiseLoadFailure = {
   message: string;
 };
 
-/** The reads behind the page, in the order they happen. The loader ticks them off as each one really finishes. */
+/** Milestones for the read batches. Settlement checks can overlap the quote reads. */
 export const RAISE_LOAD_STEPS = [
   { title: "Reading the launcher", detail: "name, caps, deadline and lifecycle state" },
-  { title: "Reading the quote token", detail: "which token this raise is paid in" },
+  { title: "Reading the quote token", detail: "payment token and launcher settings" },
   { title: "Checking what can happen next", detail: "whether it can close, launch or be aborted" },
 ] as const;
 

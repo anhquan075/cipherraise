@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { createPublicClient, formatEther, http } from "viem";
-import { bsc, bscTestnet } from "wagmi/chains";
+import { formatEther } from "viem";
 import { RefreshCw, ExternalLink } from "lucide-react";
 import {
   addressUrl,
-  BSC_MAINNET_RPC,
   LAUNCHER_FACTORY_ABI,
   LAUNCHER_FACTORY_ADDRESS,
   PORTAL_ABI,
@@ -13,7 +11,6 @@ import {
   VAULT_FACTORY_ABI,
   VAULT_FACTORY_ADDRESS,
 } from "../lib/contracts";
-import { BSC_TESTNET_RPC } from "../lib/wagmi";
 import { describeError } from "../lib/friendly-error";
 
 interface ChainTelemetry {
@@ -31,11 +28,18 @@ export function PortalTelemetry() {
   const [launcherSpec, setLauncherSpec] = useState<string>("loading");
   const [vaultSpec, setVaultSpec] = useState<string>("loading");
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const loadTelemetry = useCallback(async () => {
     setLoading(true);
-    const testnetClient = createPublicClient({ chain: bscTestnet, transport: http(BSC_TESTNET_RPC) });
-    const mainnetClient = createPublicClient({ chain: bsc, transport: http(BSC_MAINNET_RPC) });
+    setLoadFailed(false);
+    const clients = await import("../lib/public-reads").catch(() => null);
+    if (!clients) {
+      setLoadFailed(true);
+      setLoading(false);
+      return;
+    }
+    const { testnetClient, mainnetClient } = clients;
 
     const fetchPortal = async (
       client: typeof testnetClient | typeof mainnetClient,
@@ -112,7 +116,9 @@ export function PortalTelemetry() {
         </button>
       </div>
 
-      {rows.length === 0 ? (
+      {loadFailed ? (
+        <p role="alert">Could not load the chain reader. Reload the page to retry.</p>
+      ) : rows.length === 0 ? (
         <p role="status">Reading both chains…</p>
       ) : (
         <div className="net-grid">
