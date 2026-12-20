@@ -37,9 +37,9 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 
 Found by the review of this file; each needs a look at the plan and its evidence before ticking.
 
-- Phase 5: fork suite box (`evidence/fork-suite.txt` shows 14/14 on 19 Dec, so it may be tickable); leak and decrypt-denied box (files exist in `evidence/testnet-run-1/`, inline note is stale); run 1 box (lacks `claimTo`/EIP-712 relay, swap tax, vault claim, five wallets); `docs/limits.md` figures against the 18 Dec runs; run tool has no abort mode (the abort runs use `live-path-checks.ts`).
+- Phase 5 (fork suite box and leak/decrypt-denied box ticked on 20 Dec with evidence): run 1 box (lacks `claimTo`/EIP-712 relay, swap tax, vault claim, five wallets); `docs/limits.md` figures against the 18 Dec runs; run tool has no abort mode (the abort runs use `live-path-checks.ts`).
 - Phase 9: on-paper FHE cost count in `docs/gas-table.md`. Phase 6: each write-up maps every track criterion to evidence and a limit.
-- `plan.md`: re-read the six unverified rival repos before the video or write-ups use the comparison table (line 532); `factorySpecVersion` / FHE limit check (line 451); open boxes at lines 624-625 (questions answered in Validation Session 4, pushed); top-level success criteria at lines 167-185 are all unticked, and line 172 depends on the 20 Dec run.
+- `plan.md`: re-read the six unverified rival repos before the video or write-ups use the comparison table (line 532); `factorySpecVersion` / FHE limit check (line 451); line 624 (questions 1 to 5: only some were answered in Validation Session 4; the historical action lists at lines 620-631 and 739-744 are session logs and mostly describe work now done in Phases 4, 8, 9 and 10, so they need a pass of their own); line 625 ticked 20 Dec; top-level success criteria at lines 167-185 are all unticked, and line 172 depends on the 20 Dec run.
 - Phase 1: all six success boxes (lines 81-86) are unticked and `docs/decisions/2026-12-20-go-no-go.md` does not exist; reconcile against `spike/` notes or record them as superseded.
 - Phase 1 step 6 names a Zama workshop on 22 Dec at 10:00 UTC; check whether it still applies.
 

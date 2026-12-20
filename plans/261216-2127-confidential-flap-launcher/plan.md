@@ -622,7 +622,7 @@ None confirmed by the owner in this session. Defaults in force until the owner a
 
 #### Action Items
 - [ ] Owner: answer questions 1 to 5 above.
-- [ ] Owner: commit and push the working tree (one commit, about fifty uncommitted paths on 18 Dec).
+- [x] Owner: commit and push the working tree (one commit, about fifty uncommitted paths on 18 Dec). (20 Dec: the working tree is committed and `main` is pushed.)
 - [ ] Owner: provide an explorer API key if BscScan verification is wanted (kept in the secret store, never printed or committed).
 - [ ] Repair the keeper's launch and abort path and prove it on one live raise before 4 Jan (Phase 8 item 1).
 - [ ] Red-team disclosures, key rename and README correction by 2 Jan (Phase 9 todo).
