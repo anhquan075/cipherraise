@@ -621,7 +621,7 @@ None confirmed by the owner in this session. Defaults in force until the owner a
 - Price discovery: still not building.
 
 #### Action Items
-- [ ] Owner: answer questions 1 to 5 above.
+- [x] Owner: answer questions 1 to 5 above. (20 Dec: all five were answered in Validation Session 4; the organiser questions still have to be posted, and the redeploy question is tracked in TODO.md.)
 - [x] Owner: commit and push the working tree (one commit, about fifty uncommitted paths on 18 Dec). (20 Dec: the working tree is committed and `main` is pushed.)
 - [ ] Owner: provide an explorer API key if BscScan verification is wanted (kept in the secret store, never printed or committed).
 - [ ] Repair the keeper's launch and abort path and prove it on one live raise before 4 Jan (Phase 8 item 1).
@@ -741,7 +741,7 @@ Three of these items were changed by the second red-team pass later the same day
 - [ ] Phase 5: agent review of the current contracts by 26 Dec; run tooling by 3 Jan, tested against the old deployment; three runs 4-9 Jan on the new one.
 - [ ] Phase 8: keeper repair by 30 Dec; hosted keeper-driven raise 3-5 Jan.
 - [ ] Phase 9: links, gas table, proof rows and README retaken on the new contracts; "the creator takes no free allocation" replaced.
-- [ ] Owner: name the keeper's host and key; confirm or change the proposed fallback if the redeploy is late; post the organiser questions by 22 Dec; commit and push; provide an explorer API key if BscScan verification is wanted.
+- [ ] Owner: name the keeper's host and key; confirm or change the proposed fallback if the redeploy is late; post the organiser questions by 22 Dec; commit and push; provide an explorer API key if BscScan verification is wanted. (Commit and push done 20 Dec, see line 625; the other parts are open.)
 
 #### Impact on Phases
 - Phase 10: new. Holds the four contract changes and the redeploy.
