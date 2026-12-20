@@ -5,7 +5,7 @@ import { addressUrl } from "../lib/contracts";
 /**
  * Who, if anyone, can decrypt each wallet's amount in this raise, stated before a wallet sends. The creator can
  * name one auditor, when creating the raise; it cannot be changed afterwards. The auditor can read the amount credited to each wallet.
- * It cannot read a wallet's token share or tax dividends.
+ * It is granted nothing on a wallet's token share or tax dividends, but it can calculate both (docs/limits.md).
  */
 export function AuditorNote({ auditor, launcher }: { auditor: `0x${string}`; launcher: `0x${string}` }) {
   const named = auditor.toLowerCase() !== zeroAddress;
@@ -19,8 +19,8 @@ export function AuditorNote({ auditor, launcher }: { auditor: `0x${string}`; lau
             <a href={addressUrl(auditor)} target="_blank" rel="noreferrer" className="accent-link raise-mono">
               {auditor}
             </a>{" "}
-            can decrypt what every wallet contributes, including yours. It cannot read your token share or your tax
-            dividends.
+            can decrypt what every wallet contributes, including yours. It is not granted your token share or your tax
+            dividends, but it can calculate both from your contribution and the public total.
           </p>
           <p className="meta-txt">
             <Link to={`/auditor/${launcher}`} className="accent-link">
