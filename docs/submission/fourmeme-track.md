@@ -34,6 +34,18 @@ CipherRaise is a confidential crowd-raise launcher. Contribution amounts are enc
 - Launchers are minimal-proxy clones and cannot be upgraded.
 - Up to 0.1% of the total may stay unspent in the launcher; there is no sweep.
 
+## Judge guide: criteria, evidence, limit
+
+The five criteria are the ones in our research notes (provisional weights: privacy and threat model 30%, ecosystem fit 25%, innovation 20%, execution 15%, UX 10%). We have not seen an official rubric, so check them against the track page.
+
+| Criterion | Evidence | Limit that applies |
+|---|---|---|
+| Privacy and threat model | [`docs/threat-model.md`](../threat-model.md), [`docs/limits.md`](../limits.md); contribution and claim amounts are encrypted with Zama FHE, the total is revealed at the close | Addresses and timing are public; the total is public even for a failed raise; an auditor, if named, reads every contribution. The amount-leak scan was not run on runs 5 and 6 (amounts below its minimum) |
+| Ecosystem fit | The launcher creates the token through OpenFour's own Core and bonding preset on our fork ([What ran](#what-ran)) | It is our fork with our signer, not OpenFour's production Core; no pool and no tax vault at launch; the raise buys up to the curve and does not sell it out |
+| Innovation | A confidential raise in front of a bonding-curve launch: the same encrypted contribution flow as the Flap launcher, with a separate launcher variant | We have not compared with other entries for this track; the encryption code is reused from the Flap launcher |
+| Execution | [Run 5](../../evidence/testnet-run-5-openfour/README.md) (script) and [run 6](../../evidence/testnet-run-6-openfour-app/README.md) (through the app); 19 unit tests with a mock Core and a fork test | Testnet only, a fork, test wallets and a local build; refund and abort of this variant are unit-tested only; no third-party audit |
+| UX | The `/create` switch between Flap and Four.meme and the raise page, which runs every step | At launch the page asks someone with the Core signer's key to paste `createArgs` and a signature; no real wallet extension or hosted-app run yet |
+
 ## Misuse risks and limits
 
 - **Whoever holds Core's signature decides whether a raise launches.** If the signer never signs, anyone can call `abortLaunch` once 24 hours have passed since the reveal, and then each contributor calls `refund`. Neither happens by itself. Funds are safe; the launch is not guaranteed.

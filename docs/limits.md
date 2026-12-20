@@ -12,7 +12,7 @@ Each limit names the code behind it. Line numbers are for the current launcher (
 
 `close()` makes the total handle publicly decryptable as soon as the sale ends (`ConfidentialCrowdLauncher.sol:367`). It does this whether or not the raise reached its minimum. A raise that misses its minimum still publishes its total and then refunds.
 
-- With one contributor, the total is that wallet's amount. The recorded refund run (run 2) had one contributor, so its total is that wallet's contribution.
+- With one contributor, the total is that wallet's amount. The recorded refund run (`evidence/testnet-run-2-refund`) had three wallets, so its revealed total is not one wallet's amount. The run 2 in the deployment record (`run2_*` keys in `contracts/deployments/bsc-testnet.json`, from the 18 and 19 Dec runs on `v2.0.0` and `v3.0.0`) had one contributor, so its total is that wallet's contribution.
 - A raise that stalls after the close and is aborted with `abortStalledClose` leaves the total publicly decryptable too (`:595-601` changes the state and nothing else).
 
 ### With few contributors the total gives amounts away
@@ -27,7 +27,7 @@ The per-wallet limit and the hard cap are public numbers (`ConfidentialCrowdLaun
 - A refused contribution costs gas only; the funds return.
 - An amount fails the hard-cap check only when it is bigger than the room left (`hardCap - totalRaised`). That can only happen within one wallet limit of the hard cap, because a fresh wallet can always send up to its own limit.
 
-So within one wallet limit of the cap, a few refused probes narrow the room left, and with the public hard cap that gives the running total before the close. The unit test `CapTest.test_hardCapIsAnOracle_refusedProbesRevealTheRunningTotal` shows it: a wallet that was never given the right to read the total recovers another wallet's exact contribution from its own results. That test is the only demonstration; there is no live script.
+So within one wallet limit of the cap, a few refused probes narrow the room left, and with the public hard cap that gives the running total before the close. The unit test `CapTest.test_hardCapIsAnOracle_refusedProbesRevealTheRunningTotal` shows it: a wallet that was never given the right to read the total recovers another wallet's exact contribution from its own results. That test is the only demonstration of the probing attack; there is no live script for it. A live over-cap contribution was refused on both the 18 Dec (`v2.0.0`) and the 19 Dec (`v3.0.0`) runs (`run1_aliceOverCap500` in `contracts/deployments/bsc-testnet.json`): that shows the refusal, not the probing.
 
 A wallet limit equal to the hard cap is allowed, which makes the oracle as wide as it can be. Choosing a wallet limit well below the hard cap keeps most of the raise outside it.
 
@@ -52,7 +52,7 @@ Which wallets sent to a raise and when, who claims to whom (also with `claimTo` 
 
 ### The auditor learns more than contributions
 
-A creator may name one auditor when creating the raise (`ConfidentialCrowdLauncher.sol:280-282`). The auditor is granted decryption of every wallet's running contribution (`:351-352`) and of refunds (`:616-617`). It is granted nothing on claimed shares or dividends, but it can calculate both: the share is the contribution times the reserved tokens over the revealed total, and the dividend follows from the share and the public revenue figures. The grant cannot be withdrawn, and the creator may name its own wallet.
+A creator may name one auditor when creating the raise (`ConfidentialCrowdLauncher.sol:280-282`). The auditor is granted decryption of every wallet's running contribution (`:351-352`) and of refunds (`:616-617`). It is granted nothing on claimed shares or dividends, but it can calculate both: the share is the contribution times the reserved tokens over the revealed total, and the dividend follows from the share and the public revenue figures. The grant cannot be withdrawn, and the creator may name its own wallet. Mitigation: no auditor needs to be named (the field can stay empty); when one is named, the raise page shows it before a wallet sends (`AuditorNote.tsx`), so a wallet that does not trust it should not contribute. No 18 or 19 Dec run named an auditor, so there is no live figure for this limit.
 
 ### A signed vault claim cannot be withdrawn before its deadline
 

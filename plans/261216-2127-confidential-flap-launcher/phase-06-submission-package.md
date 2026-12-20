@@ -79,7 +79,7 @@ Video outline:
 
 - [ ] HackQuest entry submitted with four working links, 12 hours before the deadline.
 - [ ] Video is three minutes or less and shows a real testnet run.
-- [ ] Each write-up maps every track criterion to a file, a transaction or a script, and names the limit that applies.
+- [ ] Each write-up maps every track criterion to a file, a transaction or a script, and names the limit that applies. (20 Dec, agent review: the Flap write-up maps its four criteria and now cites runs 3 and 4; the Four.meme write-up has a criteria, evidence and limit table since 20 Dec, with provisional criteria taken from our research notes; the Zama write-up covers its five criteria in four rows, but "well-tested" cites no unit-test count. Tick when the Zama row cites the tests and the Four.meme criteria are checked against the track page.)
 - [ ] The video shows a real person and a real voice.
 - [ ] The Flap write-up shows our factory on Flap's own creation form and listing.
 - [ ] X thread live and linked from the entry.
