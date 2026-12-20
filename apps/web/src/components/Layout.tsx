@@ -17,6 +17,8 @@ import { usePageTransition } from "../lib/use-page-transition";
 
 gsap.registerPlugin(ScrollTrigger);
 
+const HEADER_PAGES = PAGES.filter(({ path }) => path !== "/");
+
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const { address, chainId, isConnected } = useAccount();
@@ -71,7 +73,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className="container nav-bar__rail">
           <div className="nav-inner" data-menu-open={menuOpen}>
             <div className="nav-left">
-              <Link to="/" className="brand-mark">
+              <Link to="/" className="brand-mark" aria-label="CipherRaise home" aria-current={pathname === "/" ? "page" : undefined}>
                 <BrandMark size={26} className="brand-prism" />
                 <Wordmark />
               </Link>
@@ -83,7 +85,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 }}
               >
                 <ul className="nav-links">
-                  {PAGES.map(({ label, path, to }) => (
+                  {HEADER_PAGES.map(({ label, path, to }) => (
                     <li key={path}>
                       <Link
                         to={to ?? path}
