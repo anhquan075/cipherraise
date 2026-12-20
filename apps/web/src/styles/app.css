@@ -448,10 +448,86 @@ p.meta-txt {
 }
 
 .hero-copy h1 {
-  max-width: 14ch;
-  font-size: var(--text-hero);
+  display: grid;
+  gap: 0.22em;
+  max-width: 100%;
+  font-size: min(13.5cqi, 5.75rem);
+  font-weight: 480;
   line-height: var(--lh-hero);
-  letter-spacing: -0.045em;
+  letter-spacing: -0.05em;
+}
+
+.hero-private {
+  color: var(--color-accent);
+}
+
+.hero-launch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-ink-2);
+  font-size: clamp(var(--text-md), 0.29em, var(--text-xl));
+  font-weight: 350;
+  line-height: var(--lh-heading);
+  letter-spacing: -0.02em;
+}
+
+/* PODIE Blueprint Ink Reveal: draw the registration lines, not the text. */
+.hero-launch::after,
+.hero-launch::before {
+  content: "";
+  flex: 1;
+  height: var(--rule-hair);
+  background: var(--accent-border);
+  transform-origin: left;
+}
+
+.hero-launch::before {
+  transform-origin: right;
+}
+
+@media (width > 57rem) {
+  .hero-launch::before { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-launch::before,
+  .hero-launch::after {
+    animation: launch-rule var(--dur-long) var(--ease-out) var(--dur-micro) both;
+  }
+}
+
+@keyframes launch-rule {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.hero-partners {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.57em;
+  letter-spacing: normal;
+  line-height: var(--lh-heading);
+}
+
+.hero-amp {
+  color: var(--color-ink-2);
+  font-size: 0.72em;
+  font-weight: 300;
+}
+
+.hero-partners .hero-flap__mark {
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.28em;
+  margin-inline: -0.15em 0.06em;
+}
+
+.hero-partners .hero-four__mark {
+  width: 1.04em;
+  height: 1.04em;
+  vertical-align: -0.2em;
 }
 
 .hero-flap,
