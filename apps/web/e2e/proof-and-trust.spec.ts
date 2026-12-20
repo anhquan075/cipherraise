@@ -1,5 +1,37 @@
 import { expect, test } from "@playwright/test";
 
+for (const width of [360, 1440]) {
+  test(`wallet-free receipt trail and cap comparison at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/proof");
+    const trail = page.getByRole("region", { name: "From raise to dividend" });
+    for (const [name, count] of [["Raise", 3], ["Launch", 4], ["Shares", 2], ["Trade", 2], ["Vault", 1], ["Dividends", 2]] as const) {
+      await trail.getByRole("button", { name: new RegExp(`^0\\d\\s*${name}$`) }).click();
+      const receipts = trail.locator('a[href*="/tx/0x"]');
+      await expect(receipts).toHaveCount(count);
+      for (const link of await receipts.all()) {
+        const hash = (await link.getAttribute("href"))!.split("/tx/")[1];
+        await expect(link).toContainText(`${hash.slice(0, 8)}...${hash.slice(-4)}`);
+      }
+    }
+    await expect(trail).toContainText("Neither wallet checked");
+    await trail.getByRole("button", { name: "What if launch fails?" }).click();
+    await expect(trail).toContainText("No guaranteed exit");
+    await expect(trail).toContainText("balance not checked");
+    await expect(trail).toContainText("all three wallets verified");
+    await expect(trail).toBeInViewport();
+    await trail.getByRole("link", { name: "Try the simulation" }).click();
+    const cap = page.getByRole("region", { name: "Did both transfers count?" });
+    await expect(cap.getByText("Credit encrypted")).toHaveCount(2);
+    await cap.getByRole("button", { name: "Holder view" }).click();
+    await expect(cap).toContainText("300 cUSD · Accepted");
+    await expect(cap).toContainText("350 cUSD · Returned in full");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await cap.getByRole("button", { name: "Public view" }).click();
+    await expect(cap).not.toContainText("350 cUSD");
+  });
+}
+
 test("the proof page separates shown, tested and not-shown claims, and every shown claim links a transaction", async ({
   page,
 }) => {
@@ -14,20 +46,26 @@ test("the proof page separates shown, tested and not-shown claims, and every sho
   const tested = page.getByTestId("proof-tests");
   const open = page.getByTestId("proof-open");
   await expect(shown).toBeVisible();
-  await expect(shown).toContainText("No contribution amount appears");
-  await expect(shown.getByRole("row").filter({ hasText: "abortLaunch" }).getByRole("link")).toHaveCount(2);
-  await expect(shown.getByRole("row").filter({ hasText: "OpenFour fork" }).getByRole("link")).toHaveCount(4);
+  await expect(shown.getByRole("link")).toHaveCount(0);
 
   // Every row in the "shown" section carries at least one explorer link to a full transaction hash.
-  const shownRows = shown.locator("tbody tr");
+  const shownRows = shown.locator(".ledger-list > li");
   const rowCount = await shownRows.count();
   expect(rowCount).toBeGreaterThan(0);
   for (let i = 0; i < rowCount; i++) {
+    const toggle = shownRows.nth(i).getByRole("button");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
     const links = shownRows.nth(i).locator('a[href*="/tx/0x"], a[href*="repo.sourcify.dev/97/0x"]');
     expect(await links.count(), `row ${i} has no transaction or verification link`).toBeGreaterThan(0);
     const href = await links.first().getAttribute("href");
     expect(href).toMatch(/\/tx\/0x[0-9a-fA-F]{64}$|repo\.sourcify\.dev\/97\/0x[0-9a-fA-F]{40}$/);
   }
+  await expect(shown).toContainText("No contribution amount appears");
+  await expect(shownRows.filter({ hasText: "abortLaunch" }).getByRole("link")).toHaveCount(2);
+  await expect(shownRows.filter({ hasText: "OpenFour fork" }).getByRole("link")).toHaveCount(4);
+  await shownRows.first().getByRole("button").click();
+  await expect(shownRows.first().getByRole("link")).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Tests only" }).click();
   await expect(tested).toBeVisible();

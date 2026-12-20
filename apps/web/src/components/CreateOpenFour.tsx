@@ -176,21 +176,21 @@ export function CreateOpenFour() {
                     <GitBranch size={15} className="visual-strip__icon" aria-hidden="true" />
                     <span>Testnet fork</span>
                   </span>
-                  <span className="meta-txt">Runs on our BSC Testnet OpenFour fork (deployer Core signature finalizes).</span>
+                  <span className="meta-txt">BSC Testnet: our own fork of OpenFour, not on OpenFour. The deployer signs for Core.</span>
                 </li>
                 <li className="visual-strip__card">
                   <span className="visual-strip__head">
                     <TrendingUp size={15} className="visual-strip__icon" aria-hidden="true" />
                     <span>Bonding curve</span>
                   </span>
-                  <span className="meta-txt">Buys the whole sale amount on the curve so it sells out. No tax vault. Core's ~1% comes back as encrypted quote you claim.</span>
+                  <span className="meta-txt">Full curve buyout. No tax vault. Claim Core’s ~1% back as encrypted quote.</span>
                 </li>
                 <li className="visual-strip__card">
                   <span className="visual-strip__head">
                     <Lock size={15} className="visual-strip__icon" aria-hidden="true" />
                     <span>Privacy</span>
                   </span>
-                  <span className="meta-txt">WBNB amounts stay encrypted (auto-wraps BNB); addresses and total are public.</span>
+                  <span className="meta-txt">Encrypted WBNB contributions. Public wraps, addresses and final total.</span>
                 </li>
               </ul>
             </div>
@@ -326,7 +326,7 @@ export function CreateOpenFour() {
               hardCap={form.hardCap}
               walletCap={form.walletCap}
             />
-            <ConnectPrompt>Connect a BSC Testnet wallet to deploy. You can fill in the form first.</ConnectPrompt>
+            <ConnectPrompt>Deploy with a BSC Testnet wallet.</ConnectPrompt>
             <button type="submit" className="btn btn--primary" disabled={busy || !address}>
               <Rocket size={14} aria-hidden="true" />
               <span>{busy ? "Creating raise" : "Deploy on OpenFour fork"}</span>
@@ -344,7 +344,7 @@ export function CreateOpenFour() {
         <div className="wb-bar__text">
           <strong className="wb-bar__name">{form.symbol.trim() || "New raise"}</strong>
           <span className="meta-txt num wb-bar__cap">
-            {form.minRaise || "—"}–{form.hardCap || "—"} WBNB
+            {form.minRaise || "?"} to {form.hardCap || "?"} WBNB
           </span>
           {status && (
             <span className="wb-bar__status" role="status">

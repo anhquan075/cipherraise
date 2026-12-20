@@ -3,6 +3,24 @@ import { expect, test } from "@playwright/test";
 const VERIFIED_RUN1_LAUNCHER = "0xA379fB1eD945acd2859D83678e77009dC05D7bFa";
 
 test.describe("CipherRaise Phase 4 web app verification", () => {
+  for (const width of [360, 390]) {
+    test(`mobile hero and sandbox call controls fit at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/");
+      await expect(page.locator(".hero-console .signal-core")).toBeInViewport({ ratio: 1 });
+      const start = page.getByRole("link", { name: "Open 30s sandbox" });
+      await expect(start).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(".hero-actions").getByRole("link", { name: "Create a raise" })).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await start.click();
+      const call = page.getByRole("button", { name: /^Call 2:/ });
+      await call.click();
+      await expect(call).toHaveAttribute("aria-current", "step");
+      await expect(page.getByLabel("Current call")).toContainText("Call 2 of 3");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    });
+  }
+
   test("home hero fits above the fold at 1280x800", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
@@ -10,7 +28,7 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
 
-    const heading = page.getByRole("heading", { name: "Raise in private. Launch on Flap." });
+    const heading = page.getByRole("heading", { name: "Raise in private. Launch on Flap & Four.meme." });
     await expect(heading).toBeVisible();
     await expect(page.getByRole("link", { name: "Open 30s sandbox" })).toBeVisible();
 
@@ -41,7 +59,11 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     await expect(page.getByTestId("launcher-writes")).toContainText("Nothing yet");
     await page.getByRole("button", { name: "Next call" }).click();
     await page.getByRole("button", { name: "Next call" }).click();
+    const details = page.getByRole("button", { name: "Contract details" });
+    await expect(details).toHaveAttribute("aria-expanded", "false");
+    await details.click();
     await expect(page.getByTestId("flow-calls")).toContainText("onConfidentialTransferReceived");
+    await details.click();
     await expect(page.getByTestId("launcher-writes")).toContainText("totalRaised (encrypted)");
 
     // An observer sees locked amounts. Alice's view opens her own 1,250 and still hides Bob's.
@@ -164,7 +186,11 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     await expect(page.getByTestId("wallet-workbench")).toBeVisible();
 
     await page.goto("/visible");
-    await expect(page.getByTestId("visible-list")).toContainText("Zama FHE hides amounts, never wallet anonymity");
+    const limits = page.getByTestId("visible-list");
+    await expect(limits).toContainText("Zama FHE hides amounts, not addresses");
+    await limits.getByRole("button", { name: /Optional read-only auditor/ }).click();
+    await expect(limits).toContainText("permanently decrypt");
+    await expect(limits).not.toContainText("Zama FHE hides amounts, not addresses");
 
     const hasHorizontalOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth

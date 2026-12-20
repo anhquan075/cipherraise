@@ -1,3 +1,4 @@
+import { PayoutCheck } from "./PayoutCheck";
 import { useState } from "react";
 import { AlertTriangle, Send, FileSignature } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
@@ -242,6 +243,7 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
         </div>
       </details>
 
+      {raise.launcherKind === "flap" && <PayoutCheck raise={raise} kind="share" lastHash={lastHash} />}
       <div className="notice-band row-wrap">
         <AlertTriangle size={16} aria-hidden="true" />
         <p className="meta-txt">
@@ -254,7 +256,7 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
         <div className="stack-xs">
           <p className="meta-txt" role="status">{status}</p>
           {lastHash && (
-            <a href={txUrl(lastHash)} target="_blank" rel="noreferrer" className="accent-link meta-txt num">
+            <a href={txUrl(lastHash)} target="_blank" rel="noreferrer" className="accent-link meta-txt raise-mono">
               View transaction {lastHash}
             </a>
           )}
