@@ -189,7 +189,7 @@ export function Visible() {
 
           <MotionSwap swapKey={tab}>
             {tab === "limits" && (
-              <section id="visible-panel-limits" role="tabpanel" aria-labelledby="visible-tab-limits" className="stack-md">
+              <section id="visible-panel-limits" role="tabpanel" tabIndex={0} aria-labelledby="visible-tab-limits" className="stack-md">
                 <h2 id="visible-list-title" className="wb-section__title">What an observer can still learn</h2>
                 <div className="vis-grid" data-testid="visible-list">
                   {VISIBLE_ITEMS.map((item, i) => (
@@ -206,7 +206,7 @@ export function Visible() {
             )}
 
             {tab === "risks" && (
-              <section id="visible-panel-risks" role="tabpanel" aria-labelledby="visible-tab-risks" className="wb-section">
+              <section id="visible-panel-risks" role="tabpanel" tabIndex={0} aria-labelledby="visible-tab-risks" className="wb-section">
                 <h2 id="visible-risks-title" className="wb-section__title">Misuse risks &amp; mitigations</h2>
                 <table className="data-table">
                   <thead>
@@ -228,7 +228,7 @@ export function Visible() {
             )}
 
             {tab === "trust" && (
-              <div id="visible-panel-trust" role="tabpanel" aria-labelledby="visible-tab-trust">
+              <div id="visible-panel-trust" role="tabpanel" tabIndex={0} aria-labelledby="visible-tab-trust">
                 <TrustAssumptions />
               </div>
             )}
