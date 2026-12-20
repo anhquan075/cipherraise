@@ -1,5 +1,37 @@
 import { expect, test } from "@playwright/test";
 
+test("Run 4 checks live BSC Testnet receipts without a wallet", async ({ page }) => {
+  await page.goto("/proof");
+  const trail = page.getByRole("region", { name: "From raise to dividend" });
+  await trail.getByRole("button", { name: "Check Run 4 on chain" }).click();
+  await expect(trail.getByRole("status").filter({ hasText: "8 receipts matched" })).toBeVisible({ timeout: 20_000 });
+  await expect(trail.getByRole("button", { name: /Run 4 matched/ })).toBeVisible();
+  await trail.getByRole("button", { name: "Check decryption permissions" }).click();
+  await expect(trail.locator(".access-sample strong")).toHaveText(["Off", "Allowed", "Off", "Off"], { timeout: 15_000 });
+});
+
+test("Run 4 indicates progress, fails over and lets a phone retry without a false match", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("https://bsc-testnet-rpc.publicnode.com/**", async route => {
+    await gate;
+    await route.abort();
+  });
+  const backup = "https://data-seed-prebsc-1-s1.bnbchain.org:8545/**";
+  await page.route(backup, route => route.abort());
+  await page.goto("/proof");
+  await page.getByRole("button", { name: "Check Run 4 on chain" }).click();
+  await expect(page.getByRole("button", { name: "Checking 0 of 8" })).toBeDisabled();
+  release();
+  await expect(page.getByText(/Could not read all records/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check decryption permissions" })).toHaveCount(0);
+  await page.unroute(backup);
+  await page.getByRole("button", { name: "Retry Run 4" }).click();
+  await expect(page.getByRole("button", { name: /Run 4 matched/ })).toBeVisible({ timeout: 12_000 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
 for (const width of [320, 1440]) {
   test(`preset simulations and separate launch receipts at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
