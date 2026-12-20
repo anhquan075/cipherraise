@@ -38,7 +38,7 @@ Unwrapping an encrypted balance to the plain token publishes the amount that was
 - **A whole share.** The share reveals the contribution, by public arithmetic (`share x total / reserved`). The claim panel warns about this.
 - **A dividend.** Converting a dividend from the tax vault shows its size, and from it the contribution (`vault/CrowdTaxVault.sol:280` is where the payout is granted to the contributor; the amount follows from the contributor's share and the public revenue figures).
 - **A refund.** Converting a refund back shows the refund, which is the contribution.
-- **From a fresh address.** Converting from the recipient address of a `claimTo` shows the same amount. A new address hides which wallet it was, not how much.
+- **From a fresh address.** Converting from the recipient address of a `claimTo` shows the same amount. The claim links the recipient to the contributor publicly.
 
 A partial unwrap reveals a lower bound.
 
@@ -52,7 +52,11 @@ Which wallets sent to a raise and when, who claims to whom (also with `claimTo` 
 
 ### The auditor learns more than contributions
 
-A creator may name one auditor when creating the raise (`ConfidentialCrowdLauncher.sol:280-282`). The auditor is granted decryption of every wallet's running contribution (`:351-352`) and of refunds (`:616-617`). It is granted nothing on claimed shares or dividends, but it can calculate both: the share is the contribution times the reserved tokens over the revealed total, and the dividend follows from the share and the public revenue figures. The grant cannot be withdrawn, and the creator may name its own wallet. Mitigation: no auditor needs to be named (the field can stay empty); when one is named, the raise page shows it before a wallet sends (`AuditorNote.tsx`), so a wallet that does not trust it should not contribute. No 18 or 19 Dec run named an auditor, so there is no live figure for this limit.
+A creator may name one auditor at creation (`ConfidentialCrowdLauncher.sol:280-282`). The auditor can decrypt each running contribution (`:351-352`). A refund replaces the record with an encrypted zero that the auditor can also read (`:616-617`). It receives no direct grant on claimed shares or dividends, but can calculate entitlements using public figures.
+
+In the [keeper run](submission/hosted-run.md#named-auditor-sample), A was the auditor with permission on both records. B had permission on B's but not A's. At block 149628631 the [launcher](https://testnet.bscscan.com/address/0x369d8adb5966e723921FfB6979E05dB0C890dc81) reported `reservedUnits = 500000000000000` and `revealedTotal = 2039750000`. For a credited contribution `c` in base units the share is `floor(c * 500000000000000 / 2039750000)`. Cumulative dividend entitlement is `floor(c * accRevenuePerUnit / ACC_PRECISION)`. This example uses public figures only. The permission check did not read `c` or verify a payout.
+
+The grant cannot be withdrawn, and the creator may name its own wallet. Leave the field blank unless necessary. Check the auditor shown on Raise before contributing and do not contribute if you do not trust it.
 
 ### A signed vault claim cannot be withdrawn before its deadline
 
@@ -83,5 +87,5 @@ The `v3.0.0` launcher removed these. They still describe the earlier deployment 
 
 ## 4. What has not been proven
 
-- Two contract paths have not run on a live network yet: `abortLaunch` with the refund after it, and `abortStalledClose` (a seven-day wait). Both are unit tested; the live runs are set up on testnet and open on 20 and 26 Dec 2026. The vault's relayed claim and a share converted back to a plain token ran live on 19 Dec 2026 (hashes in the Phase 5 plan).
+- [Raise A](submission/checklist.md) was deliberately left unlaunched. Its `abortLaunch` and refund succeeded on 20 Dec, but that does not demonstrate recovery from a rejected launch or prove the restored balance. [Raise B](submission/hosted-run.md#timed-raise-b) tests a different path, `abortStalledClose`, eligible from 26 Dec 2026 at 08:54 UTC.
 - The contracts have had internal reviews and static analysis only, no external audit. See [mainnet readiness](./mainnet-readiness.md) and the audit notes linked there.

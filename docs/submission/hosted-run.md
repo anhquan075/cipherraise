@@ -4,6 +4,8 @@
 
 ## Before signing
 
+20 Dec recheck: the production build still matched the release below. The wallet-free five-step Sandbox test passed in 7.7 seconds. This did not exercise signing. If the release changes, compare against the new build and update the recording notes first.
+
 **Verified release, 20 Dec 2026 at 17:31 UTC:** [production](https://cipherraise.vercel.app) serves [cdb91d3](https://github.com/anhquan075/cipherraise/commit/cdb91d317e0d435df77a7c86ed45213bd9f48334), Vercel deployment `dpl_BLyZzLVq5hNTWAzVGCvhKPFB8axb`. All nine routes and 65 assets matched the build. The active factories in `index-4H0NB4uo.js` match the [BSC Testnet record](../../contracts/deployments/bsc-testnet.json):
 
 | Path | Factory |

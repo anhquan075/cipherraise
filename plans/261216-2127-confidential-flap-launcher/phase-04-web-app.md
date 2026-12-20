@@ -81,6 +81,8 @@ The app holds no secret. A reload reads the launcher's state from the chain and 
 
 ## Success Criteria
 
+20 Dec: the wallet-free five-step test in `e2e/flow.spec.ts` passed against [production](https://cipherraise.vercel.app/sandbox) in 7.7 seconds using the release's test suite. [All nine routes and 65 assets](../../docs/submission/hosted-run.md#before-signing) matched the published build. This does not cover a real extension or prove the later PRs are deployed.
+
 - [x] From a clean browser profile, a user creates a raise, contributes, and after the deadline launches and claims, on BSC testnet. (19 Dec 2026, `evidence/testnet-run-3-app`: two fresh profiles with injected test wallets in headless Chromium, through the app alone. Not a wallet extension, not a hosted app, not recorded.)
 - [x] "My contribution" and "My share" show the right values to their owner and nothing to anyone else. (19 Dec 2026, run 3: each wallet decrypts its own contribution; the two shares are non-zero and in the ratio of the contributions to within the share formula's rounding; the other wallet's amount is not on its page. A string check; the public total lets a wallet subtract.)
 - [x] No screen, network request or console log shows another wallet's amount. (run 3: page text, console, network responses and wallet calls of both sides searched for the other's amount in four forms. Dedicated-worker traffic may not be captured.)

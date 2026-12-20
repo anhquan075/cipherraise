@@ -110,7 +110,7 @@ The repair listed above is in the code: `launch` uses `LAUNCH_GAS_LIMIT` (12,000
 - `runFinalizeStep`: after `CLOSE_TIMEOUT`, any failure except a plain RPC failure ends in `abortStalledClose`, including the relayer never returning the decryption, which is the stall the abort exists for.
 - `launch` is simulated before it is sent, so a launch that would revert costs no gas on each retry.
 
-`node --test scripts/keeper-decision.test.ts` runs 23 tests: which errors count as a revert or a network failure, the wiring of both steps (which abort call is made, and when not), and the gas price floor. `stepLauncher` itself still has no test, because `keeper.ts` starts the keeper when imported.
+`node --test scripts/keeper-decision.test.ts scripts/keeper-step.test.ts` checks the decisions and the keeper's transaction calls. The offline step tests cover launch priority, the delay boundary, a mined revert, a simulation timeout, a reverted abort and stalled-close recovery. Importing the module does not start a keeper.
 
 ### Live proof (19 Dec 2026, BSC Testnet)
 
@@ -134,7 +134,7 @@ Keeps the 18 Dec outcome table above as it was written; this is where each "not 
 
 | Item | Was open | Now |
 |---|---|---|
-| 1 Keeper | Launch gas and the reverted-receipt check; Docker image; Open-to-launched run | Gas and receipt repaired and unit tested (23 tests). Image built and run on 19 Dec. A raise went Open to Launched under the keeper on testnet. **Still open:** `abortLaunch` and `abortStalledClose` on chain (the timed raises in Phase 5 cover these, 20 and 26 Dec), and a reverted `launch` reaching the abort branch on chain. The keeper is not yet hosted anywhere: the owner has not named the host |
+| 1 Keeper | Launch gas and the reverted-receipt check; Docker image; Open-to-launched run | Local Docker launch on 19 Dec. A's 20 Dec abort used a separate script. B's 26 Dec stalled-close test is also reserved. Do not run a keeper on either. Hosting and recovery from a rejected launch on a separate raise remain unproven. |
 | 2 Meter | Wrap-step exposure only read in source | Unchanged |
 | 3 Slither, Echidna | `finalize` path, tax vault and the real Zama stack not fuzzed | Unchanged |
 | 4 Auditor view | Decrypt by the real auditor wallet | Done through the SDK on 19 Dec: the auditor wallet decrypted both contributions and their sum matched the public total; a stranger was refused. **Still open:** the `/auditor/:address` page itself was not driven with that wallet |

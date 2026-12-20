@@ -1,7 +1,7 @@
 ---
 phase: 1
 title: "Spike and go/no-go"
-status: done
+status: in-progress
 priority: P1
 effort: "4d (17-20 Dec), role X"
 dependencies: []
@@ -76,7 +76,7 @@ All in this repository root (`ciperraise/`).
 
 ## Success Criteria
 
-Note, 20 Dec (audit): the boxes below were checked against `spike/f1`–`f4` NOTES, `evidence/`, `contracts/deployments/bsc-testnet.json` and `docs/`. One is met, four are partly met and one is not met. The phase stays marked done because Phases 2 and 3 were built and run live on these results. The missing pieces are the F5 note, the owner's agreement to the decision record, and an on-chain minimum-raise check (the Create page checks it; the contract does not). Not re-run in this audit: any test.
+20 Dec: all five notes exist. F5 contacts and owner agreement are outstanding. Phases 2 and 3 proceeded on the measured results. Retaining v3.0.0 means the app checks the floor, not the deployed contract.
 
 - [ ] Five spike notes exist, each with numbers and a verdict. Partly: F1–F4 notes exist with numbers and PASS verdicts. The F5 note was written 20 Dec (`spike/f5-funds-and-contacts/NOTES.md`): funds pass (the pool asset is mintable, the deployer holds 0.2858 tBNB), contacts are open (no message to Flap or answer is on file and the organiser questions are not yet posted, see TODO.md). The box stays open until the owner posts the questions and records the answers there.
 - [x] A token launched on BSC testnet from a factory we deployed; transaction hash recorded. Live, not on the spike fork: factory 0x0E1265A330C048B074a93E33Ee24273F33f01342 (v3.0.0, deploy tx 0x5bc56a4dbf347aab2d5183452f0a98a5ed99671912805db3357bb127e17b5c8b), launch tx 0x3a8930c54c48d6eb5dd2b430cd12b6bbc44c9c7174dd2350af309f2a7ef4450d, token 0xE72059835D679906F7484A751703908de14a7777 (`evidence/testnet-run-1`, 19 Dec). The factory has not been enabled by Flap.

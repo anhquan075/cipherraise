@@ -96,6 +96,8 @@ A second raise missed its minimum and ended in a refund. An earlier run on the 1
 
 On 20 Dec 2026 [Sourcify](https://sourcify.dev) reported runtime bytecode matches for nine current Flap-path contracts and our OpenFour launcher factory and implementation. Links are under `cipherraise.verification` and `openfour.verification` in the [deployment record](apps/web/src/data/bsc-testnet.json). These are `match`, not `exact_match` (which also compares the metadata hash). No records were found for the two Flap beacons or our fork's Core, Registry and WBNB adapter. Nothing was submitted to BscScan.
 
+At the contract freeze, run `pnpm exec tsx apps/web/scripts/check-source-coverage.ts` from the repository root. It compares both deployment records, follows each Flap factory through its beacon, checks the OpenFour factory's implementation and reads runtime code on chain 97 at one block. It checks Proof's links and labels against the current Sourcify API. A status change (including a new match) requires review. An unavailable service is not evidence of a missing record. This does not compare local builds to deployed code or verify BscScan sources.
+
 ## What the creator gets
 
 **A raise with no creator share gives the creator nothing.** The 18 Dec launcher (`v2.0.0`) always worked this way: no tokens and no share of the tax (`commissionReceiver` is unset and `creatorBuyQuote` is 0 in `_buildParams`). The trading tax goes 80% to the contributors' vault and 20% is burned.
