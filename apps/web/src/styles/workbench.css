@@ -89,6 +89,70 @@
   gap: var(--space-md) var(--space-lg);
 }
 
+.create-page .launch-target {
+  max-width: 38rem;
+}
+
+.choice-grid,
+.create-page .chip-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-xs);
+}
+
+.create-page .quick-chip {
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-2xs);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+  border-radius: var(--radius-card);
+  border-color: var(--color-rule-2);
+}
+
+.create-page .quick-chip:hover,
+.create-page .quick-chip[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.choice-grid .quick-chip {
+  display: flex;
+  gap: var(--space-xs);
+  justify-content: center;
+  align-items: center;
+  font-size: var(--text-body);
+}
+
+.create-page .quick-chip small {
+  display: block;
+  color: var(--color-ink-2);
+  font-weight: 400;
+  font-size: var(--text-caption);
+}
+
+.launch-target .quick-chip {
+  min-height: 60px;
+}
+
+.launch-target .target-pill-mark {
+  width: 1.4em;
+  height: 1.4em;
+}
+
+.create-page .wb-fields {
+  align-items: start;
+}
+
+.create-page .field-group {
+  min-width: 0;
+}
+
+.create-page .wb-field--salt .btn {
+  min-height: 44px;
+}
+
 /* The salt and its mining button share one line, so the button reads as part of the field. */
 .wb-field--salt .row-wrap {
   flex-wrap: nowrap;
@@ -437,7 +501,7 @@
 
 .cap-gauge {
   display: grid;
-  gap: var(--space-2xs);
+  gap: var(--space-sm);
 }
 
 .cap-gauge__track {
@@ -483,10 +547,15 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
+  overflow-wrap: anywhere;
+}
+
+.cap-gauge__legend > span:last-child {
+  flex-basis: 100%;
 }
 
 .cap-gauge__legend > span[data-invalid="true"] {
-  color: var(--color-bad);
+  color: var(--color-error);
 }
 
 .cap-gauge__swatch {
@@ -713,7 +782,8 @@
   }
 
   .wb-field--salt .row-wrap {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .vis-fig__value {

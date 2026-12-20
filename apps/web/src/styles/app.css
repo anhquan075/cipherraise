@@ -57,9 +57,7 @@
   gap: var(--space-md);
   min-height: 56px;
   padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-lg);
-  background: var(--surface-glass);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  backdrop-filter: blur(18px) saturate(140%);
+  background: var(--color-paper-2);
   border: var(--rule-hair) solid var(--color-rule-2);
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-nav);
@@ -68,7 +66,7 @@
 .nav-left {
   display: flex;
   align-items: center;
-  gap: var(--space-xl);
+  gap: var(--space-lg);
   min-width: 0;
 }
 
@@ -93,6 +91,18 @@
 .brand-prism {
   color: var(--color-accent);
   flex-shrink: 0;
+}
+
+.wordmark svg {
+  display: block;
+  width: 6.5em;
+  height: auto;
+}
+
+@media (max-width: 22rem) {
+  .brand-mark .wordmark svg {
+    width: 5.5em;
+  }
 }
 
 .nav-menu-btn {
@@ -125,8 +135,8 @@
 .nav-link {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
-  padding: 0 var(--space-md);
+  min-height: 44px;
+  padding: 0 var(--space-sm);
   border-radius: var(--radius-pill);
   text-decoration: none;
   font-size: var(--text-sm);
@@ -165,6 +175,7 @@
 
 .nav-search-trigger {
   gap: var(--space-xs);
+  white-space: nowrap;
   padding-inline: var(--space-md);
   border: var(--rule-hair) solid var(--color-rule-2);
   border-radius: var(--radius-pill);
@@ -185,24 +196,48 @@
 }
 
 /* ---------- Search panel ---------- */
-.search-panel {
-  position: absolute;
-  top: calc(100% + var(--space-xs));
-  right: 0;
-  z-index: var(--z-dropdown);
+.search-panel[open] {
+  position: fixed;
+  inset: 0;
+  margin: min(14dvh, var(--space-4xl)) auto auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
-  width: min(28rem, 100%);
-  padding: var(--space-md);
+  width: min(32rem, 94vw);
+  max-width: none;
+  max-height: 80dvh;
+  padding: clamp(var(--space-md), 4vw, var(--space-lg));
   background: var(--color-paper-2);
   color: var(--color-ink);
-  border: var(--rule-hair) solid var(--color-rule-2);
+  border: var(--rule-hair) solid var(--accent-border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  overscroll-behavior: contain;
 }
 
-.search-panel[hidden] {
-  display: none;
+.search-panel::backdrop {
+  background: color-mix(in oklab, var(--color-paper) 75%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .search-panel[open] { animation: search-enter var(--dur-short) var(--ease-out); }
+}
+
+@keyframes search-enter {
+  from { opacity: 0; transform: translateY(-12px); }
+}
+
+.search-panel h2 { font-size: var(--text-xl); margin: 0; }
+.search-panel .btn { min-width: 44px; min-height: 44px; padding-inline: var(--space-sm); }
+.search-panel .input { font-size: var(--text-body); }
+.search-panel__item > span:first-child { flex: 1; }
+.search-panel__item .num { display: block; font-family: var(--font-flap); font-size: var(--text-xs); }
+.search-panel__item svg { color: var(--color-accent); }
+.search-panel__item:focus-visible { outline-offset: -2px; }
+
+@media (max-width: 24rem) {
+  .search-panel__item > span:first-child { font-size: var(--text-sm); }
 }
 
 .search-panel__label {
@@ -229,7 +264,6 @@
 
 .search-panel__help {
   margin: var(--space-xs) 0 0;
-  min-height: 2.8em;
 }
 
 .search-panel__list ul {
@@ -242,9 +276,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-md);
-  min-height: 44px;
-  padding: var(--space-xs) var(--space-sm);
+  gap: var(--space-xs);
+  min-height: 64px;
+  padding: var(--space-xs);
+  border-top: var(--rule-hair) solid var(--color-rule-2);
   border-radius: var(--radius-card);
   color: var(--color-ink);
   text-decoration: none;
@@ -1018,14 +1053,17 @@ textarea.input {
 
 /* ---------- Data tables ---------- */
 /* On phones the comparison reads as one card per design, each cell under its own label, so nothing is cut off. */
-/* Tablets and phones: five links no longer fit beside the brand, search and Connect, so the bar takes two rows. */
-@media (max-width: 56rem) {
+@media (max-width: 85rem) {
+  .nav-inner .nav-search-label,
+  .nav-inner .nav-search-kbd { display: none; }
+  .nav-inner .nav-search-trigger { width: 44px; min-height: 44px; padding-inline: 0; justify-content: center; }
+  .nav-link { padding-inline: var(--space-xs); }
+  .nav-left { gap: var(--space-sm); }
+}
+
+@media (max-width: 72rem) {
   :root {
     --nav-h: calc(136px + env(safe-area-inset-top, 0px));
-  }
-  /* Solid, not see-through: page text scrolling under a translucent bar is unreadable and fights the links. */
-  .nav-inner {
-    background: var(--color-paper);
   }
   /* Every control in the bar meets the 44px touch minimum. */
   .brand-mark,
@@ -1076,7 +1114,7 @@ textarea.input {
   }
 }
 
-@media (max-width: 40rem) {
+@media (max-width: 42rem) {
   :root {
     --nav-h: calc(88px + env(safe-area-inset-top, 0px));
   }
@@ -1095,6 +1133,20 @@ textarea.input {
   .nav-inner[data-menu-open="true"] .nav-left > nav {
     display: block;
   }
+  .nav-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2xs);
+    padding-block: var(--space-xs);
+    max-height: calc(100dvh - var(--nav-h));
+    overflow: auto;
+  }
+  .nav-link {
+    width: 100%;
+    border-radius: var(--radius-card);
+  }
+  .nav-actions .btn { width: 44px; padding-inline: 0; justify-content: center; }
+  .nav-actions .btn > span { display: none; }
   /* Tighter bar so brand, search, menu and Connect share one row. */
   .nav-inner {
     column-gap: var(--space-2xs);
@@ -3080,16 +3132,6 @@ button.status-row {
   .footer-brand {
     grid-column: 1 / -1;
   }
-  .nav-search-label,
-  .nav-search-kbd {
-    display: none;
-  }
-  .nav-search-trigger {
-    width: 44px;
-    min-height: 44px;
-    padding-inline: 0;
-    justify-content: center;
-  }
   .hero-motion-toggle {
     right: var(--gutter);
   }
@@ -3103,6 +3145,13 @@ button.status-row {
   .footer-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  .footer-pages {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--space-xs);
+  }
+  .footer-pages > span { grid-column: 1 / -1; }
+  .footer-pages a { display: flex; align-items: center; min-height: 44px; }
   .well,
   .well--raised {
     padding: var(--space-md);
@@ -3115,16 +3164,6 @@ button.status-row {
     width: min(100%, 20rem);
     justify-content: center;
     padding-inline: var(--space-lg);
-  }
-}
-
-/* Very narrow phones: tighten the pill so the brand, Connect and the search all keep their row */
-@media (max-width: 24rem) {
-  .nav-inner {
-    column-gap: var(--space-2xs);
-  }
-  .nav-link {
-    padding: 0 var(--space-2xs);
   }
 }
 
@@ -3190,16 +3229,4 @@ summary {
 
 .step-heading__item:not([data-current]) {
   visibility: hidden;
-}
-
-/* Very narrow phones: the wallet button keeps only its icon so the bar stays on one row. */
-@media (max-width: 24rem) {
-  .nav-actions .btn {
-    width: 44px;
-    padding-inline: 0;
-    justify-content: center;
-  }
-  .nav-actions .btn > span {
-    display: none;
-  }
 }

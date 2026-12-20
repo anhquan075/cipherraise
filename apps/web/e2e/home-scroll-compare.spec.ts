@@ -36,7 +36,11 @@ test.describe("landing page: scroll-tilt comparator", () => {
     await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
 
     // The CipherRaise call names its contract and function in their own tones.
-    const good = comparator.locator('.cmp__col[data-tone="good"]');
+    const good = comparator.locator('[data-design="cipherRaise"]');
+    await expect(good).toContainText("Amount encrypted");
+    await expect(good.locator(".cmp__code")).toBeHidden();
+    await comparator.getByRole("button", { name: "Example contract calls" }).click();
+    await expect(good.locator(".cmp__code")).toBeVisible();
     await expect(good.locator(".syn--contract")).toHaveText("cUSD");
     await expect(good.locator(".syn--fn")).toHaveText("confidentialTransferAndCall");
     const fnColour = await good.locator(".syn--fn").evaluate((el) => getComputedStyle(el).color);
