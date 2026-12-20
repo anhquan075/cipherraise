@@ -14,12 +14,14 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 
 - [x] **OpenFour sell-out question: decided 20 Dec, change it.** Built, deployed (factory `0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962`) and run live (run 7); pull request 9.
 - [ ] **Flap factory redeploy: decided 20 Dec ("everything, now"), NOT DONE.** The Flap contracts are unchanged since v3.0.0 (18 Dec), which already has every Phase 10 change, so a redeploy changes no behaviour and resets the evidence: runs 1 to 4, raises A and B and the Sourcify links become the previous deployment, and the abort timers restart. Steps: `DeployFactories` and Sourcify verification, both deployment records, README and proof pages, new timed-setup raises (the stalled-close one before about 28 Dec to beat the 4 Jan freeze), re-recorded runs 1 and 2, the quick live-path check, a gas-table retake. Each live step needs a fresh `.env` approval. Then update `plan.md` lines 136-145 and 739-744, Phase 5 steps 3-4, Phase 9 lines 85 and 87, and Phase 10 (its status says pending). If the owner drops it, only that plan text needs a pass.
-- [ ] **Post the questions to the organisers by 22 Dec** (BNB Hack Telegram): may one project enter several tracks, does Flap need to enable our factory, do HackQuest votes count, is Zama's real-person video rule still in force (`checklist.md` lists only three of these four; add the fourth there). First confirm whether the tracks question was already asked on 17 Dec (`plan.md` says yes, `checklist.md` says no). Draft: owner-pack section 2.
-- [ ] **Name a host for the app** and deploy the static build (`apps/web/dist`, SPA rewrite to `index.html`). Put the link into `README.md` and the three write-ups. Draft: owner-pack section 1. Also decide whether the keeper (Phase 8) is hosted or dropped from the entry, and name the keeper's host and key.
+- [ ] **Post the four organiser questions by 22 Dec** (BNB Hack Telegram). Confirm whether the tracks question was already asked on 17 Dec. Draft: [owner pack](docs/submission/owner-pack.md).
+- [x] **Static app hosted on [Vercel](https://cipherraise.vercel.app)** with SPA rewrites. Linked from the README and all three write-ups.
+- [ ] Publish the final approved build before the hosted run. The updated OpenFour factory and proof rows are in preview, not production. Git pushes do not auto-deploy.
+- [ ] Decide whether to host the keeper or drop it from the entry. Name the container host and arrange the key separately. The local Docker run does not prove hosted operation or recovery from a reverted launch.
 - [ ] **Make the repository public before 12 Jan.**
 - [ ] **Try Flap's own creation form** (`/create/launcher?chain=bnb-testnet&factory=<our factory>`) and add screenshots to `docs/submission/flap-track.md`. Draft: owner-pack section 5.
 - [ ] **Record the video** (three minutes at most, a real person and voice; never show a contribution amount). Script: `docs/submission/video-script.md`. Record a fresh raise through the app for the contribution shots.
-- [ ] **Post the X thread** and link it. Draft: `docs/submission/x-thread.md`. Fill the app, repo and video links; check the tags on 11 Jan.
+- [ ] **Post the X thread** and link it. Draft: `docs/submission/x-thread.md`. Add video, check repo access and verify tags on 11 Jan.
 - [ ] **Run the app with a real wallet extension** and from the hosted app (all recorded runs used test wallets and a local build).
 - [ ] **5 Jan: Four.meme go/no-go**, and then OpenFour's partner submission form (its questions have not been read). Memo and answers: owner-pack section 4.
 - [ ] **HackQuest entry** with four links (repo, app, video, X thread), draft entry in owner-pack section 3. Submit by 15 Jan 12:00 UTC. Check the links from a clean browser profile and a phone on 13 Jan.
@@ -29,20 +31,15 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 
 - [ ] Review checklist box (a person signs it).
 - [ ] Contracts-verified box (Sourcify done 18 Dec; BscScan needs an explorer API key from the owner, or a decision to skip it).
-- [ ] Fresh-clone check (a clean machine builds and tests from a new clone).
+- [x] Fresh clone passed in clean Docker. [Agent review and checklist](docs/submission/checklist.md), 20 Dec; repeat final checklist on 14 Jan.
 - [ ] Two Phase 5 boxes (the four live paths, and run 3 abort path) stay unticked until both abort runs above have succeeded.
 
-## Plan boxes to reconcile (agent work, not yet done)
+## Remaining evidence and decisions
 
-Found by the review of this file; each needs a look at the plan and its evidence before ticking.
-
-- Phase 5 (fork suite box ticked on 20 Dec; the leak/decrypt-denied box waits for recorded run 1, and the leak check now scans share amounts: `evidence-run.ts` writes them since 20 Dec, tested on a throwaway run): run 1 box (each wallet calls `claimTo` itself, but there is no EIP-712 relayed claim, no swap tax, no vault claim, and three wallets instead of five); `docs/limits.md` figures against the 18 Dec runs; run tool has no abort mode (the abort runs use `live-path-checks.ts`).
-- Phase 9 on-paper FHE cost count: **done 20 Dec** (`docs/gas-table.md`, every type fits both Zama limits; counted, not measured). Still open: Phase 6, each write-up maps every track criterion to evidence and a limit.
-- `plan.md`: the rival table was re-read on 20 Dec and corrected (report `plans/reports/261220-researcher-rival-entries-reread.md`); the six-repos note at line 532 can be closed; `factorySpecVersion` / FHE limit check (line 451); the historical action lists at lines 623-631 and 739-744 are session logs and mostly describe work now done in Phases 4, 8, 9 and 10, so they need a pass of their own); lines 624 and 625 ticked 20 Dec; top-level success criteria at lines 167-185 are all unticked, and line 172 depends on the 20 Dec run.
-- Phase 1 (audited 20 Dec by an agent review): one box ticked, four partly met. A draft decision record is at `docs/decisions/2026-12-20-go-no-go.md` and needs the owner's agreement. The F5 note was written 20 Dec (`spike/f5-funds-and-contacts/NOTES.md`): funds pass, contacts are open until the organiser questions are posted. The go/no-go draft's "Proposed outcome" paragraph still says the F5 note does not exist. The Create page checks the minimum raise against the measured floor plus 30% (USD quote only); the contract does not.
+- Phase 5: record the five-wallet hosted run including a relay, trading tax, vault claim, share conversion and vesting release. Repeat amount and decrypt-denied checks on that run; the existing run 1 scan did not cover shares. Check the named auditor through the app. Do not count OpenFour runs as Flap evidence.
+- Record a failed launch, abort and restored balances. Raise A was deliberately left unlaunched; its refund transaction alone does not prove the balance.
+- Confirm the [draft decision](docs/decisions/2026-12-20-go-no-go.md). F5 confirms testnet funds, not organiser approval.
 - Phase 1 step 6: the Zama workshop is confirmed for Tuesday 22 Dec 2026 at 10:00 UTC (11:00 CET), per the HackQuest page and Zama's Luma page. Register if it is wanted.
-- Top-level success criteria (`plan.md` lines 167-185) and the Phase 5 boxes are still unticked; reconcile each against the recorded runs (run 7 is OpenFour only and does not count for the Flap criteria).
-- **Fresh-clone check** and a fresh agent review of the checklist have not been run.
 - **FogLaunch** (a new rival with Zama FHE and an apparent live Flap Portal launch, not yet submitted on 20 Dec): re-check on 5 Jan; if it submits, the "only FHE entry with a live Portal launch" claim must go from every text.
 
 ## Dates

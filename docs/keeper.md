@@ -69,12 +69,11 @@ The image runs as a non-root user and contains no key. Its health check calls `/
 
 Verified:
 
-- The decision rules pass their 5 tests: `./node_modules/.bin/tsx --test scripts/keeper-decision.test.ts`.
+- Decision tests: `./node_modules/.bin/tsx --test scripts/keeper-decision.test.ts`.
 - `abortStalledClose` still behaves as the keeper expects: `forge test --root contracts --match-test abortStalledClose` passes.
 - A real pass against BSC Testnet with an unfunded throwaway key: it found the watched launcher, read it as Refunding, and left it alone. In `--watch` mode `/healthz` returned 200 with the launcher counted, any other path returned 404, and `SIGTERM` stopped it cleanly.
 - The filtered install the Dockerfile uses (`pnpm install --frozen-lockfile --filter ciperraise`) works with exactly the files the Dockerfile copies, and the keeper runs from that tree.
 
 Not verified:
 
-- **The Docker image was not built.** Docker on the development machine could not pull the `node:24-slim` base image (no credential helper), so `docker build` was never run to completion.
-- **No raise was driven from open to launched by the keeper.** That needs a funded testnet wallet and a real raise; the keeper's close, finalize, unwrap and launch calls were therefore checked against the contract tests and the earlier live run, not by the keeper itself.
+- **Always-on hosting and recovery from a reverted launch.** On 19 Dec a local Docker container drove a funded BSC testnet raise from open to launched, using the creator's wallet. The build used a proxy CA for installation. See [Phase 8](../plans/261216-2127-confidential-flap-launcher/phase-08-novelty-and-production-hardening.md). The 20 Dec launch abort used a separate script, not the keeper. Do not run a factory-wide keeper while the stalled-close test is pending.

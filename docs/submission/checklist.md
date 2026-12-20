@@ -1,19 +1,21 @@
 # Submission checklist (draft)
 
-Status of each item on 19 Dec 2026. A subagent with a fresh context checks this list on 14 Jan and labels the result an agent review. Items marked **[owner]** need a person. Drafts to copy for the owner items are in [owner-pack.md](owner-pack.md).
+Status on 20 Dec 2026. Items marked **[owner]** need a person. Drafts: [owner pack](owner-pack.md).
+
+**Agent review, 20 Dec (not an audit).** A fresh-context agent checked the checklist and README at `04b643d` in a fresh local clone in Docker (Node 22.24.0, pnpm 10.11.0, Forge 1.7.1, solc 0.8.27). Install, dev server, contract build, 107 Forge tests including forks, web typecheck, 56 web tests, 35 script tests and production build passed. The hosted home and proof routes returned HTTP 200. Repeat the checklist review on 14 Jan against the final submission.
 
 | Item | Status |
 |---|---|
 | Code, README, limits, threat model, proof page | Done in the repo |
-| Recorded testnet runs with hashes | Run 1 (launch) and run 2 (refund) by script on v3.0.0. Not through the hosted app; no video |
-| Abort runs on testnet | Raises set up; run on 20 Dec (`abortLaunch`) and 26 Dec (`abortStalledClose`) |
-| Hosted app link | **[owner]** name the host. The preview artifact is a static simulation with no on-chain reads |
+| Flap testnet runs | [Launch](../../evidence/testnet-run-1/transactions.md) and [refund](../../evidence/testnet-run-2-refund/transactions.md) by script. Runs [3](../../evidence/testnet-run-3-app/) and [4](../../evidence/testnet-run-4-full-flow/) used a local build and test wallets. Five-wallet recording and privacy checks on that run still due |
+| Abort runs on testnet | 20 Dec: [abortLaunch](https://testnet.bscscan.com/tx/0x43f911ec22f87c58a4d46d18e6b1044d6bb05919af8ba4048d0f675990f84b8d) and [refund](https://testnet.bscscan.com/tx/0xb8d67f774183f6774030c91172e40d69601aebdf43e944952a60eb303c0ba93b) succeeded, balance not decrypted. `abortStalledClose` opens 26 Dec, 08:54 UTC |
+| Hosting | [Vercel](https://cipherraise.vercel.app). **[owner]** confirm the final deployment addresses, run with a real wallet extension and make the repository public before 12 Jan |
 | Video, three minutes at most, a real person and voice | **[owner]** script in `video-script.md` |
 | X thread posted and linked | **[owner]** draft in `x-thread.md` |
 | Flap write-up with screenshots of Flap's own form and listing | Text in `flap-track.md`; **[owner]** try Flap's creation form and add screenshots |
 | Zama write-up | Text in `zama-track.md` |
-| Questions to the organisers (two tracks, factory enabled, HackQuest votes) | **[owner]** post in the hackathon Telegram; nothing has been posted |
+| Questions to the organisers (multiple tracks, factory enablement, HackQuest votes, real-person video rule) | **[owner]** confirm whether the tracks question was posted on 17 Dec, then send outstanding questions by 22 Dec |
 | Re-read every track page for changes | **[owner]** on 11 Jan |
 | HackQuest entry with four links, submitted 12 hours before the deadline | **[owner]** |
-| Four.meme write-up and partner form | Write-up drafted in `fourmeme-track.md`; run 5 is a script-driven run on our own OpenFour fork, and run 6 drives the same flow through the app's Four.meme target with test wallets (no real wallet extension, no hosted app). **[owner]** the partner form, and the 5 Jan go/no-go that the plan names |
+| Four.meme write-up and partner form | [Guide](fourmeme-track.md): runs 5 (script) and 6 (local app) used v1.0.0. [Run 7](../../evidence/testnet-run-7-openfour/README.md) sold out the curve and checked three leftover claims on v1.1.0, by script on our fork with our signer. **[owner]** 5 Jan go/no-go and partner form |
 | Links checked from a clean browser profile and a phone | **[owner]** |

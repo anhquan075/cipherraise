@@ -79,11 +79,11 @@ Video outline:
 
 - [ ] HackQuest entry submitted with four working links, 12 hours before the deadline.
 - [ ] Video is three minutes or less and shows a real testnet run.
-- [ ] Each write-up maps every track criterion to a file, a transaction or a script, and names the limit that applies. (20 Dec, agent review: the Flap write-up maps its four criteria and now cites runs 3 and 4; the Four.meme write-up has a criteria, evidence and limit table since 20 Dec, with provisional criteria taken from our research notes; the Zama write-up covers its five criteria in four rows, but "well-tested" cites no unit-test count. Tick when the Zama row cites the tests and the Four.meme criteria are checked against the track page.)
+- [x] Each guide maps the [HackQuest](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) criteria to evidence and limits. Checked 20 Dec, including the provisional Four.meme weights and the Zama unit count. Re-check on 11 Jan.
 - [ ] The video shows a real person and a real voice.
 - [ ] The Flap write-up shows our factory on Flap's own creation form and listing.
 - [ ] X thread live and linked from the entry.
-- [ ] Checklist checked by a subagent with a fresh context and marked as an agent review.
+- [x] [Checklist](../../docs/submission/checklist.md) checked by a fresh-context agent on 20 Dec, labelled as an agent review. Repeat on 14 Jan before submission.
 
 ## Risk Assessment
 
