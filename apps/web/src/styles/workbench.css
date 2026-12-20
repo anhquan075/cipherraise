@@ -193,46 +193,20 @@
   overflow-wrap: anywhere;
 }
 
-.wb-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-md);
-}
-
 .wb-action {
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: var(--space-xs);
-  padding: var(--space-md);
-  border: var(--rule-hair) solid var(--color-rule);
-  border-color: transparent;
-  border-radius: var(--radius-card);
-  background: var(--color-paper-3);
-  color: var(--color-ink);
-  min-width: 0;
-}
-
-.wb-action__title {
-  display: flex;
+  grid-template-columns: minmax(0, 1fr) 14rem;
+  gap: var(--space-sm);
   align-items: center;
-  gap: var(--space-xs);
-  max-width: none;
-  margin: 0;
-  font-size: var(--text-lead);
-  font-weight: 400;
-  letter-spacing: 0;
-}
-
-.wb-action__title svg {
-  color: var(--color-accent);
+  border-top: var(--rule-hair) solid var(--color-rule);
+  padding-block: var(--space-sm);
 }
 
 .wb-action .btn {
-  margin-top: var(--space-xs);
-  width: fit-content;
+  min-height: 44px;
 }
 
-/* ---------- Visibility: two figures, then the items as cards ---------- */
+/* ---------- Visibility ---------- */
 .vis-figures {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -733,7 +707,7 @@
 
   .wb-balance,
   .wb-fields,
-  .wb-actions,
+  .wb-action,
   .vis-figures {
     grid-template-columns: minmax(0, 1fr);
   }

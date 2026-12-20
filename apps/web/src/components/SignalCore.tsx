@@ -1,14 +1,13 @@
-import { useId, type ReactNode } from "react";
+import { useId } from "react";
 import { BrandMark } from "./BrandMark";
 
 const PLATE = "M0 -58 99 -6 99 6 0 58 -99 6 -99 -6Z";
 const LANES = [-2, -1, 0, 1, 2];
 
-/** An exploded chip, with the current operation engraved on the top plate. */
-export function SignalCore({ children, hero = false }: { children?: ReactNode; hero?: boolean }) {
+export function SignalCore() {
   const id = useId();
   return (
-    <svg className="signal-core" viewBox={hero ? "-189 -155 378 310" : "-270 -125 540 250"} aria-hidden="true" focusable="false">
+    <svg className="signal-core" viewBox="-189 -155 378 310" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={`${id}-gold`}>
           <stop stopColor="#946017" />
@@ -35,15 +34,13 @@ export function SignalCore({ children, hero = false }: { children?: ReactNode; h
         </pattern>
       </defs>
       <rect x="-270" y="-155" width="540" height="310" fill={`url(#${id}-grid)`} />
-      {hero && (
-        <g stroke="currentColor" fill="none" transform="translate(0 34) scale(1 .55)">
-          <circle r="138" strokeDasharray=".5 3" strokeWidth="9" />
-          <circle r="148" opacity=".6" />
-          <circle r="156" strokeDasharray="40 12 1 12" strokeWidth="2" />
-          <circle r="196" strokeDasharray="1 5" opacity=".7" />
-          <circle r="201" opacity=".36" />
-        </g>
-      )}
+      <g stroke="currentColor" fill="none" transform="translate(0 34) scale(1 .55)">
+        <circle r="138" strokeDasharray=".5 3" strokeWidth="9" />
+        <circle r="148" opacity=".6" />
+        <circle r="156" strokeDasharray="40 12 1 12" strokeWidth="2" />
+        <circle r="196" strokeDasharray="1 5" opacity=".7" />
+        <circle r="201" opacity=".36" />
+      </g>
       {LANES.map(i => {
         const y = i * 12;
         const d = `M-270 ${y * 2}h92l50 ${-y}H128l50 ${y}h92`;
@@ -57,7 +54,7 @@ export function SignalCore({ children, hero = false }: { children?: ReactNode; h
           </g>
         );
       })}
-      {(hero ? [40, -6, -55] : [38, 6, -30]).map((y, i) => (
+      {[40, -6, -55].map((y, i) => (
         <g key={y} transform={`translate(0 ${y})`}>
           <ellipse rx="156" ry="79" fill={`url(#${id}-light)`} />
           <path d={PLATE} transform="translate(0 12)" fill="#191308" stroke={`url(#${id}-gold)`} />
@@ -68,7 +65,7 @@ export function SignalCore({ children, hero = false }: { children?: ReactNode; h
           <path d={PLATE} transform="scale(.82)" fill="none" stroke="currentColor" strokeDasharray="1 3" opacity=".55" />
           {i === 2 && (
             <g transform="matrix(.91 .49 -.91 .49 0 0) translate(-28 -28)">
-              {children ?? <BrandMark size={56} mono />}
+              <BrandMark size={56} mono />
             </g>
           )}
         </g>

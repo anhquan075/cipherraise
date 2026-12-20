@@ -14,27 +14,26 @@ interface Step {
 const STEPS: Step[] = [
   {
     icon: <Lock size={20} aria-hidden="true" />,
-    title: "Send a sealed amount",
-    body: "The contract checks caps without reading your amount.",
+    title: "Contribute",
+    body: "The contract checks your encrypted deposit against the caps.",
   },
   {
     icon: <Eye size={20} aria-hidden="true" />,
-    title: "Reveal only the total",
-    body: "At close, the pool total becomes public.",
+    title: "Close the pool",
+    body: "The public total determines whether the launch goes ahead.",
   },
   {
     icon: <Rocket size={20} aria-hidden="true" />,
-    title: "Launch on Flap",
-    body: "Claim your proportional share to any wallet.",
+    title: "Claim your share",
+    body: "After launch, send your share to a wallet you choose.",
   },
 ];
 
-/** The raise in three steps, joined by a hairline so the order reads left to right. */
 export function HomeHowItWorks() {
   return (
     <section id="how-it-works" className="section-pad" data-reveal>
       <div className="container stack-lg">
-        <h2>One raise, three steps</h2>
+        <h2>How a raise works</h2>
         <ol className="home-steps">
           {STEPS.map((step, index) => (
             <li key={step.title} className="home-step">
@@ -54,11 +53,6 @@ export function HomeHowItWorks() {
   );
 }
 
-/**
- * A number that rolls up once, when it first scrolls into view, after a short delay so a row of them lands one
- * after another. Until then it holds at zero with its full width, so the layout does not shift. Without
- * IntersectionObserver it rolls at once.
- */
 function RollingNumber({ value, decimals = 0, delayMs = 0 }: { value: number; decimals?: number; delayMs?: number }) {
   const ref = useRef<HTMLSpanElement | null>(null);
   const [shown, setShown] = useState(false);
@@ -93,25 +87,22 @@ function RollingNumber({ value, decimals = 0, delayMs = 0 }: { value: number; de
   );
 }
 
-/** The verified run's own figures, as a strip, with the two links that let a visitor check them. */
 export function HomeProof() {
   const run = EVIDENCE_DEPLOYMENT;
   const figures: { value: ReactNode; unit: string; label: string }[] = [
-    { value: <RollingNumber value={2000} />, unit: "cUSD", label: "revealed pool total" },
-    { value: <RollingNumber value={2} delayMs={160} />, unit: "wallets", label: "contributed, amounts sealed" },
+    { value: <RollingNumber value={Number(VERIFIED_E2E_RUN1.revealedTotal) / 1_000_000} />, unit: "cUSD", label: "Pool total" },
+    { value: <RollingNumber value={2} delayMs={160} />, unit: "wallets", label: "Contributors" },
     {
-      value: <RollingNumber value={123.74} decimals={2} delayMs={320} />,
+      value: <RollingNumber value={Number(VERIFIED_E2E_RUN1.vaultTotalRevenueSynced) / 1_000_000} decimals={2} delayMs={320} />,
       unit: "cUSD",
-      label: "dividends synced to the tax vault",
+      label: "Tax revenue synced",
     },
-    { value: run.blockNumber.toLocaleString("en-US"), unit: "", label: "block of the recorded run" },
+    { value: run.blockNumber.toLocaleString("en-US"), unit: "", label: "Factory deployment block" },
   ];
   return (
     <section className="band-2" data-reveal>
       <div className="container stack-lg">
-        <div className="stack-sm">
-          <h2>Flap launch on BSC Testnet</h2>
-        </div>
+        <h2>Flap launch on BSC Testnet</h2>
         <dl className="home-figures">
           {figures.map((f) => (
             <div key={f.label} className="home-figure">
@@ -125,7 +116,7 @@ export function HomeProof() {
         </dl>
         <div className="row-wrap">
           <Link to={`/raise/${VERIFIED_E2E_RUN1.launcher}`} className="btn btn--secondary btn--sm">
-            <span>Inspect the live raise</span>
+            <span>View raise</span>
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
           <a
@@ -134,8 +125,11 @@ export function HomeProof() {
             rel="noreferrer"
             className="accent-link row-wrap"
           >
-            <span>Portal launch transaction</span>
+            <span>Launch transaction</span>
             <ExternalLink size={12} aria-hidden="true" />
+          </a>
+          <a href={addressUrl(VERIFIED_E2E_RUN1.launchedToken)} target="_blank" rel="noreferrer" className="accent-link row-wrap">
+            Token on BscScan <ExternalLink size={12} aria-hidden="true" />
           </a>
         </div>
       </div>
@@ -146,14 +140,13 @@ export function HomeProof() {
 const HIDDEN = ["Each contribution amount", "Each contributor's token share", "Each tax dividend payout"];
 const PUBLIC = ["Wallet addresses", "The final pool total", "The caps and the minimum raise"];
 
-/** What stays encrypted and what stays public, side by side, so nothing here reads as anonymity. */
 export function HomeVisibility() {
   return (
     <section className="section-pad" data-reveal>
       <div className="container stack-lg">
         <div className="home-lens-row">
           <div className="stack-sm">
-            <h2>Amounts are hidden. Addresses are not.</h2>
+            <h2>What stays private?</h2>
             <p className="meta-txt">
               In a small pool, the public total can give away deposits.
             </p>
@@ -194,35 +187,5 @@ function VisibilityColumn({
         ))}
       </ul>
     </div>
-  );
-}
-
-/** The closing band: one quiet action and the token to inspect, so the page ends on a real thing to open. */
-export function HomeClose() {
-  return (
-    <section className="section-pad" data-reveal>
-      <div className="container">
-        <div className="home-close well--raised">
-          <div className="stack-xs">
-            <h2>Inspect the launch</h2>
-          </div>
-          <div className="row-wrap">
-            <Link to="/sandbox" className="btn btn--secondary btn--sm">
-              <span>Open the sandbox</span>
-              <ArrowRight size={14} aria-hidden="true" />
-            </Link>
-            <a
-              href={addressUrl(VERIFIED_E2E_RUN1.launchedToken)}
-              target="_blank"
-              rel="noreferrer"
-              className="accent-link row-wrap"
-            >
-              <span>The 0x7777 token on BscScan</span>
-              <ExternalLink size={12} aria-hidden="true" />
-            </a>
-          </div>
-        </div>
-      </div>
-    </section>
   );
 }

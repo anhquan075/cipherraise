@@ -1,25 +1,22 @@
 import { useState } from "react";
-import { ArrowRight, ArrowRightLeft, ExternalLink, Layers, LockKeyhole, Send, Vault, Rocket } from "lucide-react";
-import { SignalCore } from "./SignalCore";
+import { ArrowRight, ExternalLink } from "lucide-react";
 import { Link } from "react-router-dom";
 import { RUN_FOUR } from "../lib/proof-ledger";
 import { DEPLOYMENTS, shortHex, txUrl } from "../lib/contracts";
 import { MotionCollapse, MotionSwap } from "./MotionSwap";
 
 const { runs, txHashes } = DEPLOYMENTS.cipherraise.evidence;
-const marks = { Raise: LockKeyhole, Launch: Rocket, Shares: Layers, Trade: ArrowRightLeft, Vault, Dividends: Send };
 
 export function ReceiptTrail() {
   const [index, setIndex] = useState(0);
   const [showRecovery, setShowRecovery] = useState(false);
   const step = RUN_FOUR[index];
-  const Mark = marks[step.title];
   const last = index === RUN_FOUR.length - 1;
   return (
     <section className="receipt-trail stack-md" aria-labelledby="trail-title">
       <div className="row-between">
         <h2 className="wb-section__title" id="trail-title">From raise to dividend</h2>
-        <Link to={`/raise/${runs.ev4.launcher}`} className="accent-link num">Run 4 · {shortHex(runs.ev4.launcher)}</Link>
+        <Link to={`/raise/${runs.ev4.launcher}`} className="accent-link num">Run 4: {shortHex(runs.ev4.launcher)}</Link>
       </div>
       <div className="receipt-rail" role="group" aria-label="Recorded milestones">
         {RUN_FOUR.map(({ title }, i) => (
@@ -30,21 +27,24 @@ export function ReceiptTrail() {
       </div>
       <div aria-live="polite">
         <MotionSwap swapKey={index} className="receipt-scene">
-          <SignalCore><Mark size={56} /></SignalCore>
           <div className="stack-md">
             <h3 className="row-wrap">{step.route[0]} <ArrowRight aria-label="to" size={21} /> {step.route[1]}</h3>
             <p>{step.summary}</p>
-            <div className="row-wrap">
-              {step.receipts.map(([label, key]) => (
-                <a key={key} className="accent-link row-wrap" href={txUrl(txHashes[key])} target="_blank" rel="noreferrer">
-                  {label} <ExternalLink size={13} aria-hidden="true" />
-                </a>
-              ))}
-            </div>
           </div>
+          <ol className="receipt-events" aria-label="BscScan transactions">
+            {step.receipts.map(([label, key]) => (
+              <li key={key}>
+                <a href={txUrl(txHashes[key])} target="_blank" rel="noreferrer">
+                  {label}
+                  <span className="num">{shortHex(txHashes[key])}</span>
+                  <ExternalLink size={14} aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ol>
         </MotionSwap>
       </div>
-      <p className="meta-txt">Local build with BSC Testnet wallets. No wallet needed to review.</p>
+      <p className="meta-txt">Recorded on BSC Testnet using a local build.</p>
       <div className="row-between">
         <Link className="accent-link meta-txt" to="/sandbox">Try the simulation</Link>
         <button type="button" className="btn btn--ghost btn--sm" aria-expanded={showRecovery}

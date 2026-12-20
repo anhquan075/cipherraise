@@ -7,7 +7,12 @@ for (const width of [360, 1440]) {
     const trail = page.getByRole("region", { name: "From raise to dividend" });
     for (const [name, count] of [["Raise", 3], ["Launch", 4], ["Shares", 2], ["Trade", 2], ["Vault", 1], ["Dividends", 2]] as const) {
       await trail.getByRole("button", { name: new RegExp(`^0\\d\\s*${name}$`) }).click();
-      await expect(trail.locator('a[href*="/tx/0x"]')).toHaveCount(count);
+      const receipts = trail.locator('a[href*="/tx/0x"]');
+      await expect(receipts).toHaveCount(count);
+      for (const link of await receipts.all()) {
+        const hash = (await link.getAttribute("href"))!.split("/tx/")[1];
+        await expect(link).toContainText(`${hash.slice(0, 8)}...${hash.slice(-4)}`);
+      }
     }
     await expect(trail).toContainText("Neither wallet checked");
     await trail.getByRole("button", { name: "What if launch fails?" }).click();
