@@ -4,6 +4,61 @@ import deployments from "../src/data/bsc-testnet.json" with { type: "json" };
 const { run1, run2 } = deployments.cipherraise.livePhase3E2E;
 const paths = ["/", "/sandbox", `/raise/${run1.launcher}`, "/create", "/wallet", "/visible", "/proof", "/auditor"];
 
+test("without JavaScript the browser shows the explanation instead of a loader", async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  await page.goto("/");
+  await expect(page.getByText(/CipherRaise runs in the browser/)).toBeVisible();
+  await expect(page.locator(".page-loader")).toBeHidden();
+  await page.close();
+});
+
+test("the startup loader works before JavaScript and respects reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const entry = /\/(?:assets\/index-[^/]+\.js|src\/main\.tsx)$/;
+  await page.route(entry, (route) => route.abort());
+  await page.goto("/wallet");
+  const loader = page.getByRole("status").filter({ hasText: "Loading CipherRaise" });
+  await expect(loader).toBeInViewport();
+  await expect(loader).toHaveCSS("animation-name", "loader-in");
+  await loader.evaluate(async (el) => {
+    const image = new Image();
+    image.src = getComputedStyle(el, "::before").backgroundImage.slice(5, -2);
+    await image.decode();
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(loader).toHaveCSS("animation-name", "none");
+  await expect.poll(() => loader.evaluate((el) =>
+    getComputedStyle(el, "::before").backgroundImage.includes("favicon.svg")
+  )).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("only pending routes show a loader, and a failed import offers a reload", async ({ page }) => {
+  await page.goto("/create");
+  await expect(page.locator("main h1")).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Primary navigation" });
+  const loader = page.getByRole("status").filter({ hasText: "Loading page" });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/(?:assets\/Wallet-[^/]+\.js|src\/pages\/Wallet\.tsx)$/, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await nav.getByRole("link", { name: "Wallet" }).click();
+  await expect(loader).toBeInViewport();
+  await expect(nav).toBeVisible();
+  release();
+  await expect(loader).toHaveCount(0);
+  await expect(page.locator("main h1")).toBeVisible();
+  await nav.getByRole("link", { name: "Create" }).click();
+  await expect(page).toHaveURL(/\/create$/);
+  await expect(loader).toHaveCount(0);
+  await page.route(/\/(?:assets\/Visible-[^/]+\.js|src\/pages\/Visible\.tsx)$/, (route) => route.abort());
+  await nav.locator('[href="/visible"]').click();
+  await expect(page.getByRole("link", { name: "Reload page" })).toBeVisible();
+  await expect(loader).toHaveCount(0);
+});
+
 for (const width of [320, 390, 768, 1153, 1281, 1361, 1440]) {
   test(`the logo replaces Home in the header but not the footer at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
