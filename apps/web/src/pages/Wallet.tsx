@@ -16,6 +16,7 @@ import {
 import { decryptPublicHandleWithRetry, decryptUserHandle, formatUnits6, parseUnits6 } from "../lib/zama";
 import { describeError } from "../lib/friendly-error";
 import { ConnectPrompt } from "../components/ConnectPrompt";
+import { QuoteMark } from "../components/QuoteMark";
 import { MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
 import { waitForSuccess } from "../lib/wait-for-success";
@@ -254,15 +255,18 @@ export function Wallet() {
                   <h2 id="wallet-sec-asset" className="wb-section__title">Choose an asset</h2>
                 </div>
               </header>
-              <div className="seg-group" role="group" aria-label="Confidential asset">
-                <button type="button" className="seg-btn" aria-pressed={assetMode === "cusd"} onClick={() => setAssetMode("cusd")}>
-                  cUSD (BSC Testnet USD)
+              <div className="choice-grid asset-choices" role="group" aria-label="Confidential asset">
+                <button type="button" className="quick-chip" aria-pressed={assetMode === "cusd"} onClick={() => setAssetMode("cusd")}>
+                  <QuoteMark token="cUSD" />
+                  <span>cUSD <small>BSC Testnet USD</small></span>
                 </button>
-                <button type="button" className="seg-btn" aria-pressed={assetMode === "cwbnb"} onClick={() => setAssetMode("cwbnb")}>
-                  cWBNB (Wrapped BNB)
+                <button type="button" className="quick-chip" aria-pressed={assetMode === "cwbnb"} onClick={() => setAssetMode("cwbnb")}>
+                  <QuoteMark token="cWBNB" />
+                  <span>cWBNB <small>Wrapped BNB</small></span>
                 </button>
-                <button type="button" className="seg-btn" aria-pressed={assetMode === "custom"} onClick={() => setAssetMode("custom")}>
-                  Custom cTOKEN
+                <button type="button" className="quick-chip" aria-pressed={assetMode === "custom"} onClick={() => setAssetMode("custom")}>
+                  <Coins size={28} aria-hidden="true" />
+                  <span>Custom <small>cTOKEN</small></span>
                 </button>
               </div>
               {assetMode === "custom" && (

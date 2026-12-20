@@ -21,6 +21,7 @@ import { describeError } from "../lib/friendly-error";
 import { formatDuration, validateRaiseForm, walletLimitWarning } from "../lib/raise-form-validation";
 import { checkMinimumRaise } from "../lib/creation-floor";
 import { ConnectPrompt } from "../components/ConnectPrompt";
+import { QuoteMark } from "../components/QuoteMark";
 import { usePageMeta } from "../lib/use-page-meta";
 import { waitForSuccess } from "../lib/wait-for-success";
 import { CreateOpenFour } from "../components/CreateOpenFour";
@@ -421,7 +422,7 @@ export function Create() {
                 {group.key === "terms" && (
                   <div className="stack-xs">
                     <span className="label-txt">Contribution token</span>
-                    <div className="choice-grid" role="group" aria-label="Contribution token">
+                    <div className="choice-grid asset-choices" role="group" aria-label="Contribution token">
                       <button
                         type="button"
                         className="quick-chip"
@@ -430,6 +431,7 @@ export function Create() {
                           setForm((p) => ({ ...p, quoteAdapter: ERC20_ADAPTER_ADDRESS, minRaise: "2000", hardCap: "3000", walletCap: "1500" }))
                         }
                       >
+                        <QuoteMark token="cUSD" />
                         <span>cUSD <small>Testnet USD</small></span>
                       </button>
                       <button
@@ -440,6 +442,7 @@ export function Create() {
                           setForm((p) => ({ ...p, quoteAdapter: NATIVE_ADAPTER_ADDRESS, minRaise: "3.5", hardCap: "10", walletCap: "5" }))
                         }
                       >
+                        <QuoteMark token="cWBNB" />
                         <span>cWBNB <small>Native BNB pool</small></span>
                       </button>
                     </div>
