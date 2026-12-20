@@ -9,6 +9,7 @@ const launcher: Address = `0x${"a".repeat(40)}`;
 const account: Address = `0x${"b".repeat(40)}`;
 const hash: Hex = `0x${"1".repeat(64)}`;
 const faster: Hex = `0x${"2".repeat(64)}`;
+const replacement = { hash: faster, from: account, nonce: 3, to: launcher, value: 100n, input: "0xaabb" } as const;
 const key = receiptKey(launcher, account);
 
 test("a submitted hash is pending until a receipt arrives; a speedup replaces rather than duplicates it", async () => {
@@ -16,7 +17,7 @@ test("a submitted hash is pending until a receipt arrives; a speedup replaces ra
   const unsubscribe = subscribeReceipts(() => changes.push(getReceipts(key).at(-1)!.status));
   const client: Parameters<typeof waitForRaiseTx>[0] = {
     async waitForTransactionReceipt({ onReplaced }) {
-      onReplaced?.({ reason: "repriced" });
+      onReplaced?.({ reason: "repriced", transaction: replacement });
       return { status: "success", transactionHash: faster };
     },
   };
@@ -47,7 +48,7 @@ test("timeouts, cancellation and different replacement actions cannot confirm a 
 test("a reverted speedup links to the mined hash and not the dropped transaction", async () => {
   const client: Parameters<typeof waitForRaiseTx>[0] = {
     async waitForTransactionReceipt({ onReplaced }) {
-      onReplaced?.({ reason: "repriced" });
+      onReplaced?.({ reason: "repriced", transaction: replacement });
       return { status: "reverted", transactionHash: faster };
     },
   };
@@ -55,7 +56,31 @@ test("a reverted speedup links to the mined hash and not the dropped transaction
   assert.deepEqual(getReceipts(receiptKey(account, launcher)), [{ action: "refund", hash: faster, status: "reverted" }]);
 });
 
-test("the tab stores only action, status and hash and ignores malformed history", () => {
+test("a timed-out call keeps only the nonce and fingerprint for retry; a confirmed call drops them", async () => {
+  const id = receiptKey(launcher, launcher);
+  const original = { ...replacement, from: launcher, to: account, hash };
+  await assert.rejects(waitForRaiseTx({
+    async getTransaction() { return original; },
+    async waitForTransactionReceipt() { throw new Error("timeout"); },
+  }, launcher, launcher, "wrap", hash), /timeout/);
+  const [entry] = getReceipts(id);
+  assert.equal(entry.status, "unverified");
+  assert.deepEqual(Object.keys(entry.identity!).sort(), ["fingerprint", "nonce"]);
+  for (const change of [{ nonce: 4 }, { from: account }, { to: launcher }, {}]) {
+    const result = waitForRaiseTx({
+      async waitForTransactionReceipt({ replacement, onReplaced }) {
+        assert.deepEqual(replacement, { from: launcher, nonce: 3 });
+        onReplaced?.({ reason: "replaced", transaction: { ...original, ...change, hash: faster } });
+        return { status: "success", transactionHash: faster };
+      },
+    }, launcher, launcher, "wrap", hash);
+    if (Object.keys(change).length) await assert.rejects(result, /replaced/);
+    else assert.equal(await result, faster);
+  }
+  assert.deepEqual(getReceipts(id), [{ action: "wrap", hash: faster, status: "confirmed" }]);
+});
+
+test("the tab stores only action, status and hash for confirmed receipts and ignores malformed history", () => {
   const stored = new Map<string, string>();
   const previous = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
   Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
