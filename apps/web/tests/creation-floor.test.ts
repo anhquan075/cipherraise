@@ -22,6 +22,7 @@ test("a minimum raise below the requirement is refused with the figure and where
   if (!result.ok) {
     assert.match(result.message, /1,950/);
     assert.match(result.message, /app/i);
+    assert.match(result.message, /can change/);
   }
 });
 

@@ -2,7 +2,7 @@
 
 Status: **draft for the owner to review and edit.** Every claim points to a file, a transaction or a script in this repository. Nothing here has been submitted. Whether one project may enter both the Flap and the Zama track is an open question to the organisers **[owner]**.
 
-CipherRaise is a confidential token-launch raise. Wallets contribute encrypted amounts; the contract reveals only the total, launches a token on Flap, and then pays the trading tax to contributors as encrypted dividends. **FHE hides the amounts. It does not hide addresses**, and nothing here claims wallet anonymity.
+CipherRaise uses Zama FHE to check contribution limits, calculate token shares and distribute trading tax without publishing each wallet's allocation. **Addresses stay public.** Finalization reveals the total even if the minimum is missed. [Run 4](hosted-run.md#read-only-receipt-checks) shows a direct and a relayed dividend claim, not the decrypted payout values.
 
 ## Judge guide
 

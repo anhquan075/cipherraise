@@ -46,7 +46,7 @@ Checked against [HackQuest](https://www.hackquest.io/hackathons/BNB-Privacy-Hack
 |---|---|---|
 | Privacy and threat model | [`docs/threat-model.md`](../threat-model.md), [`docs/limits.md`](../limits.md); contribution and claim amounts are encrypted with Zama FHE, the total is revealed at the close | Addresses and timing are public; the total is public even for a failed raise; an auditor, if named, reads every contribution. The amount-leak scan was not run on runs 5 and 6 (amounts below its minimum) |
 | Ecosystem fit | The launcher creates the token through OpenFour's own Core and bonding preset on our fork ([What ran](#what-ran)) | It is our fork with our signer, not OpenFour's production Core; no tax vault; in runs 5 and 6 (earlier version) the raise bought about 99.75% of the sale amount and nothing migrated; run 7 verified sell-out and leftover claims, not migration |
-| Innovation | A confidential raise in front of a bonding-curve launch: the same encrypted contribution flow as the Flap launcher, with a separate launcher variant | Our research notes (16 and 18 Dec, from HackQuest pages) list at least eight other entries for this track. Several have native OpenFour modules already live, and one (Duga Confidential) also uses Zama FHE. We have not checked those entries ourselves. The encryption code is reused from the Flap launcher |
+| Innovation | A confidential raise in front of a bonding-curve launch, including pro-rata returns of unused quote | The adapter reuses the Flap launcher's encryption code and runs on our OpenFour fork. |
 | Execution | [Run 5](../../evidence/testnet-run-5-openfour/README.md) (script) and [run 6](../../evidence/testnet-run-6-openfour-app/README.md) (through the app); 23 unit tests with a mock Core and a fork test; [Run 7](../../evidence/testnet-run-7-openfour/README.md) (script, sell-out and leftover claims) | Own testnet fork and signer; refund and abort unit-tested only; no third-party audit |
 | UX | The `/create` switch between Flap and Four.meme and the raise page, which runs every step | At launch the page asks someone with the Core signer's key to paste `createArgs` and a signature; no real wallet extension or hosted-app run yet |
 
@@ -59,7 +59,7 @@ Checked against [HackQuest](https://www.hackquest.io/hackathons/BNB-Privacy-Hack
 
 ## Next milestone
 
-OpenFour governance registers a preset after an audit; the signature then comes from OpenFour's own signer, and the launcher would need an agreed signing flow with OpenFour. Until then this is a working prototype on a fork. **[owner]** fill OpenFour's partner submission form; the form's questions have not been read.
+OpenFour governance registers a preset after an audit; the signature then comes from OpenFour's own signer, and the launcher would need an agreed signing flow with OpenFour. Until then this is a working prototype on a fork. **[owner]** If approved on 5 Jan, submit the [OpenFour Builder Form](https://forms.gle/PHLkDp7UPaMd7tog8) using the [field drafts](owner-pack.md#4-fourmeme-openfour-partner-form-and-the-5-jan-gono-go). No submission yet.
 
 ## Prior work
 

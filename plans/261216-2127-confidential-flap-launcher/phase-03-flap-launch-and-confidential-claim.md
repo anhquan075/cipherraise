@@ -104,7 +104,7 @@ Tax vault (P1), accumulator design: `CrowdTaxVault` extends `DirectLaunchVaultBa
 | Unwrap decryption is slow or stuck, funds sit in the wrapper | Keeper waits beyond the time measured in spike F2 | The keeper retries; the app shows "waiting for decryption"; if stuck for an hour in testing, report to Zama and document the wait as a limit |
 | The 128-bit share calculation exceeds Zama's compute limit | `claim()` reverts on the limit | Fallback from the architecture: one plain multiplier, with the hard cap set so the rounding loss is under 0.1% |
 | The wrapper cannot be created inside the launch transaction | Deployment reverts or gas is excessive | Deploy the wrapper in a separate `prepareClaims()` step that anyone can call after launch |
-| Spike F3 put us on the ledger path | Decided at the 20 Dec gate | Shares stay hidden until withdrawn; each withdrawal is public. The comparison table in the plan and the write-ups say this plainly |
+| Spike F3 put us on the ledger path | Decided at the 20 Dec gate | Shares stay hidden until withdrawn; each withdrawal is public. The plan and the write-ups say this plainly |
 | `CrowdTaxVault` encrypted accumulator hits compute limit | `claim()` on Vault reverts on FHE compute limit | Keep Launcher FHE + EIP-712 `claimTo` intact; simplify Vault accumulator or route tax to burn only if compute limit cannot fit after tuning |
 <!-- Updated: Validation Session 1 - Updated vault risk row as P1 -->
 

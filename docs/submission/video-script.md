@@ -4,11 +4,11 @@
 
 | Time | On screen | Say |
 |---|---|---|
-| 0:00-0:25 | The Privacy Leak Comparator on the home page | "Today a token raise shows every contribution. Commit-reveal hides them until the end, then shows all of them. We never reveal an individual amount." |
-| 0:25-1:10 | A wallet contributes in the app; then the explorer page of that transaction | "The amount is encrypted in the browser. The transaction on the explorer carries no amount, only a handle." |
-| 1:10-1:40 | The raise after the deadline: the total revealed, the proof | "At the deadline only the total is revealed, with a proof the contract checks." |
-| 1:40-2:15 | The launch on Flap's Portal; the token ending in 7777; pool liquidity | "The raise launches a real token through Flap's Portal. Pool liquidity equals the total." |
-| 2:15-2:40 | A claim (`claimTo` or the relayed signature); the tax vault dividend; the Judge Sandbox; the proof page | "Contributors claim encrypted shares and encrypted tax dividends. The proof page separates what ran on testnet from what is only simulated." |
-| 2:40-3:00 | The Visibility page | "What stays public: addresses, timing, wraps and the total. This is amount privacy, not wallet anonymity. Limits and next steps are in the repo." |
+| 0:00-0:20 | Presenter, then Sandbox observer view. Keep the simulation label visible. | "What can an observer learn from a token sale? Here the wallet is public. The contribution, the resulting share and even the trading-tax dividend are encrypted." |
+| 0:20-0:55 | Cut to the fresh hosted raise. Show the confirmed contribution receipt, not the input, wallet pop-up or decrypted view. | "The browser encrypts the amount. The contract checks both caps without revealing whether it credited the contribution. A successful receipt alone can't tell you that." |
+| 0:55-1:20 | Cut past the deadline. Show close and finalize receipts from this same raise. | "Close makes the total decryptable. Finalize verifies the proof. If the total falls short, everyone can request a refund." |
+| 1:20-1:50 | Show the new token and Portal launch receipt. Do not splice in Run 1 as the new launch. | "Our raise met the minimum. Flap's Portal launched this token on BSC Testnet. Contributors can now claim their shares, directly or through a signed relay." |
+| 1:50-2:30 | Label the cut to Proof as recorded Run 4. Select Trade, vault sync and Dividends. | "This earlier run shows what happens after launch. A trade generated tax. The vault recorded revenue and two wallets claimed, one through a relayer. These receipts prove the calls succeeded, not how much each wallet received." |
+| 2:30-2:55 | Visibility, presenter, demo URL. | "Addresses, timing, wraps and the final total are public. Small pools and conversions can give amounts away. A named auditor can read contributions. This is a testnet prototype, not an audited mainnet product." |
 
 Facts to keep true on camera: the fork suite is seven tests per chain with the FHE layer mocked; the Sandbox is a simulation; there is no third-party audit; nothing is on mainnet.

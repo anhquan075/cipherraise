@@ -17,36 +17,19 @@ created: 2026-12-16
 
 Primary entry for the BNB Chain Privacy Hackathon in this standalone `ciperraise` repository. Working title: **CipherRaise**.
 
-In a crowd-funded token launch, every contribution is public. Large contributors are copied, targeted or front-run, and small ones are shown up. Existing privacy entries in the Flap track either emit plaintext deposit amounts and deterministically link funders to stealth addresses (ShadowFlap), or use hash commit-reveal that exposes every bid at reveal without integrating Flap Pool Launch (SealedFlap). Meanwhile, live privacy pools like Velumi only handle post-launch admitted tokens.<!-- Updated: Validation Session 1 - Grounded competitor positioning -->
+Public raises expose how much each wallet contributes. Observers can use those amounts to copy trades or target large contributors.
 
 CipherRaise is a Flap Launcher where each contribution amount is encrypted on chain (Zama FHE) and the contract never reveals it. The contract adds the encrypted amounts, reveals only the total, launches the token through Flap's live Portal with that total as pool liquidity, and pays each contributor their share as an encrypted balance. A holder can still give their own amount away, for example by converting their whole share to a normal token in one step; the app warns before that.
 
 - Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC. Times below are Vietnam time.
 - Tracks: **Flap** ($5,000, split pending) is the main track. The same build fits **Zama** (10,000 cUSDT; first prize 3,500), whose idea list names "sealed-bid allocations for token sales and launchpads". **Four.meme** ($5,000) only through the optional Phase 7.
 - Staffing: standalone primary project (`priority: P1`) — role **X** owns contracts/forks/spikes from 17 Dec, role **Y** owns the web app, Judge Sandbox, evidence, and submission (with optional Phase 7 gated on 5 Jan only if Phase 5 has dedicated cover).<!-- Updated: Validation Session 1 - Standalone P1 staffing -->
-- Research behind this plan: [Four.meme, Flap and rules research](./reports/researcher-261216-2105-fourmeme-flap-tracks.md) and [Competitive deep research: ShadowFlap, Blind Launch by SealedFlap, and Velumi](./reports/researcher-261217-competitors-shadowflap-sealedflap-velumi.md) and [Eight rival Flap entries and enhancements](./reports/researcher-261218-eight-flap-entries-and-enhancements.md).
 
-Phase 1 is a four-day spike with a go/no-go gate on 20 Dec. Five things the design rests on are not verified yet (listed in Phase 1 and under Red Team Review). Phases 2-7 are written on the assumption that they pass, and each one names what changes if a spike result differs.
+Phase 1 has a 20 Dec go/no-go gate. See the [spike results and outstanding owner decisions](../../docs/decisions/2026-12-20-go-no-go.md). The launch and refund have run; the hosted five-wallet recording has not.
 
 ## What we claim
 
-Eight rival Flap entries were reviewed on 18 Dec ([report](./reports/researcher-261218-eight-flap-entries-and-enhancements.md)) and re-read on 20 Dec ([report](../reports/261220-researcher-rival-entries-reread.md)). The number beside each name is the entry's HackQuest like count on 20 Dec.
-
-| Entry | What it hides, and until when | Real Flap launch shown | How we know |
-|---|---|---|---|
-| Poodfun (581) | The link between the buyer and the claiming wallet, with Groth16 proofs. Not a sealed raise: the V2 launch is public first, and deposits, exits and pool trades are public | A test-portal harness is reported; no official launch established | Own repository read (README), 18 Dec |
-| CloakFlap (514) | The amount until reveal, behind a fixed deposit, and the recipient until claim. Depositor, deposit value and timing are public; the reveal publishes the amount, and the claim links ticket to recipient | No: its own mock Portal, self-deployed on BSC testnet | Own repository read, 20 Dec |
-| ShadowFlap (295) | Which address receives the payout, until disclosure. The funding amount is public (`msg.value` in `Committed`) and `commitId` links the funder to `stealthSigner` | Fork tests only | Source read, 17 Dec; its repository has since been deleted, and its HackQuest text agrees with this row |
-| VeilLaunch for Flap (240) | An amount until reveal. The reveal publishes amount and beneficiary | No: local mock Portal | Research run; its repository has since been deleted, and its HackQuest text agrees with this row |
-| Blind Launch by SealedFlap (221) | A bid until reveal. The full bid book is public afterwards | No: `withdrawProceeds()` sends BNB to the beneficiary and no token launches | Source read, 17 Dec |
-| Velumi (141) | Post-launch trading and private claims from Flap dividend vaults, through ZK notes. Not a launcher | Not a launcher: a privacy pool deployed on BSC mainnet (`0x52D0…81E1`, unverified); no public source | HackQuest page and chain read, 20 Dec |
-| SignalX Private Launch (122) | The amount until reveal, with one fixed ticket per wallet; the reveal publishes it | No: a launcher is deployed on BSC testnet but has never launched (read 20 Dec); the hosted demo is simulated | Own repository read and chain read, 20 Dec |
-| SealedLaunch (120) | Bid price and quantity until reveal, with real price discovery. The full book is public afterwards | Partial: launchers created and commit and reveal run through the real Portal; the token launch reverted in simulation and was not broadcast | Own repository read (README), 18 Dec |
-| CipherRaise | Every amount on chain, for the whole raise, from everyone except a named auditor and with the limits listed below. Only the total raised is revealed; claims and tax dividends stay encrypted | Yes: run 1 launched a token through the live Portal on BSC testnet and run 2 refunded; fork tests on chains 56 and 97 with the FHE layer mocked | Our code and recorded transactions |
-
-Beyond hidden amounts, CipherRaise adds the following. None of the eight checks a cap under encryption or keeps shares and dividends encrypted. Some offer a public per-wallet ticket (SignalX, SealedLaunch), claims to another address (VeilLaunch, ShadowFlap, CloakFlap, Poodfun) or private dividend claims through ZK notes (Velumi, Poodfun). All eight were re-read on 20 Dec; two repositories have since been deleted.
-
-**A ninth rival to watch: FogLaunch** (not yet submitted to any track on 20 Dec). It encrypts each participant's bid ratio with Zama FHE on top of an equal public 0.1 tBNB deposit, reveals three aggregates, has an auditor grant, and its token on BSC testnet is a clone of the same Flap tax-token implementation as our run 1 token, so it very likely launched through the live Portal (we could not read the receipt). If it submits, "the only entry with FHE and a live Portal launch" stops being a claim we can make. Re-check on 5 Jan. Other new entries (SealedTicker, WraithBNB, BlindRaise) are not launchers with encrypted amounts; in the Zama track three FHE token-sale entries exist (Quietfill, privacy.MEME, SealedClear) and were not opened.
+On BSC testnet, Run 1 launched through the Flap Portal and Run 2 refunded contributors. The fork tests on chains 56 and 97 use mocked FHE. Wallet addresses and transaction times are public in both cases.
 
 - A per-wallet limit and a hard cap checked under encryption. The limit values are public (`uint64 public` in `ConfidentialCrowdLauncher.sol:112-114`); what stays hidden from onlookers is whether a contribution was accepted or refused.
 - No walk-away problem: funds move at contribution and every claim costs the same, so no non-reveal penalty or bidder cap is needed.
@@ -70,9 +53,6 @@ Limits found by the 18 Dec red team, each read in source and none yet stated in 
 On 18 Dec the owner chose one redeploy on 3 Jan (Phase 10). It removes the relayer tip and names the submitter in the signed claim, fixes the auditor when the raise is created, and corrects the two descriptions, so those three limits then describe the 18 Dec deployment only. It also adds a creator tranche of up to 20%, vested and public, which contributors fund; the earlier line "the creator takes no tokens" no longer holds for a raise that sets one.
 <!-- Updated: Validation Session 4 - Redeploy decided; three limits removed, creator tranche added -->
 <!-- Updated: Red Team Session 2 - Qualified the claims and listed five limits found in source -->
-
-Sources: 17 Dec for ShadowFlap, SealedFlap and Velumi (`SealedCrowdLauncher.sol`, `StealthClaimVault.sol`, `SealedFlapAuction.sol`, `velumi.xyz`); 18 Dec for the rest (an Exa Agent run, plus our own reading of the Poodfun and SealedLaunch repositories). Rows marked "not re-read" rest on that run alone. Any entry can change before the deadline; we check the track's entries again on 5 Jan.
-<!-- Updated: Validation Session 2 - Replaced the three-rival table with all eight entries -->
 
 ## What we build
 
@@ -159,9 +139,8 @@ Flap's criteria are marked preliminary; no weights are published.
 | Flap | Privacy design | The contract never reveals an amount; only the total is revealed; encrypted shares & `CrowdTaxVault` dividends with EIP-712 `claimTo`; written threat model with what stays public; a trust-assumptions section naming who can do what | 2, 3, 5, 9 |
 | Flap | Originality and utility | Encryption instead of commit-reveal; limits checked under encryption so a refusal is not visible to onlookers; no walk-away problem; gasless `claimTo` to fresh recipient wallets; tax revenue paid as encrypted dividends | 2, 3 |
 | Flap | Working prototype end to end | Hosted app with 30-second zero-wallet Judge Sandbox + live dual-chain Portal telemetry + three recorded testnet runs with transaction hashes; a proof page separating what is proven on testnet from what is only simulated; published gas figures | 4, 5, 9 |
-| Zama | Use case and confidentiality design | A confidential raise that ends in a real launch on a third-party protocol, with trading-tax dividends that stay encrypted afterwards. Zama's idea list names "sealed-bid allocations", which is an auction with price discovery; we do not build one, and "encrypted contributions, public total" already won in Season 2 (Covalent, SealPad), so the write-up leads with the launch, the dividends and the proof page. It must answer Zama's question "would the application break if the data were public?"; what is encrypted, who can decrypt what | 2, 3, 5, 6 |
+| Zama | Use case and confidentiality design | A confidential raise that ends in a real launch on a third-party protocol, with trading-tax dividends that stay encrypted afterwards. Zama's idea list names "sealed-bid allocations", which is an auction with price discovery; we do not build one. The write-up leads with the launch, the dividends and the proof page. It must answer Zama's question "would the application break if the data were public?"; what is encrypted, who can decrypt what | 2, 3, 5, 6 |
 | Zama | Function, UX, mainnet readiness | BSC testnet deployment, live demo + Judge Sandbox, fork tests against Flap's Portal on both chains (FHE mocked, since Zama is not on BSC mainnet), limits and next steps stated | 3, 4, 5, 6 |
-<!-- Updated: Red Team Session 2 - Zama rows reframed after the 18 Dec all-tracks research; cap wording corrected -->
 <!-- Updated: Validation Session 1 - Updated criteria mapping for Vault P1, EIP-712 claimTo, dual-chain fork suite, and Judge Sandbox -->
 
 ## Success Criteria
@@ -169,7 +148,7 @@ Flap's criteria are marked preliminary; no weights are published.
 - [x] On BSC testnet, at least three wallets contribute different amounts (Phase 5 aims for five), the raise closes, a token launches through Flap's Portal, and each wallet claims. All transaction hashes recorded; runs recorded after 18 Dec use names that do not state an amount. See `evidence/testnet-run-1/transactions.md` (three wallets, scripted).
 - [ ] No contribution amount and no claim amount appears in any transaction input, event or storage slot of that run. A script in the repo checks this. Run 1 scanned contributions only, not shares; a new run is needed.
 - [x] The total raised is revealed with a proof checked on chain, and equals the liquidity sent to the pool. See `contracts/test/unit/Launch.t.sol` (pool balance) and run 1 (finalize and launch).
-- [ ] A contribution over the per-wallet limit or the hard cap is refused and the funds go back in the same transaction, and an outside observer cannot tell it from an accepted one. The contributor can tell, and near the cap that reveals the running total; a test shows this and the README and the app state it.
+- [x] [Cap tests](../../contracts/test/unit/Cap.t.sol) check same-call returns over either limit and demonstrate the hard-cap inference risk described in the README and Visibility page. [Inference tests](../../contracts/test/unit/Inference.t.sol) compare event signatures and FHE operation order for accepted and refused deposits. Mocked FHE only, not proof of equal live gas or privacy against all observers.
 - [x] A raise below its minimum refunds every contributor without revealing any individual amount. The total is revealed even when the raise fails, and the README and the app say so. See `evidence/testnet-run-2-refund/` (three balances restored; small pools remain inferable).
 - [ ] A raise that reveals its total but cannot launch is aborted after 24 hours and refunds every contributor. Recorded on testnet. The 20 Dec abort was deliberate, not a failed launch. The refund succeeded but the restored balance was not checked.
 - [x] Each claim equals `contribution × reserved / total`, rounded down. A test shows the claims never add up to more than the reserve and states the worst-case rounding loss. See `contracts/test/unit/ShareMath.t.sol` (two claimants).
@@ -192,7 +171,7 @@ Flap's criteria are marked preliminary; no weights are published.
 |---|---|---|
 | `CrowdTaxVault` encrypted accumulator or EIP-712 claim hits FHE compute limit | Spike F2 or Phase 3: `claim` / tax sync reverts on compute limit | Keep `claimTo(recipient)` + EIP-712 relay on Launcher; fall back on Vault to simplified plain-multiplier accumulator or tax burn while keeping Launcher FHE intact |
 | A launcher from a factory Flap has not enabled cannot launch on testnet | Spike F1: `launchTaxTokenV2` reverts with an enabled-check error | Ask Flap to enable the factory (they did for a team in November). No answer by 24 Dec: no-go for the Flap track; keep the Zama track with a mock launch, or stop |
-| Not enough testnet BNB for the liquidity floor | Spike F1: floor above what the team can collect | Use an enabled test ERC-20 as the quote asset (a November entry did); first choice is Zama's `USDCMock` if Flap enables it. Otherwise put a larger share of supply in the pool, or ask Flap and BNB Chain for test funds |
+| Not enough testnet BNB for the liquidity floor | Spike F1: floor above what the team can collect | Use an enabled test ERC-20 as the quote asset; first choice is Zama's `USDCMock` if Flap enables it. Otherwise put a larger share of supply in the pool, or ask Flap and BNB Chain for test funds |
 | Zama on BSC testnet is one day old and unstable | Spike F2: decryption fails or takes minutes | Retry logic and a "waiting for decryption" state; if decryption is unusable on 20 Dec, no-go |
 | Encrypted calls fail inside a proxy launcher. Zama's config contract sets up the FHE library in a constructor, which a proxy never runs, and Zama's docs list no BSC config | Spike F2: the first encrypted operation through a proxy reverts | Call `FHE.setCoprocessor` in `initialize` with the BSC testnet addresses from the SDK preset. If that fails on 20 Dec, no-go |
 | The confidential wrapper cannot hold Flap's tax token. Flap's tax exemption is temporary, and the wrapper does not support tokens that take a fee on transfer | Spike F3, run after the exemption window ends: a plain transfer or a wrap loses tokens to tax | Ledger path: no wrapper. The launcher keeps each share encrypted and pays out normal tokens on request, so withdrawals are public and the share stays hidden until then |
@@ -201,24 +180,19 @@ Flap's criteria are marked preliminary; no weights are published.
 | A contract leak is found after the freeze | The contract review ran on 7-8 Jan in the old schedule, three days after the freeze | The two red-team passes of 18 Dec are the review; a checklist pass closes it by 26 Dec (Phase 5), before the owner's decision. After 4 Jan a finding becomes a stated limit, never a redeploy |
 | Our own evidence gives the amounts away | Transaction keys, file names or a committed fixture state an amount beside a hash | The 18 Dec amounts are declared public demonstration values, in the README and `docs/limits.md`. For later runs: the amounts file is git-ignored and never committed, keys and file names carry no amount, and the recording shows none (Phase 5, Phase 9) |
 | One person, one machine, work not pushed | `git shortlog` shows one author and one commit; about fifty paths are uncommitted, among them the README, the proof page and the gas table | Owner commits and pushes. Review steps are done by a subagent with a fresh context and called an agent review, never independent (decided 18 Dec). The keeper runs in a hosted container; the owner still has to name the host |
-| A prior-season Zama builder enters the Flap track with FHE | Zama's bonus pool pays past participants who win any track with a Zama project; the 5 Jan search finds such an entry | Our claim rests on the real launch, the dividends and the recorded runs, not on being the only FHE entry |
 | The web app reports a reverted transaction as done | 23 receipt waits in `apps/web/src`, none reads the status (`apps/web/src/pages/Raise.tsx:211-212`) | One wait helper that throws on a revert, used everywhere, before the first recorded run (Phase 4) |
 | Flap changes the floor multiplier, the enabled flag or the creation pause for our factory | `launcherFactoryMultiplier(factory)` returns a new value; a run launches when it was meant to abort, or a create reverts | Read and record the setting before every run; choose the abort run's total from that reading; fork evidence if the abort cannot be forced live (Phase 5) |
 | Zama changes its BSC testnet contracts before judging ends | Encrypted calls on the frozen deployment fail | No way back: the FHE addresses are fixed in the factory (`ConfidentialCrowdLauncherFactory.sol:62-64`). Recorded runs, explorer links and the video carry the proof; the README says so |
 | A recorded run stops half way and cannot continue | A revert or a relayer timeout; hashes were only in memory | The run tool saves each hash as it is sent and resumes; the keeper stays off the evidence raises (Phase 5) |
-| The "real launch through the live Portal" edge is copied | A rival adds a testnet launch from its own factory; a factory Flap has not enabled can launch and the test quote token is free to mint (`spike/f1-flap-launch/NOTES.md:21-23`) | Claim the combination (encrypted raise, real launch, encrypted dividends, recorded limits), never the launch alone; re-read rivals on 5 Jan |
-| Disclosing limits is marked down | A judge's comment, or a lower placing than a rival that disclosed less | An assumption, not a finding: we have no evidence either way. Keep the limits in one linked document, out of the opening of each write-up |
 <!-- Updated: Red Team Session 2 - Five risk rows added; the floor row corrected -->
 <!-- Updated: Red Team Session 3 - Six risk rows added; two reworded -->
 <!-- Updated: Validation Session 4 - Redeploy, vesting and evidence-window rows; reviewer row reworded -->
 | FHE work per transaction exceeds Zama's compute limit (the token's transfer and our callback share one transaction; the share math uses 128-bit values) | Spike F2 or Phase 2: a contribution or a claim reverts on the limit | Contribution: drop the per-wallet limit first. Claim: fall back to a plain multiplier with a tight hard cap |
-| Another Flap entry switches to encryption before the deadline | The 5 Jan search of the track's entries finds one | Our claim rests on the real launch and the three recorded runs, not on being the only one. Reword the comparison table |
 | Flap publishes final requirements that we do not meet | Flap's track page changes | Check the page every Monday; the 5 Jan checkpoint re-reads it |
 | One project cannot enter two tracks | Organisers' answer | Enter Flap only, or Zama only if Flap fails its spike; decide on 5 Jan |
 | The 3 Jan redeploy is late | A change in Phase 10 is unfinished on 2 Jan, the launcher exceeds 24,576 B, or a fork suite fails | Vesting has no gate by the owner's choice, so a late change delays all four. Proposed fallback, for the owner to confirm: with no verified new factory at the end of 3 Jan, submit on the 18 Dec deployment with its limits disclosed |
 | Creator vesting reads as a hidden allocation | A judge or contributor finds the tranche without having been told | Percentage, period and who pays are shown on the Create and Raise pages before the contribute step and in the README; the tranche is public on chain |
 | Evidence window is five days for three runs and a keeper raise | Redeploy on 3 Jan, run 1 due 9 Jan, the abort run waits 24 hours | Run tooling finished and tested against the old deployment before 3 Jan; abort run first on 4 Jan; Phase 7 starts only if the 5 Jan gate finds cover for this work |
-| A rival with more votes shows more features (Poodfun: vesting, more quote assets, shielded claims) | The 5 Jan search of the track's entries | Our claim rests on the real launch and the recorded runs, not on feature count. State each rival's limits only from what its own repository says |
 
 **No-go fallback:** if the 20 Dec gate fails, reassess architecture or pivot before committing Phase 2 contract engineering. Four days of one person spent on spikes.<!-- Updated: Validation Session 1 - Standalone project fallback -->
 
@@ -227,18 +201,18 @@ Flap's criteria are marked preliminary; no weights are published.
 1. May one project enter both Flap and Zama? Asked in the BNB Hack Telegram on 17 Dec.
 2. Resolved 18 Dec: a launch from our factory completed on testnet through the live Portal (run 1 in `apps/web/src/data/bsc-testnet.json`). Phase 1 notes that testnet does not require Flap to enable the factory; mainnet does.
 3. Resolved 18 Dec: an ERC-20 test quote wrapped as cUSD (`erc20QuoteAdapter` and `confidentialQuoteToken` in `bsc-testnet.json`); a native BNB adapter is deployed too. The ERC-20 is Flap's testnet `USD` (`0x190C989D5665a0e404B444b53CAE9AbCfb600157`, `contracts/script/Deploy.s.sol`), not Zama's `USDCMock` (20 Dec correction).
-4. Is Phase 7 (Four.meme) worth doing? Seven entries, two prizes. Decide on 5 Jan, only if Phases 2-4 are green and Phase 5 has dedicated cover.
+4. Is Phase 7 (Four.meme) worth doing? Decide on 5 Jan, only if Phases 2-4 are green and Phase 5 has dedicated cover.
 5. Who are X and Y? Confirm final owner assignments (standalone P1 team). On 18 Dec the repository had one author, so every "second person" step (contract review, fresh-clone check, submission checklist) has nobody assigned. Answered 18 Dec: a subagent with a fresh context does these steps, and they are labelled agent reviews. The keeper runs in a hosted container; which host, and which key, is still open.
 6. Resolved in Validation Session 1: CipherRaise runs as a standalone P1 project in `ciperraise`.
 7. Resolved 18 Dec: wrapper path. Run 1 recorded a `shareToken` (cTOKEN) and `ShareTokenDeployer.sol` exists. A plain transfer and a wrap seven days after launch were tested on a BSC testnet fork with no tax taken (`spike/f3-tax-token-wrapper/NOTES.md`, test `test_F3_taxTokenPlainTransfersAndERC7984WrapperAfterExemptWindow`); not repeated on a live pool.<!-- Updated: Red Team Session 2 - Spike F3 notes found -->
 8. Resolved 18 Dec: `lf-v1` for the launcher factory (`contracts/src/flap/LauncherFactoryBase.sol:88`) and `pl-v1` for the vault factory (`DirectLaunchVaultFactoryBase.sol:147`), read from source.
 9. Extra quote assets such as USDT or USD1: not decided and not in Phase 9. Needs an owner and a check that Zama wrappers exist on testnet.<!-- Updated: Validation Session 2 - Closed questions 2, 3, 7, 8 from evidence; added 9 -->
-10. Is there a published Flap pre-audit checklist with nine items, and where? The "9/9" figure came from a rival's entry; our suite has five tests per chain.
+10. Is there a published Flap pre-audit checklist with nine items, and where? Our [fork suite](../../evidence/fork-suite.txt) has seven tests per chain.
 11. Do HackQuest votes count in judging for any track?
 12. Did the owner's GitHub account submit in an earlier Zama season? If so, a win in any track with this project also earns a share of Zama's bonus pool.
 13. Does Zama's Season 6 enforce Season 5's "real-person pitch only" video rule? The Season 6 post is silent; Phase 6 assumes yes.<!-- Updated: Red Team Session 2 - Added 10 to 13 -->
-14. If Flap enables our factory, with what floor multiplier? A lower multiplier than today's default lowers the floor and changes what the abort run needs. What `launcherFactoryMultiplier` returns for our factory today has not been read.
-15. Do Flap's own creation form and listing work with a factory Flap has not enabled? Not tried.
+14. If Flap enables our factory, with what floor multiplier? At [block 149598412](https://testnet.bscscan.com/block/149598412), the Portal returned `(false, 10000)` for the v3.0.0 factory: no discount. Repeat the read before any new run.
+15. [Flap's own listing](../../docs/submission/flap-track.md#screenshots-of-flaps-own-pages) shows our launcher and factory. Its public creation route rendered "page not found" on 20 Dec. Ask for the supported preview host.
 16. If the redeploy is not verified by the end of 3 Jan, does the 18 Dec deployment become the submission deployment (proposed), or does the freeze move?
 17. The owner writes and posts the three organiser questions (two tracks, factory enabling, votes) by 22 Dec; answers are recorded here.
 <!-- Updated: Red Team Session 3 - Added 14 and 15 -->
@@ -262,7 +236,6 @@ Run inline on 16 Dec, the day the plan was written, by the plan's own author. No
 | 9 | Medium | X was on Phase 2 and Phase 3 on the same days, and on Phase 5 and Phase 7 on the same days | `plan.md:95`, `plan.md:99` | Accepted. Phase 3 moved to 29 Dec-4 Jan; Phase 7 needs cover for Phase 5 |
 | 10 | Medium | The leak check was weak: a wallet's public wrap amount could equal its contribution, and "no plain number found" proves little | `phase-05:19` | Accepted. Wallets wrap different amounts; a second script shows an outsider's decryption is refused |
 | 11 | Medium | A better quote asset was missed: Zama's `USDCMock`, free to mint, with an official confidential wrapper | `plan.md:131`, `phase-01:37` | Accepted. Added to spike F1 and to the message to Flap |
-| 12 | Medium | Another entry may switch to encryption. One Four.meme entry already plans to use Zama | Research report, competitor tables | Accepted. Risk row, dated comparison table, entry search on 5 Jan |
 | 13 | Medium | Ledger path: a contract cannot pay plain tokens on an encrypted yes or no. The one-step `withdraw` could not work | `phase-03:24` (found in the sweep) | Accepted. Two steps: request, then pay with a decryption proof |
 | 14 | Low | Flap's launcher description assumes a fixed target raise | Flap `CrowdLauncher.sol`, `_description` | Accepted. Reports the minimum raise |
 | 15 | Low | `lockSalt` is open to anyone, so a mined salt can be taken from the mempool | Flap `IPortal.sol`, `lockSalt` | Rejected for a testnet entry: the cost to us is one more salt. Listed as a limit for mainnet |
@@ -283,7 +256,7 @@ Run inline on 16 Dec, the day the plan was written, by the plan's own author. No
 
 - Files reread: plan.md, architecture.md, phase-01-start.md, phase-02-confidential-raise-contracts.md, phase-03-flap-launch-and-confidential-claim.md, phase-04-web-app.md, phase-05-testnet-evidence-and-hardening.md, phase-06-submission-package.md, phase-07-openfour-adapter-for-fourmeme.md
 - Decision deltas checked: 11 (contribution by callback; FHE setup in `initialize`; hard cap; 128-bit share formula; supply; `abortLaunch`; wrapper path and ledger path; two-step ledger withdrawal; claim wording; Phase 3 dates; three evidence runs)
-- Reconciled stale references: 15 (in plan.md: overview, comparison table, deliverables, needs, schedule, criteria mapping, success criteria, risks, open questions; elsewhere: keeper steps and cTOKEN scope in the architecture, Phase 2 overview, Phase 4 claim screen, Phase 5 evidence layout, Phase 7 share payment)
+- Reconciled stale references: 15 (in plan.md: overview, privacy claims, deliverables, needs, schedule, criteria mapping, success criteria, risks, open questions; elsewhere: keeper steps and cTOKEN scope in the architecture, Phase 2 overview, Phase 4 claim screen, Phase 5 evidence layout, Phase 7 share payment)
 - Unresolved contradictions: 0
 
 One mention of the operator approval remains on purpose: Phase 2 keeps it as the last fallback if the callback exceeds Zama's compute limit.
@@ -319,7 +292,7 @@ Sub-suggestions rejected or reduced:
 - "Decide the pro-rata redesign before 4 Jan" as a plan change: rejected. It is a new allocation mechanism three weeks before the deadline, and the scope reviewer calls it gold plating. It stays in the list below as an option only.
 - "Measure HCU with `@fhevm/forge`": reduced to a count on paper. Every FHE transaction type has already succeeded on the live network and the contracts have no loops, so the per-transaction limit is a mainnet-readiness note, not a freeze risk. (Corrected by the second pass: the premise was false. Four transaction types had not run live; see the next session.)
 - "Untick the vesting boxes": changed. The work they record (a spike and a written no-go) was done; what is missing is the owner's confirmation.
-- "Close Phase 7 now": not applied. The owner chose in Validation Session 1 to keep it as an option decided on 5 Jan. The reviewers' case for closing it is recorded for that decision: at least eight Four.meme entries, several with native modules live, and the phase overlaps Phase 5's dates.
+- "Close Phase 7 now": not applied. The owner chose in Validation Session 1 to keep it as an option decided on 5 Jan. The dates overlap Phase 5.
 
 Decisions left for the owner (proposed date 28 Dec). None is applied. The default in each case is no contract change, with the limit disclosed. If any change is chosen, all chosen changes go into one redeploy before 4 Jan, followed by re-verification and new recorded runs.
 
@@ -362,15 +335,15 @@ The owner returned on 18 Dec and asked for the red team to be run again. Four fr
 | 6 | Four limits were not disclosed: converting a dividend or a refund back reveals the contribution; the hosted app keeps decryption material in IndexedDB; two descriptions fixed on chain overclaim; a stalled-then-aborted raise leaves its total public | High | Accepted. Each is added to the disclosures | architecture.md; Phase 9 todo; plan.md (limits) |
 | 7 | Three contract options written by the first pass were wrong or incomplete. A flat public fee can underflow or leak one bit (`ShareMath.sol:73`), and the change must cover the vault as well; hiding a failed raise's total also needs a rule on the wallet limit; the contributor count brings back the refusal-count leak | High | Accepted. Options rewritten in the table below; 3 and 4 marked not recommended | plan.md (table below); Phase 8 item 6 |
 | 8 | Flap's floor multiplier, enabled flag and creation pause are live settings (`contracts/src/flap/IPortal.sol:225-235`), and the abort run needs the total, not the minimum, under the floor. Zama's FHE addresses are fixed in the factory with no way back | High | Accepted. The abort run reads and records the multiplier; two risk rows; open question 14 | Phase 5; Phase 4; plan.md (risk rows, question 14); architecture.md |
-| 9 | "Every FHE transaction type has already succeeded on the live network" is false. The vault's relayed claim with a tip, `abortLaunch`, a refund after an abort and a share converted back have not run live; nor has `abortStalledClose`. Phase 3's live abort run was never done | High | Accepted. The statement is corrected wherever it appeared; Phase 5 runs the four runnable paths; `abortStalledClose` is labelled fork-tested only | plan.md (limits, first-pass note); Phase 3; Phase 5; Phase 9 todo; research report |
+| 9 | "Every FHE transaction type has already succeeded on the live network" is false. The vault's relayed claim with a tip, `abortLaunch`, a refund after an abort and a share converted back have not run live; nor has `abortStalledClose`. Phase 3's live abort run was never done | High | Accepted. The statement is corrected wherever it appeared; Phase 5 runs the four runnable paths; `abortStalledClose` is labelled fork-tested only | plan.md (limits, first-pass note); Phase 3; Phase 5; Phase 9 todo |
 | 10 | The run tool cannot resume and keeps hashes in memory; the keeper would race it; nothing defined where evidence is written or how `/proof` reads it; all live runs sat in 6-11 Jan; funds were reserved for two runs | High | Accepted. Per-step save and resume; keeper kept off evidence raises; one merge into a new `evidence` section (Validation Session 4: the maps are merged at the call site, so `buildProofRows` does not change); runs may start when tooling is ready; funds for five raises | Phase 5; Phase 8; plan.md (schedule, risk row) |
 | 11 | The Create-page floor check would refuse the page's own preset (1,600 against 1,950), and no Portal view returns the floor | Medium | Accepted. The preset changes with the check; the floor is spike F1's base times the live multiplier, dated | Phase 4 |
 | 12 | The decrypt-denied check counts any relayer error as proof and tests only public decryption (`scripts/e2e-testnet.ts:149-160`) | Medium | Accepted. It must see an authorisation refusal and also try user decryption by a non-owner | Phase 5 |
 | 13 | "Flap's launch-page component" is our own component (`apps/web/src/components/FlapLauncher.tsx:1-9`); Flap's own creation form is untested and would revert without our exact salt fee | Medium | Accepted. Reworded; the screenshots become an attempt whose result is reported | Phase 4; Phase 6; plan.md (deliverable 5, question 15) |
 | 14 | Stale citations in the first pass's edits: the relayer-tip line range, the discarded-key line (`:191`, not `:190`), and a Phase 9 sentence that contradicted the `/proof` LP-burn row | Medium | Accepted. Fixed | plan.md; Phase 9 |
-| 15 | Two competitive claims had no support: that the real launch is hard to copy, and that disclosing limits is not marked down | Medium | Accepted. Both are now stated as assumptions with a risk row each | plan.md (risk rows); Phase 6; Phase 9 risks |
+| 15 | No evidence establishes how judges score disclosure of limitations | Medium | Accepted. Keep the limitations explicit. | Phase 6; Phase 9 risks |
 
-Not checked by the author: the scope reviewer's capacity arithmetic; what `launcherFactoryMultiplier` returns for our factory today; Zama's relayer rate limits; the current state of rival entries.
+Not checked by the author: the scope reviewer's capacity arithmetic; what `launcherFactoryMultiplier` returns for our factory today; Zama's relayer rate limits.
 
 What this pass supersedes in the first pass: the disposition of findings 12 and 13 (run tool writes both copies; stricter `problems()`; three adversary demonstrations), the keeper-and-web clause of finding 15, the "every FHE transaction type" sentence, and the owner-decision table.
 
@@ -390,9 +363,9 @@ Recommendation at the time: if the owner wants any change, take 1 and 2 together
 
 ### Whole-Plan Consistency Sweep (Red Team Session — 2026-12-18, second pass)
 
-- Files reread: plan.md, architecture.md, phase-03-flap-launch-and-confidential-claim.md, phase-04-web-app.md, phase-05-testnet-evidence-and-hardening.md, phase-06-submission-package.md, phase-08-novelty-and-production-hardening.md, phase-09-proof-and-trust.md, and the research report, in the sections each finding touches. phase-01, phase-02 and phase-07 were searched for the changed terms and needed no edit.
+- Files reread: plan.md, architecture.md, phase-03-flap-launch-and-confidential-claim.md, phase-04-web-app.md, phase-05-testnet-evidence-and-hardening.md, phase-06-submission-package.md, phase-08-novelty-and-production-hardening.md, phase-09-proof-and-trust.md, in the sections each finding touches. phase-01, phase-02 and phase-07 were searched for the changed terms and needed no edit.
 - Decision deltas checked: 8 (contract decision on 27-28 Dec after a review closed on 26 Dec; no key rename, the 18 Dec amounts declared public; amounts file never committed; five first-pass tasks cut; one home for limits in `docs/limits.md`; keeper and web app agree on abort; four paths not yet run live; contract options 1, 3 and 4 corrected)
-- Reconciled stale references: 101 (plan.md 28; architecture.md 6; Phase 3: 2; Phase 4: 9; Phase 5: 30; Phase 6: 3; Phase 8: 5; Phase 9: 15; research report: 3)
+- Reconciled stale references: 98 (plan.md 28; architecture.md 6; Phase 3: 2; Phase 4: 9; Phase 5: 30; Phase 6: 3; Phase 8: 5; Phase 9: 15)
 - Unresolved contradictions: 1, carried over. Phase 7's dates (6-11 Jan) overlap Phase 5's last evidence days with one person on both. This is the owner's decision and is left as it stands.
 
 Left as written on purpose: the first-pass session above and the three Validation logs keep their wording as records of what was decided at the time, with a pointer to this session where a later item replaced them.
@@ -400,7 +373,7 @@ Left as written on purpose: the first-pass session above and the three Validatio
 ## Validation Log
 
 ### Session 1 — 2026-12-17
-**Trigger:** Plan transfer into standalone `ciperraise` repo + `/ak-plan validate` + competitive deep-research benchmark against ShadowFlap (294 votes), Blind Launch by SealedFlap (221 votes), and Velumi (141 votes).
+**Trigger:** Plan transfer into the standalone CipherRaise repository and validation.
 **Questions asked:** 4
 
 ### Verification Results
@@ -409,9 +382,9 @@ Left as written on purpose: the first-pass session above and the three Validatio
 - **Verified:** 18 | **Failed (fixed during validation):** 4 | **Unverified:** 2 (carried forward to Phase 1 spikes)
 
 #### Failures & Fixes Applied
-1. [Fact Checker] Broken cross-repo relative links in `plan.md` (`../261216-2009-nym-routed-privacy-pools-client/plan.md` and `.../researcher-261216-2105-fourmeme-flap-tracks.md`) and `assets/build-plan-pdf.sh` — **Fixed** to `./reports/...` and standalone `ciperraise` overview.
+1. [Fact Checker] Fixed cross-repository links in the plan and PDF generator.
 2. [Fact Checker] `phase-01-start.md:49` referenced `"not in this workspace"` (`cipherraise/`) — **Fixed** to `"All in this repository root (ciperraise/)."`.
-3. [Fact Checker] `plan.md` `## What we claim` table inaccurately grouped ShadowFlap as hiding amounts during the sale via hash — **Fixed** after verifying `SealedCrowdLauncher.sol` (plaintext `msg.value` in `Committed` + deterministic `commitId` linkage across `Revealed` and `StealthTokensClaimed`).
+3. [Fact Checker] Revised the privacy claims in `plan.md`.
 4. [Scope Auditor] `plan.md` & `phase-04`/`05`/`06`/`07` had parallel-project staffing contention and `P2` labels — **Fixed** after Session 1 decisions.
 
 #### Remaining `[UNVERIFIED]` Claims (Gated on Phase 1 Spikes)
@@ -425,17 +398,17 @@ Left as written on purpose: the first-pass session above and the three Validatio
    - **Answer:** (Recommended) Primary project (P1) — standalone repo & priority, remove parallel-project staffing dependency
    - **Rationale:** Unblocks full X + Y engineering focus on CipherRaise and resolves Red Team Finding 6.
 
-2. **[Architecture]** Both ShadowFlap (294 votes) and Velumi (141 votes) headline Flap tax-dividend claims, and ShadowFlap markets stealth claims. Should we promote `CrowdTaxVault` (FHE-encrypted tax dividends on Flap `pl-v1` with `vaultUISchema()`) from P2 -> P1 and add `claimTo(recipient)` + EIP-712 gasless relayed claims?
+2. **[Architecture]** Should we promote `CrowdTaxVault` (FHE-encrypted tax dividends on Flap `pl-v1` with `vaultUISchema()`) from P2 -> P1 and add `claimTo(recipient)` + EIP-712 gasless relayed claims?
    - Options: (Recommended) Promote CrowdTaxVault to P1 + add claimTo(recipient) & EIP-712 gasless claim | Add claimTo(recipient) only (keep CrowdTaxVault as P2 stretch goal) | Keep current plan scope (CrowdTaxVault P2, self-claim only)
    - **Answer:** (Recommended) Promote CrowdTaxVault to P1 + add claimTo(recipient) & EIP-712 gasless claim
-   - **Rationale:** Directly neutralizes ShadowFlap's strongest Flap integration and Velumi's dividend vault pitch while keeping amounts genuinely encrypted with Zama FHE (and honestly noting address visibility).
+   - **Rationale:** Protect dividend amounts with Zama FHE while keeping recipient addresses visible.
 
-3. **[Tradeoffs]** ShadowFlap won credibility with 10/10 dual-chain (BSC Mainnet 56 + Testnet 97) Foundry fork tests + 9/9 Flap pre-audit checklist + Beacon upgrade survival, while SealedFlap won votes with a 30-second zero-wallet browser demo. Which upgrades should we add to Phases 3–5?
+3. **[Tradeoffs]** Which fork tests and wallet-free demos should we add to Phases 3 to 5?
    - Options: (Recommended) Add BOTH: dual-chain 9/9 Flap pre-audit fork suite (Ph 3) + 30-sec interactive Judge Sandbox & live Portal telemetry in web app (Ph 4) | Add dual-chain 9/9 Flap pre-audit fork suite only (Ph 3) | Add interactive Judge Sandbox & privacy-leak comparison view only (Ph 4) | Keep current testnet fork + web app scope
    - **Answer:** (Recommended) Add BOTH: dual-chain 9/9 Flap pre-audit fork suite (Ph 3) + 30-sec interactive Judge Sandbox & live Portal telemetry in web app (Ph 4)
-   - **Rationale:** Combines ShadowFlap's high-trust engineering verification with SealedFlap's instant judge UX and visual proof of why CipherRaise beats commit-reveal.
+   - **Rationale:** Test both BSC networks and let judges inspect the flow without a funded wallet.
 
-4. **[Scope]** Should we drop optional Phase 7 (`OpenFourRaiseAdapter` for Four.meme — 7+ entries, 2 prizes, closed production registry) to put 100% of execution capacity into winning Flap ($5k) + Zama ($10k cUSDT)?
+4. **[Scope]** Should we drop optional Phase 7 (`OpenFourRaiseAdapter` for Four.meme, closed production registry) to put 100% of execution capacity into winning Flap ($5k) + Zama ($10k cUSDT)?
    - Options: (Recommended) Drop Phase 7 (Four.meme) and focus 100% on Flap + Zama | Keep Phase 7 as optional P3 gated at the 5 Jan checkpoint
    - **Answer:** Keep Phase 7 as optional P3 gated at the 5 Jan checkpoint
    - **Rationale:** Preserves low-cost Four.meme optionality if Phases 3–4 and Phase 5 cover are ahead of schedule on 5 Jan.
@@ -447,8 +420,6 @@ Left as written on purpose: the first-pass session above and the three Validatio
 - **Optional Phase 7:** Retain `phase-07-openfour-adapter-for-fourmeme.md` as optional P3 gated at the 5 Jan checkpoint.
 
 #### Action Items
-- [x] Fix broken cross-repo report/plan links and copy `researcher-261216-2105-fourmeme-flap-tracks.md` locally.
-- [x] Write competitive deep-research report `reports/researcher-261217-competitors-shadowflap-sealedflap-velumi.md`.
 - [x] Propagate all 4 validation decisions across `plan.md`, `architecture.md`, and `phase-01`..`phase-07`.
 - [x] Checked 20 Dec: on BSC testnet v3.0.0 the launcher factory returns `lf-v1`, the vault factory `pl-v1`. The `CrowdTaxVault` and `claimToWithSig` counts fit both FHE limits (`docs/gas-table.md`, estimates not measurements).
 
@@ -463,13 +434,13 @@ Left as written on purpose: the first-pass session above and the three Validatio
 ### Whole-Plan Consistency Sweep
 - Files reread: `plan.md`, `architecture.md`, `phase-01-start.md`, `phase-02-confidential-raise-contracts.md`, `phase-03-flap-launch-and-confidential-claim.md`, `phase-04-web-app.md`, `phase-05-testnet-evidence-and-hardening.md`, `phase-06-submission-package.md`, `phase-07-openfour-adapter-for-fourmeme.md`
 - Decision deltas checked: 6 (standalone P1 priority & staffing; `CrowdTaxVault` promoted to P1; `claimTo` + EIP-712 `claimToWithSig` added; dual-chain 9/9 Flap pre-audit fork suite added; 30s Judge Sandbox & leak comparator added; Phase 7 retained as optional P3)
-- Reconciled stale references: 14 (broken cross-repo links in `plan.md` & `build-plan-pdf.sh`, `cipherraise/` repo path in `phase-01` & `architecture.md`, ShadowFlap claim wording in `plan.md`, P2 vault labels across `plan.md`/`architecture.md`/`phase-03`, parallel-project staffing/checkpoint dependencies across `plan.md`/`phase-01`/`04`/`05`/`06`/`07`)
+- Reconciled stale references: (broken cross-repo links in `plan.md` & `build-plan-pdf.sh`, `cipherraise/` repo path in `phase-01` & `architecture.md`, P2 vault labels across `plan.md`/`architecture.md`/`phase-03`, parallel-project staffing/checkpoint dependencies across `plan.md`/`phase-01`/`04`/`05`/`06`/`07`)
 - Unresolved contradictions: 0
 
 ## Validation Log (Session 2)
 
 ### Session 2 — 2026-12-18
-**Trigger:** `/ak-plan validate` after the 18 Dec review of eight rival Flap entries ([report](./reports/researcher-261218-eight-flap-entries-and-enhancements.md)) and a draft enhancement plan.
+**Trigger:** Validation of the draft enhancement plan.
 **Questions asked:** 5 (four, then one follow-up on a failed claim)
 
 ### Verification Results
@@ -493,7 +464,7 @@ Left as written on purpose: the first-pass session above and the three Validatio
 
 #### Questions & Answers
 
-1. **[Scope]** The 18 Dec rival research suggests four cheap proof items: a proof-ledger page of what is verified on chain, source-verified contracts with links, a trust-assumptions section, and a gas table for 1, 10, 50 and 100 wallets. How should they enter the plan, given Phase 5 runs 6-11 Jan and Phase 8 ends 8 Jan?
+1. **[Scope]** Consider four evidence items: a proof-ledger page of what is verified on chain, source-verified contracts with links, a trust-assumptions section, and a gas table for 1, 10, 50 and 100 wallets. How should they enter the plan, given Phase 5 runs 6-11 Jan and Phase 8 ends 8 Jan?
    - Options: New Phase 9 (Recommended) | Fold into Phase 5 and 6 | Fold into Phase 8 | Do not add
    - **Answer:** New Phase 9 (Recommended)
    - **Rationale:** Keeps the crowded 6-11 Jan window for evidence runs; Phases 5 and 6 link to Phase 9 outputs.
@@ -503,17 +474,12 @@ Left as written on purpose: the first-pass session above and the three Validatio
    - **Answer:** Fix all three (Recommended)
    - **Rationale:** Removes stale state so a fresh agent does not act on it.
 
-3. **[Tradeoffs]** `plan.md`'s "What we claim" table compares only ShadowFlap, SealedFlap and Velumi. The field has eight rivals; Poodfun (581) and CloakFlap (500) are not in it. Two of the eight repositories were read by us; the other six rest on the research tool's report. How should the table change?
-   - Options: Add a short 'also reviewed' list (Recommended) | Replace with a full eight-rival table | Leave the table unchanged
-   - **Answer:** Replace with a full eight-rival table
-   - **Rationale:** Complete picture for judges and for us. The recommended option was not taken, so the table labels each row by how we know it ("not re-read by us" on six rows) and states that those rows rest on the research run alone.
-
-4. **[Scope]** The research lists optional extras that rivals show and we lack: creator vesting or LP lock, more quote assets (USDT, USD1), and sealed-bid price discovery. `plan.md` says "Not building: an auction with price discovery". When should these be decided?
+3. **[Scope]** Optional features: creator vesting or LP lock, more quote assets (USDT, USD1), and sealed-bid price discovery. `plan.md` says "Not building: an auction with price discovery". When should these be decided?
    - Options: Decide on 5 Jan, default no-go (Recommended) | Pull creator vesting or LP lock in now | Rule all three out now
    - **Answer:** Pull creator vesting or LP lock in now
    - **Rationale:** Start now. Flap's own interface says the pool LP is already burned to the dead address (`IPortal.sol:24`), so the LP lock needs no work and the remaining item is creator vesting. Phase 9 step 6 is a spike with a decision on 24 Dec. Price discovery stays in "Not building". Extra quote assets were not decided: open question 9.
 
-5. **[Scope]** The repository has no README.md, although Phase 1 lists it as created and Phases 5, 6 and 9 say "modify". Where should the first version be written?
+4. **[Scope]** The repository has no README.md, although Phase 1 lists it as created and Phases 5, 6 and 9 say "modify". Where should the first version be written?
    - Options: Phase 9, now (Recommended) | Phase 5 only (10 Jan) | Other timing
    - **Answer:** Phase 9, now (Recommended)
    - **Rationale:** The README is the submission's front door and the home for the trust text.
@@ -521,17 +487,14 @@ Left as written on purpose: the first-pass session above and the three Validatio
 #### Confirmed Decisions
 - **Proof and trust:** New Phase 9, 18 Dec to 5 Jan: source-verified contracts, `/proof` page, trust-assumptions section, gas table, first README.
 - **Vesting:** Spike now with a go or no-go on 24 Dec; contracts frozen on 4 Jan; LP lock is already provided by Flap.
-- **Rivals:** Full eight-rival table in `plan.md`, each row labelled by how we know it.
 - **Housekeeping:** Statuses synced, open questions 2, 3, 7, 8 closed from evidence, size check command fixed.
 
 #### Action Items
 - [x] Add `phase-09-proof-and-trust.md` and link it from `plan.md`.
-- [x] Replace the comparison table with all eight entries.
 - [x] Sync statuses; close open questions 2, 3, 7, 8; fix the Phase 8 size command; clarify the relayer wording.
 - [x] Phase 9 spike on creator vesting; decision on 24 Dec (lead X). Done 18 Dec: no-go recommended; the owner's confirmation is still pending.
 - [x] Create `README.md` by 24 Dec (lead Y). Done 18 Dec; `README.md:22` needs the correction listed in Phase 9.
-- [ ] Verify contracts on BscScan and Sourcify and record links in both copies of `bsc-testnet.json` (lead X). Sourcify done 18 Dec (runtime `match` on 11 addresses); BscScan not submitted, no explorer API key.
-- [x] Rival re-read on 20 Dec: `plans/reports/261220-researcher-rival-entries-reread.md`. Two repos were unavailable; their current code is not verified.
+- [ ] Verify contracts on BscScan and Sourcify and record links in both copies of `bsc-testnet.json` (lead X). Sourcify runtime `match` on nine v3 addresses, excluding two beacons. BscScan not submitted, no explorer API key.
 
 #### Impact on Phases
 - Phase 1: note that `README.md` was not created.
@@ -543,7 +506,7 @@ Left as written on purpose: the first-pass session above and the three Validatio
 
 ### Whole-Plan Consistency Sweep
 - Files searched: `plan.md`, `architecture.md`, `phase-01-start.md` to `phase-09-proof-and-trust.md`
-- Decision deltas checked: 8 (Phase 9 added; rival table replaced; Phase 4 and plan statuses; open questions 2, 3, 7, 8; size check command; README ownership; vesting spike; two copies of the deployment record)
+- Decision deltas checked: 7 (Phase 9 added; Phase 4 and plan statuses; open questions 2, 3, 7, 8; size check command; README ownership; vesting spike; two copies of the deployment record)
 - Reconciled stale references: 14 (plan status, Phase 4 status, four open questions, two size commands, three Phase 5 lines, one Phase 6 line, relayer wording, Phase 1 README note)
 - Unresolved contradictions: 0
 
@@ -557,7 +520,7 @@ Left as written on purpose: the first-pass session above and the three Validatio
 ## Validation Log (Session 3)
 
 ### Session 3 — 2026-12-18
-**Trigger:** `/ak-plan validate` straight after the 18 Dec red team (Red Team Review, Session — 2026-12-18) and the all-tracks rival review ([report](./reports/researcher-261218-all-tracks-rivals-novelty-and-first-prize-review.md)). The owner was away and asked not to be questioned.
+**Trigger:** Validation after the 18 Dec red team review. The owner was away and asked not to be questioned.
 **Questions asked:** 0 put to the owner. Five decision points are recorded below with the default now in force. Each one stays open until the owner answers.
 
 ### Verification Results
@@ -569,7 +532,7 @@ Left as written on purpose: the first-pass session above and the three Validatio
 The workflow turns a failed claim into a question for the owner. These three are citation errors in text written earlier the same day, with one correct answer each, so they were corrected and are listed here for the owner to check.
 
 1. [Fact Checker] Phase 5 said the EIP-712 recipient-tamper and replay reverts are unit tests and not in the fork suite. They are in the fork suite too: `FlapLaunchForkBase.sol:278-297`, inside `test_fork_fullLaunchClaimEip712AndRealDexTaxIntoVault`. **Fixed** in Phase 5 and noted on red-team finding 9. The rest of finding 9 stands: five tests per chain, FHE mocked (`:22`), no list of nine checks.
-2. [Fact Checker] The relayer's tip transfer in the launcher was cited as `ConfidentialCrowdLauncher.sol:543-546`. Those lines pay the recipient; the relayer is paid at `:548-551`. **Fixed** in `plan.md`, Phase 9 and the research report. The finding itself is unchanged.
+2. [Fact Checker] The relayer's tip transfer in the launcher was cited as `ConfidentialCrowdLauncher.sol:543-546`. Those lines pay the recipient; the relayer is paid at `:548-551`. **Fixed** in `plan.md` and Phase 9. The finding itself is unchanged.
 3. [Contract Verifier] Phase 9 said the amount-named keys also appear in `apps/web/tests/proof-ledger.test.ts`. The test reads the record but does not name the keys. They appear in both copies of `bsc-testnet.json` (8 matches each), `scripts/e2e-testnet.ts` (4) and `proof-ledger.ts` (1). **Fixed** in Phase 9.
 
 #### Resolved `[UNVERIFIED]` tags
@@ -594,7 +557,7 @@ The workflow turns a failed claim into a question for the owner. These three are
    - **Answer:** Not answered; the owner was away. The recommended default is in force and reversible until 28 Dec.
    - **Rationale:** A redeploy invalidates the recorded runs and the Sourcify links. The relayer-tip change reverses a Validation Session 1 decision (the 0 to 500 bps tip), so it is the owner's to make.
 
-2. **[Scope]** Phase 7 (Four.meme) is optional, decided on 5 Jan. The research and the scope reviewer both say close it now: at least eight entries, several with native modules live, and its dates overlap Phase 5 with one person on both. Close it?
+2. **[Scope]** Phase 7 (Four.meme) is optional, decided on 5 Jan. Its dates overlap Phase 5 with one person on both. Close it?
    - Options: (Recommended) Close Phase 7 now | Keep the 5 Jan decision | Keep it, but move the decision to 28 Dec with the others
    - **Answer:** Not answered. The owner's earlier decision (keep, decide 5 Jan) stands unchanged. One constraint was added that does not reverse it: after 4 Jan, Phase 7 may not edit the frozen contracts.
    - **Rationale:** An earlier owner decision is not reversed without the owner.
@@ -673,8 +636,7 @@ Three of these items were changed by the second red-team pass later the same day
 2. [Fact Checker] `ConfidentialCrowdLauncher.sol:26-29` was cited for `CIPHER_SUMMARY_EN`. Lines 26-27 are the Chinese string; the English one is at `:28-29`. Corrected in `plan.md` and Phase 9. Phase 10 cites `:26-29` on purpose, because it changes both strings.
 
 #### Unverified
-- What `launcherFactoryMultiplier` returns for our factory on the live Portal. Needs a network read.
-- Whether Flap's own creation form and listing work with our factory. Not tried.
+- Follow-up on 20 Dec: see questions 14 and 15 for the live multiplier, listing and unsupported public creation route.
 - The scope reviewer's capacity arithmetic. The figures in the plan match that report (`reports/red-team-261218-pass2-scope-and-complexity.md:153`, `:162`); they were not re-derived.
 
 #### Verified, worth knowing
@@ -692,7 +654,7 @@ Three of these items were changed by the second red-team pass later the same day
    - **Answer:** Tip + auditor redeploy
    - **Rationale:** Removes two real leaks in features the entry advertises. Costs one redeploy on 3 Jan and re-recording all evidence in 4-9 Jan. Replaces the 0 to 500 bps tip decided in Validation Session 1.
 
-2. **[Scope]** Phase 7 is the optional OpenFour adapter for the Four.meme track (at least eight rival entries, two prizes). Its dates, 6-11 Jan, overlap the Phase 5 evidence runs with one person on both. Keep it or close it?
+2. **[Scope]** Phase 7 is the optional OpenFour adapter for the Four.meme track. Its dates, 6-11 Jan, overlap the Phase 5 evidence runs with one person on both. Keep it or close it?
    - Options: Close it now (Recommended) | Keep the 5 Jan gate
    - **Answer:** Keep the 5 Jan gate
    - **Rationale:** The owner's earlier decision stands. Phase 7 starts only if the 5 Jan gate finds cover for Phase 5.

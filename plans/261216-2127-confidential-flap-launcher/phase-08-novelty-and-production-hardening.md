@@ -11,7 +11,7 @@ dependencies: [3]
 
 ## Overview
 
-Two goals. First, show the judges one privacy feature no rival has. Second, make the project runnable by someone who is not us. Research on 18 Dec ([prior-art report](../reports/261218-0007-researcher-prior-art-and-pros-cons.md)) found that three Zama-track rivals (VeilBid, privacy.MEME, Covalent) can also say "amounts stay hidden after the sale". What none of them show is an honest account of what an observer can still infer. That is item 2 below.
+Show what an observer can still infer from public transaction data. Make the project runnable from a fresh clone.
 
 Items 1 to 5 do not touch `contracts/src/` or `contracts/src/flap/`. Item 6 is the only one that does, and it is off by default.
 
@@ -60,7 +60,7 @@ Findings that shaped this phase, each checked against the code on 18 Dec:
 3. Check on a live testnet raise what the wrap step exposes (wrapper and underlying-token events) before building the meter, then build it on those reads only.
 4. Install Slither and Echidna in a scratch environment, not in the repo's tracked files, and run them.
 5. Build the auditor page against a testnet raise created with an auditor address.
-6. Write the mainnet gate from facts already in `docs/audit-phase3.md` and the prior-art report.
+6. Write the mainnet gate from the findings in `docs/audit-phase3.md`.
 7. Item 6 is off; nothing to decide (Validation Session 4).
 8. Repair the keeper's launch and abort path as described in requirement 1, test first: a reverted receipt must reach the abort branch.
 

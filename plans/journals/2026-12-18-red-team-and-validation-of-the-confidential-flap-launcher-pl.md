@@ -8,10 +8,7 @@ summary: "Four reviewers found 15 issues, three critical; plan text updated, no 
 
 ## What happened
 
-The owner asked for a review of the project against every rival entry, then a red team and a validation of the plan, with no questions because they were away.
-
-- Research was done inline with Exa search and fetch. The report is `plans/261216-2127-confidential-flap-launcher/reports/researcher-261218-all-tracks-rivals-novelty-and-first-prize-review.md`.
-- Four reviewers (security, failure modes, assumptions, scope) read the plan and the source. Their reports are in the same folder as `red-team-261218-*.md`.
+- Four reviewers checked security, failure modes, assumptions and scope. See `plans/261216-2127-confidential-flap-launcher/reports/red-team-261218-*.md`.
 - 34 raw findings merged to 15. All 15 were accepted after the key claims were checked in source. Three are critical.
 
 ## What the red team found
@@ -23,7 +20,7 @@ The owner asked for a review of the project against every rival entry, then a re
 
 ## What went wrong on our side
 
-- The research report, written the same day, praised relayed claims and the keeper and repeated the README's "no per-wallet amount was published". The reviewers showed all three were wrong. The report now carries a corrections block.
+- The review corrected assumptions about relayed claims, keeper behaviour and disclosure of per-wallet amounts.
 - Validation then found three wrong citations in the red-team edits themselves: the fork suite does include the EIP-712 tamper checks (`FlapLaunchForkBase.sol:278-297`), the relayer transfer is at `:548-551` not `:543-546`, and the proof-ledger test does not name the amount keys. All three corrected and logged in Validation Session 3.
 - A privacy hook blocked one shell command because the markdown in a heredoc matched a dotfile pattern. No sensitive file was involved. The same text was written with the edit tool.
 

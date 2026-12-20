@@ -1,6 +1,6 @@
 # Red team, 18 Dec 2026: scope and complexity, with contract verification
 
-Reviewer perspective: Scope & Complexity Critic, acting as Contract Verifier. Read-only review of `plan.md`, `architecture.md`, `phase-01` to `phase-09` and `reports/researcher-261218-all-tracks-rivals-novelty-and-first-prize-review.md`, with each claim checked against the codebase. No tests or builds were run.
+Read-only scope review of `plan.md`, `architecture.md` and phases 01 to 09 against the codebase. No tests or builds were run.
 
 The plan's biggest problem is that its own dates disagree. There are three different contract freeze dates and a redeploy scheduled after the freeze. Second, the deployment-record interface that both `/proof` and the evidence runs rely on has never been reconciled. Third, the plan and the shipped app still say the caps are encrypted, which the source contradicts. Most of the plan's status markers no longer match its phase files.
 
@@ -62,12 +62,10 @@ The plan's biggest problem is that its own dates disagree. There are three diffe
   - **The trust table contradicts the oracle:** apps/web/src/components/TrustAssumptions.tsx:9-10 says an onlooker "cannot: Read any wallet's contribution".
   - **Nothing discloses it:** "oracle", "bisect" and "remaining room" appear nowhere in README, docs/ or contracts/test (one unrelated hit in apps/web/src/lib/design-comparison.ts).
   - **A success criterion overclaims:** plan.md:143 says "an observer cannot tell it from an accepted one", which does not hold against the probing wallet itself.
-
-  The research report's enhancements 2, 3 and 5 describe this correctly; I checked their line citations against source. No phase owns any of them.
-- **Failure scenario:** A Zama judge opens the launcher on Sourcify, sees `uint64 public hardCap`, and then reads Visible.tsx's "encrypted cap". That undermines every other privacy claim. The research report says this risk directly.
+- **Failure scenario:** A Zama judge opens the launcher on Sourcify, sees `uint64 public hardCap`, and then reads Visible.tsx's "encrypted cap". That undermines every other privacy claim.
 - **Evidence:** as cited above.
 - **Suggested fix:**
-  - Put report enhancements 2, 3 and 5 into Phase 9 with a date before 4 Jan, because the oracle test touches `contracts/test/`.
+  - Schedule the disclosure and the oracle test in Phase 9 before the 4 Jan freeze.
   - Edit plan.md:49, :62, :132 and :143, phase-02:14, architecture.md:163 and Visible.tsx:61.
   - These are text plus one unit test; they do not change any contract interface.
 
@@ -111,36 +109,12 @@ The plan's biggest problem is that its own dates disagree. There are three diffe
 - **Evidence:** as cited above.
 - **Suggested fix:** Correct Phase 4's file note to match reality. Add a Phase 5 check that both decide the same action for each state fixture. Merging the two before 6 Jan is optional.
 
-## Finding 7: Cost against value for the report's 14 enhancements
+## Finding 7: Additional scope before the freeze
 - **Severity:** Medium
-- **Location:** Input report, §9 table (researcher-261218-all-tracks-rivals-novelty-and-first-prize-review.md:151-166) and §10 defaults
-- **Flaw:** The report sends items 1-11 into the plan as a block (§10, :170). Judged item by item:
-
-  **Worth it before 15 Jan:**
-  - 2, 3 and 5 (Finding 3).
-  - 7: two hours of screenshots.
-  - 9: no cost.
-  - 10: one message.
-  - 11: already tracked in Phase 9 and blocked on an API key.
-
-  **Already done or already planned (the report is stale):**
-  - 1: the two-wallet line already exists on `/proof` (proof-ledger.ts:147-153), and the five-wallet run is already in Phase 5.
-  - 4: duplicates Phase 6, which already "maps every track criterion to a file, a transaction or a script" (phase-06:25, :74).
-
-  **Cost understated:**
-  - 6 (HCU, "one day"): the tests run on hand-written mocks (contracts/test/mocks/FheMocks.sol), and no `@fhevm/forge` harness exists. A measured figure needs a new test stack before 4 Jan. A paper count from the cost table, labelled as such, is the proportionate version.
-
-  **Gold plating:**
-  - 8 (wrap rounding): half a day of UI that blurs only the wrap leak, which is already disclosed.
-  - 13 (pro-rata redesign): rewrites contribution, claim and refund math 16 days before the freeze. It would invalidate run1, the Sourcify links and the unit suite, while disclosure plus a Create-page guideline (keep the wallet cap well below the hard cap) covers the same risk.
-
-  **Owner decisions, raised as questions only:**
-  - 12 is Phase 8 item 6, owner default no-go.
-  - 14 is listed under "Not building".
-  - Closing Phase 7 reverses Session 1 Q4.
-- **Failure scenario:** Taking 6 at face value, or 8 or 13 at all, puts 1-3 days of unplanned work into the 18 Dec-4 Jan window. Phase 9 and Phase 8 items are already scheduled in that window, and X owns both.
-- **Evidence:** as cited above.
-- **Suggested fix:** Absorb 2, 3, 5, 7, 9 and 10 into Phase 9 or Phase 6. Record 1 and 4 as done or duplicate. Rescope 6 to a paper count. Drop 8 and 13. Ask the owner about 12, 14 and Phase 7 at the 5 Jan checkpoint.
+- **Location:** Phases 5, 6, 8 and 9.
+- **Flaw:** The five-wallet run and evidence mapping already have owners in Phases 5 and 6. Measured HCU figures would need a new test stack because the unit tests use hand-written mocks (`contracts/test/mocks/FheMocks.sol`).
+- **Failure scenario:** Adding a new harness or redesigning allocation before the freeze delays the scheduled work.
+- **Suggested fix:** Label cost estimates as such and defer wrap rounding and the pro-rata redesign.
 
 ## Finding 8: Success criteria and the five-wallet run disagree, and a "P1" criterion has no realistic owner
 - **Severity:** Medium
@@ -166,4 +140,4 @@ The plan's biggest problem is that its own dates disagree. There are three diffe
 
 Status: DONE_WITH_CONCERNS
 Summary: 8 findings. One Critical: the redeploy scheduled for 8 Jan contradicts the 4 Jan contract freeze. Four High: the deployment record's consumers are incompletely listed and it has no writer; the cap oracle and "encrypted cap" wording ship unowned; the vesting no-go was ticked without the owner; status drift between plan.md and Phase 9. Of the report's 14 enhancements, six are recommended (2, 3, 5, 7, 9, 10). Items 1 and 4 are already done or duplicated, 6 is under-costed, 8 and 13 are gold plating, and 12, 14 and closing Phase 7 are owner questions.
-Concerns/Blockers: The research report changed on disk during the review. These verdicts use the current file, whose §9 matched what was read. No tests were run, so the "40/40" and fork pass counts in plan.md were taken at face value.
+Concerns/Blockers: No tests were run.

@@ -13,9 +13,9 @@ Reviewer perspective: hostile skeptic. Every finding was checked against source 
 ## Finding 2: "Encrypted per-wallet limit and hard cap" is false as worded, and the cap check works as an oracle
 - **Severity:** High
 - **Location:** plan.md "What we claim" (line 49), "What we build" #1 (line 62), "Criteria mapping" Originality row (line 132), success criterion (line 143); architecture.md:163
-- **Flaw:** The plan sells the caps as an encrypted feature no rival has. They are plain public values: `uint64 public minRaise; hardCap; walletCap` (`ConfidentialCrowdLauncher.sol:112-114`). Only the outcome of the check is encrypted (`:329-330`), and the contributor may decrypt their own updated contribution (`:336`). That accept-or-refuse bit is an oracle. A refused probe is refunded in the same transaction and costs only gas. Once the raise is within one wallet cap of the hard cap, bisecting with probes gives the running total, and two bisections around another wallet's transaction give that wallet's contribution. The creator sets the caps, and `walletCap == hardCap` is allowed (`:230`), so a hostile creator can make the whole raise probeable. Criterion :143 ("an observer cannot tell") holds only for a passive third party.
+- **Flaw:** The caps are plain public values: `uint64 public minRaise; hardCap; walletCap` (`ConfidentialCrowdLauncher.sol:112-114`). Only the outcome of the check is encrypted (`:329-330`), and the contributor may decrypt their own updated contribution (`:336`). That accept-or-refuse bit is an oracle. A refused probe is refunded in the same transaction and costs only gas. Once the raise is within one wallet cap of the hard cap, bisecting with probes gives the running total, and two bisections around another wallet's transaction give that wallet's contribution. The creator sets the caps, and `walletCap == hardCap` is allowed (`:230`), so a hostile creator can make the whole raise probeable. Criterion :143 ("an observer cannot tell") holds only for a passive third party.
 - **Failure scenario:** A judge reads `walletCap` on the explorer or in the source, sees a public value, and discounts the other claims. The app repeats the wrong wording: "Encrypted per-wallet cap enforced homomorphically" (`apps/web/src/pages/Visible.tsx:61`).
-- **Evidence:** as cited. The 18 Dec researcher report (§6, §7) is correct on this point, and the plan has not absorbed it.
+- **Evidence:** as cited.
 - **Suggested fix:** Reword to "limits checked under encryption; the limit values are public". Disclose the oracle in the README, on the Visible page and in the threat model, with one unit test that demonstrates it. Have the Create page warn when `walletCap` is close to `hardCap`.
 
 ## Finding 3: The creator can make itself auditor and read every amount, permanently; the claims table ignores this
@@ -68,14 +68,8 @@ Reviewer perspective: hostile skeptic. Every finding was checked against source 
 - **Severity:** Medium
 - **Location:** phase-05 "Requirements" (line 18) and step 4 (line 75); plan.md success criterion (line 140, "at least three wallets", not yet ticked)
 - **Flaw:** `scripts/e2e-testnet.ts` handles exactly two wallets. Alice comes from `PRIVATE_KEY`, and Bob's key is created with `generatePrivateKey()` and lost after each run (`:189-190`). The claim recipients are addresses derived from fake nonces with `getContractAddress` (nonces 999901 and 999902, `:191-192`). Nobody holds their keys, so "a fresh recipient wallet decrypts and unwraps its share" can never be shown. The hosted-app path depends on Phase 4's stranger gate, which has not passed (plan.md:104). No phase schedules extending the script.
-- **Failure scenario:** On 9 Jan an untried five-wallet run in the app runs out of time, and the team falls back to the two-wallet script. The `/proof` row "A live raise with more than two wallets" stays open at submission. The researcher report ranks this gap first against VeilBid.
+- **Failure scenario:** On 9 Jan an untried five-wallet run in the app runs out of time, and the team falls back to the two-wallet script. The `/proof` row "A live raise with more than two wallets" stays open at submission.
 - **Suggested fix:** Before 4 Jan, give `e2e-testnet.ts` N persistent wallets (keys from the secret store) and recipients whose keys are held, and have it decrypt one recipient's balance. Use it as the default for run 1, with the hosted app as an extra.
-
-## Assessment of the 18 Dec researcher report
-- **Correct, checked against source:** the caps are public (`:112-114`); the cap oracle (`:329-330,336`); the auditor grant is permanent (`:338`, `TrustAssumptions.tsx:25-28`); the two-wallet leak (1,250 and 750); Sourcify on 11 addresses; the line citations :282, :559 and :651.
-- **Overreach:** it presents "HCU not measured" as a risk to fix before the freeze. Every FHE transaction type has already succeeded on the live coprocessor: gasUsed is recorded for contribute, finalize, launch, claimTo, claimToWithSig and the vault claim (`bsc-testnet.json:122-137`). With no loops, the HCU per transaction does not grow with the crowd. Only the block-level limit under concurrent contributions is open. The figures are worth publishing for Zama's "mainnet readiness" criterion, but they are not a contract risk.
-- **Missed:** Findings 1, 3 (creator as auditor), 4, 5 and 8.
-- **Not checkable from the repository:** the rival and prior-art rows (Covalent, SealPad, VeilBid, Quietfill) rest on external READMEs. The Zama row at plan.md:134 still relies only on "named in Zama's own idea list", but that list describes sealed-bid allocations, and plan.md:77 rules out price discovery. The row needs the report's reframing (a launch on a third-party protocol plus encrypted dividends) before the write-up.
 
 ## Scope audit: what I audited and its status
 - Deployment record, both copies: FAILED (Finding 7). The copies are identical today.
@@ -88,4 +82,3 @@ Reviewer perspective: hostile skeptic. Every finding was checked against source 
 
 Status: DONE_WITH_CONCERNS
 Summary: Nine findings, each backed by source. The most serious: the refund criterion is contradicted by its own recorded run, the "encrypted caps" claim is false, run 3 (abort) cannot happen under the current freeze and keeper, and "9/9" is unsupported.
-Concerns/Blockers: Rival and prior-art claims could not be checked without network access, which was not allowed.

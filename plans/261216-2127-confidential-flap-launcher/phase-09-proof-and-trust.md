@@ -11,7 +11,7 @@ dependencies: [3, 8, 10]
 
 ## Overview
 
-The 18 Dec review of eight rival Flap entries ([report](./reports/researcher-261218-eight-flap-entries-and-enhancements.md)) found that most rivals show a mock Portal, a fork test or a simulated demo. Our recorded launches go through the live Portal on BSC testnet. Judges can only credit that if they can check it in minutes. This phase makes it checkable, answers the objections FHE invites (cost, who must be trusted), and tests one feature rivals lead with (creator vesting).
+Make the BSC testnet launches easy to verify. Document FHE costs, trust assumptions and the feasibility of creator vesting.
 
 Non-goals: wallet anonymity claims, a mainnet deployment, an external audit, price discovery, a new token standard.
 
@@ -108,7 +108,7 @@ Findings that shaped this phase, each checked on 18 Dec:
 - The gas table can read as production cost. Label the FHE test setup as such.
 - The proof page can overstate. Labels come from evidence, never from intent.
 - Flap may not allow a vesting strategy to receive the creator tranche. The spike exists to find out.
-- Disclosing limits can read as weakness. We assume it will not be marked down; we have no evidence either way. Rivals that disclose (Quietfill, Disclosure Gate) had no visible penalty when we read their pages, but no judging has happened yet. Zama's criteria ask for honest confidentiality design, and a limit a judge finds unstated costs more.<!-- Updated: Red Team Session 3 - Stated as an assumption -->
+- Judges have not scored the project yet. Document the limits regardless of their effect on scoring.
 - Limits written in several places drift apart. One document holds them (`docs/limits.md`); every other surface links to it.
 
 ## Unresolved questions
@@ -116,5 +116,5 @@ Findings that shaped this phase, each checked on 18 Dec:
 - Is there an explorer API key available to the team for verification, and where is it stored?
 - Are Zama confidential wrappers for USDT or USD1 available on BSC testnet? Extra quote assets are not part of this phase and stay out unless decided separately.
 - Does Foundry's FHE setup give gas figures close enough to the live coprocessor to publish, or should only live figures be quoted?
-- Is there a published Flap pre-audit checklist with nine items? The figure came from a rival's entry.
+- Is there a published Flap pre-audit checklist with nine items?
 <!-- Updated: Validation Session 2 - Two copies of the deployment record -->
