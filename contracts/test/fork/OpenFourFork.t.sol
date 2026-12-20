@@ -63,15 +63,18 @@ contract OpenFourForkTest is BaseUnitTest {
         acl.cleanTransientStorage();
     }
 
-    function _newLauncher(OpenFourCreateArgs memory t) internal returns (OpenFourCrowdLauncher launcher) {
+    function _newLauncher(OpenFourCreateArgs memory t, uint64 minimum, uint64 cap, uint64 limit)
+        internal
+        returns (OpenFourCrowdLauncher launcher)
+    {
         OpenFourRaiseConfig memory cfg = OpenFourRaiseConfig({
-            name: "Cipher Fork Token",
-            symbol: "CFORK",
+            name: "CipherRaise OpenFour",
+            symbol: "CROF",
             meta: t.initParams.tokenUri,
-            minRaise: 1000,
-            hardCap: 10_000,
-            walletCap: 5000,
-            saleDuration: 1 days,
+            minRaise: minimum,
+            hardCap: cap,
+            walletCap: limit,
+            saleDuration: 300,
             quoteAdapter: address(wAdapter),
             auditor: address(0),
             creatorBps: 0,
@@ -79,10 +82,10 @@ contract OpenFourForkTest is BaseUnitTest {
             presetId: t.presetId,
             maxSupply: t.initParams.maxSupply,
             saleAmount: t.initParams.saleAmount,
-            paramsHash: bytes32(0)
+            paramsHash: 0x4125a7de2b7ebb297ed101164351dbf402ccb4494075088ef534ff02b880a6c8
         });
         vm.prank(creator);
-        launcher = OpenFourCrowdLauncher(ofFactory.create(cfg));
+        launcher = OpenFourCrowdLauncher(ofFactory.create{gas: 3_000_000}(cfg));
         acl.cleanTransientStorage();
     }
 
@@ -95,18 +98,16 @@ contract OpenFourForkTest is BaseUnitTest {
         cWbnb.finalizeUnwrap(reqId, total, kms.signDecryptionProof(vm, KMS_SIGNER_PK, reqId, total));
     }
 
-    function _signedArgs(OpenFourCreateArgs memory t, OpenFourCrowdLauncher launcher, uint256 quoteWei)
+    function _signedArgs(OpenFourCreateArgs memory t, OpenFourCrowdLauncher launcher, uint256 quoteWei, uint256 bps)
         internal
         view
         returns (bytes memory enc, bytes memory sig)
     {
         t.requestId = uint256(keccak256("openfour-fork-test")) % 1e18;
         t.validTimestamp = block.timestamp + 1 hours;
-        t.initParams.name = "Cipher Fork Token";
-        t.initParams.symbol = "CFORK";
-        // The largest raise the launcher accepts: 99% of the total. Core keeps about 1% of the budget as fee, so
-        // the budget covers the whole curve and the buy sells it out; Core hands the rest of the budget back.
-        t.initParams.raiseAmount = (quoteWei * 9_900) / 10_000;
+        t.initParams.name = launcher.name();
+        t.initParams.symbol = launcher.symbol();
+        t.initParams.raiseAmount = (quoteWei * bps) / 10_000;
         enc = abi.encode(t);
         bytes32 digest =
             keccak256(abi.encodePacked("createOpenFourToken", block.chainid, address(launcher), keccak256(enc)));
@@ -129,9 +130,34 @@ contract OpenFourForkTest is BaseUnitTest {
         return executor.clearValue(euint64.unwrap(share.confidentialBalanceOf(who)));
     }
 
+    function test_demoMicroAtMinimum() public {
+        _launchAtMinimum(2000, 10_000, 4000);
+    }
+
+    function test_demoStandardAtMinimum() public {
+        _launchAtMinimum(10_000, 50_000, 20_000);
+    }
+
+    function test_demoLargeAtMinimum() public {
+        _launchAtMinimum(50_000, 200_000, 80_000);
+    }
+
+    function _launchAtMinimum(uint64 minimum, uint64 cap, uint64 limit) internal {
+        OpenFourCreateArgs memory t = abi.decode(TEMPLATE, (OpenFourCreateArgs));
+        OpenFourCrowdLauncher launcher = _newLauncher(t, minimum, cap, limit);
+        _contributeWbnb(alice, launcher, minimum / 2);
+        _contributeWbnb(bob, launcher, minimum / 2);
+        _finalizeTotal(launcher, minimum);
+        (bytes memory enc, bytes memory sig) = _signedArgs(t, launcher, minimum * wAdapter.rate(), 9890);
+        launcher.launch{gas: 12_000_000}(enc, sig);
+        assertGt(launcher.launchedToken().code.length, 0);
+        assertEq(launcher.reservedTokens(), t.initParams.saleAmount);
+        assertGt(launcher.leftoverUnits(), 0);
+    }
+
     function test_launchOnTheRealForkCoreSellsTheCurveOutAndReturnsTheLeftover() public {
         OpenFourCreateArgs memory t = abi.decode(TEMPLATE, (OpenFourCreateArgs));
-        OpenFourCrowdLauncher launcher = _newLauncher(t);
+        OpenFourCrowdLauncher launcher = _newLauncher(t, 1000, 10_000, 5000);
 
         _contributeWbnb(alice, launcher, 2000); // 0.002 WBNB
         _contributeWbnb(bob, launcher, 1200);
@@ -141,7 +167,7 @@ contract OpenFourForkTest is BaseUnitTest {
         uint256 rate = wAdapter.rate();
         uint256 quoteWei = 4000 * rate;
         uint256 coreBefore = IERC20(WBNB).balanceOf(CORE);
-        (bytes memory enc, bytes memory sig) = _signedArgs(t, launcher, quoteWei);
+        (bytes memory enc, bytes memory sig) = _signedArgs(t, launcher, quoteWei, 9900);
         vm.prank(address(0x574A9)); // a stranger sends launch
         launcher.launch(enc, sig);
 

@@ -20,6 +20,24 @@ In a local build, open `/proof` and choose **Check Run 4 on chain**. Compare the
 
 Or run `pnpm exec tsx apps/web/scripts/check-recorded-runs.ts` after installing dependencies. The checker reads selected receipts and contract state from a BSC Testnet RPC (`BSC_TESTNET_RPC_URL` optional). It trusts the RPC, checks **events, not decrypted amounts**, and samples three wallet permission flags plus public decryption for one record per successful launch. It cannot rule out access by other accounts. Holder checks require the contributor's wallet.
 
+## Check the five demo presets
+
+`/sandbox` simulates a raise. Its Create links open fresh BSC Testnet forms, not copies of recorded transactions.
+
+| Create route | Presets | What token launch needs |
+|---|---|---|
+| `/create` | Flap cUSD or cWBNB | A fresh 7777 token address, the Portal salt fee at creation and enough quote to clear Flap's floor at launch |
+| `/create?target=fourmeme` | Micro, Standard or Large in cWBNB | Our OpenFour fork's Core signer must approve the launch arguments after reveal. The signing script targets 98.9% of the total. The sale must sell out. |
+
+After `pnpm install`, run from the repository root:
+
+```sh
+pnpm exec tsx apps/web/scripts/check-demo-targets.ts
+forge test --root contracts --match-test 'test_demo.*AtMinimum'
+```
+
+The first command simulates Create against the deployed factories at one BSC Testnet block. The second tests launch at each minimum on a local fork with fresh factories, mock FHE and a test signer. Neither sends transactions. These checks do not prove a hosted wallet run or Four.meme production access.
+
 ## What stays public
 
 Zama hides amounts, not addresses. This is not wallet anonymity.

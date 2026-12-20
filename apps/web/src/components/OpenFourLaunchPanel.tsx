@@ -28,7 +28,8 @@ export function OpenFourLaunchPanel({
         The quote is in the launcher. To launch, the signer of the OpenFour fork&apos;s Core ({OPENFOUR_CORE_ADDRESS.slice(0, 8)}…
         {OPENFOUR_CORE_ADDRESS.slice(-4)}) signs the token&apos;s creation arguments for this launcher. On the signer&apos;s machine run{" "}
         <code>tsx scripts/openfour-sign-launch.ts {launcher}</code>, then paste the two values here. Anyone can send the launch once
-        they have them, within one hour: the signed arguments expire after that. The launcher accepts only the preset, supply and sale amount committed when the raise was created.
+        they have them, within one hour. The signed raise amount must be 90% to 99% of the revealed total.
+        The script uses 98.9%. The entire sale allocation must sell out.
       </p>
       <label htmlFor="of-create-args" className="label-txt">
         createArgs (hex)

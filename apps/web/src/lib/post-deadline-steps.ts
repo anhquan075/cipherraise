@@ -241,7 +241,8 @@ export async function runAllPostDeadlineSteps(params: {
           detail: "The quote is in the launcher. Launching needs the createToken arguments and the Core signer's signature: paste them below.",
         };
       }
-      const hash = await walletClient.writeContract({
+      onStatus("Checking the Core signature and full sale on the OpenFour fork...");
+      const request = {
         address: launcher,
         abi: OPENFOUR_LAUNCHER_ABI,
         functionName: "launch",
@@ -249,21 +250,28 @@ export async function runAllPostDeadlineSteps(params: {
         account: acct,
         chain: walletClient.chain,
         gas: OPENFOUR_LAUNCH_GAS,
-      });
+      } as const;
+      await publicClient.simulateContract(request);
+      onStatus("Review the OpenFour fork launch in your wallet.");
+      const hash = await walletClient.writeContract(request);
       onStatus("Launching: creating the token on the OpenFour fork and buying with the whole total...", hash);
       await waitForSuccess(publicClient, hash);
       return inspectLauncherStep(publicClient, launcher, target);
     }
 
     if (info.nextAction === "launch") {
-      const hash = await walletClient.writeContract({
+      onStatus("Checking the Flap launch with the final pool total...");
+      const request = {
         address: launcher,
         abi: LAUNCHER_ABI,
         functionName: "launch",
         account: acct,
         chain: walletClient.chain,
         gas: 12_000_000n,
-      });
+      } as const;
+      await publicClient.simulateContract(request);
+      onStatus("Review the Flap launch in your wallet.");
+      const hash = await walletClient.writeContract(request);
       onStatus("Launching 0x7777 token + PancakeSwap V2 pool + CrowdTaxVault...", hash);
       await waitForSuccess(publicClient, hash);
       return inspectLauncherStep(publicClient, launcher, target);
