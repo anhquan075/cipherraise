@@ -14,8 +14,9 @@ test("the proof page separates shown, tested and not-shown claims, and every sho
   const tested = page.getByTestId("proof-tests");
   const open = page.getByTestId("proof-open");
   await expect(shown).toBeVisible();
-  await expect(tested).toBeVisible();
-  await expect(open).toBeVisible();
+  await expect(shown).toContainText("No contribution amount appears");
+  await expect(shown.getByRole("row").filter({ hasText: "abortLaunch" }).getByRole("link")).toHaveCount(2);
+  await expect(shown.getByRole("row").filter({ hasText: "OpenFour fork" }).getByRole("link")).toHaveCount(4);
 
   // Every row in the "shown" section carries at least one explorer link to a full transaction hash.
   const shownRows = shown.locator("tbody tr");
@@ -28,11 +29,14 @@ test("the proof page separates shown, tested and not-shown claims, and every sho
     expect(href).toMatch(/\/tx\/0x[0-9a-fA-F]{64}$|repo\.sourcify\.dev\/97\/0x[0-9a-fA-F]{40}$/);
   }
 
-  // The "not shown yet" section never links a transaction, so it cannot be mistaken for proof.
+  await page.getByRole("tab", { name: "Tests only" }).click();
+  await expect(tested).toBeVisible();
+  await expect(tested).toContainText("contracts/test/fork/");
+  await page.getByRole("tab", { name: "Not shown yet" }).click();
+  await expect(open).toBeVisible();
   await expect(open.locator('a[href*="/tx/"]')).toHaveCount(0);
-  await expect(open).toContainText("abortLaunch opens on 20 Dec");
-  // What has since run is shown, with transactions, and is no longer listed as open.
-  await expect(shown).toContainText("No contribution amount appears");
+  await expect(open).toContainText("abortStalledClose");
+  await expect(open).not.toContainText("abortLaunch");
   await expect(open).not.toContainText("leak-check script is planned");
   await expect(open).toContainText("verified on BscScan");
   expect(errors).toEqual([]);
@@ -47,6 +51,7 @@ test("the proof page stays readable on a phone", async ({ page }) => {
 
 test("the visibility page lists who can do what, each row with its source file", async ({ page }) => {
   await page.goto("/visible");
+  await page.getByRole("tab", { name: "Who can do what" }).click();
   const trust = page.getByTestId("trust-assumptions");
   await expect(trust).toBeVisible();
   await expect(trust.getByRole("heading", { name: "Who can do what" })).toBeVisible();
@@ -54,15 +59,15 @@ test("the visibility page lists who can do what, each row with its source file",
   const rows = trust.locator("tbody tr");
   expect(await rows.count()).toBe(9);
   for (const who of [
-    "Anyone watching the chain",
-    "A contributor",
-    "The raise creator",
-    "The auditor, if one is named",
-    "Zama's key holders",
-    "Flap's Guardian",
-    "Whoever serves the web app",
-    "The keeper",
-    "A relayer of a signed claim",
+    "Public observer",
+    "Contributor",
+    "Raise creator",
+    "Named auditor",
+    "Zama KMS",
+    "Flap Guardian",
+    "Web app host",
+    "Keeper",
+    "Claim relayer",
   ]) {
     await expect(trust.getByRole("cell", { name: who, exact: true })).toBeVisible();
   }

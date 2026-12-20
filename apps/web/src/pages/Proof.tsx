@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
-import { EVIDENCE_DEPLOYMENT, shortHex, txUrl } from "../lib/contracts";
-import { buildProofRows, type ProofRow, type ProofStatus } from "../lib/proof-ledger";
+import deployment from "../data/bsc-testnet.json";
+import { shortHex, txUrl } from "../lib/contracts";
+import { buildProofRows, proofHashes, type ProofRow, type ProofStatus } from "../lib/proof-ledger";
 
 const ROWS = buildProofRows(
-  { ...EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes, ...EVIDENCE_DEPLOYMENT.evidence.txHashes },
+  proofHashes(deployment),
   undefined,
-  EVIDENCE_DEPLOYMENT.verification,
+  deployment.cipherraise.verification,
 );
 
 const SECTIONS: { status: ProofStatus; title: string; lead: string }[] = [
@@ -85,7 +86,7 @@ export function Proof() {
           <h1>Proof</h1>
           <p className="lead">Live BSC Testnet evidence, local test coverage, and open gaps.</p>
           <p className="meta-txt" data-testid="proof-deployment-note">
-            Recorded 19 Dec 2026 on launcher {EVIDENCE_DEPLOYMENT.version} (creator share + relayer-bound claims).
+            19–20 Dec 2026 · Flap {deployment.cipherraise.version} · Our OpenFour fork ({deployment.openfour.run.version})
           </p>
         </div>
 
