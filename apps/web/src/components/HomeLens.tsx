@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { ObserverYouLens } from "./ObserverYouLens";
+import { MotionSwap } from "./MotionSwap";
 
 /** Example figures only. They match the sandbox walkthrough and stand for no real wallet or raise. */
 const EXAMPLE_ADDRESS = "0x7a3f00000000000000000000000000000000c91d";
@@ -20,7 +21,9 @@ export function HomeLens() {
   return (
     <div className="raise-card home-lens" data-testid="home-lens">
       <h3 className="raise-card__title">Same wallet, two readers</h3>
-      <ObserverYouLens address={EXAMPLE_ADDRESS} rows={rows} idleHint="" youLabel="Wallet" />
+      <MotionSwap swapKey={open ? "open" : "sealed"}>
+        <ObserverYouLens address={EXAMPLE_ADDRESS} rows={rows} idleHint="" youLabel="Wallet" />
+      </MotionSwap>
       <div className="row-between">
         <button type="button" className="btn btn--secondary btn--sm" aria-pressed={open} onClick={() => setOpen((v) => !v)}>
           {open ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}

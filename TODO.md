@@ -6,7 +6,7 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 
 ## Time-gated (the contracts enforce the delay)
 
-- [ ] **Raise A `abortLaunch`: record the hashes.** Raise A `0xdf5C2977cAf65366305aA579b67B533418c1A641` already reads `Refunding` (checked 20 Dec), so someone other than the agent session sent `abortLaunch` after 08:54 UTC. The agent's own attempt reverted with `InvalidState` (tx `0x98779e97ac9b378a1c51c49d515db3a9340295c05860a9274bc5d2b1f7a55ec2`). Public RPCs have pruned that history, so the abort's hashes and whether the contributor's refund ran are unknown. **Owner: send the hashes** (or look the raise up on an explorer), then record them in Phase 5 under "Live path checks" and commit. If the refund did not run, `live-path-checks.ts abort-launch` still does it.
+- [x] **20 Dec: `abortLaunch` live run done** on raise A `0xdf5C…A641` at 09:05 UTC: abort `0x43f911ec…4b8d`, Alice's refund `0xb8d67f77…a93b`; hashes recorded in the Phase 5 plan.
 - [ ] **26 Dec, from 08:54 UTC: `abortStalledClose` live run** on raise B `0xC48b130D11f284FF9964A63F238cc8E69f71D446`. Reminder at 09:05 UTC. Same command with `abort-stalled` (runs `abortStalledClose`, then a refund). Record the hashes the same way.
 - Never run a keeper against raises A or B. Keep enough tBNB on the deployer for these two runs (four transactions: two aborts, two refunds; gas limits 1.5M and 3M each; the deployer held about 0.29 tBNB on 19 Dec). Sweep test-wallet gas back to the deployer after any live run.
 
@@ -49,7 +49,7 @@ Found by the review of this file; each needs a look at the plan and its evidence
 
 | Date | What |
 |---|---|
-| 20 Dec | Raise A `abortLaunch` happened; hashes still to record |
+| 20 Dec | `abortLaunch` run (done) |
 | 22 Dec | Post the organiser questions |
 | 26 Dec | `abortStalledClose` run |
 | 28 Dec | Latest sensible date for a Flap redeploy's stalled-close raise (7 days, before the 4 Jan freeze) |

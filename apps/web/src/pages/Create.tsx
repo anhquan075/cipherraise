@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Check, Circle, Cpu, Lock, LockOpen, Rocket } from "lucide-react";
+import { Check, ChevronDown, Circle, Cpu, Lock, LockOpen, Rocket } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { decodeEventLog, encodeAbiParameters, isAddress, parseAbiParameters, zeroAddress } from "viem";
 import { bscTestnet } from "wagmi/chains";
@@ -24,32 +24,46 @@ import { ConnectPrompt } from "../components/ConnectPrompt";
 import { usePageMeta } from "../lib/use-page-meta";
 import { waitForSuccess } from "../lib/wait-for-success";
 import { CreateOpenFour } from "../components/CreateOpenFour";
+import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
+import { RaiseVisualPreview } from "../components/RaiseVisualPreview";
+import { FlapMark } from "../components/FlapMark";
+import { FourMemeMark } from "../components/FourMemeMark";
 
-/** The factory's fields, grouped by what they decide. A field the factory adds later lands in the last group. */
+/** Quick duration presets in seconds so demo users never have to calculate raw seconds. */
+const DURATION_CHIPS = [
+  { label: "5m", value: "300" },
+  { label: "15m", value: "900" },
+  { label: "1h", value: "3600" },
+  { label: "24h", value: "86400" },
+] as const;
+
+const CREATOR_SHARE_CHIPS = [
+  { label: "None", bps: "0", vest: "0" },
+  { label: "5%", bps: "500", vest: "2592000" },
+  { label: "10%", bps: "1000", vest: "2592000" },
+  { label: "20%", bps: "2000", vest: "2592000" },
+] as const;
+
+const ADVANCED_FIELDS = new Set(["meta", "quoteAdapter", "vaultFactory", "auditor", "creatorBps", "vestingDuration"]);
+
 const GROUPS = [
   {
     key: "token",
     title: "Token",
-    hint: "What contributors will hold once the raise launches.",
-    names: ["name", "symbol", "meta"],
+    hint: "Name and ticker contributors receive after launch.",
+    names: ["name", "symbol"],
   },
   {
     key: "terms",
     title: "Raise terms",
-    hint: "How much to raise, how much one wallet may put in, and for how long.",
+    hint: "Pick a preset or fine-tune caps and sale length.",
     names: ["minRaise", "hardCap", "walletCap", "saleDuration"],
   },
   {
     key: "launch",
-    title: "Launch setup",
-    hint: "A salt gives the token its 0x7777 address. The contract addresses default to the verified deployment.",
-    names: ["salt", "quoteAdapter", "vaultFactory", "auditor"],
-  },
-  {
-    key: "creator",
-    title: "Creator share",
-    hint: "Optional. A public share of the supply that vests to the wallet creating the raise.",
-    names: ["creatorBps", "vestingDuration"],
+    title: "Vanity salt",
+    hint: "Mine a 0x7777 token address locally in one click.",
+    names: ["salt"],
   },
 ] as const;
 
@@ -94,7 +108,9 @@ export function Create() {
   });
 
   const [mining, setMining] = useState(false);
+  const [minedSalt, setMinedSalt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
   const [status, setStatus] = useState("");
@@ -153,6 +169,7 @@ export function Create() {
       const msg = ev.data as { type: string; salt?: string; predictedToken?: string; attempts: number; elapsedMs: number };
       if (msg.type === "found" && msg.salt && msg.predictedToken) {
         setForm((prev) => ({ ...prev, salt: msg.salt! }));
+        setMinedSalt(msg.predictedToken.toLowerCase().endsWith("7777") ? msg.salt : null);
         setStatus(`Found 0x7777 salt in ${msg.attempts} attempts (${msg.elapsedMs} ms) -> ${msg.predictedToken}`);
         setMining(false);
         worker.terminate();
@@ -177,8 +194,11 @@ export function Create() {
     setSubmitted(true);
     const firstInvalid = fields.find((f) => errors[f.name]);
     if (firstInvalid) {
+      if (ADVANCED_FIELDS.has(firstInvalid.name) && !showAdvanced) {
+        setShowAdvanced(true);
+      }
       setStatus("Some fields need attention before this can be deployed. They are marked below.");
-      document.getElementById(`create-${firstInvalid.name}`)?.focus();
+      requestAnimationFrame(() => document.getElementById(`create-${firstInvalid.name}`)?.focus());
       return;
     }
     if (!form.salt.startsWith("0x") || form.salt.length !== 66) {
@@ -186,7 +206,10 @@ export function Create() {
       return;
     }
     if (!isAddress(form.quoteAdapter) || !isAddress(form.vaultFactory || zeroAddress) || !isAddress(form.auditor || zeroAddress)) {
+      if (!showAdvanced) setShowAdvanced(true);
       setStatus("All contract address fields must be valid EVM addresses.");
+      const badAddr = !isAddress(form.quoteAdapter) ? "quoteAdapter" : !isAddress(form.vaultFactory || zeroAddress) ? "vaultFactory" : "auditor";
+      requestAnimationFrame(() => document.getElementById(`create-${badAddr}`)?.focus());
       return;
     }
 
@@ -316,6 +339,36 @@ export function Create() {
             </button>
           )}
         </div>
+        {field.name === "saleDuration" && (
+          <div className="chip-row" role="group" aria-label="Quick duration presets">
+            {DURATION_CHIPS.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                className="quick-chip num"
+                aria-pressed={form.saleDuration.trim() === c.value}
+                onClick={() => setForm((p) => ({ ...p, saleDuration: c.value }))}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {field.name === "creatorBps" && (
+          <div className="chip-row" role="group" aria-label="Quick creator share presets">
+            {CREATOR_SHARE_CHIPS.map((c) => (
+              <button
+                key={c.bps}
+                type="button"
+                className="quick-chip num"
+                aria-pressed={form.creatorBps.trim() === c.bps}
+                onClick={() => setForm((p) => ({ ...p, creatorBps: c.bps, vestingDuration: c.vest }))}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+        )}
         {(error || hint || warning) && (
           <p id={helpId} className={`meta-txt${error ? " err-txt" : ""}`} data-testid={warning && !error ? "wallet-limit-warning" : undefined}>
             {error ?? warning ?? hint}
@@ -330,21 +383,28 @@ export function Create() {
       <div className="container stack-lg">
         <div className="stack-xs">
           <h1>Create a confidential raise</h1>
-          <p className="lead">{target === "flap" ? schemaDesc : "The same confidential raise, launched on our own fork of OpenFour's Four.meme bonding curve (testnet, our signer)."}</p>
+          <p className="lead">
+            {target === "flap"
+              ? schemaDesc
+              : "Confidential raise launching on CipherRaise's BSC Testnet OpenFour (Four.meme) fork."}
+          </p>
         </div>
 
         <div className="row-wrap" data-testid="launch-target-switch">
           <span className="label-txt">Launch on</span>
           <div className="seg-group" role="group" aria-label="Launch target">
             <button type="button" className="seg-btn" aria-pressed={target === "flap"} onClick={() => setSearchParams({})}>
-              Flap Portal
+              <FlapMark className="target-pill-mark" />
+              <span>Flap Portal</span>
             </button>
             <button type="button" className="seg-btn" aria-pressed={target === "fourmeme"} onClick={() => setSearchParams({ target: "fourmeme" })}>
-              Four.meme (OpenFour fork)
+              <FourMemeMark className="target-pill-mark" />
+              <span>Four.meme (OpenFour fork)</span>
             </button>
           </div>
         </div>
 
+        <MotionSwap swapKey={target}>
         {target === "fourmeme" ? (
           <CreateOpenFour />
         ) : (
@@ -391,22 +451,35 @@ export function Create() {
                       </button>
                     </div>
                   </div>
-                  <p className="meta-txt">Choosing a preset fills in the minimum, maximum and per-wallet amounts. You can change them afterwards.</p>
+                  <p className="meta-txt">Fills defaults below — adjust any field freely.</p>
                   </div>
                 )}
 
-                <div className="wb-fields">{fields.filter((f) => groupOf(f.name) === group.key).map(renderField)}</div>
-
-                {group.key === "creator" && (
-                  <p className="meta-txt" data-testid="creator-share-disclosure">
-                    The creator share is not private. It is paid in tokens to the wallet that creates the raise, so create the raise from the
-                    wallet that should receive it. Anyone can see its size and schedule. That wallet can hand the right to its
-                    vested tokens to another address, but cannot speed the schedule up. Contributors share the rest of the supply,
-                    and that part is unchanged. Leave both fields at 0 for no creator share.
-                  </p>
-                )}
+                <div className="wb-fields">{fields.filter((f) => !ADVANCED_FIELDS.has(f.name) && groupOf(f.name) === group.key).map(renderField)}</div>
               </section>
             ))}
+
+            <div className="stack-sm">
+              <button
+                type="button"
+                className="adv-toggle"
+                aria-expanded={showAdvanced}
+                onClick={() => setShowAdvanced((v) => !v)}
+              >
+                <span>Advanced options (Metadata, Contracts, Auditor &amp; Creator share)</span>
+                <ChevronDown size={16} className="adv-toggle__chev" aria-hidden="true" />
+              </button>
+              <MotionCollapse open={showAdvanced}>
+                <section className="wb-section" aria-label="Advanced launch options">
+                  <div className="wb-fields">
+                    {fields.filter((f) => ADVANCED_FIELDS.has(f.name)).map(renderField)}
+                  </div>
+                  <p className="meta-txt" data-testid="creator-share-disclosure">
+                    Creator share is public and paid in tokens to the deploying wallet on a fixed vesting schedule (leave both at 0 for none).
+                  </p>
+                </section>
+              </MotionCollapse>
+            </div>
           </div>
 
           {/* Phones: the summary sits below the long form, so the way to deploy stays pinned to the bottom edge. */}
@@ -431,9 +504,16 @@ export function Create() {
             <section className="raise-card" data-testid="create-summary">
               <h2 className="raise-card__title">Your raise</h2>
               <div className="raise-card__body stack-md">
-                <p className="wb-summary__name">
-                  {form.name.trim() || "Unnamed token"} <span className="meta-txt">({form.symbol.trim() || "SYMBOL"})</span>
-                </p>
+                <RaiseVisualPreview
+                  target="flap"
+                  name={form.name}
+                  symbol={form.symbol}
+                  quoteSymbol={quoteSymbol}
+                  minRaise={form.minRaise}
+                  hardCap={form.hardCap}
+                  walletCap={form.walletCap}
+                  hasSalt={!errors.salt && minedSalt !== null && form.salt.trim() === minedSalt}
+                />
                 <dl className="wb-facts">
                   <div className="wb-facts__row">
                     <dt>Raised in</dt>
@@ -477,7 +557,7 @@ export function Create() {
                     {status}
                   </p>
                 )}
-                <p className="meta-txt">Factory schema fields: {fields.length}. Salt mining runs locally in a browser Web Worker.</p>
+                <p className="meta-txt">Salt mining runs locally in your browser.</p>
               </div>
             </section>
 
@@ -501,6 +581,7 @@ export function Create() {
           </aside>
         </form>
         )}
+        </MotionSwap>
       </div>
     </div>
   );

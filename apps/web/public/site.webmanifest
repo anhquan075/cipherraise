@@ -18,8 +18,8 @@
       "purpose": "maskable"
     }
   ],
-  "theme_color": "#0B0906",
-  "background_color": "#0B0906",
+  "theme_color": "#090806",
+  "background_color": "#090806",
   "display": "standalone",
   "short_name": "CipherRaise",
   "start_url": "/",
