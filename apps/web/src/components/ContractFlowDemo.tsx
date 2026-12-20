@@ -55,7 +55,7 @@ export function ContractFlowDemo(props: Props) {
             </li>
           </ul>
         </div>
-        <MotionSwap swapKey={`${stepIdx}-${view}-${compact ? callIdx : "map"}`}>
+        <MotionSwap swapKey={compact ? view : `${stepIdx}-${view}`}>
           {compact ? (
             <FlowFocus stepIdx={stepIdx} callIdx={callIdx} view={view} selected={selected} onSelectNode={setSelected} />
           ) : (
