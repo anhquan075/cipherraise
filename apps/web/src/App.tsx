@@ -33,7 +33,7 @@ function Pages() {
   const { pathname } = useLocation();
   return (
     <PageBoundary key={pathname}>
-      <Suspense fallback={<p className="container section-pad-tight" role="status">Loading page…</p>}>
+      <Suspense fallback={<div className="page-loader" role="status">Loading page</div>}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/sandbox" element={<Sandbox />} />
