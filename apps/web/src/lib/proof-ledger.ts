@@ -168,7 +168,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     status: "testnet",
     evidence: {
       kind: "verification",
-      note: "20 Dec 2026: runtime matches, not exact metadata matches or audits. No Sourcify records found for the two Flap beacons or our fork’s Core, Registry and WBNB adapter.",
+      note: "20 Dec 2026: runtime matches, not exact metadata matches or audits. A match for an implementation does not verify its beacon.",
     },
   },
   {
