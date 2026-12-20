@@ -30,21 +30,23 @@ Phase 1 is a four-day spike with a go/no-go gate on 20 Dec. Five things the desi
 
 ## What we claim
 
-Eight rival Flap entries were reviewed on 18 Dec ([report](./reports/researcher-261218-eight-flap-entries-and-enhancements.md)). The number beside each name is the count listed next to the entry on 18 Dec, read as votes.
+Eight rival Flap entries were reviewed on 18 Dec ([report](./reports/researcher-261218-eight-flap-entries-and-enhancements.md)) and re-read on 20 Dec ([report](../reports/261220-researcher-rival-entries-reread.md)). The number beside each name is the entry's HackQuest like count on 20 Dec.
 
 | Entry | What it hides, and until when | Real Flap launch shown | How we know |
 |---|---|---|---|
 | Poodfun (581) | The link between the buyer and the claiming wallet, with Groth16 proofs. Not a sealed raise: the V2 launch is public first, and deposits, exits and pool trades are public | A test-portal harness is reported; no official launch established | Own repository read (README), 18 Dec |
-| CloakFlap (500) | Ticket contents and recipient until reveal. Deposit sender, value and timing, the reveal and the claim are public | No: mock Portal | Research run reading its repository; not re-read by us |
-| ShadowFlap (295) | Which address receives the payout, until disclosure. The funding amount is public (`msg.value` in `Committed`) and `commitId` links the funder to `stealthSigner` | Fork tests only | Source read, 17 Dec |
-| VeilLaunch for Flap (240) | An amount until reveal. The reveal publishes amount and beneficiary | No: local mock Portal | Research run; not re-read by us |
+| CloakFlap (514) | The amount until reveal, behind a fixed deposit, and the recipient until claim. Depositor, deposit value and timing are public; the reveal publishes the amount, and the claim links ticket to recipient | No: its own mock Portal, self-deployed on BSC testnet | Own repository read, 20 Dec |
+| ShadowFlap (295) | Which address receives the payout, until disclosure. The funding amount is public (`msg.value` in `Committed`) and `commitId` links the funder to `stealthSigner` | Fork tests only | Source read, 17 Dec; its repository has since been deleted, and its HackQuest text agrees with this row |
+| VeilLaunch for Flap (240) | An amount until reveal. The reveal publishes amount and beneficiary | No: local mock Portal | Research run; its repository has since been deleted, and its HackQuest text agrees with this row |
 | Blind Launch by SealedFlap (221) | A bid until reveal. The full bid book is public afterwards | No: `withdrawProceeds()` sends BNB to the beneficiary and no token launches | Source read, 17 Dec |
-| Velumi (141) | Post-launch trading and dividends, through private notes. Not a launcher | None; source not found | Site and research run |
-| SignalX Private Launch (122) | Demand until reveal | No: the hosted demo is simulated | Research run; not re-read by us |
+| Velumi (141) | Post-launch trading and private claims from Flap dividend vaults, through ZK notes. Not a launcher | Not a launcher: a privacy pool deployed on BSC mainnet (`0x52D0…81E1`, unverified); no public source | HackQuest page and chain read, 20 Dec |
+| SignalX Private Launch (122) | The amount until reveal, with one fixed ticket per wallet; the reveal publishes it | No: a launcher is deployed on BSC testnet but has never launched (read 20 Dec); the hosted demo is simulated | Own repository read and chain read, 20 Dec |
 | SealedLaunch (120) | Bid price and quantity until reveal, with real price discovery. The full book is public afterwards | Partial: launchers created and commit and reveal run through the real Portal; the token launch reverted in simulation and was not broadcast | Own repository read (README), 18 Dec |
 | CipherRaise | Every amount on chain, for the whole raise, from everyone except a named auditor and with the limits listed below. Only the total raised is revealed; claims and tax dividends stay encrypted | Yes: run 1 launched a token through the live Portal on BSC testnet and run 2 refunded; fork tests on chains 56 and 97 with the FHE layer mocked | Our code and recorded transactions |
 
-Beyond hidden amounts, CipherRaise adds the following. We saw none of them in the eight entries' own material, and six of those entries were not re-read by us.
+Beyond hidden amounts, CipherRaise adds the following. None of the eight checks a cap under encryption or keeps shares and dividends encrypted. Some offer a public per-wallet ticket (SignalX, SealedLaunch), claims to another address (VeilLaunch, ShadowFlap, CloakFlap, Poodfun) or private dividend claims through ZK notes (Velumi, Poodfun). All eight were re-read on 20 Dec; two repositories have since been deleted.
+
+**A ninth rival to watch: FogLaunch** (not yet submitted to any track on 20 Dec). It encrypts each participant's bid ratio with Zama FHE on top of an equal public 0.1 tBNB deposit, reveals three aggregates, has an auditor grant, and its token on BSC testnet is a clone of the same Flap tax-token implementation as our run 1 token, so it very likely launched through the live Portal (we could not read the receipt). If it submits, "the only entry with FHE and a live Portal launch" stops being a claim we can make. Re-check on 5 Jan. Other new entries (SealedTicker, WraithBNB, BlindRaise) are not launchers with encrypted amounts; in the Zama track three FHE token-sale entries exist (Quietfill, privacy.MEME, SealedClear) and were not opened.
 
 - A per-wallet limit and a hard cap checked under encryption. The limit values are public (`uint64 public` in `ConfidentialCrowdLauncher.sol:112-114`); what stays hidden from onlookers is whether a contribution was accepted or refused.
 - No walk-away problem: funds move at contribution and every claim costs the same, so no non-reveal penalty or bidder cap is needed.
