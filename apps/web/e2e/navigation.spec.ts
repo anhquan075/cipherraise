@@ -5,21 +5,23 @@ const { run1, run2 } = deployments.cipherraise.livePhase3E2E;
 const paths = ["/", "/sandbox", `/raise/${run1.launcher}`, "/create", "/wallet", "/visible", "/proof", "/auditor"];
 
 for (const width of [320, 390, 768, 1153, 1281, 1361, 1440]) {
-  test(`all pages are reachable from both menus at ${width}px`, async ({ page }) => {
+  test(`the logo replaces Home in the header but not the footer at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/create");
     const primary = page.getByRole("navigation", { name: "Primary navigation" });
+    const logo = page.getByRole("banner").getByRole("link", { name: "CipherRaise home" });
+    await expect(logo).toHaveAttribute("href", "/");
     const footer = page.getByRole("navigation", { name: "Explore" });
     const toggle = page.getByRole("button", { name: "Open menu" });
     if (width <= 672) {
       await toggle.press("Enter");
-      await expect(primary.getByRole("link", { name: "Home" })).toBeFocused();
+      await expect(primary.getByRole("link", { name: "Sandbox" })).toBeFocused();
     }
     await page.evaluate(() => document.fonts.ready);
-    for (const menu of [primary, footer]) {
+    for (const [menu, expected] of [[primary, paths.slice(1)], [footer, paths]] as const) {
       const links = menu.getByRole("link");
-      await expect(links).toHaveCount(paths.length);
-      expect(await links.evaluateAll((items) => items.map((link) => link.getAttribute("href")))).toEqual(paths);
+      await expect(links).toHaveCount(expected.length);
+      expect(await links.evaluateAll((items) => items.map((link) => link.getAttribute("href")))).toEqual(expected);
       expect(await links.evaluateAll((items) => items.every((link) => {
         const { left, right, height } = link.getBoundingClientRect();
         return left >= 0 && right <= window.innerWidth && height > 0;
@@ -37,6 +39,8 @@ for (const width of [320, 390, 768, 1153, 1281, 1361, 1440]) {
     await footer.getByRole("link", { name: "Proof" }).click();
     await expect(page).toHaveURL(/\/proof$/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await logo.click();
+    await expect(logo).toHaveAttribute("aria-current", "page");
   });
 }
 
