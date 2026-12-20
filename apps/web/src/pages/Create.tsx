@@ -108,6 +108,7 @@ export function Create() {
   });
 
   const [mining, setMining] = useState(false);
+  const [minedSalt, setMinedSalt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -168,6 +169,7 @@ export function Create() {
       const msg = ev.data as { type: string; salt?: string; predictedToken?: string; attempts: number; elapsedMs: number };
       if (msg.type === "found" && msg.salt && msg.predictedToken) {
         setForm((prev) => ({ ...prev, salt: msg.salt! }));
+        setMinedSalt(msg.predictedToken.toLowerCase().endsWith("7777") ? msg.salt : null);
         setStatus(`Found 0x7777 salt in ${msg.attempts} attempts (${msg.elapsedMs} ms) -> ${msg.predictedToken}`);
         setMining(false);
         worker.terminate();
@@ -510,7 +512,7 @@ export function Create() {
                   minRaise={form.minRaise}
                   hardCap={form.hardCap}
                   walletCap={form.walletCap}
-                  hasSalt={form.salt.startsWith("0x") && form.salt.length === 66}
+                  hasSalt={!errors.salt && minedSalt !== null && form.salt.trim() === minedSalt}
                 />
                 <dl className="wb-facts">
                   <div className="wb-facts__row">
