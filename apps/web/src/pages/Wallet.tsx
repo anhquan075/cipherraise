@@ -32,8 +32,12 @@ export function Wallet() {
   const [assetMode, setAssetMode] = useState<"cusd" | "cwbnb" | "custom">("cusd");
   const [customToken, setCustomToken] = useState("");
   const [amountInput, setAmountInput] = useState("100");
-  const [balanceDisplay, setBalanceDisplay] = useState<string | null>(null);
-  const [balanceHandle, setBalanceHandle] = useState<string | null>(null);
+  const [decryptedBalance, setDecryptedBalance] = useState<{
+    token: Address;
+    account: Address;
+    handle: string;
+    display: string;
+  } | null>(null);
   const [pendingReqId, setPendingReqId] = useState<`0x${string}` | null>(null);
   const [status, setStatus] = useState("");
   const [lastHash, setLastHash] = useState<string | null>(null);
@@ -47,6 +51,15 @@ export function Wallet() {
         : isAddress(customToken.trim())
           ? (customToken.trim() as Address)
           : null;
+
+  const activeDecrypted =
+    decryptedBalance &&
+    activeConfidentialToken &&
+    address &&
+    decryptedBalance.token === activeConfidentialToken &&
+    decryptedBalance.account === address
+      ? decryptedBalance
+      : null;
 
   const handleMintUsd = async () => {
     if (!walletClient || !publicClient || !address) return;
@@ -145,14 +158,18 @@ export function Wallet() {
         functionName: "confidentialBalanceOf",
         args: [address],
       });
-      setBalanceHandle(handle);
       const clear = await decryptUserHandle({
         publicClient,
         walletClient,
         handle,
         contractAddress: activeConfidentialToken,
       });
-      setBalanceDisplay(formatUnits6(clear));
+      setDecryptedBalance({
+        token: activeConfidentialToken,
+        account: address,
+        handle,
+        display: formatUnits6(clear),
+      });
       setStatus("Decrypted confidential balance locally.");
     } catch (err) {
       setStatus(describeError(err, "Decryption failed"));
@@ -332,15 +349,15 @@ export function Wallet() {
                     My confidential balance{" "}
                     <span className="privacy-chip" data-access="locked">
                       <Lock size={12} aria-hidden="true" />
-                      {balanceDisplay ? "Decrypted" : "Locked"}
+                      {activeDecrypted ? "Decrypted" : "Locked"}
                     </span>
                   </span>
-                  <p className="fig wb-balance__num num" aria-live="polite">{balanceDisplay ?? (address ? "Encrypted" : "Not connected")}</p>
+                  <p className="fig wb-balance__num num" aria-live="polite">{activeDecrypted?.display ?? (address ? "Encrypted" : "Not connected")}</p>
                   <div className="vault-readout__cipher num" aria-hidden="true">
                     <span>ERC-7984 handle</span>
                     <span>
-                      {balanceHandle && balanceDisplay
-                        ? `${balanceHandle.slice(0, 6)}…${balanceHandle.slice(-4)} · unlocked locally`
+                      {activeDecrypted
+                        ? `${activeDecrypted.handle.slice(0, 6)}…${activeDecrypted.handle.slice(-4)} · unlocked locally`
                         : address
                           ? "euint64 · decrypt to read"
                           : "Connect wallet to read"}
