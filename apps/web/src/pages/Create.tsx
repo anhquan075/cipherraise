@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, Circle, Cpu, Rocket } from "lucide-react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { ChevronDown, Circle, Cpu, ExternalLink, Rocket } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
-import { decodeEventLog, encodeAbiParameters, isAddress, parseAbiParameters, zeroAddress } from "viem";
+import { decodeEventLog, formatEther, zeroAddress, type Hex } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import {
   ERC20_ADAPTER_ADDRESS,
@@ -13,10 +13,11 @@ import {
   PORTAL_ABI,
   PORTAL_ADDRESS,
   TOKEN_IMPL_ADDRESS,
-  VAULT_FACTORY_ADDRESS,
   type LauncherFieldSchema,
 } from "../lib/contracts";
 import { parseUnits6 } from "../lib/zama";
+import { FLAP_DEFAULTS, FLAP_PRESETS, flapRequest } from "../lib/create-request";
+import { tokenPredictor } from "../lib/flap-token";
 import { describeError } from "../lib/friendly-error";
 import { formatDuration, validateRaiseForm, walletLimitWarning } from "../lib/raise-form-validation";
 import { checkMinimumRaise } from "../lib/creation-floor";
@@ -30,6 +31,8 @@ import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { RaiseVisualPreview } from "../components/RaiseVisualPreview";
 import { FlapMark } from "../components/FlapMark";
 import { FourMemeMark } from "../components/FourMemeMark";
+
+const predictToken = tokenPredictor(PORTAL_ADDRESS, TOKEN_IMPL_ADDRESS);
 
 /** Quick duration presets in seconds so demo users never have to calculate raw seconds. */
 const DURATION_CHIPS = [
@@ -87,24 +90,12 @@ export function Create() {
 
   const [fields, setFields] = useState<LauncherFieldSchema[]>(FALLBACK_LAUNCHER_SCHEMA);
 
-  const [form, setForm] = useState<Record<string, string>>({
-    name: "CipherRaiseToken",
-    symbol: "CIPHER",
-    meta: "ipfs://cipherraise-raise",
-    salt: "",
-    minRaise: "2000",
-    hardCap: "3000",
-    walletCap: "1500",
-    saleDuration: "300",
-    quoteAdapter: ERC20_ADAPTER_ADDRESS,
-    vaultFactory: VAULT_FACTORY_ADDRESS,
-    auditor: zeroAddress,
-    creatorBps: "0",
-    vestingDuration: "0",
-  });
+  const { state } = useLocation();
+  const [form, setForm] = useState<Record<string, string>>(() => ({
+    ...FLAP_DEFAULTS, salt: typeof state?.salt === "string" ? state.salt : "",
+  }));
 
   const [mining, setMining] = useState(false);
-  const [minedSalt, setMinedSalt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -164,7 +155,6 @@ export function Create() {
       const msg = ev.data as { type: string; salt?: string; predictedToken?: string; attempts: number; elapsedMs: number };
       if (msg.type === "found" && msg.salt && msg.predictedToken) {
         setForm((prev) => ({ ...prev, salt: msg.salt! }));
-        setMinedSalt(msg.predictedToken.toLowerCase().endsWith("7777") ? msg.salt : null);
         setStatus(`Found 0x7777 salt in ${msg.attempts} attempts (${msg.elapsedMs} ms) -> ${msg.predictedToken}`);
         setMining(false);
         worker.terminate();
@@ -174,6 +164,9 @@ export function Create() {
   };
 
   const errors = validateRaiseForm(form);
+  if (!errors.salt && !predictToken(form.salt.trim() as Hex).endsWith("7777")) {
+    errors.salt = "This salt does not produce a Flap address ending in 7777. Mine a new salt.";
+  }
   // The measured floor is in USD, so the check only applies to the USD quote adapter, whose price is $1.
   if (!errors.minRaise && form.quoteAdapter.trim().toLowerCase() === ERC20_ADAPTER_ADDRESS.toLowerCase()) {
     const floor = checkMinimumRaise(parseUnits6(form.minRaise.trim()), floorMultiplierBps);
@@ -196,58 +189,19 @@ export function Create() {
       requestAnimationFrame(() => document.getElementById(`create-${firstInvalid.name}`)?.focus());
       return;
     }
-    if (!form.salt.startsWith("0x") || form.salt.length !== 66) {
-      setStatus("Mine or provide a 32-byte 0x7777 salt first.");
-      return;
-    }
-    if (!isAddress(form.quoteAdapter) || !isAddress(form.vaultFactory || zeroAddress) || !isAddress(form.auditor || zeroAddress)) {
-      if (!showAdvanced) setShowAdvanced(true);
-      setStatus("All contract address fields must be valid EVM addresses.");
-      const badAddr = !isAddress(form.quoteAdapter) ? "quoteAdapter" : !isAddress(form.vaultFactory || zeroAddress) ? "vaultFactory" : "auditor";
-      requestAnimationFrame(() => document.getElementById(`create-${badAddr}`)?.focus());
-      return;
-    }
-
     setBusy(true);
     try {
+      setStatus("Checking Flap creation on BSC Testnet...");
       const saltLockFee = await publicClient.readContract({
         address: PORTAL_ADDRESS,
         abi: PORTAL_ABI,
         functionName: "SALT_LOCK_FEE",
       });
-      const encoded = encodeAbiParameters(
-        parseAbiParameters(
-          "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration)"
-        ),
-        [
-          {
-            name: form.name.trim(),
-            symbol: form.symbol.trim(),
-            meta: form.meta.trim(),
-            salt: form.salt as `0x${string}`,
-            minRaise: parseUnits6(form.minRaise),
-            hardCap: parseUnits6(form.hardCap),
-            walletCap: parseUnits6(form.walletCap),
-            saleDuration: Number(form.saleDuration),
-            quoteAdapter: form.quoteAdapter as `0x${string}`,
-            vaultFactory: (form.vaultFactory.trim() || zeroAddress) as `0x${string}`,
-            auditor: (form.auditor.trim() || zeroAddress) as `0x${string}`,
-            creatorBps: Number(form.creatorBps.trim() || "0"),
-            vestingDuration: Number(form.vestingDuration.trim() || "0"),
-          },
-        ]
-      );
-      setStatus("Submitting Portal.newLauncher with salt lock fee...");
-      const hash = await walletClient.writeContract({
-        address: PORTAL_ADDRESS,
-        abi: PORTAL_ABI,
-        functionName: "newLauncher",
-        args: [LAUNCHER_FACTORY_ADDRESS, encoded],
-        value: saltLockFee,
-        account: address,
-        chain: bscTestnet,
-        gas: 1_800_000n,
-      });
+      const request = flapRequest(form, address, saltLockFee);
+      const { result } = await publicClient.simulateContract(request);
+      if (result === zeroAddress) throw new Error("Flap returned no launcher address.");
+      setStatus(`Review in your wallet. Salt fee: ${formatEther(saltLockFee)} tBNB plus gas.`);
+      const hash = await walletClient.writeContract({ ...request, chain: bscTestnet });
       const receipt = await waitForSuccess(publicClient, hash);
       let created: string | undefined;
       for (const log of receipt.logs) {
@@ -280,7 +234,7 @@ export function Create() {
     }
   };
 
-  const isNative = form.quoteAdapter.toLowerCase() === NATIVE_ADAPTER_ADDRESS.toLowerCase();
+  const isNative = form.quoteAdapter.trim().toLowerCase() === NATIVE_ADAPTER_ADDRESS.toLowerCase();
   const quoteSymbol = isNative ? "cWBNB" : "cUSD";
   const termsOk = !errors.minRaise && !errors.hardCap && !errors.walletCap && !errors.saleDuration;
   const checks = [
@@ -383,7 +337,12 @@ export function Create() {
   return (
     <div className="section-pad-tight">
       <div className="container stack-lg create-page">
-        <h1>Create a raise</h1>
+        <div className="row-between">
+          <h1>Create a raise</h1>
+          <Link className="btn btn--ghost btn--sm" to="/proof?view=presets" target="_blank" rel="noreferrer">
+            Preset checks <ExternalLink size={15} aria-hidden="true" />
+          </Link>
+        </div>
 
         <div className="stack-xs launch-target" data-testid="launch-target-switch">
           <span className="label-txt">Launch on</span>
@@ -427,7 +386,7 @@ export function Create() {
                         className="quick-chip"
                         aria-pressed={!isNative}
                         onClick={() =>
-                          setForm((p) => ({ ...p, quoteAdapter: ERC20_ADAPTER_ADDRESS, minRaise: "2000", hardCap: "3000", walletCap: "1500" }))
+                          setForm((p) => ({ ...p, ...FLAP_PRESETS.cUSD }))
                         }
                       >
                         <QuoteMark token="cUSD" />
@@ -438,7 +397,7 @@ export function Create() {
                         className="quick-chip"
                         aria-pressed={isNative}
                         onClick={() =>
-                          setForm((p) => ({ ...p, quoteAdapter: NATIVE_ADAPTER_ADDRESS, minRaise: "3.5", hardCap: "10", walletCap: "5" }))
+                          setForm((p) => ({ ...p, ...FLAP_PRESETS.cWBNB }))
                         }
                       >
                         <QuoteMark token="cWBNB" />
@@ -507,7 +466,7 @@ export function Create() {
                   minRaise={form.minRaise}
                   hardCap={form.hardCap}
                   walletCap={form.walletCap}
-                  hasSalt={!errors.salt && minedSalt !== null && form.salt.trim() === minedSalt}
+                  hasSalt={!errors.salt}
                 />
                 <dl className="wb-facts">
                   <div className="wb-facts__row">

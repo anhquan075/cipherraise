@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Cpu } from "lucide-react";
 import { PORTAL_ADDRESS, TOKEN_IMPL_ADDRESS } from "../lib/contracts";
 
@@ -11,11 +12,13 @@ interface MinedResult {
 
 /** Runs the CREATE2 salt search in a Web Worker, so the page stays responsive while it works. */
 export function SaltMiner() {
+  const navigate = useNavigate();
   const [mining, setMining] = useState(false);
   const [mineAttempts, setMineAttempts] = useState(0);
   const [minedResult, setMinedResult] = useState<MinedResult | null>(null);
 
   const handleMineSalt = () => {
+    setMinedResult(null);
     setMining(true);
     setMineAttempts(0);
     const worker = new Worker(new URL("../workers/salt.worker.ts", import.meta.url), { type: "module" });
@@ -68,6 +71,10 @@ export function SaltMiner() {
               {minedResult.attempts.toLocaleString("en-US")} attempts in {minedResult.elapsedMs} ms
             </span>
           </div>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => {
+            navigate("/create", { state: { salt: minedResult.salt } });
+            window.scrollTo({ top: 0, behavior: "instant" });
+          }}>Use this salt on Flap</button>
         </div>
       )}
     </div>

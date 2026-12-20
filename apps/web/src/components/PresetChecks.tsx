@@ -1,0 +1,70 @@
+import { ArrowRight, Check } from "lucide-react";
+import { Link } from "react-router-dom";
+import snapshot from "../data/preset-checks.json";
+import { addressUrl } from "../lib/contracts";
+import { FlapMark } from "./FlapMark";
+import { FourMemeMark } from "./FourMemeMark";
+
+export function PresetChecks() {
+  return (
+    <section className="receipt-trail stack-md" aria-labelledby="preset-title">
+      <div className="row-between">
+        <h2 className="wb-section__title" id="preset-title">Preset checks</h2>
+        <span className="meta-txt">
+          {snapshot.date} · BSC Testnet{" "}
+          <a className="accent-link" href={`https://testnet.bscscan.com/block/${snapshot.block}`} target="_blank" rel="noreferrer">
+            block {snapshot.block}
+          </a>
+        </span>
+      </div>
+      <p>All five presets passed creation simulation and launched at their minimums on local forks. No transactions were sent.</p>
+      <div className="preset-checks">
+        {(["flap", "openfour"] as const).map(target => {
+          const { version, factory, minimums } = snapshot[target];
+          const flap = target === "flap";
+          const name = flap ? "Flap Portal" : "Four.meme · OpenFour fork";
+          return (
+            <article key={target} className="stack-sm">
+              <h3 className="row-wrap">
+                {flap ? <FlapMark className="target-pill-mark" /> : <FourMemeMark className="target-pill-mark" />}
+                {name}
+              </h3>
+              <a className="accent-link meta-txt" href={addressUrl(factory)} target="_blank" rel="noreferrer">
+                {version} factory
+              </a>
+              <table aria-label={name}>
+                <thead>
+                  <tr><th>Preset</th><th>Minimum</th><th>Create<br />simulation</th><th>Fork<br />launch</th></tr>
+                </thead>
+                <tbody>
+                  {Object.entries(minimums).map(([preset, amount]) => (
+                    <tr key={preset}>
+                      <th scope="row">{preset}</th>
+                      <td className="num">{amount}{!flap && " cWBNB"}</td>
+                      <td><Check role="img" aria-label="Passed" /></td>
+                      <td><Check role="img" aria-label="Passed" /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="meta-txt">
+                {flap
+                  ? `Both tests created a pool and tax vault. The Portal quoted ${snapshot.saltFeeBNB} tBNB to lock a salt.`
+                  : "All three tests sold out and left funds to return. A real launch needs the fork’s Core signer."}
+              </p>
+              <Link className="btn btn--ghost btn--sm" to={flap ? "/proof?step=launch" : "/proof?run=7&step=launch"}>
+                Run {flap ? 4 : 7} testnet receipts <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </article>
+          );
+        })}
+      </div>
+      <details className="preset-method meta-txt">
+        <summary>Reproduce the checks</summary>
+        <p>Run from the repository root. Creation needs a BSC Testnet RPC with historical state. Remove <code>--snapshot</code> for the latest block. Fork tests use fresh factories, mock encryption and a test signer. Runs 4 and 7 are separate recorded launches.</p>
+        <code>pnpm exec tsx apps/web/scripts/check-demo-targets.ts --snapshot</code>
+        <code>forge test --root contracts --match-test 'test_demo.*AtMinimum'</code>
+      </details>
+    </section>
+  );
+}

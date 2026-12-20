@@ -224,7 +224,7 @@ abstract contract FlapLaunchForkBase is Test {
 
         bytes32 reqId = launcher.unwrapRequestId();
         bytes memory unwrapProof = kms.signDecryptionProof(vm, KMS_SIGNER_PK, reqId, expectedTotal);
-        cWbnb.finalizeUnwrap(reqId, expectedTotal, unwrapProof);
+        ConfidentialQuoteToken(launcher.cQuote()).finalizeUnwrap(reqId, expectedTotal, unwrapProof);
         uint256 before = gasleft();
         launcher.launch();
         lastLaunchGas = before - gasleft();

@@ -1,4 +1,5 @@
-import { getContractAddress, keccak256, toHex, type Address, type Hex } from "viem";
+import { keccak256, toHex, type Address } from "viem";
+import { tokenPredictor } from "../lib/flap-token";
 
 interface SaltWorkerRequest {
   portal: Address;
@@ -8,20 +9,13 @@ interface SaltWorkerRequest {
 
 self.onmessage = (event: MessageEvent<SaltWorkerRequest>) => {
   const { portal, tokenImpl, seed } = event.data;
-  const implHex = tokenImpl.slice(2).toLowerCase();
-  const initCode = `0x3d602d80600a3d3981f3363d3d373d3d3d363d73${implHex}5af43d82803e903d91602b57fd5bf3` as Hex;
-  const bytecodeHash = keccak256(initCode);
+  const predict = tokenPredictor(portal, tokenImpl);
   const seedBase = seed ? BigInt(keccak256(toHex(seed))) & ((1n << 64n) - 1n) : BigInt(Date.now()) * 1_000_000n;
   const started = performance.now();
 
   for (let i = 0n; ; i++) {
     const candidate = keccak256(toHex(seedBase + i));
-    const predictedToken = getContractAddress({
-      opcode: "CREATE2",
-      from: portal,
-      salt: candidate,
-      bytecodeHash,
-    });
+    const predictedToken = predict(candidate);
     if (predictedToken.toLowerCase().endsWith("7777")) {
       self.postMessage({
         type: "found",

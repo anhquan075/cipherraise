@@ -177,6 +177,7 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     const mined = page.getByTestId("sandbox-salt-miner");
     await expect(mined.getByText("Predicted 0x7777 address")).toBeVisible({ timeout: 20_000 });
     await expect(mined).toContainText(/0x[0-9a-fA-F]{36}7777/);
+    const salt = await mined.getByText(/^0x[0-9a-fA-F]{64}$/).innerText();
 
     // Dual-chain Portal telemetry (BSC Testnet 97 & Mainnet 56)
     await page.getByRole("tab", { name: /Live contract reads/ }).click();
@@ -190,6 +191,10 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
       await expect(section).toContainText(/v\d+\.\d+\.\d+/);
     }
 
+    await page.getByRole("tab", { name: /Vanity-address miner/ }).click();
+    await mined.getByRole("button", { name: "Use this salt on Flap" }).click();
+    await expect(page).toHaveURL("/create");
+    await expect(page.locator("#create-salt")).toHaveValue(salt);
     expect(errors).toEqual([]);
     // The box in the plan says the whole walkthrough runs in under 30 seconds
     expect(Date.now() - startedAt).toBeLessThan(30_000);
