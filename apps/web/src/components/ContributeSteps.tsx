@@ -1,14 +1,23 @@
+import { HintButton, walletHint } from "./HintButton";
 import { useState } from "react";
 import { Lock, ShieldCheck } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
-import { parseEther } from "viem";
+import { formatEther, parseEther } from "viem";
 import { bscTestnet } from "wagmi/chains";
-import { CQUOTE_ABI, ERC20_ABI, WBNB_ABI, WBNB_ADDRESS, txUrl } from "../lib/contracts";
+import { CQUOTE_ABI, ERC20_ABI, LAUNCHER_ABI, WBNB_ABI, WBNB_ADDRESS, shortHex, txUrl } from "../lib/contracts";
 import { encryptUint64Value, parseUnits6 } from "../lib/zama";
 import type { RaiseSnapshot } from "./RaiseStatus";
 import { Stepper, StepperContent, StepperItem, StepperTrigger } from "./Stepper";
 import { describeError } from "../lib/friendly-error";
-import { waitForSuccess } from "../lib/wait-for-success";
+import { waitForRaiseTx } from "../lib/raise-receipts";
+import { walletAmount } from "../lib/wallet-amount";
+
+const amountHint = "Enter a positive amount with up to six decimals. Use 1500 for thousands or 1.5 for a fraction.";
+
+function positiveAmount(input: string) {
+  const value = walletAmount(input);
+  return value && parseUnits6(value) > 0n ? value : null;
+}
 
 interface ContributeStepsProps {
   raise: RaiseSnapshot;
@@ -24,11 +33,13 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   // presets use either a mintable test USD (no deposit) or native BNB (deposit first).
   const isWbnb = raise.underlyingToken.toLowerCase() === WBNB_ADDRESS.toLowerCase();
   const depositFirst = raise.isNativeQuote || isWbnb;
+  const wrappedSymbol = depositFirst ? "cWBNB" : `c${raise.quoteSymbol}`;
   const mintable = !raise.isNativeQuote && !isWbnb;
   // Small default amounts only for the OpenFour raise (an ERC-20 WBNB quote); the Flap presets keep their own defaults.
   const smallDefaults = isWbnb && !raise.isNativeQuote;
-  const [wrapInput, setWrapInput] = useState(smallDefaults ? "0.01" : "100");
-  const [contribInput, setContribInput] = useState(smallDefaults ? "0.004" : "50");
+  const [wrapInput, setWrapInput] = useState(smallDefaults ? "0.01" : depositFirst ? "2" : "100");
+  const [contribInput, setContribInput] = useState(smallDefaults ? "0.004" : depositFirst ? "1" : "50");
+  const [next, setNext] = useState<"check" | "deposit" | "approve" | "wrap">("check");
   const [status, setStatus] = useState("");
   const [lastHash, setLastHash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,12 +48,28 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   const [contributed, setContributed] = useState(false);
 
   const isOpen = raise.state === 0;
+  const wrapAmount = positiveAmount(wrapInput);
+  const contribution = positiveAmount(contribInput);
+
+  async function checkOpen() {
+    if (!publicClient) throw new Error("BSC Testnet unavailable.");
+    const [state, block] = await Promise.all([
+      publicClient.readContract({ address: raise.address, abi: LAUNCHER_ABI, functionName: "state" }),
+      publicClient.getBlock({ blockTag: "latest" }),
+    ]);
+    if (Number(state) !== 0 || block.timestamp >= raise.saleDeadline) {
+      onSuccess();
+      throw new Error("Contributions have closed.");
+    }
+  }
 
   const runMintTestUsd = async () => {
     if (!walletClient || !publicClient || !address || !mintable) return;
     setBusy(true);
-    setStatus("Minting 2,000 test USD to your wallet...");
+    setLastHash(null);
+    setStatus("Checking the raise before minting...");
     try {
+      await checkOpen();
       const hash = await walletClient.writeContract({
         address: raise.underlyingToken,
         abi: ERC20_ABI,
@@ -52,9 +79,10 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
         chain: bscTestnet,
         gas: 200_000n,
       });
-      setLastHash(hash);
-      await waitForSuccess(publicClient, hash);
-      setStatus("Minted 2,000 test USD cleanly.");
+      setLastHash(await waitForRaiseTx(publicClient, raise.address, address, "mint", hash));
+      setNext("check");
+      setStatus("Minted 2,000 test USD. Check your balance to continue.");
+      onSuccess();
     } catch (err) {
       setStatus(describeError(err, "Mint failed"));
     } finally {
@@ -63,31 +91,47 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   };
 
   const runWrap = async () => {
-    if (!walletClient || !publicClient || !address) return;
+    if (!walletClient || !publicClient || !address || !wrapAmount) return;
     setBusy(true);
+    setLastHash(null);
+    setStatus("Checking your balance and wrapper allowance...");
     try {
-      const rawWei = parseEther(wrapInput.trim());
-      if (depositFirst) {
+      const rawWei = parseEther(wrapAmount);
+      const [balance, allowance] = await Promise.all([
+        publicClient.readContract({ address: raise.underlyingToken, abi: ERC20_ABI, functionName: "balanceOf", args: [address] }),
+        publicClient.readContract({ address: raise.underlyingToken, abi: ERC20_ABI, functionName: "allowance", args: [address, raise.cQuote] }),
+        checkOpen(),
+      ]);
+      if (!depositFirst && balance < rawWei) {
+        setNext("check");
+        setStatus("Not enough test USD. Mint more or lower the amount.");
+        return;
+      }
+      const required = balance < rawWei ? "deposit" : allowance < rawWei ? "approve" : "wrap";
+      if (next !== required) {
+        setNext(required);
+        setStatus(required === "deposit" ? `Deposit ${formatEther(rawWei - balance)} BNB to cover the WBNB shortfall.`
+          : required === "approve" ? "Approve the wrapper for the amount above." : "Ready to wrap. The wrap amount is public.");
+        return;
+      }
+      if (required === "deposit") {
         setStatus("Depositing BNB into WBNB...");
         const depHash = await walletClient.writeContract({
           address: raise.underlyingToken,
           abi: WBNB_ABI,
           functionName: "deposit",
-          value: rawWei,
+          value: rawWei - balance,
           account: address,
           chain: bscTestnet,
           gas: 120_000n,
         });
-        setLastHash(depHash);
-        await waitForSuccess(publicClient, depHash);
+        setLastHash(await waitForRaiseTx(publicClient, raise.address, address, "deposit", depHash));
+        setStatus("Deposit confirmed. Review the next step.");
+        setNext(allowance < rawWei ? "approve" : "wrap");
+        onSuccess();
+        return;
       }
-      const allowance = await publicClient.readContract({
-        address: raise.underlyingToken,
-        abi: ERC20_ABI,
-        functionName: "allowance",
-        args: [address, raise.cQuote],
-      });
-      if (allowance < rawWei) {
+      if (required === "approve") {
         setStatus("Approving underlying quote asset to confidential wrapper...");
         const appHash = await walletClient.writeContract({
           address: raise.underlyingToken,
@@ -98,8 +142,11 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
           chain: bscTestnet,
           gas: 120_000n,
         });
-        setLastHash(appHash);
-        await waitForSuccess(publicClient, appHash);
+        setLastHash(await waitForRaiseTx(publicClient, raise.address, address, "approve", appHash));
+        setStatus("Approval confirmed. Review the wrap amount.");
+        setNext("wrap");
+        onSuccess();
+        return;
       }
       setStatus(`Wrapping ${wrapInput} into confidential ${raise.quoteSymbol}...`);
       const wrapHash = await walletClient.writeContract({
@@ -111,9 +158,9 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
         chain: bscTestnet,
         gas: 1_500_000n,
       });
-      setLastHash(wrapHash);
-      await waitForSuccess(publicClient, wrapHash);
-      setStatus(`Wrapped cleanly into c${raise.quoteSymbol}. Ready for step 2.`);
+      setLastHash(await waitForRaiseTx(publicClient, raise.address, address, "wrap", wrapHash));
+      setStatus(`Wrap confirmed. You can now contribute ${wrappedSymbol}.`);
+      setNext("check");
       setWrapped(true);
       setCurrentStep(2);
       onSuccess();
@@ -125,10 +172,11 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   };
 
   const runContribute = async () => {
-    if (!walletClient || !publicClient || !address) return;
+    if (!walletClient || !publicClient || !address || !contribution) return;
     setBusy(true);
+    setLastHash(null);
     try {
-      const units6 = parseUnits6(contribInput);
+      const units6 = parseUnits6(contribution);
       const { encryptedValue, inputProof } = await encryptUint64Value({
         publicClient,
         walletClient,
@@ -137,7 +185,8 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
         valueUnits6: units6,
         onProgress: setStatus,
       });
-      setStatus("Sending encrypted transfer-with-callback to launcher...");
+      await checkOpen();
+      setStatus("Review the encrypted contribution in your wallet.");
       const hash = await walletClient.writeContract({
         address: raise.cQuote,
         abi: CQUOTE_ABI,
@@ -147,11 +196,10 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
         chain: bscTestnet,
         gas: 3_500_000n,
       });
-      setLastHash(hash);
-      await waitForSuccess(publicClient, hash);
+      setLastHash(await waitForRaiseTx(publicClient, raise.address, address, "contribute", hash));
       setContributed(true);
       setStatus(
-        "Encrypted contribution mined. Decrypt My contribution below to verify acceptance vs silent cap/balance refund."
+        "Encrypted contribution mined. Select Decrypt mine to check how much was credited."
       );
       onSuccess();
     } catch (err) {
@@ -183,21 +231,31 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
                 <input
                   id="wrap-amt"
                   type="text"
+                  inputMode="decimal"
+                  aria-invalid={!wrapAmount}
+                  aria-describedby={!wrapAmount ? "wrap-format" : undefined}
                   className="input num"
                   value={wrapInput}
-                  onChange={(e) => setWrapInput(e.target.value)}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setWrapInput(e.target.value);
+                    setNext("check");
+                    setStatus("");
+                  }}
                 />
+                {!wrapAmount && <p id="wrap-format" className="meta-txt">{amountHint}</p>}
               </div>
               <div className="row-wrap">
                 {mintable && (
-                  <button type="button" className="btn btn--secondary btn--sm" disabled={busy || !address} onClick={runMintTestUsd}>
+                  <HintButton type="button" className="btn btn--secondary btn--sm" reason={walletHint(busy, walletClient)} onClick={runMintTestUsd}>
                     Mint 2,000 test USD
-                  </button>
+                  </HintButton>
                 )}
-                <button type="button" className="btn btn--secondary btn--sm" disabled={busy || !address} onClick={runWrap}>
+                <HintButton type="button" className="btn btn--secondary btn--sm" reason={walletHint(busy, walletClient) || (!wrapAmount && amountHint)} onClick={runWrap}>
                   <ShieldCheck size={14} aria-hidden="true" />
-                  <span>Wrap to c{raise.quoteSymbol}</span>
-                </button>
+                  <span>{next === "check" ? "Check balance and allowance" : next === "deposit" ? "Deposit BNB" :
+                    next === "approve" ? "Approve wrapper" : `Wrap to ${wrappedSymbol}`}</span>
+                </HintButton>
               </div>
             </div>
           </StepperContent>
@@ -214,22 +272,26 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
                 <input
                   id="contrib-amt"
                   type="text"
+                  inputMode="decimal"
+                  aria-invalid={!contribution}
+                  aria-describedby={!contribution ? "contrib-format" : undefined}
                   className="input num"
                   value={contribInput}
                   onChange={(e) => setContribInput(e.target.value)}
-                  disabled={!isOpen}
+                  disabled={busy || !isOpen}
                 />
+                {!contribution && <p id="contrib-format" className="meta-txt">{amountHint}</p>}
               </div>
               <div className="row-wrap">
-                <button
+                <HintButton
                   type="button"
                   className="btn btn--primary btn--sm"
-                  disabled={busy || !address || !isOpen}
+                  reason={!isOpen ? "Contributions are closed for this raise." : walletHint(busy, walletClient) || (!contribution && amountHint)}
                   onClick={runContribute}
                 >
                   <Lock size={14} aria-hidden="true" />
                   <span>{isOpen ? "Encrypt and contribute" : "Sale closed"}</span>
-                </button>
+                </HintButton>
               </div>
             </div>
           </StepperContent>
@@ -241,7 +303,7 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
           <p className="meta-txt" role="status">{status}</p>
           {lastHash && (
             <a href={txUrl(lastHash)} target="_blank" rel="noreferrer" className="accent-link meta-txt num">
-              View transaction {lastHash}
+              View transaction {shortHex(lastHash)}
             </a>
           )}
         </div>

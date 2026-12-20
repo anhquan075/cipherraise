@@ -236,6 +236,26 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     expect(errors).toEqual([]);
   });
 
+  test("Raise links each recorded stage to its own BscScan receipts on desktop and phone", async ({ page }, testInfo) => {
+    await page.goto("/raise/0xB0f59D04E32f921500407c7aFd3eA7f2c370ac63");
+    const timeline = page.getByTestId("raise-timeline");
+    await expect(timeline.locator('[aria-current="step"]')).toContainText("Claim", { timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Launch on Flap" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Start a new testnet raise" })).toHaveAttribute("href", "/create");
+    for (const width of [1440, 320]) {
+      await page.setViewportSize({ width, height: 950 });
+      for (const [stage, count] of [["Fund", 3], ["Close", 1], ["Finalize", 1], ["Unwrap", 1], ["Claim", 4], ["Launch", 1]] as const) {
+        await timeline.getByRole("button", { name: new RegExp(stage) }).click();
+        const evidence = page.getByRole("region", { name: `${stage} evidence` });
+        await expect(evidence).toContainText("Recorded run");
+        await expect(evidence.locator('a[href^="https://testnet.bscscan.com/tx/0x"]')).toHaveCount(count);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      }
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await page.screenshot({ path: testInfo.outputPath(`raise-${width}.png`), animations: "disabled" });
+    }
+  });
+
   test("share and dividend disclosures grow independently and retain draft vouchers", async ({ page }) => {
     await page.goto("/raise/0xB0f59D04E32f921500407c7aFd3eA7f2c370ac63");
     await expect(page.locator(".vault-figure__num")).toBeVisible({ timeout: 15_000 });

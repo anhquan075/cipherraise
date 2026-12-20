@@ -1,3 +1,4 @@
+import { HintButton } from "../components/HintButton";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ExternalLink, Eye, Lock, Pause, Play, RotateCcw } from "lucide-react";
@@ -70,9 +71,9 @@ function CallNavigation({ stepIdx, callIdx, onPrev, onNext }: CallNavigationProp
   const nextStep = callIdx + 1 === FLOW_STEPS[stepIdx].calls.length && current < totalCalls;
   return (
     <>
-      <button type="button" className="step-btn" aria-label="Previous call" disabled={current === 1} onClick={onPrev}>
+      <HintButton type="button" className="step-btn" aria-label="Previous call" reason={current === 1 && "This is the first call. Use Next to move forward."} onClick={onPrev}>
         <ArrowLeft size={18} aria-hidden="true" />
-      </button>
+      </HintButton>
       <span
         className="transport__count num"
         role="progressbar"
@@ -84,15 +85,15 @@ function CallNavigation({ stepIdx, callIdx, onPrev, onNext }: CallNavigationProp
         {current}
         <span className="transport__of"> of {totalCalls}</span>
       </span>
-      <button
+      <HintButton
         type="button"
         className="step-btn step-btn--next"
-        disabled={current === totalCalls}
+        reason={current === totalCalls && "This is the last call. Reset to start again."}
         aria-label={nextStep ? "Next step" : "Next call"}
         onClick={onNext}
       >
         <ArrowRight size={18} aria-hidden="true" />
-      </button>
+      </HintButton>
     </>
   );
 }
@@ -199,7 +200,7 @@ export function Sandbox() {
                   next();
                 }}
               />
-              <button
+              <HintButton
                 type="button"
                 className="transport__reset"
                 aria-label="Reset the walkthrough"
@@ -207,10 +208,10 @@ export function Sandbox() {
                   setAutoPlaying(false);
                   goStep(0);
                 }}
-                disabled={atStart && !autoPlaying}
+                reason={atStart && !autoPlaying && "Already at the start. Play or advance one call first."}
               >
                 <RotateCcw size={16} aria-hidden="true" />
-              </button>
+              </HintButton>
             </div>
           </div>
 

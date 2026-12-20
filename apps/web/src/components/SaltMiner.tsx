@@ -1,3 +1,4 @@
+import { HintButton } from "./HintButton";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Cpu } from "lucide-react";
@@ -50,10 +51,10 @@ export function SaltMiner() {
             produces such an address.
           </p>
         </div>
-        <button type="button" className="btn btn--primary btn--sm" onClick={handleMineSalt} disabled={mining}>
+        <HintButton type="button" className="btn btn--primary btn--sm" onClick={handleMineSalt} reason={mining && "Wait while your browser generates an address salt."}>
           <Cpu size={14} aria-hidden="true" />
           <span>{mining ? `Mining (${mineAttempts})` : "Mine 0x7777 salt"}</span>
-        </button>
+        </HintButton>
       </div>
       {minedResult && (
         <div className="stack-xs num meta-txt">

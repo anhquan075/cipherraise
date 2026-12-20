@@ -74,10 +74,12 @@ export function matchesPayout(
     && "amount" in move && move.amount !== zeroHash && same(move.from, payer) && same(move.to, recipient);
 }
 
-export async function checkRecordedRun(client: PublicClient, run: RecordedRun) {
+export async function checkRecordedRun(client: PublicClient, run: RecordedRun, onRead?: (count: number) => void) {
   if (await client.getChainId() !== 97) return "network";
+  let count = 0;
   async function receipt(hash: string, target: string) {
     const tx = await client.getTransactionReceipt({ hash: hash as Hex });
+    onRead?.(++count);
     if (tx.status !== "success" || !same(tx.transactionHash, hash) || !same(tx.to, target)) return null;
     return tx;
   }

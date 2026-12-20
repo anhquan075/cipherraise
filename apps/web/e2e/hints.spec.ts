@@ -1,0 +1,73 @@
+import { expect, test } from "@playwright/test";
+
+test("disabled submit explains the missing address on Tab without submitting", async ({ page }) => {
+  await page.goto("/auditor");
+  const input = page.getByRole("textbox", { name: "Launcher address" });
+  const button = page.getByRole("button", { name: "Open auditor view" });
+  await expect(button).toBeDisabled();
+  await expect(button).toHaveAccessibleDescription(/40 hex digits/);
+  await input.press("Tab");
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toContainText("40 hex digits");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/auditor$/);
+  await page.keyboard.press("Escape");
+  await expect(tip).toBeHidden();
+  await input.fill(`0x${"1".repeat(40)}`);
+  await expect(button).toBeEnabled();
+  await expect(button).not.toHaveAttribute("aria-describedby");
+});
+
+test("hover explains the first call and leaves Sandbox playback alone", async ({ page }) => {
+  await page.goto("/sandbox");
+  const previous = page.getByRole("button", { name: "Previous call" });
+  await expect(previous).toBeDisabled();
+  const anchor = page.locator(".hint-anchor").filter({ has: previous });
+  await anchor.hover();
+  await expect(page.getByRole("tooltip")).toContainText("first call");
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole("tooltip")).toBeHidden();
+  await expect(page.getByRole("progressbar", { name: "Walkthrough progress" })).toHaveAttribute("aria-valuenow", "1");
+});
+
+test("Claim share explains how to unlock on every hover", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/raise/0xB0f59D04E32f921500407c7aFd3eA7f2c370ac63");
+  const button = page.locator("#claim-share").getByRole("button", { name: "Claim share", exact: true });
+  await expect(button).toBeDisabled({ timeout: 15_000 });
+  await expect(button).toHaveAccessibleDescription(/Connect testnet.*wallet you used to contribute/);
+  await button.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const tip = page.getByRole("tooltip");
+  for (const position of [0.5, 0.15, 0.85]) {
+    const box = (await button.boundingBox())!;
+    await page.mouse.move(box.x + position * box.width, box.y + box.height / 2);
+    await expect(tip).toContainText("wallet you used to contribute");
+    await expect(tip).toBeInViewport({ ratio: 1 });
+    if (position === 0.5) await page.screenshot({ path: testInfo.outputPath("claim-hint.png"), animations: "disabled" });
+    await page.mouse.move(0, 0);
+    await expect(tip).toBeHidden();
+  }
+});
+
+test.describe("touch hints", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 740 } });
+  test("a tap explains a disabled wallet action and a dialog submit without activating either", async ({ page }, testInfo) => {
+    await page.goto("/wallet");
+    const wrap = page.getByRole("button", { name: "Wrap to confidential" });
+    await expect(wrap).toBeDisabled();
+    await page.locator(".hint-anchor").filter({ has: wrap }).tap();
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toContainText("Connect your wallet");
+    await expect(tip).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath("wallet-hint.png") });
+    await page.getByRole("button", { name: "Find a raise" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Find a raise" });
+    await dialog.locator(".hint-anchor").tap();
+    await expect(dialog.getByRole("tooltip")).toContainText("BscScan");
+    await expect(tip).toBeInViewport({ ratio: 1 });
+    await dialog.getByRole("textbox").tap();
+    await expect(tip).toBeHidden();
+    await expect(page).toHaveURL(/\/wallet$/);
+  });
+});
