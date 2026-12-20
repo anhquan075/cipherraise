@@ -3,6 +3,7 @@ import { ExternalLink, Pause, Play, RotateCcw } from "lucide-react";
 import { SandboxIntro } from "../components/SandboxIntro";
 import { TechnicalProofs } from "../components/TechnicalProofs";
 import { ContractFlowDemo } from "../components/ContractFlowDemo";
+import { MotionSwap } from "../components/MotionSwap";
 import { FLOW_STEPS } from "../lib/sandbox-contract-flow";
 import { EVIDENCE_DEPLOYMENT, VERIFIED_E2E_RUN1, txUrl } from "../lib/contracts";
 
@@ -156,14 +157,16 @@ export function Sandbox() {
 
           {/* Every step's heading sits in one grid cell and only the current one shows, so the block keeps the height
               of the longest and the diagram below it never moves when the step changes. */}
-          <div className="step-heading">
-            {SIM_STEPS.map((s, i) => (
-              <div key={s.title} className="step-heading__item stack-sm" data-current={i === stepIdx ? "true" : undefined} aria-hidden={i === stepIdx ? undefined : true}>
-                <h2>{s.title}</h2>
-                <p className="ok-txt">{s.outcome}</p>
-              </div>
-            ))}
-          </div>
+          <MotionSwap swapKey={stepIdx}>
+            <div className="step-heading">
+              {SIM_STEPS.map((s, i) => (
+                <div key={s.title} className="step-heading__item stack-sm" data-current={i === stepIdx ? "true" : undefined} aria-hidden={i === stepIdx ? undefined : true}>
+                  <h2>{s.title}</h2>
+                  <p className="ok-txt">{s.outcome}</p>
+                </div>
+              ))}
+            </div>
+          </MotionSwap>
 
           <ContractFlowDemo
             stepIdx={stepIdx}

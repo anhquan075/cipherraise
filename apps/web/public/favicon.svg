@@ -1,9 +1,7 @@
-<svg role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>CipherRaise</title><rect width="256" height="256" rx="56" fill="#0B0906"/><g transform="translate(28.159999999999997 28.159999999999997) scale(0.78)">
-  <mask id="f" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
-    <rect width="256" height="256" fill="#000"/>
-    <path d="M128 20 L221.5 74 L221.5 182 L128 236 L34.5 182 L34.5 74 Z" fill="#fff"/>
-    <path d="M128 84 L166.1 106 L166.1 150 L128 172 L89.9 150 L89.9 106 Z" fill="#000"/>
-    <path d="M34.5 74 L128 128 L221.5 74" stroke="#000" stroke-width="8" fill="none"/>
-  </mask>
-  <g mask="url(#f)"><path d="M128 20 L221.5 74 L128 128 L34.5 74 Z" fill="#F4C929"/><path d="M34.5 74 L128 128 L128 236 L34.5 182 Z" fill="#CFA11B"/><path d="M221.5 74 L221.5 182 L128 236 L128 128 Z" fill="#1FC7D4"/><path d="M128 160 V240" stroke="#D0FF00" stroke-width="11" fill="none"/></g>
-  <path d="M128 107 L146.2 117.5 L146.2 138.5 L128 149 L109.8 138.5 L109.8 117.5 Z" fill="#8B5CF6"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>CipherRaise</title>
+  <rect width="256" height="256" rx="48" fill="#090806"/>
+  <path fill="#F7F5F0" d="M 82 28 L 206 28 L 178 56 L 94 56 L 56 94 L 56 162 L 94 200 L 118 200 L 118 228 L 82 228 L 28 174 L 28 82 Z"/>
+  <path fill="#E8B931" d="M 102 88 L 190 88 L 228 126 L 228 148 L 196 180 L 168 180 L 200 148 L 200 138 L 178 116 L 130 116 L 130 176 L 102 176 Z"/>
+  <path fill="#E8B931" d="M 148 164 L 188 164 L 228 204 L 228 228 L 188 228 L 148 188 Z"/>
+</svg>
