@@ -150,7 +150,6 @@ export function TechnicalProofs() {
               aria-labelledby={`proof-tab-${proof.id}`}
               data-active={index === active ? "true" : undefined}
               // Lenis smooth scrolling takes over the wheel for the whole page; this tells it to leave this pane alone.
-              data-lenis-prevent
               tabIndex={index === active ? 0 : -1}
               className="proofs__panel stack-lg"
             >

@@ -15,7 +15,6 @@ export default defineConfig({
       output: {
         manualChunks: {
           three: ["three"],
-          motion: ["gsap", "lenis", "motion"],
           web3: ["viem", "wagmi", "@tanstack/react-query"],
         },
       },

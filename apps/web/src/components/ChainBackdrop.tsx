@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import {
   createAmbientLayers,
@@ -23,7 +23,6 @@ const BLOCK_SIZE = 0.95;
 const SCROLL_PER_SECOND = 0.16;
 const PULSE_SECONDS = 7;
 const HEAD_STATION = BLOCKS - 5.5;
-const STILL_FRAME_SECONDS = 9.5;
 const CAMERA_HOME = new THREE.Vector3(0, 1.4, 14);
 const PARALLAX_X = 0.7;
 const PARALLAX_Y = 0.35;
@@ -166,16 +165,15 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
-export function ChainBackdrop() {
+export function ChainBackdrop({ paused }: { paused: boolean }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const runRef = useRef({ visible: true, held: false });
-  const [held, setHeld] = useState(false);
-  const [reduced] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-
+  const pausedRef = useRef(paused);
+  const syncFrame = useRef<(() => void) | null>(null);
   useEffect(() => {
-    runRef.current.held = held || reduced;
-  }, [held, reduced]);
+    pausedRef.current = paused;
+    syncFrame.current?.();
+  }, [paused]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -291,13 +289,13 @@ export function ChainBackdrop() {
       shared.uBoost.value = Math.exp(-(((shared.uPulse.value - HEAD_STATION) / 1.6) ** 2));
     };
 
-    // Pointer parallax: the camera eases toward the pointer. Skipped for reduced motion, where nothing animates.
+    // Pointer parallax: the camera eases toward the pointer.
     const pointer = { x: 0, y: 0 };
     const onPointerMove = (event: PointerEvent) => {
       pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
       pointer.y = (event.clientY / window.innerHeight) * 2 - 1;
     };
-    if (!reduced) window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
 
     const resize = () => {
       const { clientWidth: w, clientHeight: h } = wrap;
@@ -312,14 +310,10 @@ export function ChainBackdrop() {
     observer.observe(wrap);
     resize();
 
-    const visibility = new IntersectionObserver(([entry]) => {
-      runRef.current.visible = entry.isIntersecting;
-    });
-    visibility.observe(wrap);
-
     const clock = new THREE.Clock();
-    let elapsed = reduced ? STILL_FRAME_SECONDS : 0;
-    let frame = 0;
+    let elapsed = 0;
+    let frame: number | null = null;
+    let visible = false;
 
     // Render density follows the machine: if frames run slow, the canvas is drawn at a lower resolution (the scene is
     // soft, so it barely shows) and CSS scales it back up. It only steps down, so it never oscillates.
@@ -356,25 +350,40 @@ export function ChainBackdrop() {
 
     const draw = () => {
       const dt = clock.getDelta();
-      const state = runRef.current;
-      if (state.visible && !state.held && !document.hidden) {
-        elapsed += dt;
-        setTime(elapsed);
-        placeCamera(dt);
-        ambient.renderBeams(renderer, camera);
-        renderer.render(scene, camera);
-        watchFrameTime(dt);
-      }
+      elapsed += dt;
+      setTime(elapsed);
+      placeCamera(dt);
+      ambient.renderBeams(renderer, camera);
+      renderer.render(scene, camera);
+      watchFrameTime(dt);
       frame = requestAnimationFrame(draw);
     };
+    const sync = () => {
+      if (visible && !pausedRef.current && !document.hidden) {
+        if (frame !== null) return;
+        clock.start();
+        frame = requestAnimationFrame(draw);
+      } else if (frame !== null) {
+        cancelAnimationFrame(frame);
+        frame = null;
+      }
+    };
+    const visibility = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+    });
+    syncFrame.current = sync;
+    visibility.observe(wrap);
+    document.addEventListener("visibilitychange", sync);
     setTime(elapsed);
     ambient.renderBeams(renderer, camera);
     renderer.render(scene, camera);
     wrap.dataset.ready = "true";
-    if (!reduced) frame = requestAnimationFrame(draw);
 
     teardown = () => {
-      cancelAnimationFrame(frame);
+      if (frame !== null) cancelAnimationFrame(frame);
+      syncFrame.current = null;
+      document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("pointermove", onPointerMove);
       observer.disconnect();
       visibility.disconnect();
@@ -387,23 +396,11 @@ export function ChainBackdrop() {
       cancelled = true;
       teardown?.();
     };
-  }, [reduced]);
+  }, []);
 
   return (
-    <>
-      <div className="hero-motion" ref={wrapRef} aria-hidden="true">
-        <canvas ref={canvasRef} />
-      </div>
-      {!reduced && (
-        <button
-          type="button"
-          className="btn btn--ghost btn--sm hero-motion-toggle"
-          aria-pressed={held}
-          onClick={() => setHeld((v) => !v)}
-        >
-          {held ? "Play motion" : "Pause motion"}
-        </button>
-      )}
-    </>
+    <div className="hero-motion" ref={wrapRef} aria-hidden="true">
+      <canvas ref={canvasRef} />
+    </div>
   );
 }

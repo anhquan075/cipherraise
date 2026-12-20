@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowRight, Eye, Plus, ShieldCheck, UserCheck } from "lucide-react";
+import { ArrowRight, Eye, Plus } from "lucide-react";
+import { usePageMeta } from "../lib/use-page-meta";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, zeroAddress, type Address, type Hex } from "viem";
 import { bscTestnet } from "wagmi/chains";
@@ -35,51 +36,35 @@ function LauncherPicker() {
 
   return (
     <div className="section-pad-tight">
-      <div className="container stack-xl">
-        <h1>Auditor view</h1>
-
-        <ul className="visual-strip" aria-label="Auditor rules">
-          <li className="visual-strip__card">
-            <span className="visual-strip__head">
-              <UserCheck size={15} className="visual-strip__icon" aria-hidden="true" />
-              <span>Named at creation</span>
-            </span>
-            <span className="meta-txt">Fixed before the first deposit.</span>
-          </li>
-          <li className="visual-strip__card">
-            <span className="visual-strip__head">
-              <Eye size={15} className="visual-strip__icon" aria-hidden="true" />
-              <span>Amounts only</span>
-            </span>
-            <span className="meta-txt">Read credited deposits in your browser.</span>
-          </li>
-          <li className="visual-strip__card">
-            <span className="visual-strip__head">
-              <ShieldCheck size={15} className="visual-strip__icon" aria-hidden="true" />
-              <span>Never moves funds</span>
-            </span>
-            <span className="meta-txt">No claims or changes to launch terms.</span>
-          </li>
-        </ul>
-
-        <form className="well stack-md" onSubmit={submit} data-testid="auditor-picker">
+      <div className="container auditor-lookup">
+        <header className="stack-sm">
+          <h1>Auditor view</h1>
+          <p>Look up a raise to see who can read credited deposits.</p>
+          <p className="meta-txt">The creator names the auditor once. This role can’t move funds or change launch terms.</p>
+        </header>
+        <form className="wb-section" onSubmit={submit} data-testid="auditor-picker">
           <label className="stack-xs">
             <span className="label-txt">Launcher address</span>
             <input
               className="input num"
               value={value}
               onChange={(e) => setValue(e.target.value)}
+              aria-invalid={!!value.trim() && !valid}
+              aria-describedby="launcher-help"
               placeholder="0x..."
               spellCheck={false}
               autoComplete="off"
             />
           </label>
+          <p id="launcher-help" className="meta-txt" role="status">
+            {value.trim() && !valid ? "Enter a valid 0x address with 40 hex digits." : "Use the launcher address, not a wallet or token."}
+          </p>
           <div className="row-wrap">
             <button type="submit" className="btn btn--primary btn--sm" disabled={!valid}>
               Open auditor view
             </button>
-            <Link to={`/auditor/${VERIFIED_E2E_RUN1.launcher}`} className="btn btn--secondary btn--sm">
-              <span>Inspect verified live raise</span>
+            <Link to={`/auditor/${VERIFIED_E2E_RUN1.launcher}`} className="accent-link row-wrap">
+              <span>Try Run 1 without a wallet</span>
               <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>
@@ -90,6 +75,7 @@ function LauncherPicker() {
 }
 
 export function Auditor() {
+  usePageMeta("Auditor", "Check a raise’s named auditor and inspect credited deposits with the authorized wallet.");
   const { address: paramAddr } = useParams<{ address: string }>();
   if (!paramAddr) return <LauncherPicker />;
   if (!isAddress(paramAddr)) {
@@ -168,7 +154,7 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
   const decryptAll = useCallback(async () => {
     if (!publicClient || !walletClient || !isAuditor || rows.length === 0) return;
     setBusy(true);
-    setStatus("Reading the handles, then asking you to sign one decryption request...");
+    setStatus("Loading deposits for one decryption request...");
     try {
       const handles = await Promise.all(
         rows.map((row) =>
@@ -177,7 +163,7 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
       );
       const clear = await decryptUserHandles({ publicClient, walletClient, handles, contractAddress: launcher });
       setRows(rows.map((row, i) => ({ ...row, handle: handles[i], amount: clear.get(handles[i]) ?? 0n })));
-      setStatus("Decrypted for your connected wallet only. Nothing here is sent anywhere.");
+      setStatus("Decrypted in this browser. Keep these amounts private.");
     } catch (err) {
       setStatus(describeError(err, "Decryption failed or was cancelled"));
     } finally {
@@ -210,7 +196,8 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
             {raise ? `${raise.name} (${raise.symbol})` : "Reading the raise"}{" "}
             <Link to={`/raise/${launcher}`} className="accent-link">
               Open the raise
-            </Link>
+            </Link>{" · "}
+            <Link to="/auditor" className="accent-link">Change address</Link>
           </p>
         </div>
 
@@ -235,7 +222,7 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
           )}
         </div>
 
-        <ConnectPrompt>Connect the auditor wallet to decrypt. Listing the wallets needs no wallet.</ConnectPrompt>
+        {raise && !noAuditor && <ConnectPrompt primary>Connect the named auditor wallet to decrypt deposits.</ConnectPrompt>}
 
         {raise && !noAuditor && userAddr && !isAuditor && (
           <p className="notice-band notice-band--warn" role="note" data-testid="auditor-mismatch">
