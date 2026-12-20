@@ -7,7 +7,7 @@ import { bscTestnet } from "wagmi/chains";
  * Explains why wallet actions are unavailable and offers the one step that fixes it.
  * Renders nothing once a wallet is connected, so it can sit above any group of wallet-only controls.
  */
-export function ConnectPrompt({ children }: { children?: ReactNode }) {
+export function ConnectPrompt({ children, primary = false }: { children?: ReactNode; primary?: boolean }) {
   const { isConnected } = useAccount();
   const { connect, connectors, isPending } = useConnect();
   if (isConnected) return null;
@@ -23,7 +23,7 @@ export function ConnectPrompt({ children }: { children?: ReactNode }) {
       {!noWallet && (
         <button
           type="button"
-          className="btn btn--secondary btn--sm"
+          className={primary ? "btn btn--primary" : "btn btn--secondary btn--sm"}
           disabled={isPending}
           onClick={() => connect({ connector: connectors[0], chainId: bscTestnet.id })}
         >

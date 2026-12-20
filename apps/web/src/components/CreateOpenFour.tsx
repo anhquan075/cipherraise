@@ -38,9 +38,9 @@ const ADV_FIELDS: { name: string; label: string; wide?: boolean }[] = [
 const FIELDS = [...CORE_FIELDS, ...ADV_FIELDS];
 
 const OF_PRESETS = [
-  { label: "Micro demo (0.01 BNB)", minRaise: "0.002", hardCap: "0.01", walletCap: "0.004" },
-  { label: "Standard (0.05 BNB)", minRaise: "0.01", hardCap: "0.05", walletCap: "0.02" },
-  { label: "Large (0.2 BNB)", minRaise: "0.05", hardCap: "0.2", walletCap: "0.08" },
+  { label: "Micro", minRaise: "0.002", hardCap: "0.01", walletCap: "0.004" },
+  { label: "Standard", minRaise: "0.01", hardCap: "0.05", walletCap: "0.02" },
+  { label: "Large", minRaise: "0.05", hardCap: "0.2", walletCap: "0.08" },
 ] as const;
 
 const OF_DURATIONS = [
@@ -203,7 +203,7 @@ export function CreateOpenFour() {
                   key={preset.label}
                   type="button"
                   className="quick-chip num"
-                  aria-pressed={form.hardCap === preset.hardCap && form.minRaise === preset.minRaise}
+                  aria-pressed={form.hardCap === preset.hardCap && form.minRaise === preset.minRaise && form.walletCap === preset.walletCap}
                   onClick={() =>
                     setForm((p) => ({
                       ...p,
@@ -213,7 +213,7 @@ export function CreateOpenFour() {
                     }))
                   }
                 >
-                  {preset.label}
+                  {preset.label} <small>{preset.hardCap} BNB</small>
                 </button>
               ))}
             </div>

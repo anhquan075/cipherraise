@@ -29,6 +29,39 @@ import { MotionSwap } from "../components/MotionSwap";
 import { formatDuration } from "../lib/raise-form-validation";
 import { waitForSuccess } from "../lib/wait-for-success";
 
+function ClaimGuide({ raise }: { raise: RaiseSnapshot }) {
+  const { address } = useAccount();
+  const [checked, setChecked] = useState(false);
+  return (
+    <section className="raise-card claim-guide" data-testid="raise-next-step" aria-labelledby="claim-start">
+      <h2 id="claim-start">How to claim</h2>
+      <ol>
+        <li aria-current={!address ? "step" : undefined}>
+          <strong>{address ? "Wallet connected" : "Connect your wallet"}</strong>
+          <ConnectPrompt primary>Use the wallet you contributed with.</ConnectPrompt>
+        </li>
+        <li aria-current={address && !checked ? "step" : undefined}>
+          <strong>Check your contribution</strong>
+          {address ? (
+            <MyAmount raise={raise} onChecked={() => setChecked(true)} />
+          ) : (
+            <p className="meta-txt">Sign a request to see your amount privately.</p>
+          )}
+        </li>
+        <li aria-current={checked ? "step" : undefined}>
+          <strong>Choose what to claim</strong>
+          <div className="claim-guide__links">
+            <a className="accent-link" href="#claim-share">Token share</a>
+            <a className="accent-link" href="#claim-proceeds">
+              {raise.launcherKind === "flap" ? "Tax dividends" : "Returned quote"}
+            </a>
+          </div>
+        </li>
+      </ol>
+    </section>
+  );
+}
+
 export function Raise() {
   const { address: paramAddr } = useParams<{ address: string }>();
   const { address: userAddr } = useAccount();
@@ -252,9 +285,15 @@ export function Raise() {
   };
 
   const claimable = raise.state === 4 && raise.shareToken !== zeroAddress;
+  const showClaims = claimable && (tab === "workbench" || raise.launcherKind === "openfour");
 
   const actions = (
     <>
+      <ConnectPrompt>
+        {raise.state === 2 ? "Use the wallet you contributed with to claim a refund."
+          : raise.state === 0 && stepInfo?.nextAction !== "close" ? "Connect before entering your contribution."
+          : "Connect to use the controls for this raise."}
+      </ConnectPrompt>
       <RaiseActions
         state={raise.state}
         stepInfo={stepInfo}
@@ -272,7 +311,6 @@ export function Raise() {
           onLaunch={(input) => void handleCloseAndLaunch(input)}
         />
       )}
-      <ConnectPrompt>Connect a BSC Testnet wallet to contribute, claim or see your side.</ConnectPrompt>
     </>
   );
 
@@ -320,24 +358,31 @@ export function Raise() {
         <div className="raise-layout">
           <div className="raise-summary">
             <RaiseStatus data={raise} />
-            <PrivacyMap data={raise} />
           </div>
 
-          <aside className="raise-rail" aria-label="Your next step and your side">
-            <RaiseNextStep data={raise} step={stepInfo}>
-              {actions}
-              {(raise.state === 1 || raise.state === 3) && (
-                <button type="button" className="btn btn--secondary btn--sm" disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    try { await loadRaise(); } finally { setBusy(false); }
-                  }}>Refresh recovery status</button>
-              )}
-            </RaiseNextStep>
-            <RaiseBlock title="Your side" privacy="locked">
-              <MyAmount key={`${raise.address}:${userAddr}:${refundHash}`} raise={raise} />
-              {raise.state === 2 && <PayoutCheck raise={raise} kind="refund" lastHash={refundHash} />}
-            </RaiseBlock>
+          <aside className="raise-rail" aria-label="Your next step">
+            {showClaims ? (
+              <ClaimGuide key={`${raise.address}:${userAddr}`} raise={raise} />
+            ) : (
+              <>
+                <RaiseNextStep data={raise} step={stepInfo}>
+                  {actions}
+                  {(raise.state === 1 || raise.state === 3) && (
+                    <button type="button" className="btn btn--secondary btn--sm" disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        try { await loadRaise(); } finally { setBusy(false); }
+                      }}>Refresh recovery status</button>
+                  )}
+                </RaiseNextStep>
+                {userAddr && (
+                  <RaiseBlock title="Your balances" privacy="locked">
+                    <MyAmount key={`${raise.address}:${userAddr}:${refundHash}`} raise={raise} />
+                    {raise.state === 2 && <PayoutCheck raise={raise} kind="refund" lastHash={refundHash} />}
+                  </RaiseBlock>
+                )}
+              </>
+            )}
           </aside>
 
           <div className="raise-body">
@@ -345,7 +390,7 @@ export function Raise() {
             {tab === "flap" && raise.launcherKind === "flap" ? (
               <FlapLauncher raise={raise} />
             ) : (
-              <>
+              <div className="stack-lg">
                 <div className="raise-deck">
                   {raise.state === 0 && (
                     <RaiseBlock title="Contribute" privacy="locked" wide>
@@ -362,16 +407,16 @@ export function Raise() {
 
                   {claimable && (
                     <>
-                      <RaiseBlock title="Your share" privacy="locked">
+                      <RaiseBlock id="claim-share" title="Token share" privacy="locked">
                         <ClaimPanel raise={raise} onClaimed={() => void loadRaise()} />
                       </RaiseBlock>
                       {raise.launcherKind === "openfour" && (
-                        <RaiseBlock title="Returned quote" privacy="locked">
+                        <RaiseBlock id="claim-proceeds" title="Returned quote" privacy="locked">
                           <OpenFourLeftoverPanel launcher={raise.address} quoteSymbol={raise.quoteSymbol} />
                         </RaiseBlock>
                       )}
                       {raise.launcherKind === "flap" && (
-                        <RaiseBlock title="Tax dividends">
+                        <RaiseBlock id="claim-proceeds" title="Tax dividends">
                           <VaultPanel raise={raise} />
                         </RaiseBlock>
                       )}
@@ -379,13 +424,14 @@ export function Raise() {
                   )}
                 </div>
 
+                <PrivacyMap data={raise} />
                 <div className="raise-context">
                   <RaiseBlock title="What an observer can infer" plain>
                     <PrivacyFloor state={raise.state} contributorCount={raise.contributorCount} />
                   </RaiseBlock>
                   <RaiseDetails data={raise} />
                 </div>
-              </>
+              </div>
             )}
             </MotionSwap>
           </div>

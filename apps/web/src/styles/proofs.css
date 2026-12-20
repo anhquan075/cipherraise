@@ -330,6 +330,21 @@ button.threat__title[aria-expanded="true"] svg:last-child { transform: rotate(18
   line-height: 1.2;
 }
 
+.net[data-network="97"] {
+  border-top: 2px solid var(--color-accent);
+}
+
+.net__highlight,
+.net[data-network="97"] .net__name,
+.net[data-network="97"] dd[data-highlight="true"] {
+  color: var(--color-accent);
+}
+
+.net__list dd[data-highlight="true"] {
+  font-weight: 500;
+  font-size: clamp(1rem, 1.6vw, var(--text-xl));
+}
+
 .net__list {
   display: grid;
   gap: var(--space-md);
@@ -364,6 +379,11 @@ button.threat__title[aria-expanded="true"] svg:last-child { transform: rotate(18
 /* Live reads: the value is the biggest thing in each fact. */
 .net__list dd {
   font-size: var(--text-body);
+}
+
+.net__list dt, .net__specs dt {
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
 }
 
 .net__list {
