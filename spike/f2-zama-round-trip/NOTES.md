@@ -13,6 +13,7 @@ Times cover `decryptPublicValues` only, first total, then unwrap in the same SDK
 | UTC date | Read block | Total start UTC | Total ms | Unwrap start UTC | Unwrap ms |
 |---|---:|---|---:|---|---:|
 | 2026-12-20 | [149604449](https://testnet.bscscan.com/block/149604449) | 15:55:30.146 | 3786 | 15:55:33.932 | 2504 |
+| 2026-12-20 | [149613181](https://testnet.bscscan.com/block/149613181) | 17:01:06.891 | 3622 | 17:01:10.513 | 2432 |
 
 A repeat at 16:00:07 UTC (block 149605064) matched in 3682 ms and 2508 ms respectively. Excluded from the hourly sample because it was less than five minutes later.
 
