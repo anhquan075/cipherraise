@@ -1,0 +1,73 @@
+import { isAddressEqual, parseAbiItem, type Address, type Hex, type PublicClient, type WalletClient } from "viem";
+import type { RaiseSnapshot } from "../components/RaiseStatus";
+import { CQUOTE_ABI, LAUNCHER_ABI, VAULT_ABI, ZERO_HANDLE } from "./contracts";
+import { payoutMatches, type PayoutKind } from "./payout-check";
+import { decryptUserHandles } from "./zama";
+
+const transfer = parseAbiItem("event ConfidentialTransfer(address indexed from, address indexed to, bytes32 indexed amount)");
+const synced = parseAbiItem("event RevenueSynced(uint64 addedUnits, uint256 accRevenuePerUnit)");
+const claims = {
+  share: parseAbiItem("event Claimed(address indexed contributor, address indexed recipient)"),
+  dividend: parseAbiItem("event TaxClaimed(address indexed contributor, address indexed recipient)"),
+  refund: parseAbiItem("event Refunded(address indexed contributor)"),
+};
+
+export async function verifyPayout(
+  publicClient: PublicClient, walletClient: WalletClient, owner: Address,
+  raise: RaiseSnapshot, kind: PayoutKind, hash: Hex,
+) {
+  if (!walletClient.account || !isAddressEqual(owner, walletClient.account.address)) throw new Error("Wallet changed");
+  const receipt = await publicClient.getTransactionReceipt({ hash });
+  const blockNumber = receipt.blockNumber;
+  const previous = blockNumber - 1n;
+  const payer = kind === "dividend" ? raise.taxVault : raise.address;
+  const token = kind === "share" ? raise.shareToken : raise.cQuote;
+  if (receipt.status !== "success" || !receipt.to || !isAddressEqual(receipt.to, payer)) return "wrong-claim";
+
+  // Block snapshots cannot isolate two balance changes in the same block.
+  const [events, transfers, syncs] = await Promise.all([
+    publicClient.getLogs({ address: payer, blockHash: receipt.blockHash, event: claims[kind], strict: true }),
+    publicClient.getLogs({ address: token, blockHash: receipt.blockHash, event: transfer, strict: true }),
+    kind === "dividend" ? publicClient.getLogs({ address: payer, blockHash: receipt.blockHash, event: synced, strict: true }) : [],
+  ]);
+  const mine = events.filter(({ args }) => isAddressEqual(args.contributor, owner));
+  const moves = transfers.filter(({ args }) => isAddressEqual(args.from, owner) || isAddressEqual(args.to, owner));
+  if (mine.length > 1 || moves.length > 1 || syncs.some((s) => s.transactionIndex > receipt.transactionIndex)) return "ambiguous";
+  if (mine[0]?.transactionHash !== receipt.transactionHash ||
+      ("recipient" in mine[0].args && !isAddressEqual(mine[0].args.recipient, owner)) ||
+      moves[0]?.transactionHash !== receipt.transactionHash ||
+      !isAddressEqual(moves[0].args.from, payer) || !isAddressEqual(moves[0].args.to, owner)) return "wrong-claim";
+
+  const credit = (blockNumber: bigint) => publicClient.readContract({
+    address: raise.address, abi: LAUNCHER_ABI, functionName: "contributions", args: [owner], blockNumber,
+  });
+  const balance = (blockNumber: bigint) => publicClient.readContract({
+    address: token, abi: CQUOTE_ABI, functionName: "confidentialBalanceOf", args: [owner], blockNumber,
+  });
+  const paid = (blockNumber: bigint) => publicClient.readContract({
+    address: payer, abi: VAULT_ABI, functionName: "claimedTax", args: [owner], blockNumber,
+  });
+  const [creditBefore, creditAfter, before, after, dividend] = await Promise.all([
+    credit(previous), credit(blockNumber), balance(previous), balance(blockNumber),
+    kind === "dividend" ? Promise.all([
+      paid(previous), paid(blockNumber),
+      publicClient.readContract({ address: payer, abi: VAULT_ABI, functionName: "accRevenuePerUnit", blockNumber }),
+    ]) : null,
+  ]);
+  if ((await publicClient.getBlock({ blockNumber })).hash !== receipt.blockHash) return "ambiguous";
+  if (creditBefore === ZERO_HANDLE || after === ZERO_HANDLE || creditAfter === ZERO_HANDLE) return "wrong-claim";
+  const read = async (contractAddress: Address, a: Hex, b: Hex) => {
+    const values = await decryptUserHandles({ publicClient, walletClient, contractAddress, handles: [a, b] });
+    return [values.get(a)!, values.get(b)!];
+  };
+  const [contribution, remaining] = await read(raise.address, creditBefore, creditAfter);
+  const [start, end] = await read(token, before, after);
+  if (dividend) {
+    const [oldPaid, newPaid, accumulator] = dividend;
+    const [paidBefore, paidAfter] = await read(payer, oldPaid, newPaid);
+    return payoutMatches(contribution, start, end, { kind: "dividend", accumulator, paidBefore, paidAfter });
+  }
+  return payoutMatches(contribution, start, end, kind === "refund"
+    ? { kind, remaining }
+    : { kind: "share", reserved: raise.reservedUnits, total: raise.revealedTotal });
+}

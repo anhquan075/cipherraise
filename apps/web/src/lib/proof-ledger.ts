@@ -18,12 +18,14 @@ export type ProofEvidence =
   | { kind: "none"; reason: string };
 
 export interface ProofSpec {
+  title?: string;
   claim: string;
   status: ProofStatus;
   evidence: ProofEvidence;
 }
 
 export interface ProofRow {
+  title?: string;
   claim: string;
   status: ProofStatus;
   /** Transaction hashes, for "testnet" rows. */
@@ -37,6 +39,52 @@ export interface ProofRow {
 
 const HASH = /^0x[0-9a-fA-F]{64}$/;
 
+type RunStep = {
+  route: [string, string];
+  title: "Raise" | "Launch" | "Shares" | "Trade" | "Vault" | "Dividends";
+  summary: string;
+  receipts: [string, keyof typeof import("../data/bsc-testnet.json").cipherraise.evidence.txHashes][];
+};
+
+export const RUN_FOUR: RunStep[] = [
+  {
+    title: "Raise",
+    route: ["Wallets A + B", "Launcher"],
+    summary: "Amounts encrypted. Addresses and timing public.",
+    receipts: [["Create", "ev4_newLauncher"], ["Wallet A", "ev4_contributeA"], ["Wallet B", "ev4_contributeB"]],
+  },
+  {
+    title: "Launch",
+    route: ["Launcher", "Flap pool"],
+    summary: "Flap launched the pool after the total became public.",
+    receipts: [["Close", "ev4_close"], ["Reveal", "ev4_finalize"], ["Unwrap", "ev4_finalizeUnwrap"], ["Launch", "ev4_launch"]],
+  },
+  {
+    title: "Shares",
+    route: ["Launcher", "Wallets C + B"],
+    summary: "A sent shares to C and relayed B’s claim. Balances stay encrypted.",
+    receipts: [["To C", "ev4_claimTo"], ["Relay for B", "ev4_claimToWithSig"]],
+  },
+  {
+    title: "Trade",
+    route: ["PancakeSwap", "Tax processor"],
+    summary: "Scripted trades outside the app generated tax.",
+    receipts: [["Buy", "ev4_buy"], ["Sell", "ev4_sell"]],
+  },
+  {
+    title: "Vault",
+    route: ["Tax processor", "Tax vault"],
+    summary: "The vault wrapped test USD. Total revenue is public.",
+    receipts: [["Sync revenue", "ev4_vaultSync"]],
+  },
+  {
+    title: "Dividends",
+    route: ["Tax vault", "Wallets A + B"],
+    summary: "Both claims succeeded. Neither wallet checked the payout amount.",
+    receipts: [["Direct", "ev4_vaultClaim"], ["Relayed", "ev4_vaultClaimToWithSig"]],
+  },
+];
+
 export function proofHashes(record: typeof import("../data/bsc-testnet.json")): Record<string, string> {
   const { livePhase3E2E, evidence } = record.cipherraise;
   const hashes: Record<string, string> = { ...livePhase3E2E.txHashes, ...evidence.txHashes };
@@ -49,26 +97,31 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
 /** The claims, in the order the page shows them. Keys name transactions in the deployment record. */
 export const PROOF_SPECS: ProofSpec[] = [
   {
+    title: "Flap Portal creation",
     claim: "A raise is created through Flap's live Portal.",
     status: "testnet",
     evidence: { kind: "tx", keys: ["run1_newLauncher"] },
   },
   {
+    title: "Two encrypted contributions",
     claim: "Two wallets send encrypted contributions to the raise.",
     status: "testnet",
     evidence: { kind: "tx", keys: ["run1_aliceContribute1250", "run1_bobContribute750"] },
   },
   {
+    title: "Pool total revealed",
     claim: "The raise closes and the pool total is revealed with a decryption proof checked on chain.",
     status: "testnet",
     evidence: { kind: "tx", keys: ["run1_close", "run1_finalize", "run1_finalizeUnwrap"] },
   },
   {
+    title: "Token launch at 0x…7777",
     claim: "A token launches through the live Portal, with a vanity address ending 7777.",
     status: "testnet",
     evidence: { kind: "tx", keys: ["run1_launch"] },
   },
   {
+    title: "Source matches on Sourcify",
     claim: "The listed Flap contracts and implementations match their published source on Sourcify.",
     status: "testnet",
     evidence: {
@@ -77,6 +130,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
+    title: "LP tokens burned",
     claim: "The launch's LP supply is burned across the dead and zero addresses.",
     status: "testnet",
     evidence: {
@@ -86,11 +140,13 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
+    title: "Redirected and relayed shares",
     claim: "Shares are claimed, one sent to another address and one through a signature that names its relayer.",
     status: "testnet",
     evidence: { kind: "tx", keys: ["run1_aliceClaimTo", "run1_bobClaimToWithSig"] },
   },
   {
+    title: "Creator vesting and release",
     claim: "A creator share of 10% of the reserve goes to a vesting wallet at launch, vests over 30 days, and the creator releases from it.",
     status: "testnet",
     evidence: {
@@ -100,16 +156,19 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
-    claim: "Trading tax reaches the vault and a contributor claims a dividend.",
+    title: "Dividend claimed, amount unchecked",
+    claim: "Trading tax reaches the vault. A dividend claim succeeds, but the receipt does not prove its amount.",
     status: "testnet",
     evidence: { kind: "tx", keys: ["run1_v2BuyToken", "run1_vaultSyncRevenue", "run1_vaultAliceClaimTo"] },
   },
   {
+    title: "Refund below minimum",
     claim: "A raise that misses its minimum refunds its contributor.",
     status: "testnet",
     evidence: { kind: "tx", keys: ["run2_newLauncher", "run2_close", "run2_finalize", "run2_refund"] },
   },
   {
+    title: "Three wallets claimed shares",
     claim: "Three wallets with different encrypted amounts contribute, the raise launches, and each wallet claims its share.",
     status: "testnet",
     evidence: {
@@ -119,6 +178,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
+    title: "Non-creator launch in a local browser",
     claim: "A wallet that did not create the raise, in a fresh browser profile, contributes through the app, closes and launches it, and a claim signed by another wallet is relayed, all through the app alone.",
     status: "testnet",
     evidence: {
@@ -128,15 +188,17 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
+    title: "Run 4 with relayed claims",
     claim: "With the deployer account as creator, a raise with a 10% creator tranche is created, closed and launched through the app (reloading part-way), a claim goes to a third address, a relayed claim and a relayed vault dividend claim succeed, all through the app apart from the pool trades that made the tax.",
     status: "testnet",
     evidence: {
       kind: "tx",
-      keys: ["ev4_newLauncher", "ev4_contributeA", "ev4_contributeB", "ev4_close", "ev4_finalize", "ev4_finalizeUnwrap", "ev4_launch", "ev4_claimTo", "ev4_claimToWithSig", "ev4_buy", "ev4_sell", "ev4_vaultSync", "ev4_vaultClaim", "ev4_vaultClaimToWithSig"],
+      keys: RUN_FOUR.flatMap((step) => step.receipts.map(([, key]) => key)),
       note: "apps/web/e2e-live/full-flow.spec.ts, 19 Dec 2026: the deployer account created the raise on the Create page (10% tranche over 30 days, shown on the Open raise before any contribution); a second wallet sent close, finalize and launch, with the page reloaded while Closing (the test does not show which page load sent finalize), and no other wallet sent a launcher event after the reload. The pool trades that made the tax were sent by the test script, not the app. The deployer claimed to a third address, relayed a second wallet's claim voucher and its vault dividend voucher. The two shares stood in the ratio of the contributions. A string search of each side's page, console, network and wallet calls found no other amount (one response body of the second wallet could not be read). The size of the dividend was not decrypted. Injected test wallets, not an extension; no hosted app or recording.",
     },
   },
   {
+    title: "Three refund balances restored",
     claim: "A three-wallet raise that misses its minimum refunds every wallet, and each wallet's balance is back to what it wrapped.",
     status: "testnet",
     evidence: {
@@ -146,6 +208,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
+    title: "Contribution scan across two runs",
     claim: "No contribution amount appears in the transactions, their logs, or the first 128 storage slots and per-wallet entries of the launcher and the vault, for two recorded runs.",
     status: "testnet",
     evidence: {
@@ -155,6 +218,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
+    title: "Outside wallet denied access",
     claim: "A wallet that is not the contributor is refused decryption of a contribution (user and public decryption) and of a share, while the contributor can decrypt its own.",
     status: "testnet",
     evidence: {
@@ -164,6 +228,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
+    title: "Automated launch by keeper",
     claim: "The keeper takes a raise from open to launched: after the contributions, the keeper alone sent the close, finalize, unwrap and launch.",
     status: "testnet",
     evidence: {
@@ -173,6 +238,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
+    title: "Vault relay and share conversion",
     claim: "A signed vault claim is submitted by a separate relayer, and a share is converted back to the plain token.",
     status: "testnet",
     evidence: {
@@ -182,15 +248,17 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
+    title: "Refund after abortLaunch",
     claim: "After the 24-hour delay, abortLaunch enabled a refund and the contributor claimed it.",
     status: "testnet",
     evidence: {
       kind: "tx",
       keys: ["abortLaunch", "abortLaunchRefund"],
-      note: "20 Dec 2026 · Flap raise A. The raise was left unlaunched on purpose. This was not a keeper recovery.",
+      note: "20 Dec 2026 · Flap raise A. The raise was left unlaunched on purpose. This was not a keeper recovery. The refund receipt alone does not prove balance restoration.",
     },
   },
   {
+    title: "OpenFour fork sold out",
     claim: "On our OpenFour fork, the curve sold out and three wallets claimed the unspent quote.",
     status: "testnet",
     evidence: {
@@ -246,6 +314,21 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
+    title: "Run 4 permissions, not amounts",
+    claim: "In Run 4, only the holder among the three test wallets had persistent access to each checked share balance, dividend record and quote balance.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      keys: ["ev4_claimTo", "ev4_claimToWithSig", "ev4_vaultClaim", "ev4_vaultClaimToWithSig"],
+      note: "Block 149577966: public decryption was off for all six handles. See evidence/testnet-run-4-full-flow/permissions.txt. Permission flags do not prove the amounts paid.",
+    },
+  },
+  {
+    claim: "Five hosted wallets verify the dividends they received.",
+    status: "open",
+    evidence: { kind: "none", reason: "Run 4 recorded successful claims, not decrypted payout amounts. The five-wallet balance checks and privacy checks are pending." },
+  },
+  {
     claim: "A stranger completes the whole flow in the hosted app.",
     status: "open",
     evidence: { kind: "none", reason: "The hosted stranger test has not been run." },
@@ -270,6 +353,7 @@ export function buildProofRows(
     const ev = spec.evidence;
     if (ev.kind === "tx") {
       return {
+        title: spec.title,
         claim: spec.claim,
         status: spec.status,
         hashes: ev.keys.map((k) => txHashes[k]).filter((h): h is string => typeof h === "string"),
@@ -281,7 +365,7 @@ export function buildProofRows(
         label: `${c.contract} ${c.address}`,
         url: c.url,
       }));
-      return { claim: spec.claim, status: spec.status, hashes: [], links, note: ev.note };
+      return { title: spec.title, claim: spec.claim, status: spec.status, hashes: [], links, note: ev.note };
     }
     if (ev.kind === "file") {
       return { claim: spec.claim, status: spec.status, hashes: [], path: ev.path, note: ev.note };

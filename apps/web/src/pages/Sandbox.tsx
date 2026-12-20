@@ -3,6 +3,7 @@ import { ExternalLink, Pause, Play, RotateCcw } from "lucide-react";
 import { SandboxIntro } from "../components/SandboxIntro";
 import { TechnicalProofs } from "../components/TechnicalProofs";
 import { ContractFlowDemo } from "../components/ContractFlowDemo";
+import { CapComparison } from "../components/CapComparison";
 import { MotionSwap } from "../components/MotionSwap";
 import { FLOW_STEPS } from "../lib/sandbox-contract-flow";
 import { EVIDENCE_DEPLOYMENT, VERIFIED_E2E_RUN1, txUrl } from "../lib/contracts";
@@ -19,31 +20,31 @@ const SIM_STEPS: SimStep[] = [
   {
     short: "Contribute",
     title: "1. Contribute privately",
-    outcome: "Nobody can tell what was sent.",
-    liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_aliceOverCap500,
+    outcome: "Public address. Encrypted amount.",
+    liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_aliceContribute1250,
   },
   {
     short: "Close and reveal",
     title: "2. Close and reveal the total",
-    outcome: "The total is public. Each amount stays locked.",
+    outcome: "Public total. Encrypted deposits.",
     liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_finalize,
   },
   {
     short: "Launch",
     title: "3. Launch on Flap",
-    outcome: "The token is public. Each share is not.",
+    outcome: "Public token. Encrypted shares.",
     liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_launch,
   },
   {
     short: "Claim",
     title: "4. Claim into a fresh wallet",
-    outcome: "The new wallet holds an encrypted share. Its address is still visible.",
+    outcome: "Public recipient. Encrypted balance.",
     liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_bobClaimToWithSig,
   },
   {
     short: "Tax dividends",
     title: "5. Trading tax pays dividends",
-    outcome: "Total revenue is public. Each dividend is not.",
+    outcome: "Public revenue. Encrypted dividends.",
     liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_vaultAliceClaimTo,
   },
 ];
@@ -108,7 +109,7 @@ export function Sandbox() {
                     goStep(idx);
                   }}
                 >
-                  <span className="flow-tab__n num">Step {idx + 1}</span>
+                  <span className="flow-tab__n num"><span className="visually-hidden">Step </span>{idx + 1}</span>
                   <span>{s.short}</span>
                 </button>
               ))}
@@ -196,6 +197,7 @@ export function Sandbox() {
           )}
         </div>
 
+        <CapComparison />
         <TechnicalProofs />
       </div>
     </div>

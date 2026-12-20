@@ -3,7 +3,7 @@
 //   tsx scripts/check-no-amount-leak.ts <run-dir>
 //
 // <run-dir> holds addresses.json (launcher, token, vault, ...), transactions.json (every hash the run sent) and
-// amounts.private.json ({ "contributions": { "<label>": "<base units>" }, "shares": { ... } }). The amounts file is
+// amounts.private.json ({ "contributions": { "<label>": "<base units>" }, "shares": { ... }, "dividends": { ... } }). The amounts file is
 // git-ignored (`*.private.json`) and is never committed or printed: only the labels of a leak are shown.
 // It scans every transaction input, every receipt log, every log the launcher and vault emitted, and the first 128
 // storage slots of the launcher and the vault, plus the mapping entries those contracts keep for each wallet listed in
@@ -12,7 +12,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createPublicClient, encodeAbiParameters, http, keccak256, type Address, type Hex } from "viem";
-import { ambiguousAmounts, scanForAmounts, type AmountMap, type Blob } from "./amount-leak.ts";
+import { ambiguousAmounts, flattenAmounts, scanForAmounts, type Blob } from "./amount-leak.ts";
 
 const rpc = process.env.BSC_TESTNET_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com";
 const client = createPublicClient({
@@ -38,13 +38,6 @@ function collectStrings(node: unknown, test: RegExp, out: string[] = []): string
 }
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
-
-function flattenAmounts(file: { contributions?: AmountMap; shares?: AmountMap }): AmountMap {
-  const out: AmountMap = {};
-  for (const [label, v] of Object.entries(file.contributions ?? {})) out[`contribution:${label}`] = v;
-  for (const [label, v] of Object.entries(file.shares ?? {})) out[`share:${label}`] = v;
-  return out;
-}
 
 async function main(runDir: string) {
   const dir = resolve(runDir);
@@ -116,6 +109,7 @@ async function main(runDir: string) {
   const findings = scanForAmounts(blobs, amounts);
   const lines = [
     `scanned ${hashes.length} transactions, ${blobs.length} pieces of data, ${Object.keys(amounts).length} amounts`,
+    ...["contributions", "shares", "dividends"].map((key) => `${key}: ${Object.keys(amountsFile[key] ?? {}).length} supplied`),
     ...(ambiguous.length ? [`INVALID: amounts equal to a public value, the check proves nothing for: ${ambiguous.join(", ")}`] : []),
     ...(findings.length ? findings.map((f) => `LEAK: ${f.label} found in ${f.where}`) : ["no private amount found in the clear"]),
   ];

@@ -1,0 +1,9 @@
+Chain 97, block 149577966 (0xe59fbeaed62e2752cafde3f625f6d8e83cf7716fbcf9679098a810f93de8fdae), ACL 0x9Adac873Ae2f737AF011f0778305Cff0B220ac36
+Run 4 persistent permissions: A / B / C / public decryption
+Share balance (C): false / false / true / false
+Share balance (B): false / true / false / false
+Cumulative dividend (A): true / false / false / false
+Quote balance (A): true / false / false / false
+Cumulative dividend (B): false / true / false / false
+Quote balance (B): false / true / false / false
+Permission flags only. No value, balance delta or relayer response was checked.

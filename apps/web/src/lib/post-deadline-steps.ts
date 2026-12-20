@@ -4,6 +4,7 @@ import type { LauncherKind } from "./launcher-kind";
 import { OPENFOUR_LAUNCHER_ABI, OPENFOUR_LAUNCH_GAS } from "./openfour";
 import { decryptPublicHandleWithRetry } from "./zama";
 import { waitForSuccess } from "./wait-for-success";
+import { recoveryWindow } from "./recovery";
 
 export type PostDeadlineActionKind =
   | "wait-deadline"
@@ -21,6 +22,8 @@ export interface PostDeadlineInspection {
   secondsToDeadline: number;
   canAbortStalledClose: boolean;
   canAbortLaunch: boolean;
+  abortAt?: bigint;
+  finalizedAt?: bigint;
   detail: string;
 }
 
@@ -64,12 +67,13 @@ export async function inspectLauncherStep(
   }
 
   if (state === 1) {
-    const canAbortStalledClose = closedAt > 0n && now >= closedAt + closeTimeout;
+    const { abortAt, available: canAbortStalledClose } = recoveryWindow(closedAt, closeTimeout, now, true);
     return {
       state,
       nextAction: "finalize",
       secondsToDeadline: 0,
       canAbortStalledClose,
+      abortAt,
       canAbortLaunch: false,
       detail: "Raise is Closing. Ready to fetch Zama KMS proof for totalRaised and finalize.",
     };
@@ -91,11 +95,12 @@ export async function inspectLauncherStep(
       functionName: "balanceOf",
       args: [launcher],
     });
-    const canAbortLaunch = finalizedAt > 0n && now >= finalizedAt + abortDelay && underlyingBal >= neededWei;
+    const { abortAt, available: canAbortLaunch } = recoveryWindow(finalizedAt, abortDelay, now, underlyingBal >= neededWei);
     if (underlyingBal < neededWei) {
       return {
         state,
         nextAction: "finalize-unwrap",
+        abortAt,
         secondsToDeadline: 0,
         canAbortStalledClose: false,
         canAbortLaunch: false,
@@ -105,6 +110,7 @@ export async function inspectLauncherStep(
     return {
       state,
       nextAction: "launch",
+      abortAt,
       secondsToDeadline: 0,
       canAbortStalledClose: false,
       canAbortLaunch,
@@ -115,6 +121,7 @@ export async function inspectLauncherStep(
   return {
     state,
     nextAction: "done",
+    finalizedAt,
     secondsToDeadline: 0,
     canAbortStalledClose: false,
     canAbortLaunch: false,

@@ -67,18 +67,8 @@ export async function decryptUserHandle(params: {
   handle: Hex;
   contractAddress: Address;
 }): Promise<bigint> {
-  const { publicClient, walletClient, handle, contractAddress } = params;
-  if (isEncryptedValueZero(handle)) {
-    return 0n;
-  }
-  const sdk = buildSdk(publicClient, walletClient);
-  const values = await sdk.decryption.decryptValues([
-    {
-      encryptedValue: handle,
-      contractAddress,
-    },
-  ]);
-  return BigInt(values[handle] ?? 0n);
+  const values = await decryptUserHandles({ ...params, handles: [params.handle] });
+  return values.get(params.handle)!;
 }
 
 /**
@@ -106,7 +96,11 @@ export async function decryptUserHandles(params: {
   const values = await sdk.decryption.decryptValues(
     pending.map((encryptedValue) => ({ encryptedValue, contractAddress }))
   );
-  for (const handle of pending) out.set(handle, BigInt(values[handle] ?? 0n));
+  for (const handle of pending) {
+    const value = values[handle];
+    if (value == null) throw new Error("Missing decryption result");
+    out.set(handle, BigInt(value));
+  }
   return out;
 }
 

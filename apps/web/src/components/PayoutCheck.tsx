@@ -1,0 +1,67 @@
+import { useState } from "react";
+import { isHash } from "viem";
+import { useAccount, usePublicClient, useWalletClient } from "wagmi";
+import { bscTestnet } from "wagmi/chains";
+import type { RaiseSnapshot } from "./RaiseStatus";
+import type { PayoutKind } from "../lib/payout-check";
+import { verifyPayout } from "../lib/verify-payout";
+import { MotionSwap } from "./MotionSwap";
+
+interface Props {
+  raise: RaiseSnapshot;
+  kind: PayoutKind;
+  lastHash: string | null;
+}
+
+export function PayoutCheck(props: Props) {
+  const { address } = useAccount();
+  if (!address) return null;
+  return <CheckForm key={`${props.raise.address}:${address}:${props.lastHash}`} {...props} owner={address} />;
+}
+
+function CheckForm({ raise, kind, lastHash, owner }: Props & { owner: `0x${string}` }) {
+  const publicClient = usePublicClient({ chainId: bscTestnet.id });
+  const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
+  const [hash, setHash] = useState(lastHash ?? "");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+
+  async function check() {
+    if (!publicClient || !walletClient || !isHash(hash)) return;
+    setBusy(true);
+    setStatus("Checking the receipt and requesting private wallet reads…");
+    try {
+      const result = await verifyPayout(publicClient, walletClient, owner, raise, kind, hash);
+      if (result === "ambiguous") {
+        setStatus("Inconclusive. The block changed or contains other activity that prevents isolating this payout.");
+      } else if (result === "wrong-claim") {
+        setStatus(`Not checked. Use a successful ${kind} transaction from this raise that paid your own contribution to this wallet.`);
+      } else {
+        setStatus(result ? `Pass: your ${kind} increased your balance by the expected amount.`
+          : "Fail: no positive payout or the balance change did not match.");
+      }
+    } catch {
+      setStatus("Inconclusive. Check the hash and wallet permissions. Older blocks may require an archive RPC.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details className="advanced">
+      <summary>Verify my {kind} balance</summary>
+      <div className="advanced__body stack-sm">
+        <p className="meta-txt">For claims to yourself, including relayed claims. Sign to compare balances locally. Only the result is shown.</p>
+        <label className="field-group meta-txt">
+          {kind === "refund" ? "Refund" : "Claim"} transaction hash
+          <input className="input num" value={hash} placeholder="0x…" autoComplete="off" disabled={busy}
+            onChange={(e) => { setHash(e.target.value.trim()); setStatus(""); }} />
+        </label>
+        {hash && !isHash(hash) && <p className="meta-txt">Use 0x followed by 64 hexadecimal characters.</p>}
+        <button className="btn btn--secondary btn--sm" type="button" onClick={check}
+          disabled={!walletClient || !publicClient || !isHash(hash) || busy}>Check balance change</button>
+        <div role="status"><MotionSwap swapKey={status}><p className="meta-txt">{status}</p></MotionSwap></div>
+      </div>
+    </details>
+  );
+}

@@ -36,8 +36,7 @@ const PROOFS: Proof[] = [
           <div className="well stack-xs">
             <h3>Recipient-swap attack, rejected</h3>
             <p className="meta-txt">
-              In the verified run, someone tried to redirect a signed claim to a different wallet. The contract
-              rejected it, because the signature covers the recipient.
+              The signed recipient didn’t match the new wallet.
             </p>
           </div>
         )}
@@ -102,8 +101,7 @@ export function TechnicalProofs() {
   return (
     <section className="proofs" data-testid="sandbox-technical" aria-labelledby="proofs-title">
       <div className="stack-xs proofs__head">
-        <h2 id="proofs-title">Technical proofs for judges and developers</h2>
-        <p className="meta-txt">Check the claims yourself: the threat model, a miner you can run, and reads from the chain.</p>
+        <h2 id="proofs-title">Technical proofs</h2>
       </div>
 
       <div className="proofs__layout">

@@ -36,10 +36,7 @@ function LauncherPicker() {
   return (
     <div className="section-pad-tight">
       <div className="container stack-xl">
-        <div className="stack-xs">
-          <h1>Auditor view</h1>
-          <p className="lead">Read-only decryption console for a raise&apos;s named auditor.</p>
-        </div>
+        <h1>Auditor view</h1>
 
         <ul className="visual-strip" aria-label="Auditor rules">
           <li className="visual-strip__card">
@@ -47,21 +44,21 @@ function LauncherPicker() {
               <UserCheck size={15} className="visual-strip__icon" aria-hidden="true" />
               <span>Named at creation</span>
             </span>
-            <span className="meta-txt">Set immutably when the raise deploys and shown before deposit.</span>
+            <span className="meta-txt">Fixed before the first deposit.</span>
           </li>
           <li className="visual-strip__card">
             <span className="visual-strip__head">
               <Eye size={15} className="visual-strip__icon" aria-hidden="true" />
               <span>Amounts only</span>
             </span>
-            <span className="meta-txt">Decrypts each wallet&apos;s credited deposit locally in your browser.</span>
+            <span className="meta-txt">Read credited deposits in your browser.</span>
           </li>
           <li className="visual-strip__card">
             <span className="visual-strip__head">
               <ShieldCheck size={15} className="visual-strip__icon" aria-hidden="true" />
               <span>Never moves funds</span>
             </span>
-            <span className="meta-txt">Strictly read-only — cannot withdraw, claim, or alter launch terms.</span>
+            <span className="meta-txt">No claims or changes to launch terms.</span>
           </li>
         </ul>
 
@@ -220,7 +217,7 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
         <div className="well stack-sm" data-testid="auditor-scope">
           <h2>Auditor scope</h2>
           <p className="meta-txt">
-            Reads each contributor&apos;s credited amount only — never shares, dividends, or outside balances. Shown to contributors before they deposit.
+            Reads credited contributions, not outside balances. The auditor can infer shares and dividends from public totals.
           </p>
           {raise && (
             <p className="meta-txt" data-testid="auditor-named">

@@ -1,4 +1,6 @@
-import { ArrowLeft, ArrowRight, Check, Info } from "lucide-react";
+import { useState } from "react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
+import { MotionCollapse, MotionSwap } from "./MotionSwap";
 import { FLOW_NODES, type NodeKey } from "../lib/sandbox-flow-nodes";
 import { FLOW_STEPS } from "../lib/sandbox-contract-flow";
 import { FnSignature, RichText } from "./RichText";
@@ -30,6 +32,7 @@ function RouteEnd({ node }: { node: NodeKey }) {
 export function FlowCalls({ stepIdx, callIdx, onSelectCall, onPrev, onNext, hasPrev, hasNext, nextCrossesStep }: Props) {
   const calls = FLOW_STEPS[stepIdx].calls;
   const call = calls[callIdx];
+  const [details, setDetails] = useState(false);
 
   return (
     <div className="stack-sm" data-testid="flow-calls">
@@ -49,32 +52,33 @@ export function FlowCalls({ stepIdx, callIdx, onSelectCall, onPrev, onNext, hasP
           <h3 className="status-card__title">{call.verb}</h3>
           <span className="status-card__meta meta-txt">{`Call ${callIdx + 1} of ${calls.length}`}</span>
         </header>
-        <div className="status-body" aria-live="polite">
-          <p className="status-body__lead">
-            <RichText>{call.does}</RichText>
-          </p>
-          <p className="route-line" aria-label={`${FLOW_NODES[call.from].name} to ${FLOW_NODES[call.to].name}`}>
-            <RouteEnd node={call.from} />
-            <ArrowRight size={14} aria-hidden="true" className="route-line__arrow" />
-            <RouteEnd node={call.to} />
-            {call.offChain && <span className="route-line__tag">off chain</span>}
-          </p>
-          <FnSignature fn={call.fn} />
+        <div aria-live="polite">
+          <MotionSwap swapKey={`${stepIdx}-${callIdx}`} className="status-body">
+            <p className="status-body__lead">
+              <RichText>{call.does}</RichText>
+            </p>
+            <p className="route-line" aria-label={`${FLOW_NODES[call.from].name} to ${FLOW_NODES[call.to].name}`}>
+              <RouteEnd node={call.from} />
+              <ArrowRight size={14} aria-hidden="true" className="route-line__arrow" />
+              <RouteEnd node={call.to} />
+              {call.offChain && <span className="route-line__tag">off chain</span>}
+            </p>
+          </MotionSwap>
         </div>
-        <div className="status-explain">
-          <h4 className="status-explain__title">
-            <Info size={14} aria-hidden="true" />
-            How it works
-          </h4>
-          <p>
-            <RichText>{call.effect}</RichText>
-          </p>
-        </div>
+        <button type="button" className="call-details" aria-expanded={details} onClick={() => setDetails(!details)}>
+          Contract details <ChevronDown size={16} aria-hidden="true" />
+        </button>
+        <MotionCollapse open={details}>
+          <MotionSwap swapKey={`${stepIdx}-${callIdx}`} className="status-explain">
+            <FnSignature fn={call.fn} />
+            <p><RichText>{call.effect}</RichText></p>
+          </MotionSwap>
+        </MotionCollapse>
       </section>
 
       <StatusCard title="Calls in this step">
         <StatusSection>
-          <ol className="status-list" aria-label="Calls in this step">
+          <ol className="status-list flow-call-list" aria-label="Calls in this step">
             {calls.map((c, i) => {
               const state: RowState = i < callIdx ? "done" : i === callIdx ? "now" : "next";
               return (
@@ -82,6 +86,7 @@ export function FlowCalls({ stepIdx, callIdx, onSelectCall, onPrev, onNext, hasP
                   <button
                     type="button"
                     className="status-row"
+                    aria-label={`Call ${i + 1}: ${c.verb}`}
                     data-state={state}
                     data-off-chain={c.offChain ? "true" : undefined}
                     aria-current={i === callIdx ? "step" : undefined}
@@ -90,7 +95,6 @@ export function FlowCalls({ stepIdx, callIdx, onSelectCall, onPrev, onNext, hasP
                     <span className="status-row__mark num" aria-hidden="true">
                       {state === "done" ? <Check size={14} /> : i + 1}
                     </span>
-                    <span className="visually-hidden">{`Call ${i + 1}: `}</span>
                     <span className="status-row__text">{c.verb}</span>
                   </button>
                 </li>

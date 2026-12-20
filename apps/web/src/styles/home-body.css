@@ -141,16 +141,6 @@
   border-bottom: 0;
 }
 
-/* ---------- Closing band ---------- */
-.home-close {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-lg);
-  flex-wrap: wrap;
-  padding-block: var(--space-xl);
-}
-
 @media (max-width: 52rem) {
   .home-steps {
     grid-template-columns: minmax(0, 1fr);
@@ -303,7 +293,6 @@
   }
 }
 
-/* ---------- Check the chain: heading with the BNB Chain lockup and one highlighted word ---------- */
 .chain-head {
   display: flex;
   flex-wrap: wrap;
@@ -315,14 +304,6 @@
 .chain-head__title {
   max-width: none;
   margin: 0;
-}
-
-/* The highlight is a gold marker band behind the word; the word stays ink on gold, which clears 3:1 either way. */
-.chain-head__mark {
-  padding: 0 0.18em;
-  border-radius: var(--radius-card);
-  background: var(--color-accent);
-  color: var(--color-accent-ink);
 }
 
 .chain-head__on {
