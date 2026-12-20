@@ -59,11 +59,11 @@ Also link: `docs/submission/flap-track.md`, `zama-track.md`, `fourmeme-track.md`
 | Likely field | Draft answer |
 |---|---|
 | Project and one line | CipherRaise: a confidential crowd raise whose launch step buys a token on OpenFour's bonding curve with the whole revealed total |
-| What we built | `OpenFourCrowdLauncher` and its clone factory (`contracts/src/adapters/`): the raise, reveal, claim and refund code is copied unchanged from our Flap launcher; a new `launch` creates and buys on OpenFour's Core; minimal-proxy clones; no tax vault. 19 unit tests and a fork test against the real fork Core |
+| What we built | `OpenFourCrowdLauncher` and its clone factory (`contracts/src/adapters/`): the raise, reveal, claim and refund code is copied unchanged from our Flap launcher; a new `launch` creates and buys on OpenFour's Core; minimal-proxy clones; no tax vault. 23 unit tests and a fork test against the real fork Core |
 | Where it runs | **Our own fork of OpenFour** on BSC testnet (chain 97), deployed with OpenFour's `developer/fork-deploy`. Core `0x4C4ED54F3c9277d7284b115F42E02C4427B02999`. **Not** OpenFour's production deployment |
 | Evidence | [Run 5](../../evidence/testnet-run-5-openfour/README.md): three wallets, encrypted contributions, one launch by a non-creator wallet, shares claimed and checked. A token made by OpenFour's own smoke script on the fork (not our code): `0xBf51c677db7A6DBf214062a949343304c94512da` |
 | What we need from OpenFour | A signing flow: `Core.createToken` needs a signature from `Core.signer`; on production that is yours. Also a preset registration after your audit |
-| Limits to state | Fork and our own signer; script-driven, no app screens; token stayed in Trading, about 0.25% of the sale amount unsold, nothing migrated; refund and abort of this variant are unit-tested only; whoever holds Core's signature decides whether a raise launches; up to 0.1% of the total may stay unspent in the launcher (no sweep); amount-leak scan not run on this run; no third-party audit |
+| Limits to state | Fork and our own signer; script-driven, no app screens; in run 5 (launcher `openfour-v1.0.0`) the token stayed in Trading, about 0.25% of the sale amount unsold, nothing migrated; the sell-out version (`openfour-v1.1.0`) is tested on a Foundry fork and ran live once (run 7, 20 Dec: the curve sold out and each wallet claimed its share of the returned quote); refund and abort of this variant are unit-tested only; whoever holds Core's signature decides whether a raise launches; amount-leak scan not run on this run; no third-party audit |
 | Next milestone | An agreed signing flow with OpenFour, then a run against your deployment |
 
 **5 Jan go/no-go memo (the plan's gate, phase-07:60; you decide):**
@@ -71,7 +71,7 @@ Also link: `docs/submission/flap-track.md`, `zama-track.md`, `fourmeme-track.md`
 - Evidence for go: run 5 and the fork test exist and had agent reviews (subagent, fresh context); the Flap path has run 1 (launch), run 2 (refund) and run 4 (full flow, reload in Closing), plus a second single-pass live run on 19 Dec with a reload in Unwrapping. Not yet run: `abortLaunch` and `abortStalledClose` (20 and 26 Dec); Phase 5 has no success box ticked.
 - Evidence against: it is not on OpenFour's own deployment, the signer is ours, and a one-track rule would force a choice.
 - Options: (a) **go**, in the Four.meme track as a labelled prototype on a fork, if multi-track is allowed; (b) a **separate Four.meme entry**; (c) **no-go**, Flap only. My lean is (a) if multi-track is allowed, otherwise (c).
-- The launcher stays as it is: making the buy sell the curve out needs `raiseAmount` of about 0.99 x the total, a contract change, a factory redeploy and a new live run (`evidence/testnet-run-5-openfour/README.md`, `fourmeme-track.md`). That is my judgement, not a sourced finding.
+- The launcher was changed on 20 Dec (`openfour-v1.1.0`, in the repository): the signed `raiseAmount` is 90% to 99% of the total, the buy must sell the curve out (or `launch` reverts), and the quote `Core` hands back is returned to contributors encrypted and pro rata through `claimLeftoverTo`. Unit tests and a Foundry fork test against the fork Core pass; it is **not deployed and has not run live**. Still to do: redeploy the factory, update `scripts/openfour-sign-launch.ts` and the web app (see `scripts/openfour-fork-deploy.md`), then a new live run and its evidence.
 
 ## 5. Flap's own creation form (screenshots for `flap-track.md`)
 
