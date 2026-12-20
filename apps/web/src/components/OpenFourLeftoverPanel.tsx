@@ -6,7 +6,7 @@ import { PayoutCheck } from "./PayoutCheck";
 import { txUrl } from "../lib/contracts";
 import { OPENFOUR_LAUNCHER_ABI } from "../lib/openfour";
 import { describeError } from "../lib/friendly-error";
-import { waitForSuccess } from "../lib/wait-for-success";
+import { waitForRaiseTx } from "../lib/raise-receipts";
 
 /**
  * After an OpenFour launch the curve is sold out, and OpenFour's Core hands back the part of the budget the curve did not
@@ -42,6 +42,11 @@ export function OpenFourLeftoverPanel({ raise }: { raise: RaiseSnapshot }) {
     setBusy(true);
     setStatus("Claiming your share of the returned quote...");
     try {
+      if (await publicClient.readContract({ address: launcher, abi: OPENFOUR_LAUNCHER_ABI, functionName: "leftoverClaimed", args: [address] })) {
+        setClaimed(true);
+        setStatus("This wallet already claimed its returned quote.");
+        return;
+      }
       const hash = await walletClient.writeContract({
         address: launcher,
         abi: OPENFOUR_LAUNCHER_ABI,
@@ -51,12 +56,12 @@ export function OpenFourLeftoverPanel({ raise }: { raise: RaiseSnapshot }) {
         chain: bscTestnet,
         gas: 3_000_000n,
       });
-      setLastHash(hash);
-      await waitForSuccess(publicClient, hash);
+      setLastHash(await waitForRaiseTx(publicClient, launcher, address, "leftover", hash));
+      setClaimed(true);
       setStatus("Claim confirmed. Check your balance change below.");
       await load();
     } catch (err) {
-      setStatus(describeError(err, "Claim reverted"));
+      setStatus(describeError(err, "Could not confirm the returned quote"));
     } finally {
       setBusy(false);
     }

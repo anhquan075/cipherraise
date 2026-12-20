@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useParams } from "react-router-dom";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, zeroAddress, type Address } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import { ADAPTER_ABI, ERC20_ABI, LAUNCHER_ABI, shortHex, txUrl } from "../lib/contracts";
-import { inspectLauncherStep, runAllPostDeadlineSteps, type OpenFourLaunchInput, type PostDeadlineInspection } from "../lib/post-deadline-steps";
+import { inspectLauncherStep, runPostDeadlineStep, type OpenFourLaunchInput, type PostDeadlineInspection } from "../lib/post-deadline-steps";
 import { RaiseDetails, RaiseStatus, type RaiseSnapshot } from "../components/RaiseStatus";
 import { RaiseActions } from "../components/RaiseActions";
+import { RaiseTimeline } from "../components/RaiseTimeline";
 import { ContributeSteps } from "../components/ContributeSteps";
 import { MyAmount } from "../components/MyAmount";
 import { PrivacyMap } from "../components/PrivacyMap";
@@ -27,7 +28,7 @@ import { PrivacyFloor } from "../components/PrivacyFloor";
 import { AuditorNote } from "../components/AuditorNote";
 import { MotionSwap } from "../components/MotionSwap";
 import { formatDuration } from "../lib/raise-form-validation";
-import { waitForSuccess } from "../lib/wait-for-success";
+import { actionLabels, getReceipts, receiptKey, subscribeReceipts, waitForRaiseTx, type RaiseReceipt } from "../lib/raise-receipts";
 import { usePageMeta } from "../lib/use-page-meta";
 
 function hasTaxDividends(raise: RaiseSnapshot) {
@@ -69,21 +70,32 @@ function ClaimGuide({ raise }: { raise: RaiseSnapshot }) {
 export function Raise() {
   const { address: paramAddr } = useParams<{ address: string }>();
   const { address: userAddr } = useAccount();
+  return <RaiseWorkbench key={`${paramAddr}:${userAddr}`} paramAddr={paramAddr} userAddr={userAddr} />;
+}
+
+function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?: Address }) {
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
+  const { chainId } = useAccount();
+  const wrongNetwork = !!userAddr && chainId !== bscTestnet.id;
+  const key = receiptKey(paramAddr ?? "", userAddr ?? "");
+  const receipts = useSyncExternalStore(subscribeReceipts, () => getReceipts(key));
+  const pending = receipts.some(entry => entry.status === "pending");
 
   const [raise, setRaise] = useState<RaiseSnapshot | null>(null);
   usePageMeta(raise ? `${raise.name} (${raise.symbol})` : "Raise", "Check funding, launch status and claims on BSC Testnet.");
   const [stepInfo, setStepInfo] = useState<PostDeadlineInspection | null>(null);
   const [tab, setTab] = useState<"workbench" | "flap">("workbench");
   const [status, setStatus] = useState("");
-  const [lastHash, setLastHash] = useState<string | null>(null);
-  const [refundHash, setRefundHash] = useState<string | null>(null);
+  const refundHash = receipts.find(tx => tx.action === "refund" && tx.status === "confirmed")?.hash ?? null;
+  const [refunded, setRefunded] = useState(false);
+  const revision = useRef(0);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<RaiseLoadFailure | null>(null);
   const [loadStage, setLoadStage] = useState(0);
 
   const loadRaise = useCallback(async () => {
+    const request = ++revision.current;
     if (!publicClient || !paramAddr || !isAddress(paramAddr)) {
       setLoadError({ kind: "invalid", message: "Invalid launcher address" });
       return;
@@ -153,13 +165,17 @@ export function Raise() {
         hasCreatorShare ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "vestingWallet" }) : zeroAddress,
       ]);
 
-      const quoteSymbol = isNativeQuote
-        ? "BNB"
-        : await publicClient.readContract({ address: underlyingToken, abi: ERC20_ABI, functionName: "symbol" });
+      const [quoteSymbol, alreadyRefunded] = await Promise.all([
+        isNativeQuote ? "BNB" : publicClient.readContract({ address: underlyingToken, abi: ERC20_ABI, functionName: "symbol" }),
+        Number(state) === 2 && userAddr
+          ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "refunded", args: [userAddr] })
+          : false,
+      ]);
 
       if (inspection) setLoadStage(2);
       const info = await inspection;
-
+      if (request !== revision.current) return;
+      setRefunded(alreadyRefunded);
       setRaise({
         address: addr,
         name,
@@ -193,66 +209,101 @@ export function Raise() {
       });
       setStepInfo(info?.state === Number(state) ? info : null);
     } catch (err) {
+      if (request !== revision.current) return;
       const kind = classifyError(err);
       setLoadError({
         kind: kind === "not-contract" || kind === "network" ? kind : "other",
         message: describeError(err, "Could not read this launcher from BSC Testnet"),
       });
     }
-  }, [publicClient, paramAddr]);
+  }, [publicClient, paramAddr, userAddr]);
 
   useEffect(() => {
     void loadRaise();
   }, [loadRaise]);
 
+  const recheck = useCallback(async (entry: RaiseReceipt) => {
+    if (!publicClient || !userAddr || !paramAddr || !isAddress(paramAddr)) return;
+    try {
+      await waitForRaiseTx(publicClient, paramAddr, userAddr, entry.action, entry.hash);
+      await loadRaise();
+    } catch (err) {
+      setStatus(describeError(err, "Could not confirm the transaction"));
+    }
+  }, [publicClient, userAddr, paramAddr, loadRaise]);
+
+  useEffect(() => {
+    for (const entry of getReceipts(key)) {
+      if (entry.status === "pending") void recheck(entry);
+    }
+  }, [key, recheck]);
+
+  useEffect(() => {
+    if (busy || stepInfo?.nextAction !== "wait-deadline") return;
+    const timer = window.setTimeout(loadRaise, Math.min(2_147_483_647, (stepInfo.secondsToDeadline + 1) * 1000));
+    return () => window.clearTimeout(timer);
+  }, [busy, stepInfo, loadRaise]);
+
   if (loadError) {
-    return <RaiseLoadError failure={loadError} address={paramAddr} onRetry={() => void loadRaise()} />;
+    return <>
+      <RaiseLoadError failure={loadError} address={paramAddr} onRetry={() => void loadRaise()} />
+      {receipts.length > 0 && <section className="container stack-sm" aria-label="Saved transactions">
+        <h2>Saved in this tab</h2>
+        {receipts.map(tx => <p key={tx.hash}>
+          {actionLabels[tx.action]} · {tx.status} · {tx.status === "confirmed"
+            ? <a className="accent-link" href={txUrl(tx.hash)} target="_blank" rel="noreferrer">{shortHex(tx.hash)}</a>
+            : shortHex(tx.hash)}
+        </p>)}
+      </section>}
+    </>;
   }
 
   if (!raise || raise.address.toLowerCase() !== paramAddr?.toLowerCase()) {
     return <RaiseLoadSkeleton stage={loadStage} address={paramAddr} />;
   }
 
-  const handleCloseAndLaunch = async (openFour?: OpenFourLaunchInput) => {
-    if (!publicClient || !walletClient) return;
+  const handleStep = async (openFour?: OpenFourLaunchInput) => {
+    if (!publicClient || !walletClient || !stepInfo || busy || pending || wrongNetwork) return;
     setBusy(true);
+    setStatus("Checking the latest step on BSC Testnet...");
     try {
-      const last = await runAllPostDeadlineSteps({
+      await runPostDeadlineStep({
         publicClient,
         walletClient,
+        expected: stepInfo.nextAction,
         launcher: raise.address,
         target: raise.launcherKind,
         openFour,
-        onStatus: (msg, hash) => {
-          setStatus(msg);
-          if (hash) setLastHash(hash);
-        },
+        onStatus: setStatus,
       });
-      setStatus(last.detail);
-      await loadRaise();
+      setStatus(stepInfo.nextAction === "launch"
+        ? raise.launcherKind === "openfour" ? "Token launched on the OpenFour fork." : "Token launched on Flap Portal."
+        : "Transaction confirmed. Review the next step before signing.");
     } catch (err) {
       setStatus(describeError(err, "Post-deadline step failed"));
     } finally {
+      await loadRaise();
       setBusy(false);
     }
   };
 
   const handleRefund = async () => {
-    if (!publicClient || !walletClient || !userAddr) return;
+    if (!publicClient || !walletClient || !userAddr || busy || pending || refunded || wrongNetwork) return;
     setBusy(true);
     setStatus("Claiming confidential refund...");
     try {
-      const hash = await walletClient.writeContract({
+      const request = {
         address: raise.address,
         abi: LAUNCHER_ABI,
         functionName: "refund",
         account: userAddr,
         chain: bscTestnet,
         gas: 2_500_000n,
-      });
-      setLastHash(hash);
-      await waitForSuccess(publicClient, hash);
-      setRefundHash(hash);
+      } as const;
+      await publicClient.simulateContract(request);
+      const hash = await walletClient.writeContract(request);
+      await waitForRaiseTx(publicClient, raise.address, userAddr, "refund", hash);
+      setRefunded(true);
       setStatus("Refund transaction confirmed. Check your balance change to verify the amount.");
       await loadRaise();
     } catch (err) {
@@ -263,19 +314,21 @@ export function Raise() {
   };
 
   const handleEscapeHatch = async (fn: "abortLaunch" | "abortStalledClose") => {
-    if (!publicClient || !walletClient || !userAddr) return;
+    if (!publicClient || !walletClient || !userAddr || busy || pending || wrongNetwork) return;
     setBusy(true);
+    setStatus("Review the cancellation in your wallet.");
     try {
-      const hash = await walletClient.writeContract({
+      const request = {
         address: raise.address,
         abi: LAUNCHER_ABI,
         functionName: fn,
         account: userAddr,
         chain: bscTestnet,
         gas: 2_000_000n,
-      });
-      setLastHash(hash);
-      await waitForSuccess(publicClient, hash);
+      } as const;
+      await publicClient.simulateContract(request);
+      const hash = await walletClient.writeContract(request);
+      await waitForRaiseTx(publicClient, raise.address, userAddr, fn, hash);
       setStatus(`${fn}() completed; raise moved to Refunding.`);
       await loadRaise();
     } catch (err) {
@@ -298,18 +351,20 @@ export function Raise() {
       <RaiseActions
         state={raise.state}
         stepInfo={stepInfo}
-        busy={busy}
-        connected={Boolean(userAddr)}
+        busy={busy || pending}
+        connected={Boolean(walletClient) && !wrongNetwork}
+        refunded={refunded}
+        openFour={raise.launcherKind === "openfour"}
         onRefund={handleRefund}
-        onCloseAndLaunch={() => void handleCloseAndLaunch()}
+        onStep={() => void handleStep()}
         onEscapeHatch={handleEscapeHatch}
       />
       {raise.launcherKind === "openfour" && raise.state === 3 && stepInfo?.nextAction === "launch" && (
         <OpenFourLaunchPanel
           launcher={raise.address}
-          busy={busy}
-          connected={Boolean(userAddr)}
-          onLaunch={(input) => void handleCloseAndLaunch(input)}
+          busy={busy || pending}
+          connected={Boolean(walletClient) && !wrongNetwork}
+          onLaunch={(input) => void handleStep(input)}
         />
       )}
     </>
@@ -345,20 +400,18 @@ export function Raise() {
           </button>
         </div>
 
+        {wrongNetwork && <p role="alert">Switch your wallet to BSC Testnet (chain 97) to continue.</p>}
         {status && (
           <div className="notice-band stack-xs">
             <p className="meta-txt" role="status">{status}</p>
-            {lastHash && (
-              <a href={txUrl(lastHash)} target="_blank" rel="noreferrer" className="accent-link meta-txt raise-mono">
-                View transaction {shortHex(lastHash)}
-              </a>
-            )}
           </div>
         )}
 
         <div className="raise-layout">
           <div className="raise-summary">
-            <RaiseStatus data={raise} />
+            <RaiseStatus data={raise}>
+              <RaiseTimeline data={raise} next={stepInfo?.nextAction} receipts={receipts} onRecheck={recheck} />
+            </RaiseStatus>
           </div>
 
           <aside className="raise-rail" aria-label="Your next step">
@@ -368,12 +421,12 @@ export function Raise() {
               <>
                 <RaiseNextStep data={raise} step={stepInfo}>
                   {actions}
-                  {(raise.state === 1 || raise.state === 3) && (
+                  {(raise.state === 0 || raise.state === 1 || raise.state === 3) && (
                     <button type="button" className="btn btn--secondary btn--sm" disabled={busy}
                       onClick={async () => {
                         setBusy(true);
                         try { await loadRaise(); } finally { setBusy(false); }
-                      }}>Refresh recovery status</button>
+                      }}>Refresh step</button>
                   )}
                 </RaiseNextStep>
                 {userAddr && (
@@ -392,8 +445,8 @@ export function Raise() {
               <FlapLauncher raise={raise} />
             ) : (
               <div className="stack-lg">
-                <div className="raise-deck">
-                  {raise.state === 0 && (
+                <fieldset className="raise-deck" disabled={pending || busy || wrongNetwork}>
+                  {raise.state === 0 && stepInfo?.nextAction === "wait-deadline" && (
                     <RaiseBlock title="Contribute" privacy="locked" wide>
                       <AuditorNote auditor={raise.auditor} launcher={raise.address} />
                       {raise.creatorBps > 0 && (
@@ -423,7 +476,7 @@ export function Raise() {
                       )}
                     </>
                   )}
-                </div>
+                </fieldset>
 
                 <PrivacyMap data={raise} />
                 <div className="raise-context">

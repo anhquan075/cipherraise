@@ -3,7 +3,6 @@ import { Clock3 } from "lucide-react";
 import type { PostDeadlineInspection } from "../lib/post-deadline-steps";
 import { refundReason } from "../lib/recovery";
 import { MotionSwap } from "./MotionSwap";
-import { RAISE_NEXT_STEP } from "./RaiseTimeline";
 import type { RaiseSnapshot } from "./RaiseStatus";
 
 /**
@@ -19,8 +18,11 @@ export function RaiseNextStep({ data, step, children }: {
   const headline = data.state === 2 && step?.finalizedAt !== undefined
     ? `${refundReason(step.finalizedAt, data.revealedTotal, data.minRaise)}. Refunds are open.` :
     step?.nextAction === "close" ? "Contributions closed. Start settlement." :
-    pending ? "Waiting for the quote to unwrap." :
-      step?.nextAction === "launch" ? "Quote received. Ready to launch." : RAISE_NEXT_STEP[data.state];
+    step?.nextAction === "finalize" ? "Publish the pool total to determine whether the raise met its minimum." :
+    pending ? "Complete the unwrap to fund the launch." :
+      step?.nextAction === "launch" ? "Quote received. Ready to launch." :
+      data.state === 2 ? "Refunds are open." : data.state === 4 ? "Token launched." :
+      data.state === 0 && step ? "Sealed contributions are open." : "Check the current state before signing.";
   return (
     <section className="raise-card raise-next" aria-labelledby="raise-next-title" data-testid="raise-next-step">
       <h2 id="raise-next-title" className="raise-card__title">
@@ -40,7 +42,7 @@ export function RaiseNextStep({ data, step, children }: {
                 : `Anyone can cancel the ${data.state === 1 ? "stalled close" : "pending launch"} ${available ? "now" : "from this time"}. Each contributor then claims a refund.`}</p>
             </div>
           )}
-          {!step && (data.state === 1 || data.state === 3) && <p className="meta-txt">Recovery status unavailable. Refresh before acting.</p>}
+          {!step && [0, 1, 3].includes(data.state) && <p className="meta-txt">Step unavailable. Refresh before acting.</p>}
           {data.state === 2 && <p className="meta-txt">Claim once per wallet. Verify the amount under Your balances after confirmation.</p>}
         </MotionSwap>
         {children}

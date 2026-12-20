@@ -1,6 +1,6 @@
 // The full flow, through the app alone, with the deployer account as the creator (wallet A) and two throwaway wallets.
 //   A (deployer): creates a raise with a 10% creator tranche, contributes, relays B's signed claims, claims its own share to C.
-//   B (stranger): contributes, runs "Close and launch" (reloading the page part-way to show it resumes), signs claims.
+//   B (stranger): contributes, settles one step at a time with reloads, signs claims.
 //   C (stranger): never contributes; receives A's share through claimTo, reads it, and trades on the pool to make tax.
 // Then the vault: A syncs the tax revenue and claims a dividend, and B's dividend is relayed by A. No amount is printed.
 // The deployer key is read from PRIVATE_KEY, held in memory only and used on chain 97; it is never written to a file.
@@ -86,8 +86,7 @@ test("the full flow with the deployer as creator: tranche, resume, claimTo, rela
     await new Promise((r) => setTimeout(r, Math.min(30_000, Number(deadline - now) * 1000 + 3000)));
   }
   await B.page.reload();
-  await expect(B.page.getByRole("button", { name: "Close and launch" })).toBeEnabled({ timeout: 60_000 });
-  await B.page.getByRole("button", { name: "Close and launch" }).click();
+  await B.page.getByRole("button", { name: "Close raise" }).click({ timeout: 60_000 });
   let reloaded = false;
   let reloadBlock = 0n;
   let reloadedUnwrapping = false;
@@ -102,9 +101,9 @@ test("the full flow with the deployer as creator: tranche, resume, claimTo, rela
       reloaded = true;
       reloadBlock = await publicClient.getBlockNumber();
       await B.page.reload();
-      await expect(B.page.getByRole("button", { name: "Close and launch" })).toBeEnabled({ timeout: 60_000 });
+      await expect(B.page.getByRole("button", { name: "Finalize total" })).toBeEnabled({ timeout: 60_000 });
       console.log("[resume] reloaded the page while the raise was Closing");
-      await B.page.getByRole("button", { name: "Close and launch" }).click();
+      await B.page.getByRole("button", { name: "Finalize total" }).click();
     }
     if (s === 3 && !reloadedUnwrapping) {
       // Unwrapping: finalize is mined and the quote is not in hand yet (or launch is next). Reload and run it again from the page.
@@ -113,9 +112,10 @@ test("the full flow with the deployer as creator: tranche, resume, claimTo, rela
       unwrapReloadBlock = await publicClient.getBlockNumber();
       reloadedUnwrapping = true;
       await B.page.reload();
-      await expect(B.page.getByRole("button", { name: "Close and launch" })).toBeEnabled({ timeout: 60_000 });
+      await expect(B.page.getByRole("button", { name: "Complete unwrap" })).toBeEnabled({ timeout: 60_000 });
       console.log("[resume] reloaded the page while the raise was Unwrapping");
-      await B.page.getByRole("button", { name: "Close and launch" }).click();
+      await B.page.getByRole("button", { name: "Complete unwrap" }).click();
+      await B.page.getByRole("button", { name: "Launch on Flap" }).click({ timeout: 15 * 60_000 });
     }
     // Poll every second in Closing and Unwrapping so those short windows are not skipped; every 5 s otherwise.
     await new Promise((r) => setTimeout(r, s === 1 || s === 3 ? 1_000 : 5_000));

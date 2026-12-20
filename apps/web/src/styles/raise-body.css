@@ -195,6 +195,21 @@
 .timeline-wrap {
   display: grid;
   gap: var(--space-sm);
+  min-width: 0;
+}
+
+.timeline-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.timeline-heading h2 {
+  font-size: var(--text-md);
+  font-weight: 500;
+  margin: 0;
 }
 
 .timeline {
@@ -208,16 +223,62 @@
 
 .timeline__item {
   position: relative;
+  color: var(--color-muted);
+}
+
+.timeline__item button {
   display: grid;
   justify-items: start;
+  width: 100%;
+  gap: var(--space-2xs);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 0 0 var(--space-xs);
+  color: inherit;
+  cursor: pointer;
+}
+
+.timeline__item button:is(:hover, [aria-pressed="true"]) {
+  color: var(--color-accent);
+  border-color: currentColor;
+}
+
+.timeline__count {
+  font-size: var(--text-caption);
+}
+
+.step-receipts {
+  display: grid;
   gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-card);
+  font-size: var(--text-sm);
+}
+
+.step-receipts .row-wrap {
+  gap: var(--space-xs) var(--space-md);
+}
+
+.step-receipts .row-wrap a {
+  display: inline-flex;
+  min-height: 2rem;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  align-items: center;
+}
+
+.step-receipts .meta-txt {
+  font-size: var(--text-caption);
   color: var(--color-muted);
 }
 
 .timeline__item:not(:last-child)::before {
+  pointer-events: none;
   content: "";
   position: absolute;
-  inset-block-start: calc(var(--space-md) - 1px);
+  inset-block-start: calc(var(--space-lg) / 2 - 1px);
   inset-inline: calc(var(--space-lg) + var(--space-2xs)) var(--space-2xs);
   height: 2px;
   background: var(--color-rule-2);
@@ -387,6 +448,10 @@
 
 /* Stack claims so each disclosure has the full row and sizes independently. */
 .raise-deck {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-md);
@@ -867,6 +932,20 @@
 }
 
 @media (max-width: 40rem) {
+  .step-receipts a {
+    min-height: 44px;
+  }
+
+  .timeline {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: var(--space-sm);
+  }
+
+  .timeline__item:nth-child(3n)::before {
+    display: none;
+  }
+
   .timeline__label {
     font-size: var(--text-caption);
   }
