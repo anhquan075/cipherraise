@@ -33,6 +33,7 @@ export function Wallet() {
   const [customToken, setCustomToken] = useState("");
   const [amountInput, setAmountInput] = useState("100");
   const [balanceDisplay, setBalanceDisplay] = useState<string | null>(null);
+  const [balanceHandle, setBalanceHandle] = useState<string | null>(null);
   const [pendingReqId, setPendingReqId] = useState<`0x${string}` | null>(null);
   const [status, setStatus] = useState("");
   const [lastHash, setLastHash] = useState<string | null>(null);
@@ -144,6 +145,7 @@ export function Wallet() {
         functionName: "confidentialBalanceOf",
         args: [address],
       });
+      setBalanceHandle(handle);
       const clear = await decryptUserHandle({
         publicClient,
         walletClient,
@@ -336,7 +338,13 @@ export function Wallet() {
                   <p className="fig wb-balance__num num" aria-live="polite">{balanceDisplay ?? (address ? "Encrypted" : "Not connected")}</p>
                   <div className="vault-readout__cipher num" aria-hidden="true">
                     <span>ERC-7984 handle</span>
-                    <span>{balanceDisplay ? "euint64 · unlocked locally" : "0x7e4a · •••• · •••• · 9c2f"}</span>
+                    <span>
+                      {balanceHandle && balanceDisplay
+                        ? `${balanceHandle.slice(0, 6)}…${balanceHandle.slice(-4)} · unlocked locally`
+                        : address
+                          ? "euint64 · decrypt to read"
+                          : "Connect wallet to read"}
+                    </span>
                   </div>
                 </div>
               </div>
