@@ -35,9 +35,16 @@ test("the startup loader works before JavaScript and respects reduced motion", a
 
 test("a deep link starts in parallel with the app and can recover from a failed startup", async ({ page }) => {
   const proof = page.waitForRequest(/\/(?:assets\/Proof-[^/]+\.js|src\/pages\/Proof\.tsx)$/);
-  await page.route(/\/(?:assets\/bootstrap-[^/]+\.js|src\/bootstrap\.tsx)$/, route => route.abort(), { times: 1 });
-  await page.goto("/proof?view=presets");
+  const bootstrap = /\/(?:assets\/bootstrap-[^/]+\.js|src\/bootstrap\.tsx)$/;
+  // Hold startup until Proof starts downloading. Removing interception mid-load can lose sibling requests.
+  await page.route(bootstrap, async route => {
+    await proof;
+    await route.abort();
+  });
+  await page.goto("/proof?view=presets", { waitUntil: "commit" });
   await proof;
+  await expect(page.getByRole("link", { name: "Reload page" })).toBeVisible();
+  await page.unroute(bootstrap);
   await page.getByRole("link", { name: "Reload page" }).click();
   await expect(page.getByRole("region", { name: "Preset checks" })).toBeVisible();
 });
