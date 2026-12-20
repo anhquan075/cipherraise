@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import Lenis from "lenis";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { MotionConfig } from "motion/react";
 import { Wallet as WalletIcon, AlertTriangle, Menu, X } from "lucide-react";
 import { BrandMark, Wordmark } from "./BrandMark";
@@ -14,8 +11,6 @@ import { bscTestnet } from "wagmi/chains";
 import { shortHex } from "../lib/contracts";
 import { PAGES } from "../lib/navigation";
 import { usePageTransition } from "../lib/use-page-transition";
-
-gsap.registerPlugin(ScrollTrigger);
 
 const HEADER_PAGES = PAGES.filter(({ path }) => path !== "/");
 
@@ -43,25 +38,6 @@ export function Layout({ children }: { children: ReactNode }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
-
-  useEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) return;
-
-    const lenis = new Lenis({ smoothWheel: true, lerp: 0.1 });
-    lenis.on("scroll", ScrollTrigger.update);
-
-    const onTick = (time: number) => {
-      lenis.raf(time * 1000);
-    };
-    gsap.ticker.add(onTick);
-    gsap.ticker.lagSmoothing(0);
-
-    return () => {
-      gsap.ticker.remove(onTick);
-      lenis.destroy();
-    };
-  }, []);
 
   const wrongChain = isConnected && chainId !== bscTestnet.id;
 

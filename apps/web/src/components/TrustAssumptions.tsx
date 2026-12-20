@@ -43,7 +43,7 @@ const TRUST_ROWS = [
     who: "Web app host",
     can: "Access the browser's Zama decryption permit stored in IndexedDB.",
     cannot: "Move funds without a wallet signature. Self-hosting removes this trust.",
-    source: "apps/web/src/lib/zama.ts:29",
+    source: "apps/web/src/lib/zama.ts:32",
   },
   {
     who: "Keeper",

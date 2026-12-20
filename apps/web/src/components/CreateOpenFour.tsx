@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronDown, GitBranch, Lock, Rocket, TrendingUp } from "lucide-react";
+import { ChevronDown, Rocket } from "lucide-react";
 import { MotionCollapse } from "./MotionSwap";
 import { RaiseVisualPreview } from "./RaiseVisualPreview";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
@@ -18,6 +18,7 @@ import { parseUnits6 } from "../lib/zama";
 import { describeError } from "../lib/friendly-error";
 import { formatDuration, validateRaiseForm, walletLimitWarning } from "../lib/raise-form-validation";
 import { ConnectPrompt } from "./ConnectPrompt";
+import { ConnectButton } from "./WalletConnection";
 import { waitForSuccess } from "../lib/wait-for-success";
 
 const CORE_FIELDS: { name: string; label: string; wide?: boolean }[] = [
@@ -165,38 +166,14 @@ export function CreateOpenFour() {
     <form className="wb-layout" onSubmit={handleSubmit} data-testid="create-openfour-form">
       <div className="wb-main">
         <section className="wb-section" aria-labelledby="create-of-note">
-          <header className="wb-section__head">
-            <div>
-              <h2 id="create-of-note" className="wb-section__title">
-                Four.meme (OpenFour) target
-              </h2>
-              <ul className="visual-strip" data-testid="openfour-note">
-                <li className="visual-strip__card">
-                  <span className="visual-strip__head">
-                    <GitBranch size={15} className="visual-strip__icon" aria-hidden="true" />
-                    <span>Testnet fork</span>
-                  </span>
-                  <span className="meta-txt">BSC Testnet: our own fork of OpenFour, not on OpenFour. The deployer signs for Core.</span>
-                </li>
-                <li className="visual-strip__card">
-                  <span className="visual-strip__head">
-                    <TrendingUp size={15} className="visual-strip__icon" aria-hidden="true" />
-                    <span>Bonding curve</span>
-                  </span>
-                  <span className="meta-txt">Full curve buyout. No tax vault. Claim Core’s ~1% back as encrypted quote.</span>
-                </li>
-                <li className="visual-strip__card">
-                  <span className="visual-strip__head">
-                    <Lock size={15} className="visual-strip__icon" aria-hidden="true" />
-                    <span>Privacy</span>
-                  </span>
-                  <span className="meta-txt">Encrypted WBNB contributions. Public wraps, addresses and final total.</span>
-                </li>
-              </ul>
-            </div>
+          <header className="stack-xs" data-testid="openfour-note">
+            <h2 id="create-of-note" className="wb-section__title">OpenFour on BSC Testnet</h2>
+            <p className="meta-txt">This launches on our own fork of OpenFour, not on OpenFour. The deployer signs for Core.</p>
+            <p className="meta-txt">The raise buys the full curve. You can claim Core’s ~1% return as encrypted WBNB. No tax vault.</p>
+            <p className="meta-txt">Deposits are encrypted. Wrap amounts, addresses and the final total are public.</p>
           </header>
           <div className="stack-xs">
-            <span className="label-txt">Quick raise preset</span>
+            <span className="label-txt">Set limits by raise size</span>
             <div className="chip-row" role="group" aria-label="OpenFour raise presets">
               {OF_PRESETS.map((preset) => (
                 <button
@@ -303,8 +280,7 @@ export function CreateOpenFour() {
             </MotionCollapse>
           </div>
           <p className="meta-txt">
-            Fixed by this form and committed into the raise when it is created: preset {OPENFOUR_TEMPLATE.presetId.toString()}, the quote asset WBNB, the supply, the sale amount and the hash of the preset blobs, all taken from the
-            token the fork&apos;s smoke script made. Core:{" "}
+            Preset {OPENFOUR_TEMPLATE.presetId.toString()} fixes the WBNB quote, supply, sale amount and configuration hash at creation. Core:{" "}
             <a className="accent-link" href={addressUrl(OPENFOUR_CORE_ADDRESS)} target="_blank" rel="noreferrer">
               {OPENFOUR_CORE_ADDRESS.slice(0, 8)}…{OPENFOUR_CORE_ADDRESS.slice(-4)}
             </a>
@@ -326,7 +302,7 @@ export function CreateOpenFour() {
               hardCap={form.hardCap}
               walletCap={form.walletCap}
             />
-            <ConnectPrompt>Deploy with a BSC Testnet wallet.</ConnectPrompt>
+            <ConnectPrompt primary>Deploy with a BSC Testnet wallet.</ConnectPrompt>
             <button type="submit" className="btn btn--primary" disabled={busy || !address}>
               <Rocket size={14} aria-hidden="true" />
               <span>{busy ? "Creating raise" : "Deploy on OpenFour fork"}</span>
@@ -352,10 +328,12 @@ export function CreateOpenFour() {
             </span>
           )}
         </div>
-        <button type="submit" className="btn btn--primary" disabled={busy || !address}>
-          <Rocket size={14} aria-hidden="true" />
-          <span>{busy ? "Creating raise" : "Deploy OpenFour"}</span>
-        </button>
+        {address ? (
+          <button type="submit" className="btn btn--primary" disabled={busy}>
+            <Rocket size={14} aria-hidden="true" />
+            <span>{busy ? "Creating raise" : "Deploy OpenFour"}</span>
+          </button>
+        ) : <ConnectButton compact primary />}
       </div>
     </form>
   );

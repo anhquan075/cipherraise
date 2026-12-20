@@ -28,6 +28,7 @@ import { AuditorNote } from "../components/AuditorNote";
 import { MotionSwap } from "../components/MotionSwap";
 import { formatDuration } from "../lib/raise-form-validation";
 import { waitForSuccess } from "../lib/wait-for-success";
+import { usePageMeta } from "../lib/use-page-meta";
 
 function hasTaxDividends(raise: RaiseSnapshot) {
   return raise.launcherKind === "flap" && raise.taxVault !== zeroAddress;
@@ -39,18 +40,18 @@ function ClaimGuide({ raise }: { raise: RaiseSnapshot }) {
   const proceeds = raise.launcherKind === "openfour" ? "Returned quote" : hasTaxDividends(raise) ? "Tax dividends" : null;
   return (
     <section className="raise-card claim-guide" data-testid="raise-next-step" aria-labelledby="claim-start">
-      <h2 id="claim-start">How to claim</h2>
+      <h2 id="claim-start">Claim from this raise</h2>
       <ol>
         <li aria-current={!address ? "step" : undefined}>
-          <strong>{address ? "Wallet connected" : "Connect your wallet"}</strong>
-          <ConnectPrompt primary>Use the wallet you contributed with.</ConnectPrompt>
+          <strong>{address ? `Connected: ${shortHex(address)}` : "Use your contributing wallet"}</strong>
+          <ConnectPrompt primary>Connect to check what you can claim.</ConnectPrompt>
         </li>
         <li aria-current={address && !checked ? "step" : undefined}>
           <strong>Check your contribution</strong>
           {address ? (
             <MyAmount raise={raise} onChecked={() => setChecked(true)} />
           ) : (
-            <p className="meta-txt">Sign a request to see your amount privately.</p>
+            <p className="meta-txt">Sign to read your credited amount in this browser.</p>
           )}
         </li>
         <li aria-current={checked ? "step" : undefined}>
@@ -72,6 +73,7 @@ export function Raise() {
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
 
   const [raise, setRaise] = useState<RaiseSnapshot | null>(null);
+  usePageMeta(raise ? `${raise.name} (${raise.symbol})` : "Raise", "Check funding, launch status and claims on BSC Testnet.");
   const [stepInfo, setStepInfo] = useState<PostDeadlineInspection | null>(null);
   const [tab, setTab] = useState<"workbench" | "flap">("workbench");
   const [status, setStatus] = useState("");
@@ -322,8 +324,8 @@ export function Raise() {
       <div className="container stack-lg">
         {raise.launcherKind === "openfour" && (
           <p className="meta-txt" data-testid="openfour-raise-note">
-            Four.meme target: this raise launches on our own fork of OpenFour, whose signer is the CipherRaise deployer, with no pool at launch and no
-            tax vault. Amounts are encrypted; addresses, timing and the revealed total are public.
+            <strong>Four.meme testnet fork.</strong> The CipherRaise deployer signs for our own fork of OpenFour.
+            No pool at launch or tax vault. Deposits are encrypted; addresses, timing and the final total are public.
           </p>
         )}
         <div className="seg-group raise-tabs" role="tablist" aria-label="Raise view switcher" hidden={raise.launcherKind === "openfour"}>

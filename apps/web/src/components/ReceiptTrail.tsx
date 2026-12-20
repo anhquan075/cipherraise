@@ -112,7 +112,7 @@ export function ReceiptTrail() {
         </div>
       </div>
       <div className="row-between">
-        <p className="meta-txt">Recorded on BSC Testnet using a local build.</p>
+        <p className="meta-txt">Run 4 confirms the claims, not the dividend amounts.</p>
         <Link className="accent-link meta-txt" to="/sandbox">Try the simulation</Link>
         <button type="button" className="btn btn--ghost btn--sm" aria-expanded={showRecovery}
           onClick={() => setShowRecovery(!showRecovery)}>
