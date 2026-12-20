@@ -1,9 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
+import { decodeFunctionData, encodeFunctionResult, multicall3Abi, toFunctionSelector, type Hex } from "viem";
+import { PORTAL_ABI, PORTAL_ADDRESS, VERIFIED_E2E_RUN1 } from "../src/lib/contracts";
+import { OPENFOUR_FACTORY_ABI, OPENFOUR_FACTORY_ADDRESS } from "../src/lib/openfour";
 
 const connect = (page: Page) => page.getByRole("button", { name: "Connect testnet", exact: true });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Connect wallet" });
 
-function installWallet(page: Page, mode: "retry" | "multiple" | "wrong-chain") {
+function installWallet(page: Page, mode: "retry" | "multiple" | "wrong-chain" | "preflight") {
   return page.addInitScript((mode) => {
     function provider(digit: string) {
       let rejected = false;
@@ -14,6 +17,10 @@ function installWallet(page: Page, mode: "retry" | "multiple" | "wrong-chain") {
         on() {},
         removeListener() {},
         async request({ method, params }: { method: string; params?: { chainId: string }[] }) {
+          if (method === "eth_sendTransaction") {
+            document.body.dataset.walletWrite = "true";
+            throw { code: 4001, message: "User rejected the request" };
+          }
           if (method === "eth_accounts") return connected ? accounts : [];
           if (method === "eth_chainId") return chain;
           if (method === "eth_requestAccounts") {
@@ -47,6 +54,42 @@ function installWallet(page: Page, mode: "retry" | "multiple" | "wrong-chain") {
       });
     });
   }, mode);
+}
+
+for (const fork of [false, true]) {
+  test(`${fork ? "OpenFour" : "Flap"} stops before wallet approval if creation simulation reverts`, async ({ page }) => {
+    await installWallet(page, "preflight");
+    const target = fork ? OPENFOUR_FACTORY_ADDRESS : PORTAL_ADDRESS;
+    let simulated = false;
+    const fee = encodeFunctionResult({ abi: PORTAL_ABI, functionName: "SALT_LOCK_FEE", result: 5000000000000000n });
+    const read = (data: Hex) => data === toFunctionSelector("SALT_LOCK_FEE()") ? fee : "0x";
+    await page.route("**/*", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const { id, method, params } = route.request().postDataJSON();
+      const reply = (body: object) => route.fulfill({ json: { id, jsonrpc: "2.0", ...body } });
+      if (method !== "eth_call") return reply({ result: "0x61" });
+      const { data, to } = params[0];
+      if (data.startsWith(toFunctionSelector("aggregate3((address,bool,bytes)[])"))) {
+        const batch = decodeFunctionData({ abi: multicall3Abi, data });
+        if (batch.functionName !== "aggregate3") throw new Error("Unexpected batch");
+        const result = batch.args[0].map(({ callData }) => ({ success: true, returnData: read(callData) }));
+        return reply({ result: encodeFunctionResult({ abi: multicall3Abi, functionName: "aggregate3", result }) });
+      }
+      if (to.toLowerCase() === target.toLowerCase() && params[0].from) {
+        const { functionName } = decodeFunctionData({ abi: fork ? OPENFOUR_FACTORY_ABI : PORTAL_ABI, data });
+        simulated = functionName === (fork ? "create" : "newLauncher");
+        return reply({ error: { code: 3, message: "execution reverted" } });
+      }
+      return reply({ result: read(data) });
+    });
+    await page.goto(fork ? "/create?target=fourmeme" : "/create");
+    await connect(page).click();
+    if (!fork) await page.locator("#create-salt").fill(VERIFIED_E2E_RUN1.salt);
+    await page.getByRole("button", { name: fork ? "Deploy on OpenFour fork" : "Deploy via Flap Portal" }).click();
+    await expect(page.getByRole("status").filter({ hasText: /contract rejected/ }).first()).toBeVisible();
+    expect(simulated).toBe(true);
+    await expect(page.locator("body")).not.toHaveAttribute("data-wallet-write");
+  });
 }
 
 test("mobile without an extension offers setup, recheck and keyboard dismissal", async ({ page }) => {

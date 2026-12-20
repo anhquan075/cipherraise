@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { decodeAbiParameters, encodeAbiParameters, keccak256, parseAbiParameters, type Hex } from "viem";
+import {
+  LAUNCHER_FACTORY_ADDRESS, PORTAL_ADDRESS, TOKEN_IMPL_ADDRESS, VAULT_FACTORY_ADDRESS, VERIFIED_E2E_RUN1, WBNB_ADDRESS,
+} from "../src/lib/contracts.ts";
+import { FLAP_DEFAULTS, FLAP_PRESETS, OF_DEFAULTS, OF_PRESETS, flapRequest, openFourRequest } from "../src/lib/create-request.ts";
+import { tokenPredictor } from "../src/lib/flap-token.ts";
+import { OPENFOUR_FACTORY_ADDRESS, OPENFOUR_QUOTE_ADAPTER_ADDRESS } from "../src/lib/openfour.ts";
+import { validateRaiseForm } from "../src/lib/raise-form-validation.ts";
+
+const account = "0x1111111111111111111111111111111111111111";
+const salt = VERIFIED_E2E_RUN1.salt as Hex;
+
+test("the Flap predictor reproduces Run 1, not an arbitrary 32-byte salt", () => {
+  const predict = tokenPredictor(PORTAL_ADDRESS, TOKEN_IMPL_ADDRESS);
+  assert.equal(predict(salt), VERIFIED_E2E_RUN1.launchedToken);
+  assert.ok(!predict(`0x${"ab".repeat(32)}`).endsWith("7777"));
+});
+
+test("Flap presets preserve Portal fee, quote, caps, salt and vault in factory field order", () => {
+  for (const [label, preset] of Object.entries(FLAP_PRESETS)) {
+    const form = { ...FLAP_DEFAULTS, ...preset, salt };
+    assert.deepEqual(validateRaiseForm(form), {});
+    const request = flapRequest(form, account, 123n);
+    assert.equal(request.address, PORTAL_ADDRESS);
+    assert.equal(request.args[0], LAUNCHER_FACTORY_ADDRESS);
+    assert.equal(request.value, 123n);
+    const [config] = decodeAbiParameters(parseAbiParameters(
+      "(string,string,string,bytes32,uint64,uint64,uint64,uint32,address,address,address,uint16,uint32)",
+    ), request.args[1]);
+    assert.equal(config[3], salt);
+    assert.deepEqual(config.slice(4, 7), label === "cUSD"
+      ? [2_000_000_000n, 3_000_000_000n, 1_500_000_000n] : [3_500_000n, 10_000_000n, 5_000_000n]);
+    assert.equal(config[8], preset.quoteAdapter);
+    assert.equal(config[9], VAULT_FACTORY_ADDRESS);
+  }
+});
+
+test("all OpenFour presets commit to the signer's WBNB template and ignore Flap fields", () => {
+  const data = readFileSync(new URL("../../../scripts/fixtures/openfour-bondingV1-create-args.hex", import.meta.url), "utf8");
+  const [[, presetId, , , , , , init]] = decodeAbiParameters(parseAbiParameters(
+    "(uint256,uint256,uint256,uint256,uint256,bool,address,(string,string,string,uint256,uint256,uint256,address,bytes32,bytes,bytes,bytes,bytes,bytes,bytes))",
+  ), data.trim() as Hex);
+  assert.equal(init[6], WBNB_ADDRESS);
+  const hash = keccak256(encodeAbiParameters(parseAbiParameters("bytes,bytes,bytes,bytes,bytes,bytes"),
+    [init[8], init[9], init[10], init[11], init[12], init[13]]));
+  for (const [index, preset] of OF_PRESETS.entries()) {
+    const request = openFourRequest({ ...FLAP_DEFAULTS, ...OF_DEFAULTS, ...preset }, account);
+    assert.equal(request.address, OPENFOUR_FACTORY_ADDRESS);
+    assert.equal("value" in request, false);
+    const [config] = request.args;
+    assert.equal("salt" in config, false);
+    assert.equal("vaultFactory" in config, false);
+    assert.equal(config.quoteAdapter, OPENFOUR_QUOTE_ADAPTER_ADDRESS);
+    assert.equal(config.minRaise, [2000n, 10_000n, 50_000n][index]);
+    assert.equal(config.presetId, presetId);
+    assert.equal(config.meta, init[2]);
+    assert.equal(config.maxSupply, init[3]);
+    assert.equal(config.saleAmount, init[4]);
+    assert.equal(config.paramsHash, hash);
+  }
+});
+
+test("caps fit uint64 after conversion to six decimal places", () => {
+  const form = { ...FLAP_DEFAULTS, salt, hardCap: "18446744073709.551615" };
+  assert.deepEqual(validateRaiseForm(form), {});
+  for (const key of ["minRaise", "hardCap", "walletCap"]) {
+    assert.match(validateRaiseForm({ ...form, [key]: "18446744073709.551616" })[key], /supports up to/);
+  }
+});

@@ -1,6 +1,6 @@
 import { parseAbi, type Address, type Hex } from "viem";
-import deploymentsJson from "../data/bsc-testnet.json";
-import template from "../data/openfour-template.json";
+import deploymentsJson from "../data/bsc-testnet.json" with { type: "json" };
+import template from "../data/openfour-template.json" with { type: "json" };
 
 /**
  * The Four.meme path. The OpenFour contracts are OUR OWN FORK on BSC Testnet (see scripts/openfour-fork-deploy.md), not

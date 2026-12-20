@@ -177,6 +177,7 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     const mined = page.getByTestId("sandbox-salt-miner");
     await expect(mined.getByText("Predicted 0x7777 address")).toBeVisible({ timeout: 20_000 });
     await expect(mined).toContainText(/0x[0-9a-fA-F]{36}7777/);
+    await expect(mined.getByRole("link", { name: "Use this salt on Flap" })).toHaveAttribute("href", "/create");
 
     // Dual-chain Portal telemetry (BSC Testnet 97 & Mainnet 56)
     await page.getByRole("tab", { name: /Live contract reads/ }).click();

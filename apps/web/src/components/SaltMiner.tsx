@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Cpu } from "lucide-react";
 import { PORTAL_ADDRESS, TOKEN_IMPL_ADDRESS } from "../lib/contracts";
 
@@ -68,6 +69,7 @@ export function SaltMiner() {
               {minedResult.attempts.toLocaleString("en-US")} attempts in {minedResult.elapsedMs} ms
             </span>
           </div>
+          <Link className="accent-link" to="/create" state={{ salt: minedResult.salt }}>Use this salt on Flap</Link>
         </div>
       )}
     </div>
