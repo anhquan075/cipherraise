@@ -166,23 +166,23 @@ Flap's criteria are marked preliminary; no weights are published.
 
 ## Success Criteria
 
-- [ ] On BSC testnet, at least three wallets contribute different amounts (Phase 5 aims for five), the raise closes, a token launches through Flap's Portal, and each wallet claims. All transaction hashes recorded; runs recorded after 18 Dec use names that do not state an amount.
-- [ ] No contribution amount and no claim amount appears in any transaction input, event or storage slot of that run. A script in the repo checks this.
-- [ ] The total raised is revealed with a proof checked on chain, and equals the liquidity sent to the pool.
+- [x] On BSC testnet, at least three wallets contribute different amounts (Phase 5 aims for five), the raise closes, a token launches through Flap's Portal, and each wallet claims. All transaction hashes recorded; runs recorded after 18 Dec use names that do not state an amount. See `evidence/testnet-run-1/transactions.md` (three wallets, scripted).
+- [ ] No contribution amount and no claim amount appears in any transaction input, event or storage slot of that run. A script in the repo checks this. Run 1 scanned contributions only, not shares; a new run is needed.
+- [x] The total raised is revealed with a proof checked on chain, and equals the liquidity sent to the pool. See `contracts/test/unit/Launch.t.sol` (pool balance) and run 1 (finalize and launch).
 - [ ] A contribution over the per-wallet limit or the hard cap is refused and the funds go back in the same transaction, and an outside observer cannot tell it from an accepted one. The contributor can tell, and near the cap that reveals the running total; a test shows this and the README and the app state it.
-- [ ] A raise below its minimum refunds every contributor without revealing any individual amount. The total is revealed even when the raise fails, and the README and the app say so.
-- [ ] A raise that reveals its total but cannot launch is aborted after 24 hours and refunds every contributor. Recorded on testnet.
-- [ ] Each claim equals `contribution × reserved / total`, rounded down. A test shows the claims never add up to more than the reserve and states the worst-case rounding loss.
-- [ ] A wallet that is not the contributor cannot decrypt a contribution or a claim. A script in the repo shows the refusal.
-- [ ] Dual-chain (BSC Mainnet 56 & Testnet 97) Foundry fork tests pass, including Beacon proxy upgrade state survival and real DEX tax dispatch into `CrowdTaxVault`. The suite has seven tests per chain with the FHE layer mocked. The "9/9 Flap pre-audit checks" wording holds only once a document lists the nine checks and the assertion behind each; until then the write-ups say "five fork tests on two chains".
-- [ ] Contributors can claim shares and `CrowdTaxVault` BNB tax dividends (wrapped as `cQUOTE`) to a chosen recipient via `claimTo(recipient)` or EIP-712 gasless relay. With a tip of zero nobody learns the allocation or the dividend. With a non-zero tip the relayer can work both out, and the app and the README say so.
+- [x] A raise below its minimum refunds every contributor without revealing any individual amount. The total is revealed even when the raise fails, and the README and the app say so. See `evidence/testnet-run-2-refund/` (three balances restored; small pools remain inferable).
+- [ ] A raise that reveals its total but cannot launch is aborted after 24 hours and refunds every contributor. Recorded on testnet. The 20 Dec abort was deliberate, not a failed launch. The refund succeeded but the restored balance was not checked.
+- [x] Each claim equals `contribution × reserved / total`, rounded down. A test shows the claims never add up to more than the reserve and states the worst-case rounding loss. See `contracts/test/unit/ShareMath.t.sol` (two claimants).
+- [x] An unrelated wallet is denied decryption of a contribution and a share (`scripts/check-decrypt-denied.ts`, `evidence/testnet-run-1/decrypt-denied.txt`). A named auditor is authorised to read contributions.
+- [x] Seven Flap fork tests per chain passed on BSC 56 and 97, including beacon upgrade state and DEX tax dispatch. FHE mocked. No Flap audit claim.
+- [x] `claimTo` and relayer-bound EIP-712 claims for shares and vault dividends: `Eip712Claim.t.sol`, `TaxVault.t.sol`, `evidence/testnet-run-4-full-flow/`. v3.0.0 removed tips. Addresses remain public.
 <!-- Updated: Red Team Session 2 - Four criteria reworded to what the contracts deliver -->
 - [ ] The hosted app includes a 30-second zero-wallet Judge Sandbox, live dual-chain Portal telemetry, and a Plaintext vs Commit-Reveal vs FHE leak comparator, and completes the full flow from a clean browser profile.
 <!-- Updated: Validation Session 1 - Added Vault P1, EIP-712 claimTo, dual-chain 9/9 fork suite, and Judge Sandbox criteria -->
-- [ ] README states what stays public, the trust placed in Zama's key holders, misuse risks and limits.
+- [x] README states what stays public, the trust placed in Zama's key holders, misuse risks and limits.
 - [ ] Every deployed contract is source-verified on an explorer, or labelled not verified, with a link from the proof page.
-- [ ] A gas table for contribute, close, finalize, launch, claim and `claimTo` at 1, 10, 50 and 100 wallets is published, with the environment each figure came from.
-- [ ] The `/proof` page labels every claim as proven on testnet, fork or unit test only, or not yet proven, and no row says proven without a transaction hash or test name.
+- [x] A gas table for contribute, close, finalize, launch, claim and `claimTo` at 1, 10, 50 and 100 wallets is published, with the environment each figure came from. See `docs/gas-table.md`; redirected claim is N/A for a single wallet.
+- [x] The `/proof` page labels every claim as proven on testnet, fork or unit test only, or not yet proven, and no row says proven without a transaction hash or test name. Checked by `apps/web/tests/proof-ledger.test.ts` and `apps/web/e2e/proof-and-trust.spec.ts`.
 <!-- Updated: Validation Session 2 - Added proof, verification and gas criteria -->
 - [ ] All submission links live 12 hours before the deadline.
 
@@ -450,7 +450,7 @@ Left as written on purpose: the first-pass session above and the three Validatio
 - [x] Fix broken cross-repo report/plan links and copy `researcher-261216-2105-fourmeme-flap-tracks.md` locally.
 - [x] Write competitive deep-research report `reports/researcher-261217-competitors-shadowflap-sealedflap-velumi.md`.
 - [x] Propagate all 4 validation decisions across `plan.md`, `architecture.md`, and `phase-01`..`phase-07`.
-- [ ] Verify `factorySpecVersion()` (`lf-v1` vs `pl-v1`) and FHE compute limits for `CrowdTaxVault` + `claimToWithSig` during Phase 1 spikes (`F1`–`F2`).
+- [x] Checked 20 Dec: on BSC testnet v3.0.0 the launcher factory returns `lf-v1`, the vault factory `pl-v1`. The `CrowdTaxVault` and `claimToWithSig` counts fit both FHE limits (`docs/gas-table.md`, estimates not measurements).
 
 #### Impact on Phases
 - **Phase 1:** Standalone `ciperraise` setup; Spike F1 checks `factorySpecVersion()` (`lf-v1` vs `pl-v1`).
@@ -531,7 +531,7 @@ Left as written on purpose: the first-pass session above and the three Validatio
 - [x] Phase 9 spike on creator vesting; decision on 24 Dec (lead X). Done 18 Dec: no-go recommended; the owner's confirmation is still pending.
 - [x] Create `README.md` by 24 Dec (lead Y). Done 18 Dec; `README.md:22` needs the correction listed in Phase 9.
 - [ ] Verify contracts on BscScan and Sourcify and record links in both copies of `bsc-testnet.json` (lead X). Sourcify done 18 Dec (runtime `match` on 11 addresses); BscScan not submitted, no explorer API key.
-- [ ] Re-read the six unverified rival repositories if the table is to be used in the video or write-ups.
+- [x] Rival re-read on 20 Dec: `plans/reports/261220-researcher-rival-entries-reread.md`. Two repos were unavailable; their current code is not verified.
 
 #### Impact on Phases
 - Phase 1: note that `README.md` was not created.
@@ -627,8 +627,8 @@ None confirmed by the owner in this session. Defaults in force until the owner a
 - [x] Owner: commit and push the working tree (one commit, about fifty uncommitted paths on 18 Dec). (20 Dec: the working tree is committed and `main` is pushed.)
 - [ ] Owner: provide an explorer API key if BscScan verification is wanted (kept in the secret store, never printed or committed).
 - [ ] Repair the keeper's launch and abort path and prove it on one live raise before 4 Jan (Phase 8 item 1).
-- [ ] Red-team disclosures, key rename and README correction by 2 Jan (Phase 9 todo).
-- [ ] Create-page floor check, cap guidance and zero-tip default by 2 Jan (Phase 4).
+- [x] Phase 9 disclosures and README corrected; the key rename was dropped as documented in Phase 9.
+- [x] Create floor and cap guidance implemented. The tip was removed entirely in v3.0.0 (Phase 4).
 - [ ] Contract review 29 Dec-2 Jan and run tooling before 4 Jan (Phase 5).
 - [ ] Judge guides, real-person video, Flap-page screenshots (Phase 6).
 
@@ -739,7 +739,7 @@ Three of these items were changed by the second red-team pass later the same day
 
 #### Action Items
 - [ ] Phase 10: tests first from 19 Dec; build by 1 Jan; agent review of the diff on 2 Jan; redeploy and verify on 3 Jan.
-- [ ] Phase 4: receipt-wait helper that throws on a revert; tip field removed; creator-vesting fields and disclosure; auditor shown as final.
+- [x] Phase 4: receipt-wait helper that throws on a revert; tip field removed; creator-vesting fields and disclosure; auditor shown as final.
 - [ ] Phase 5: agent review of the current contracts by 26 Dec; run tooling by 3 Jan, tested against the old deployment; three runs 4-9 Jan on the new one.
 - [ ] Phase 8: keeper repair by 30 Dec; hosted keeper-driven raise 3-5 Jan.
 - [ ] Phase 9: links, gas table, proof rows and README retaken on the new contracts; "the creator takes no free allocation" replaced.

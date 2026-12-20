@@ -3,7 +3,7 @@
 - **Date:** 2026-12-18
 - **What this answers:** does the cost of a raise grow with the number of wallets that join it?
 - **Short answer:** in the test below it does not. The rows for 10, 50 and 100 wallets agree to within 25 gas on every step, and the 1-wallet row differs only in `claim` (about 40,000 gas lower, cause not investigated). The contract never loops over contributors. The one thing that grows with the crowd is the number of contribution transactions, and each of those is paid by the wallet that sends it.
-- **What this does not answer:** what 100 wallets cost on the live Zama service. Only one- and two-wallet raises have run live. See [what the mock leaves out](#what-the-mock-leaves-out).
+- **What this does not answer:** what 100 wallets cost on the live Zama service. The live table below predates the three-wallet evidence runs. See [what the mock leaves out](#what-the-mock-leaves-out).
 
 ## The test run
 
@@ -57,6 +57,8 @@ Recorded on 19 Dec 2026 on the `v3.0.0` launcher. The relayer-bound `claimToWith
 | `finalize` (refund path), run 2 | 406,315 |
 | `refund` | 507,706 |
 
+On 20 Dec 2026, [raise A](submission/checklist.md) used 384,503 gas for `abortLaunch` and 507,706 gas for the subsequent refund. These are receipt figures, not HCU measurements.
+
 ## What the numbers show
 
 - **No step depends on the crowd.** The contract keeps one encrypted total and one encrypted amount per wallet. It never walks a list of wallets, so there is no step whose cost multiplies by the wallet count.
@@ -99,7 +101,7 @@ Counted by hand on 20 Dec 2026 from the source, not measured. Zama's coprocessor
 | Vault `syncRevenue` | wrap: 1 token move and 1 encrypted constant; none when there is no new revenue | 586,064 or 0 | 2.9% | about 531,000 (11%) | yes |
 | Vault dividend `claim`, `claimTo`, `claimToWithSig` | the sync above; the same 128-bit multiply and divide; `gt`, `sub` (from the second claim), 2 `select`, 1 encrypted zero; 1 token move | up to 3,517,224 | 17.6% | about 2,507,000 (50%) | `claimTo` and the relayed claim (no tip) yes |
 | `refund` | 1 encrypted zero; 1 token move | 586,064 | 2.9% | about 369,000 (7%) | yes |
-| `abortLaunch` | wrap: 1 token move and 1 encrypted constant | 586,064 | 2.9% | about 531,000 (11%) | ran on 20 Dec (the waiting raise now reads `Refunding`); the transaction itself was not read |
+| `abortLaunch` | wrap: 1 token move and 1 encrypted constant | 586,064 | 2.9% | about 531,000 (11%) | yes, 20 Dec |
 | `abortStalledClose` | none | 0 | 0% | 0 | no, possible from 26 Dec |
 
 - Figures are the most expensive case: balances already set, and a wallet's second contribution or second dividend claim. Each value the library finds unset and replaces with an encrypted zero adds 32 HCU.
