@@ -146,7 +146,14 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
 
   return (
     <div className="stack-md" data-testid="claim-panel">
-      <div className="row-wrap">
+      <div className="claim-actions">
+        <div className="claim-warning meta-txt">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <p>
+            <strong>Unwrap amounts are public.</strong> A full c{raise.symbol} unwrap, dividend or refund can reveal your
+            contribution, even at a fresh address.
+          </p>
+        </div>
         <button
           type="button"
           className="btn btn--primary"
@@ -244,14 +251,6 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
       </details>
 
       <PayoutCheck raise={raise} kind="share" lastHash={lastHash} />
-      <div className="notice-band row-wrap">
-        <AlertTriangle size={16} aria-hidden="true" />
-        <p className="meta-txt">
-          <strong>Unwrap amounts are public.</strong> A full c{raise.symbol} unwrap, dividend or refund can reveal your
-          contribution, even at a fresh address.
-        </p>
-      </div>
-
       {status && (
         <div className="stack-xs">
           <p className="meta-txt" role="status">{status}</p>
