@@ -1,10 +1,33 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { buildProofRows, problems, PROOF_SPECS, type ProofSpec } from "../src/lib/proof-ledger.ts";
+import { buildProofRows, problems, PROOF_SPECS, proofHashes, type ProofSpec } from "../src/lib/proof-ledger.ts";
 
 const record = JSON.parse(readFileSync(new URL("../src/data/bsc-testnet.json", import.meta.url), "utf8"));
-const realHashes: Record<string, string> = { ...record.cipherraise.livePhase3E2E.txHashes, ...record.cipherraise.evidence.txHashes };
+const realHashes = proofHashes(record);
+
+test("the app and contract deployment records agree", () => {
+  const source = new URL("../../../contracts/deployments/bsc-testnet.json", import.meta.url);
+  assert.deepEqual(record, JSON.parse(readFileSync(source, "utf8")));
+});
+
+test("the recorded launch abort is distinct from the pending stalled close", () => {
+  const rows = buildProofRows(realHashes);
+  const abort = rows.find((row) => row.claim.includes("abortLaunch"));
+  assert.equal(abort?.status, "testnet");
+  assert.deepEqual(abort.hashes, [realHashes.abortLaunch, realHashes.abortLaunchRefund]);
+  assert.equal(rows.find((row) => row.claim.includes("abortStalledClose"))?.status, "open");
+});
+
+test("the OpenFour fork row cites run 7's launch and all three leftover claims", () => {
+  const source = new URL("../../../evidence/testnet-run-7-openfour/transactions.json", import.meta.url);
+  const transactions: { step: string; status: string; hash: string }[] = JSON.parse(readFileSync(source, "utf8"));
+  const expected = transactions.filter((t) => t.status === "ok" && (t.step === "launch" || t.step.endsWith(".claimLeftoverTo")));
+  assert.equal(expected.length, 4);
+  const row = buildProofRows(realHashes).find((r) => r.claim.includes("OpenFour fork"));
+  assert.equal(row?.status, "testnet");
+  assert.deepEqual(row.hashes, expected.map((tx) => tx.hash));
+});
 
 test("the ledger built from the deployment record keeps every rule", () => {
   assert.deepEqual(problems(buildProofRows(realHashes, undefined, record.cipherraise.verification)), []);
