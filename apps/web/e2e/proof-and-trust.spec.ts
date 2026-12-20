@@ -41,20 +41,26 @@ test("the proof page separates shown, tested and not-shown claims, and every sho
   const tested = page.getByTestId("proof-tests");
   const open = page.getByTestId("proof-open");
   await expect(shown).toBeVisible();
-  await expect(shown).toContainText("No contribution amount appears");
-  await expect(shown.getByRole("row").filter({ hasText: "abortLaunch" }).getByRole("link")).toHaveCount(2);
-  await expect(shown.getByRole("row").filter({ hasText: "OpenFour fork" }).getByRole("link")).toHaveCount(4);
+  await expect(shown.getByRole("link")).toHaveCount(0);
 
   // Every row in the "shown" section carries at least one explorer link to a full transaction hash.
-  const shownRows = shown.locator("tbody tr");
+  const shownRows = shown.locator(".ledger-list > li");
   const rowCount = await shownRows.count();
   expect(rowCount).toBeGreaterThan(0);
   for (let i = 0; i < rowCount; i++) {
+    const toggle = shownRows.nth(i).getByRole("button");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
     const links = shownRows.nth(i).locator('a[href*="/tx/0x"], a[href*="repo.sourcify.dev/97/0x"]');
     expect(await links.count(), `row ${i} has no transaction or verification link`).toBeGreaterThan(0);
     const href = await links.first().getAttribute("href");
     expect(href).toMatch(/\/tx\/0x[0-9a-fA-F]{64}$|repo\.sourcify\.dev\/97\/0x[0-9a-fA-F]{40}$/);
   }
+  await expect(shown).toContainText("No contribution amount appears");
+  await expect(shownRows.filter({ hasText: "abortLaunch" }).getByRole("link")).toHaveCount(2);
+  await expect(shownRows.filter({ hasText: "OpenFour fork" }).getByRole("link")).toHaveCount(4);
+  await shownRows.first().getByRole("button").click();
+  await expect(shownRows.first().getByRole("link")).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Tests only" }).click();
   await expect(tested).toBeVisible();

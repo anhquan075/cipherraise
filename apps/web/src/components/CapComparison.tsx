@@ -14,7 +14,7 @@ export function CapComparison() {
           <button type="button" className="seg-btn" aria-pressed={holder} onClick={() => setHolder(true)}>Holder view</button>
         </div>
       </div>
-      <p className="meta-txt">Wallet cap simulation. Both examples start with the same balance, public address and room in the pool.</p>
+      <p className="meta-txt">Simulation · Same wallet, same starting balance, 500 cUSD cap.</p>
       <div aria-live="polite">
         <MotionSwap swapKey={Number(holder)} className="cap-examples">
           {[300, 350].map((amount, index) => {
@@ -39,8 +39,6 @@ export function CapComparison() {
                   <>
                     <strong className="row-wrap"><LockKeyhole size={16} aria-hidden="true" />Credit encrypted</strong>
                     <div className="cap-track cap-track--hidden" aria-hidden="true" />
-                    <p className="num">Credit: hidden / {walletCap} cUSD</p>
-                    <p className="meta-txt">Wallet balance hidden</p>
                   </>
                 )}
               </div>
@@ -49,8 +47,8 @@ export function CapComparison() {
         </MotionSwap>
       </div>
       <p>{holder
-        ? "The first transfer fits exactly. The second exceeds the cap, so the entire transfer returns automatically. No refund claim is needed."
-        : "Both receipts confirm execution. Neither shows how much was credited. Switch to Holder view to compare."}</p>
+        ? "The second transfer exceeded the cap and returned automatically."
+        : "Both confirmed. Switch to Holder view to see which counted."}</p>
     </section>
   );
 }
