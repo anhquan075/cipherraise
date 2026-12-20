@@ -6,8 +6,7 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 
 ## Time-gated (the contracts enforce the delay)
 
-- [ ] **20 Dec, from 08:54 UTC: `abortLaunch` live run** on raise A `0xdf5C2977cAf65366305aA579b67B533418c1A641`. A reminder is set for 09:05 UTC.
-  `PRIVATE_KEY=<the key used for timed-setup, i.e. the wallet that funded the raises> ./node_modules/.bin/tsx scripts/live-path-checks.ts abort-launch docs/evidence/live-path-checks-state.json` (runs `abortLaunch`, then that wallet's refund; prints `NOT YET` and exits 3 if run early). Then record the hashes in the Phase 5 plan under "Live path checks", and commit.
+- [x] **20 Dec: `abortLaunch` live run done** on raise A `0xdf5C…A641` at 09:05 UTC: abort `0x43f911ec…4b8d`, Alice's refund `0xb8d67f77…a93b`; hashes recorded in the Phase 5 plan.
 - [ ] **26 Dec, from 08:54 UTC: `abortStalledClose` live run** on raise B `0xC48b130D11f284FF9964A63F238cc8E69f71D446`. Reminder at 09:05 UTC. Same command with `abort-stalled` (runs `abortStalledClose`, then a refund). Record the hashes the same way.
 - Never run a keeper against raises A or B. Keep enough tBNB on the deployer for these two runs (four transactions: two aborts, two refunds; gas limits 1.5M and 3M each; the deployer held about 0.29 tBNB on 19 Dec). Sweep test-wallet gas back to the deployer after any live run.
 
@@ -47,7 +46,7 @@ Found by the review of this file; each needs a look at the plan and its evidence
 
 | Date | What |
 |---|---|
-| 20 Dec | `abortLaunch` run |
+| 20 Dec | `abortLaunch` run (done) |
 | 22 Dec | Post the organiser questions |
 | 26 Dec | `abortStalledClose` run |
 | 3 Jan | Open: redeploy yes or no |
