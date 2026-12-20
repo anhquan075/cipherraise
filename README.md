@@ -8,6 +8,18 @@ A confidential crowd-raise launcher for [Flap](https://docs.flap.sh) Pool Launch
 
 CipherRaise runs on **BSC testnet only**. It has not been audited by a third party. See [what blocks mainnet](docs/mainnet-readiness.md).
 
+## Verify a launch without a wallet
+
+In a local build, open `/proof` and choose **Check Run 4 on chain**. Compare the relayer's access with the holder's using **Check decryption permissions**. Switch to **Four.meme fork** to check the sell-out and the two claims per wallet. Expand **What if launch fails?** under Flap to check refunds.
+
+| Local route | Public check | Private outcome |
+|---|---|---|
+| `/proof?step=dividends` | [Flap Run 4](evidence/testnet-run-4-full-flow/): launch, shares, vault sync, direct and relayed dividend events | Dividend amounts not verified |
+| `/proof?run=7&step=returns` | [OpenFour Run 7](evidence/testnet-run-7-openfour/): sale amount, unused quote, shares and returns on our fork | Three scripted wallets checked both balances locally. Pool migration unverified. |
+| `/proof` | [Run 2](evidence/testnet-run-2-refund/): three refund events and encrypted transfers | Three scripted wallets checked restored balances |
+
+Or run `pnpm exec tsx apps/web/scripts/check-recorded-runs.ts` after installing dependencies. The checker reads selected receipts and contract state from a BSC Testnet RPC (`BSC_TESTNET_RPC_URL` optional). It trusts the RPC, checks **events, not decrypted amounts**, and samples three wallet permission flags plus public decryption for one record per successful launch. It cannot rule out access by other accounts. Holder checks require the contributor's wallet.
+
 ## What stays public
 
 Zama hides amounts, not addresses. This is not wallet anonymity.

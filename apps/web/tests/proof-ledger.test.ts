@@ -1,10 +1,21 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { buildProofRows, problems, PROOF_SPECS, proofHashes, RUN_FOUR, type ProofSpec } from "../src/lib/proof-ledger.ts";
+import { buildProofRows, problems, PROOF_SPECS, proofHashes, RUN_FOUR, RUN_SEVEN, type ProofSpec } from "../src/lib/proof-ledger.ts";
 
 const record = JSON.parse(readFileSync(new URL("../src/data/bsc-testnet.json", import.meta.url), "utf8"));
 const realHashes = proofHashes(record);
+
+test("the OpenFour trail follows all recorded milestones and pairs shares with unused quote claims", () => {
+  const source = new URL("../../../evidence/testnet-run-7-openfour/transactions.json", import.meta.url);
+  const receipts: { step: string; status: string; hash: string }[] = JSON.parse(readFileSync(source, "utf8"));
+  const trail = RUN_SEVEN.flatMap(step => step.receipts.map(([, key]) => realHashes[key]));
+  const expected = receipts.filter(tx => tx.status === "ok" && Object.hasOwn(record.openfour.run.txHashes, tx.step));
+  assert.equal(new Set(trail).size, 14);
+  const addresses = JSON.parse(readFileSync(new URL("./addresses.json", source), "utf8"));
+  assert.deepEqual(record.openfour.run.wallets, addresses.wallets);
+  assert.deepEqual(trail, expected.map(tx => tx.hash));
+});
 
 test("the walkthrough follows one recorded launch through both dividend receipts in order", () => {
   const source = new URL("../../../evidence/testnet-run-4-full-flow/transactions.json", import.meta.url);
