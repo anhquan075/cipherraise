@@ -15,7 +15,7 @@ WORKDIR /app
 # Install only the root package's dependencies (viem, the Zama SDK, tsx); the web app is not needed here.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/package.json
-RUN pnpm install --frozen-lockfile --filter ciperraise
+RUN pnpm install --frozen-lockfile --filter cipherraise
 
 COPY scripts/keeper.ts scripts/keeper-decision.ts scripts/
 COPY apps/web/src/data/bsc-testnet.json apps/web/src/data/bsc-testnet.json

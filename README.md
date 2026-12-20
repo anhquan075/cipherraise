@@ -1,144 +1,102 @@
-# CipherRaise
+<div align="center">
+  <a href="https://cipherraise.vercel.app"><img src="apps/web/public/icon-192.png" width="88" height="88" alt="CipherRaise logo"></a>
+  <h1>CipherRaise</h1>
+  <p><strong>Pool funds for a token launch without publishing each wallet's contribution.</strong></p>
+  <p>
+    <a href="https://cipherraise.vercel.app/sandbox"><strong>Try the Sandbox</strong></a> &nbsp;·&nbsp;
+    <a href="https://cipherraise.vercel.app/proof">Inspect receipts</a> &nbsp;·&nbsp;
+    <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
+    <a href="#run-locally">Quick start</a> &nbsp;·&nbsp;
+    <a href="docs/limits.md">Privacy limits</a>
+  </p>
+  <p>BSC Testnet (97) &nbsp; / &nbsp; Zama FHE &nbsp; / &nbsp; Flap Portal &nbsp; / &nbsp; OpenFour fork</p>
+</div>
 
-[Open CipherRaise](https://cipherraise.vercel.app) · [Try the no-wallet simulation](https://cipherraise.vercel.app/sandbox) · [Testnet evidence](evidence/)
+## Two transfers succeeded. Did both count?
 
-The verified Vercel build uses Flap v3.0.0 and our OpenFour v1.1.0 fork on BSC Testnet. It has not been tested with a real wallet extension. [Run 7](evidence/testnet-run-7-openfour/README.md) is scripted evidence, not a hosted wallet run.
+A public presale shows everyone how much a wallet put in. CipherRaise checks caps and adds contributions while the amounts are encrypted. A successful transfer can still credit **zero**. At close the contract reveals the pool total, even if the raise fails.
 
-A confidential crowd-raise launcher for [Flap](https://docs.flap.sh) Pool Launch on BNB Chain, built with Zama FHE. Each contribution amount is encrypted on chain and the contract never reveals it. It adds the encrypted amounts, reveals only the total, launches the token through Flap's live Portal with that total as pool liquidity, and pays each contributor their share as an encrypted balance. Contributors also receive their part of the trading tax as an encrypted dividend.
+1. Open the [Sandbox](https://cipherraise.vercel.app/sandbox) without a wallet. Find **Did both transfers count?** and switch from **Public view** to **Holder view**. These are simulated balances.
+2. Open [Proof](https://cipherraise.vercel.app/proof) and follow the Flap launch through the pool trade and dividend claims. Compare the receipts with the evidence below.
+3. Read [what stays visible](https://cipherraise.vercel.app/visible). Addresses, timing, wraps, recipients and the final total are public. A small pool or a full unwrap can reveal an individual amount. A named auditor can decrypt contributions and infer payouts.
 
-CipherRaise runs on **BSC testnet only**. It has not been audited by a third party. See [what blocks mainnet](docs/mainnet-readiness.md).
+> **Testnet only.** No independent audit. Do not use real funds. If the pooled unwrap never completes, neither launch nor abort can release the funds. See the [threat model](docs/threat-model.md) and [mainnet blockers](docs/mainnet-readiness.md).
 
-## Verify a launch without a wallet
+## Evidence
 
-In a local build, open `/proof` and choose **Check Run 4 on chain**. Compare the relayer's access with the holder's using **Check decryption permissions**. Switch to **Four.meme fork** to check the sell-out and the two claims per wallet. Expand **What if launch fails?** under Flap to check refunds.
+| Path | Inspect on BscScan | What was checked |
+| :--- | :--- | :--- |
+| [Flap · Run 4](evidence/testnet-run-4-full-flow/) | [Pool launch](https://testnet.bscscan.com/tx/0x20760a5f993be1a9da013403081c839ecdd42c098effcac644a4b2f1ff46681f) · [Direct dividend](https://testnet.bscscan.com/tx/0x26dd8ce6dbb4e482ae3a10c0bb17087dc2fd8569a1384f9015412ab1b2edd107) · [Relayed dividend](https://testnet.bscscan.com/tx/0x76ce9c1fea123da29c9c8ab500475fb2502692fccfc9278e473d661272230f5e) | Browser test with injected wallets. Share ratios checked locally. Dividend events confirmed, amounts not verified. |
+| [OpenFour · Run 7](evidence/testnet-run-7-openfour/) | [Sell-out](https://testnet.bscscan.com/tx/0xc10fa11b0179f71107140c325631ee6d2ca7b035acf68f3a8d01e3bb14ae126e) · [Launcher](https://testnet.bscscan.com/address/0x5358B50B6cC1448A979932B2472091Bc3AF5f26C) | Three scripted wallets checked shares and returned quote locally. Pool migration not verified. |
+| [Missed minimum · Run 2](evidence/testnet-run-2-refund/transactions.md) | [First refund](https://testnet.bscscan.com/tx/0x3372f6c96b06c240e063dccc90fd0787f596a1e2a6b534b8ecdb4ee7b8bc7c9a) | Three scripted wallets checked [restored balances](evidence/testnet-run-2-refund/balances-restored.txt). This was not a rejected launch. |
 
-| Local route | Public check | Private outcome |
-|---|---|---|
-| `/proof?step=dividends` | [Flap Run 4](evidence/testnet-run-4-full-flow/): launch, shares, vault sync, direct and relayed dividend events | Dividend amounts not verified |
-| `/proof?run=7&step=returns` | [OpenFour Run 7](evidence/testnet-run-7-openfour/): sale amount, unused quote, shares and returns on our fork | Three scripted wallets checked both balances locally. Pool migration unverified. |
-| `/proof` | [Run 2](evidence/testnet-run-2-refund/): three refund events and encrypted transfers | Three scripted wallets checked restored balances |
+Anyone can check the public events. Only an authorized wallet can check a private balance. The recorded runs do not demonstrate a hosted wallet extension flow.
 
-Or run `pnpm exec tsx apps/web/scripts/check-recorded-runs.ts` after installing dependencies. The checker trusts a BSC Testnet RPC (`BSC_TESTNET_RPC_URL` optional) and checks **events, not decrypted amounts**. It samples three wallets and public decryption on one record each for Runs 4 and 7, then checks named auditor access on two contributions in the keeper run. It cannot rule out access by other accounts. Holder checks require the contributor's wallet.
+## Architecture
 
-## Check the five demo presets
+```mermaid
+flowchart TD
+    W["Wallet: public address"] -->|"Public wrap"| Q["Confidential quote: cUSD or cWBNB"]
+    Q -->|"Encrypted transfer"| L["Raise contract: caps and encrypted sum"]
+    L <-->|"Encrypted operations and total decryption"| Z["Zama protocol"]
+    L -->|"Close and finalize"| T{"Public total meets minimum?"}
+    T -->|"No"| R["Contributors claim refunds"]
+    T -->|"Yes"| U["Unwrap pooled quote"]
+    U -->|"Flap"| F["Portal: token and liquidity pool"]
+    U -->|"Signed creation arguments"| O["OpenFour fork: buy sale allocation"]
+    F --> S["Encrypted token shares"]
+    O --> S
+    F -->|"Trading tax"| V["CrowdTaxVault: encrypted dividends"]
+    O -->|"Unused quote"| C["Encrypted cWBNB returns"]
+```
 
-`/sandbox` simulates a raise. Its Create links open fresh BSC Testnet forms, not copies of recorded transactions.
+**Flap v3.0.0** accepts cUSD or cWBNB. Creation requires a fresh token address ending in `7777` and the Portal salt fee. An optional public creator allocation of up to 20% vests over 30 days to four years. It earns no contributor dividend. [Launcher](contracts/src/ConfidentialCrowdLauncher.sol) · [Vault](contracts/src/vault/CrowdTaxVault.sol)
 
-| Create route | Presets | What token launch needs |
-|---|---|---|
-| `/create` | Flap cUSD or cWBNB | A fresh 7777 token address, the Portal salt fee at creation and enough quote to clear Flap's floor at launch |
-| `/create?target=fourmeme` | Micro, Standard or Large in cWBNB | Our OpenFour fork's Core signer must approve the launch arguments after reveal. The signing script targets 98.9% of the total. The sale must sell out. |
+**OpenFour v1.1.0** uses [our fork](scripts/openfour-fork-deploy.md), not Four.meme production. Its Core signer must authorize the launch after the total is known. The buy must sell out. Holders claim shares and unused cWBNB separately. [Adapter](contracts/src/adapters/OpenFourCrowdLauncher.sol)
 
-After `pnpm install`, run from the repository root:
+**Recovery** depends on the stage. A stalled close and a completed unwrap followed by a failed launch have distinct timeout paths. A [keeper](docs/keeper.md) can advance eligible Flap raises, but it cannot force an unfinished unwrap to complete.
+
+## Run locally
+
+Use Node.js 22.23.5, pnpm 10.11.0 and, for Solidity tests, [Foundry](https://getfoundry.sh/). From a Git checkout:
 
 ```sh
+git submodule update --init --recursive
+pnpm install --frozen-lockfile
+pnpm web:dev
+```
+
+Open the URL Vite prints. Sandbox and Proof need no keys. For a new raise, use a dedicated testnet wallet on chain 97. **Create** sets the terms, **Wallet** wraps quote, and **Raise** requests one approval per transaction. Check each confirmed link before continuing. Never share a key or a signed claim voucher.
+
+### Reproduce the evidence
+
+```sh
+# Read-only BSC Testnet checks. No wallet or broadcast.
+pnpm exec tsx apps/web/scripts/check-recorded-runs.ts
+pnpm exec tsx apps/web/scripts/check-source-coverage.ts
 pnpm exec tsx apps/web/scripts/check-demo-targets.ts
-forge test --root contracts --match-test 'test_demo.*AtMinimum'
 ```
 
-The first command simulates Create against the deployed factories at one BSC Testnet block. Add `--snapshot` to use the historical block shown at `/proof?view=presets` instead of the latest block. This requires an RPC with historical state (`BSC_TESTNET_RPC_URL`).
+The first command checks events and sampled permissions, not amounts. The second follows factory pointers and compares [deployment records](contracts/deployments/bsc-testnet.json) with Sourcify. On 20 Dec 2026, 11 contracts had runtime matches, not exact metadata matches. Neither Flap beacon nor the OpenFour Core, Registry or WBNB adapter had a record. No BscScan source verification is claimed.
 
-The second tests launch at each minimum on a local fork with fresh factories, mock FHE and a test signer. Neither sends transactions. These checks do not prove a hosted wallet run or Four.meme production access.
+The last command simulates creation for two Flap and three OpenFour presets. Add `--snapshot` to replay [the recorded block](apps/web/src/data/preset-checks.json) with a historical `BSC_TESTNET_RPC_URL`. A simulation does not reserve a salt or deploy a token.
 
-## What stays public
+### Tests
 
-Zama hides amounts, not addresses. This is not wallet anonymity.
-
-- Which wallets sent to a raise, and when. Who claims to whom, even when a claim is redirected with `claimTo` or relayed.
-- The amount each wallet wraps into the confidential quote token. Wrap in a round amount, or more than you contribute.
-- The total raised, the launch, and all trading after it.
-- Any amount a holder unwraps from the confidential share token back to the plain token. Unwrapping a whole share reveals the share, and from it the contribution.
-- With few contributors the total gives amounts away: whoever controls all the other wallets can work out the last one's amount.
-- Zama's key holders, acting together, can decrypt. That is a trust assumption, not a mathematical guarantee.
-
-The web app lists who can do what on the Visibility page (`/visible`) and separates proven claims from untested ones on the proof page (`/proof`).
-
-The full list of limits, each with the code behind it, is in [docs/limits.md](docs/limits.md). The ones people most often miss: a failed raise still reveals its total (with one contributor, that is the wallet's amount); the hard cap lets a contributor probe the running total near the cap; converting a dividend or refund back to a plain token shows its size; a named auditor can calculate every wallet's share and dividend; and the hosted app keeps decryption keys in the browser. The two test runs of 18 Dec used public demonstration amounts.
-
-## Current deployment (v3.0.0)
-
-Deployed on BSC Testnet on 18 Dec 2026. The confidential cUSD and cWBNB tokens and their quote adapters are the ones already live from the first deployment; only the launcher side is new. On 20 Dec, Sourcify matched the runtime code for nine addresses below. It had no record for either beacon. A match for the implementation does not verify the beacon.
-
-| | Address |
-|---|---|
-| Launcher factory | `0x0E1265A330C048B074a93E33Ee24273F33f01342` |
-| Launcher beacon (no record) | [`0xC45750eec31a07E1A060683F7605FB2bba082861`](https://testnet.bscscan.com/address/0xC45750eec31a07E1A060683F7605FB2bba082861) |
-| Vault factory | `0x0F9BAD6BDE288D3a101a624c99031E860bb183f2` |
-| Vault beacon (no record) | [`0xf9357be4A6507ccb7fb3E78832438f5546529D93`](https://testnet.bscscan.com/address/0xf9357be4A6507ccb7fb3E78832438f5546529D93) |
-| Share token deployer | `0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384` |
-| Launcher implementation | `0x7B7cB65d224Bf345B9a0aa6c4aDA8264a8B4f829` |
-| Vault implementation | `0xF32c88D5d7dFC40741c822a08Ee2E6Ae77D264e4` |
-| Confidential cUSD (reused) | `0x50199c649fDAc8368A04761B9c9Ba6FA0569aC33` |
-| Confidential cWBNB (reused) | `0x627285B92420760AeC996141FBf3a0Bf19E6673d` |
-| ERC20 quote adapter (reused) | `0xA19dC75388615D48BD209E032D6Fa85F0F2e52E0` |
-| Native quote adapter (reused) | `0x07E344feC1A87015C9531B8852743fBFB1575337` |
-
-Flap's Portal lists the new factory as not enabled with a 1x multiplier, which is how the 18 Dec factory was listed when it launched live. Zama's own registry for BSC Testnet holds only a mock USDC pair, so there is no official wrapper to use for Flap's quote tokens or for WBNB; the cUSD and cWBNB above are this project's own.
-
-## A verified run on testnet (launcher v3.0.0)
-
-One raise on BSC testnet, on the v3.0.0 launcher, went from open to launched through the live Flap Portal at `0x000042108465206185A077Edc3F3fd2b49060000`, with two wallets contributing and claiming. The pool total revealed was 2,000 cUSD. No per-wallet amount was published, but with only two wallets each could work out the other's from the total.
-
-| | Address |
-|---|---|
-| Launcher | `0xB0f59D04E32f921500407c7aFd3eA7f2c370ac63` |
-| Launched token | `0xEf501ca224bd5415c2a4559E427B7a3855347777` |
-| Pool | `0x52dd9b0c3A20bf9Df3B5d6b1a5551438cB17809f` |
-| Tax vault | `0x3a1C559Bd017E3f3ABA1D6E177974952af1bCbDF` |
-| Share token (cTOKEN) | `0x106fd9f0DEC5C74e7bCf61c9cecB9c6b9d86e2b5` |
-| Creator vesting wallet | `0x03ABfB987dA683B1454F4550b479A9B30584A15D` |
-
-The raise had a 10% creator share vesting over 30 days. After the run, the vesting wallet held 49,999,903.549 tokens and had released 96.45, together 50,000,000 of the 500,000,000 reserve. One claim was sent to another address and one went through a signature that names its relayer. Trading tax reached the vault and a contributor claimed a dividend. Public decryption was refused for a contribution, both share balances and a dividend.
-
-A second raise missed its minimum and ended in a refund. An earlier run on the 18 Dec v2.0.0 launcher (launcher `0xA379fB1eD945acd2859D83678e77009dC05D7bFa`) is kept in the record under `previousDeployments.v2_0_0`. Every address and recorded gas figure is in [`apps/web/src/data/bsc-testnet.json`](apps/web/src/data/bsc-testnet.json). Gas by step and by wallet count, with what the mock does and does not show, is in [docs/gas-table.md](docs/gas-table.md). The launch's liquidity is burned by Flap: all LP supply of this pool sits at the dead address (read on 19 Dec 2026).
-
-## Verified source
-
-On 20 Dec 2026 [Sourcify](https://sourcify.dev) reported runtime bytecode matches for nine current Flap-path contracts and our OpenFour launcher factory and implementation. Links are under `cipherraise.verification` and `openfour.verification` in the [deployment record](apps/web/src/data/bsc-testnet.json). These are `match`, not `exact_match` (which also compares the metadata hash). No records were found for the two Flap beacons or our fork's Core, Registry and WBNB adapter. Nothing was submitted to BscScan.
-
-At the contract freeze, run `pnpm exec tsx apps/web/scripts/check-source-coverage.ts` from the repository root. It compares both deployment records, follows each Flap factory through its beacon, checks the OpenFour factory's implementation and reads runtime code on chain 97 at one block. It checks Proof's links and labels against the current Sourcify API. A status change (including a new match) requires review. An unavailable service is not evidence of a missing record. This does not compare local builds to deployed code or verify BscScan sources.
-
-## What the creator gets
-
-**A raise with no creator share gives the creator nothing.** The 18 Dec launcher (`v2.0.0`) always worked this way: no tokens and no share of the tax (`commissionReceiver` is unset and `creatorBuyQuote` is 0 in `_buildParams`). The trading tax goes 80% to the contributors' vault and 20% is burned.
-
-**The current launcher (`v3.0.0`) lets the creator set an optional public share.** At creation the creator may choose up to 20% of the tokens distributed at launch and a vesting period between 30 days and 4 years. The share is paid to an OpenZeppelin `VestingWallet` owned by the wallet that created the raise, so that is the wallet that must create it. It is public, not private: anyone can read its size and schedule. Its owner can hand the right to the vested tokens to another address but cannot speed the schedule up. Contributors share the rest of the supply, and the creator share earns no tax dividend. With both fields at 0 there is no creator share and no vesting wallet. A fork run against the real Portal checked the split, the schedule and that the creator's sells are taxed like anyone else's (`FlapLaunchForkBase.sol`). A creator who wants a private stake can still contribute to their own raise on the same terms as any wallet.
-
-`v3.0.0` also changes relayed claims. A signed claim now names the one relayer allowed to submit it, and the contracts pay a relayer nothing, so the old tip is gone. The auditor is fixed when the raise is created.
-
-## Run it
-
-Needs Node 22.18 or later (the unit tests run TypeScript directly), pnpm and Foundry.
-
-```bash
-pnpm install
-pnpm web:dev                                  # the web app
-pnpm contracts:build                          # compile
-pnpm contracts:test                           # unit and fuzz tests on the FHE mock
-pnpm --filter @cipherraise/web test:unit      # web unit tests
+```sh
 pnpm --filter @cipherraise/web typecheck
+pnpm --filter @cipherraise/web test:unit
+node --test scripts/*.test.ts
+forge test --root contracts --match-path 'test/unit/*'
+forge test --root contracts --match-path 'test/fork/*'
+pnpm web:build
+pnpm web:preview
 ```
 
-End-to-end browser tests are in `apps/web/e2e`. The live testnet script is `scripts/e2e-testnet.ts`; it needs a funded testnet key, which must never be committed. The keeper that moves raises forward is described in [docs/keeper.md](docs/keeper.md).
+The fork tests require RPC access and use mock FHE. With preview running on port 4173, run `pnpm --filter @cipherraise/web exec playwright install chromium` and `pnpm --filter @cipherraise/web exec playwright test` in another terminal. The separate `test:live` suite sends transactions and is not part of this walkthrough.
 
-## Layout
+## Source and licensing
 
-| Path | What it holds |
-|---|---|
-| `contracts/src/` | The launcher, its factory, the confidential quote token and adapters, the tax vault and its factory |
-| `contracts/src/flap/` | Flap's base contracts, copied unchanged from `flap-sh/FlapPoolLaunchVaultExample` at commit `29334f689774f6b3a39720b3fc802ab0d6a61718`. Do not edit |
-| `contracts/test/` | Unit and fuzz tests, a fork suite for BSC mainnet and testnet, Echidna properties, gas measurement |
-| `apps/web/` | The web app: create a raise, contribute, claim, a 30-second sandbox, the Visibility page |
-| `scripts/` | The keeper, the testnet run script, the vanity-salt miner, the gas table script |
-| `docs/` | Audit notes, the keeper guide, the gas table, and the mainnet readiness page |
+[Web app](apps/web/src/) · [Contracts](contracts/src/) · [Testnet runs](evidence/) · [Gas measurements](docs/gas-table.md) · [MIT license](LICENSE)
 
-## Limits
-
-- Testnet only. Zama's mainnet on BNB Chain is not live, and Flap must enable a launcher factory before it can launch on mainnet.
-- Internal reviews and static analysis only. See internal review, internal review and internal review.
-- If Zama's service never completes the unwrap after close, launch and abort both revert and the funds wait in the launcher. There is no on-chain exit. This is disclosed in internal review.
-- Flap's Guardian can upgrade the launcher and vault implementations, so contributors trust it as well as the code.
-
-## Credits
-
-Flap's Pool Launch base contracts (MIT), OpenZeppelin Contracts and Confidential Contracts, Zama's FHEVM Solidity library and SDK, and Solady. Licensed under the [MIT License](LICENSE).
+The [Flap interfaces and base contracts](contracts/src/flap/) are vendored from [FlapPoolLaunchVaultExample](https://github.com/flap-sh/FlapPoolLaunchVaultExample/tree/29334f689774f6b3a39720b3fc802ab0d6a61718). Third-party licenses and marks remain with their owners.

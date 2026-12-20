@@ -57,7 +57,7 @@ Recorded on 19 Dec 2026 on the `v3.0.0` launcher. The relayer-bound `claimToWith
 | `finalize` (refund path), run 2 | 406,315 |
 | `refund` | 507,706 |
 
-On 20 Dec 2026, [raise A](submission/checklist.md) used 384,503 gas for `abortLaunch` and 507,706 gas for the subsequent refund. These are receipt figures, not HCU measurements.
+On 20 Dec 2026, [raise A](https://testnet.bscscan.com/tx/0x43f911ec22f87c58a4d46d18e6b1044d6bb05919af8ba4048d0f675990f84b8d) used 384,503 gas for `abortLaunch` and 507,706 gas for the subsequent refund. These are receipt figures, not HCU measurements.
 
 ### Three-wallet Flap run
 
