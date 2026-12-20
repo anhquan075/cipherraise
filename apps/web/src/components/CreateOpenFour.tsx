@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, GitBranch, Lock, Rocket, TrendingUp } from "lucide-react";
-import { MotionSwap } from "./MotionSwap";
+import { MotionCollapse } from "./MotionSwap";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { decodeEventLog, isAddress, zeroAddress } from "viem";
 import { bscTestnet } from "wagmi/chains";
@@ -274,34 +274,32 @@ export function CreateOpenFour() {
               <span>Advanced options (Auditor &amp; Creator share)</span>
               <ChevronDown size={16} className="adv-toggle__chev" aria-hidden="true" />
             </button>
-            {showAdvanced && (
-              <MotionSwap swapKey="openfour-advanced">
-                <div className="wb-fields">
-                  {ADV_FIELDS.map((f) => {
-                    const error = touched[f.name] || submitted ? errors[f.name] : undefined;
-                    return (
-                      <div key={f.name} className={`field-group${f.wide ? " wb-field--wide" : ""}`}>
-                        <label htmlFor={`create-of-${f.name}`} className="label-txt">
-                          {f.label}
-                        </label>
-                        <input
-                          id={`create-of-${f.name}`}
-                          type="text"
-                          className="input num"
-                          value={form[f.name] ?? ""}
-                          onChange={(e) => setForm((p) => ({ ...p, [f.name]: e.target.value }))}
-                          onBlur={() => setTouched((t) => ({ ...t, [f.name]: true }))}
-                          aria-invalid={error ? true : undefined}
-                          autoComplete="off"
-                          spellCheck={false}
-                        />
-                        {error && <p className="meta-txt err-txt">{error}</p>}
-                      </div>
-                    );
-                  })}
-                </div>
-              </MotionSwap>
-            )}
+            <MotionCollapse open={showAdvanced}>
+              <div className="wb-fields">
+                {ADV_FIELDS.map((f) => {
+                  const error = touched[f.name] || submitted ? errors[f.name] : undefined;
+                  return (
+                    <div key={f.name} className={`field-group${f.wide ? " wb-field--wide" : ""}`}>
+                      <label htmlFor={`create-of-${f.name}`} className="label-txt">
+                        {f.label}
+                      </label>
+                      <input
+                        id={`create-of-${f.name}`}
+                        type="text"
+                        className="input num"
+                        value={form[f.name] ?? ""}
+                        onChange={(e) => setForm((p) => ({ ...p, [f.name]: e.target.value }))}
+                        onBlur={() => setTouched((t) => ({ ...t, [f.name]: true }))}
+                        aria-invalid={error ? true : undefined}
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                      {error && <p className="meta-txt err-txt">{error}</p>}
+                    </div>
+                  );
+                })}
+              </div>
+            </MotionCollapse>
           </div>
           <p className="meta-txt">
             Fixed by this form and committed into the raise when it is created: preset {OPENFOUR_TEMPLATE.presetId.toString()}, the quote asset WBNB, the supply, the sale amount and the hash of the preset blobs, all taken from the
@@ -334,6 +332,19 @@ export function CreateOpenFour() {
           </div>
         </section>
       </aside>
+
+      <div className="wb-bar" aria-label="Deploy">
+        <div className="wb-bar__summary">
+          <span className="wb-bar__name">{form.symbol.trim() || "New raise"}</span>
+          <span className="meta-txt num">
+            {form.minRaise || "—"}–{form.hardCap || "—"} WBNB
+          </span>
+        </div>
+        <button type="submit" className="btn btn--primary" disabled={busy || !address}>
+          <Rocket size={14} aria-hidden="true" />
+          <span>{busy ? "Creating raise" : "Deploy on OpenFour fork"}</span>
+        </button>
+      </div>
     </form>
   );
 }
