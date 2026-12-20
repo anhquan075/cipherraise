@@ -7,7 +7,7 @@ import { describeError } from "../lib/friendly-error";
 
 const WalletContext = createContext<(() => void) | null>(null);
 
-export function ConnectButton({ header = false, primary = false }: { header?: boolean; primary?: boolean }) {
+export function ConnectButton({ header = false, primary = false, compact = false }: { header?: boolean; primary?: boolean; compact?: boolean }) {
   const open = useContext(WalletContext);
   if (!open) throw new Error("ConnectButton needs a WalletConnection");
   return (
@@ -19,7 +19,7 @@ export function ConnectButton({ header = false, primary = false }: { header?: bo
       onClick={open}
     >
       <Wallet size={14} aria-hidden="true" />
-      <span>Connect{header ? <span className="nav-connect__more"> testnet</span> : " testnet wallet"}</span>
+      <span>Connect{header ? <span className="nav-connect__more"> testnet</span> : !compact && " testnet wallet"}</span>
     </button>
   );
 }
@@ -74,7 +74,7 @@ export function WalletConnection({ children, onOpen }: { children: ReactNode; on
   return (
     <WalletContext.Provider value={open}>
       {children}
-      <dialog ref={dialog} className="search-panel wallet-dialog" aria-labelledby="connect-title" data-lenis-prevent>
+      <dialog ref={dialog} className="search-panel wallet-dialog" aria-labelledby="connect-title">
         <div className="row-between">
           <h2 id="connect-title">Connect wallet</h2>
           <button type="button" className="btn btn--ghost" aria-label="Close wallet dialog" onClick={() => dialog.current?.close()}>

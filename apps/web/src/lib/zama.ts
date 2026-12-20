@@ -1,13 +1,16 @@
-import { ZamaSDK, bscTestnet, indexedDBStorage, isEncryptedValueZero } from "@zama-fhe/sdk";
-import { createConfig } from "@zama-fhe/sdk/viem";
-import { web } from "@zama-fhe/sdk/web";
+import type { ZamaSDK } from "@zama-fhe/sdk";
 import type { Address, Hex, PublicClient, WalletClient } from "viem";
 import { BSC_TESTNET_RPC } from "./wagmi";
 
 let cachedKey = "";
 let cachedSdk: ZamaSDK | null = null;
 
-function buildSdk(publicClient: PublicClient, walletClient?: WalletClient): ZamaSDK {
+async function buildSdk(publicClient: PublicClient, walletClient?: WalletClient): Promise<ZamaSDK> {
+  const [{ ZamaSDK, bscTestnet, indexedDBStorage }, { createConfig }, { web }] = await Promise.all([
+    import("@zama-fhe/sdk"),
+    import("@zama-fhe/sdk/viem"),
+    import("@zama-fhe/sdk/web"),
+  ]);
   const acct = walletClient?.account?.address ?? "readonly";
   const nextKey = `${BSC_TESTNET_RPC}:${acct}`;
   if (cachedSdk && cachedKey === nextKey) {
@@ -48,7 +51,7 @@ export async function encryptUint64Value(params: {
 }) {
   const { publicClient, walletClient, contractAddress, userAddress, valueUnits6, onProgress } = params;
   onProgress?.("Preparing Zama FHE coprocessor keys in browser worker...");
-  const sdk = buildSdk(publicClient, walletClient);
+  const sdk = await buildSdk(publicClient, walletClient);
   onProgress?.("Generating zero-knowledge proof for encrypted uint64...");
   const encrypted = await sdk.encrypt({
     values: [{ value: valueUnits6, type: "euint64" }],
@@ -82,6 +85,7 @@ export async function decryptUserHandles(params: {
   contractAddress: Address;
 }): Promise<Map<Hex, bigint>> {
   const { publicClient, walletClient, handles, contractAddress } = params;
+  const { isEncryptedValueZero } = await import("@zama-fhe/sdk");
   const out = new Map<Hex, bigint>();
   const pending = [...new Set(handles)].filter((handle) => {
     if (isEncryptedValueZero(handle)) {
@@ -92,7 +96,7 @@ export async function decryptUserHandles(params: {
   });
   if (pending.length === 0) return out;
 
-  const sdk = buildSdk(publicClient, walletClient);
+  const sdk = await buildSdk(publicClient, walletClient);
   const values = await sdk.decryption.decryptValues(
     pending.map((encryptedValue) => ({ encryptedValue, contractAddress }))
   );
@@ -113,10 +117,11 @@ export async function decryptPublicHandleWithRetry(params: {
   onAttempt?: (attempt: number, max: number, detail?: string) => void;
 }): Promise<{ clearValue: bigint; decryptionProof: Hex }> {
   const { publicClient, walletClient, handle, label, onAttempt } = params;
+  const { isEncryptedValueZero } = await import("@zama-fhe/sdk");
   if (isEncryptedValueZero(handle)) {
     throw new Error(`${label} handle is uninitialized zero`);
   }
-  const sdk = buildSdk(publicClient, walletClient);
+  const sdk = await buildSdk(publicClient, walletClient);
   const max = 14;
   for (let attempt = 1; attempt <= max; attempt++) {
     try {
