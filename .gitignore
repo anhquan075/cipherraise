@@ -32,6 +32,22 @@ apps/web/footer-*.png
 .mcp.json
 AGENTS.md
 TODO.md
+plan.md
+.idea/
+.vscode/
+__pycache__/
+*.pyc
+*.swp
+*.tmp
+*.bak
+*.p12
+*.pfx
+*.cert
+credentials.json
+serviceAccountKey.json
+coverage/
+.nyc_output/
+Thumbs.db
 
 # Local development notes, experiments and unpublished materials
 plans/

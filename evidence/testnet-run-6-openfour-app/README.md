@@ -19,7 +19,7 @@
 | Share token | `0x67876C23fB4833b8E0e17Afe8A00B6F44e2D38Fc` |
 | Wallets | A `0xb892f92b1d9DC71Bcdca2F9C3342aabEd5e51A50`, B `0x9C1DD02F8649c7A32067106a9446cd09Ec9185c9` |
 
-An agent review (a subagent with a fresh context, public reads only) listed every transaction from A and B in blocks 149405380 to 149405900: all 18 succeeded, none reverted.
+Public receipts for blocks 149405380 to 149405900 show 18 successful transactions from A and B and no reverts.
 
 | Step | Transaction | Block | Sender |
 |---|---|---|---|
