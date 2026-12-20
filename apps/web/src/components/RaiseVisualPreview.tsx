@@ -12,9 +12,13 @@ interface RaiseVisualPreviewProps {
   hasSalt?: boolean;
 }
 
-function parsePositive(raw: string): number {
-  const n = Number(raw.trim());
-  return Number.isFinite(n) && n > 0 ? n : 0;
+const VALID_AMOUNT = /^\d+(\.\d{1,6})?$/;
+
+function parsePositiveAmount(raw: string): number | null {
+  const t = raw.trim();
+  if (!VALID_AMOUNT.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 /**
@@ -35,12 +39,15 @@ export function RaiseVisualPreview({
   const cleanName = name.trim() || "Unnamed token";
   const monogram = cleanSymbol.replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase() || "CR";
 
-  const minN = parsePositive(minRaise);
-  const hardN = parsePositive(hardCap);
-  const walletN = parsePositive(walletCap);
+  const minN = parsePositiveAmount(minRaise);
+  const hardN = parsePositiveAmount(hardCap);
+  const walletN = parsePositiveAmount(walletCap);
 
-  const minPct = hardN > 0 ? Math.min(100, Math.max(0, Math.round((minN / hardN) * 100))) : 0;
-  const walletPct = hardN > 0 ? Math.min(100, Math.max(0, Math.round((walletN / hardN) * 100))) : 0;
+  const minRawPct = hardN && minN ? Math.round((minN / hardN) * 100) : null;
+  const walletRawPct = hardN && walletN ? Math.round((walletN / hardN) * 100) : null;
+  const minInvalid = minRawPct !== null && minN! > hardN!;
+  const walletInvalid = walletRawPct !== null && walletN! > hardN!;
+  const minFill = minRawPct !== null && !minInvalid ? Math.min(1, Math.max(0, minN! / hardN!)) : 0;
 
   return (
     <div className="token-preview" data-target={target}>
@@ -70,26 +77,26 @@ export function RaiseVisualPreview({
 
       <div className="cap-gauge" aria-label="Raise cap ratios">
         <div className="cap-gauge__track">
-          <div className="cap-gauge__min" style={{ transform: `scaleX(${minPct / 100})` }} />
-          {walletPct > 0 && walletPct <= 100 && (
+          <div className="cap-gauge__min" style={{ transform: `scaleX(${minFill})` }} />
+          {walletRawPct !== null && !walletInvalid && (
             <span
               className="cap-gauge__marker"
-              style={{ left: `${walletPct}%` }}
-              title={`Per-wallet cap: ${walletPct}% of hard cap`}
+              style={{ left: `${(walletN! / hardN!) * 100}%` }}
+              title={`Per-wallet cap: ${walletRawPct}% of hard cap`}
             />
           )}
         </div>
         <div className="cap-gauge__legend num">
-          <span>
+          <span data-invalid={minInvalid || undefined}>
             <i className="cap-gauge__swatch cap-gauge__swatch--min" aria-hidden="true" />
-            Min {minPct}%
+            Min {minRawPct === null ? "—" : minInvalid ? `${minRawPct}% (exceeds cap)` : `${minRawPct}%`}
           </span>
-          <span>
+          <span data-invalid={walletInvalid || undefined}>
             <i className="cap-gauge__swatch cap-gauge__swatch--wallet" aria-hidden="true" />
-            Wallet {walletPct}%
+            Wallet {walletRawPct === null ? "—" : walletInvalid ? `${walletRawPct}% (exceeds cap)` : `${walletRawPct}%`}
           </span>
           <span>
-            Cap {hardCap.trim() || "—"} {quoteSymbol}
+            Cap {hardN === null ? "—" : `${hardCap.trim()} ${quoteSymbol}`}
           </span>
         </div>
       </div>
