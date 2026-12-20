@@ -7,8 +7,8 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 ## Time-gated (the contracts enforce the delay)
 
 - [x] **20 Dec: `abortLaunch` live run done** on raise A `0xdf5C…A641` at 09:05 UTC: abort `0x43f911ec…4b8d`, Alice's refund `0xb8d67f77…a93b`; hashes recorded in the Phase 5 plan.
-- [ ] **26 Dec, from 08:54 UTC: `abortStalledClose` live run** on raise B `0xC48b130D11f284FF9964A63F238cc8E69f71D446`. Reminder at 09:05 UTC. Same command with `abort-stalled` (runs `abortStalledClose`, then a refund). Record the hashes the same way.
-- Never run a keeper against raises A or B. Reserve gas for B's abort and refund. At [block 149598412](https://testnet.bscscan.com/block/149598412) B was still Closing. Recheck state and deadline before signing.
+- [ ] **26 Dec, from 08:54 UTC: `abortStalledClose` live run** on raise B `0xC48b130D11f284FF9964A63F238cc8E69f71D446`. [Wallet steps](docs/submission/hosted-run.md#timed-raise-b) and read-only reminder at 09:05 UTC. Record the abort and refund hashes, then check the private balance separately.
+- Never run a keeper against raises A or B. Reserve gas for B's abort and refund. At [block 149604559](https://testnet.bscscan.com/block/149604559) B was still Closing. `closedAt` 1797670440 plus `CLOSE_TIMEOUT` 604800 seconds confirms the date above. Recheck state and deadline before signing.
 
 ## Owner only (a person, an account or a decision is needed)
 
@@ -16,9 +16,10 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 - [ ] **Flap factory redeploy: decided 20 Dec ("everything, now"), NOT DONE.** The Flap contracts are unchanged since v3.0.0 (18 Dec), which already has every Phase 10 change, so a redeploy changes no behaviour and resets the evidence: runs 1 to 4, raises A and B and the Sourcify links become the previous deployment, and the abort timers restart. Steps: `DeployFactories` and Sourcify verification, both deployment records, README and proof pages, new timed-setup raises (the stalled-close one before about 28 Dec to beat the 4 Jan freeze), re-recorded runs 1 and 2, the quick live-path check, a gas-table retake. Each live step needs a fresh `.env` approval. Then update `plan.md` lines 136-145 and 739-744, Phase 5 steps 3-4, Phase 9 lines 85 and 87, and Phase 10 (its status says pending). If the owner drops it, only that plan text needs a pass.
 - [ ] **Post the four organiser questions by 22 Dec** (BNB Hack Telegram). Confirm whether the tracks question was already asked on 17 Dec. Draft: [owner pack](docs/submission/owner-pack.md).
 - [x] **Static app hosted on [Vercel](https://cipherraise.vercel.app)** with SPA rewrites. Linked from the README and all three write-ups.
-- [ ] Publish the final approved build before the hosted run. The updated OpenFour factory and proof rows are in preview, not production. Git pushes do not auto-deploy.
+- [x] Check the hosted release against the current factory addresses. **Mismatch on 20 Dec:** [production](https://cipherraise.vercel.app) still references the retired OpenFour factory. Do not sign there yet.
+- [ ] Publish the final approved build and [check the hosted files](docs/submission/hosted-run.md#before-signing) before the hosted run. Git pushes do not auto-deploy.
 - [ ] Decide whether to host the keeper or drop it from the entry. Name the container host and arrange the key separately. The local Docker run does not prove hosted operation or recovery from a reverted launch.
-- [ ] **Make the repository public before 12 Jan.**
+- [ ] **Release public source before 12 Jan.** Review history first. If any earlier commits must stay private, publish a reviewed source snapshot separately with owner approval and update all submission links.
 - [x] **Try Flap's creation form and listing.** [Screenshots, 20 Dec](docs/submission/flap-track.md#screenshots-of-flaps-own-pages): the listing shows our launcher and factory. The public creation URL rendered "page not found", not a transaction revert.
 - [ ] Ask Flap for a supported testnet preview host with the organiser questions. Capture the selected factory and filled form there if available.
 - [ ] **Record the video** (three minutes at most, a real person and voice; never show a contribution amount). Script: `docs/submission/video-script.md`. Record a fresh raise through the app for the contribution shots.
@@ -31,7 +32,8 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 ## Phase 5 boxes that still need a person or a later date
 
 - [ ] Review checklist box (a person signs it).
-- [ ] Contracts-verified box (Sourcify done 18 Dec; BscScan needs an explorer API key from the owner, or a decision to skip it).
+- [x] Recheck [Sourcify coverage and exclusions](docs/submission/checklist.md) on 20 Dec. Both Flap beacon implementation addresses matched the deployment record at block 149604559.
+- [ ] Contracts-verified box: BscScan needs an explorer API key from the owner or a decision to skip it. Disclose the unverified addresses either way.
 - [x] Fresh clone passed in clean Docker. [Agent review and checklist](docs/submission/checklist.md), 20 Dec; repeat final checklist on 14 Jan.
 - [ ] Two Phase 5 boxes (the four live paths, and run 3 abort path) stay unticked until both abort runs above have succeeded.
 
@@ -40,7 +42,7 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 - Phase 5: follow the [five-wallet recording checklist](docs/submission/hosted-run.md). Verify receipts and private balance changes separately. Repeat the privacy checks and named-auditor demo on that run. Do not count OpenFour runs as Flap evidence.
 - Record a failed launch, abort and restored balances. Raise A was deliberately left unlaunched; its refund transaction alone does not prove the balance.
 - Confirm the [draft decision](docs/decisions/2026-12-20-go-no-go.md). F5 confirms testnet funds, not organiser approval.
-- Repeat the [decryption timings](spike/f2-zama-round-trip/NOTES.md#20-dec-receipt-cross-check) at three distinct hours on the same build. The recorded samples span multiple versions.
+- [ ] Repeat the [same-build public decryption timings](spike/f2-zama-round-trip/NOTES.md#same-build-public-replays) at three distinct hours. The first hourly sample matched both public values. Replays do not measure a fresh launch.
 - Phase 1 step 6: the Zama workshop is confirmed for Tuesday 22 Dec 2026 at 10:00 UTC (11:00 CET), per the HackQuest page and Zama's Luma page. Register if it is wanted.
 
 ## Dates
