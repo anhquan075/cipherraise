@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ExternalLink, Pause, Play, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, Eye, Lock, Pause, Play, RotateCcw } from "lucide-react";
 import { SandboxIntro } from "../components/SandboxIntro";
 import { TechnicalProofs } from "../components/TechnicalProofs";
 import { ContractFlowDemo } from "../components/ContractFlowDemo";
@@ -11,43 +11,89 @@ import { EVIDENCE_DEPLOYMENT, VERIFIED_E2E_RUN1, txUrl } from "../lib/contracts"
 interface SimStep {
   short: string;
   title: string;
-  /** What this stage proves about privacy. */
-  outcome: string;
+  visible: string;
+  encrypted: string;
   liveTx?: string;
 }
 
 const SIM_STEPS: SimStep[] = [
   {
-    short: "Contribute",
-    title: "1. Contribute privately",
-    outcome: "Public address. Encrypted amount.",
+    short: "Fund",
+    title: "Contribute privately",
+    visible: "Addresses",
+    encrypted: "Amounts",
     liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_aliceContribute1250,
   },
   {
-    short: "Close and reveal",
-    title: "2. Close and reveal the total",
-    outcome: "Public total. Encrypted deposits.",
+    short: "Reveal",
+    title: "Close and reveal the total",
+    visible: "Total raised",
+    encrypted: "Deposits",
     liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_finalize,
   },
   {
     short: "Launch",
-    title: "3. Launch on Flap",
-    outcome: "Public token. Encrypted shares.",
+    title: "Launch on Flap",
+    visible: "Token",
+    encrypted: "Shares",
     liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_launch,
   },
   {
     short: "Claim",
-    title: "4. Claim into a fresh wallet",
-    outcome: "Public recipient. Encrypted balance.",
+    title: "Claim into a fresh wallet",
+    visible: "Recipient",
+    encrypted: "Balance",
     liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_bobClaimToWithSig,
   },
   {
-    short: "Tax dividends",
-    title: "5. Trading tax pays dividends",
-    outcome: "Public revenue. Encrypted dividends.",
+    short: "Earn",
+    title: "Trading tax pays dividends",
+    visible: "Tax revenue",
+    encrypted: "Dividends",
     liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_vaultAliceClaimTo,
   },
 ];
+
+const totalCalls = FLOW_STEPS.reduce((n, s) => n + s.calls.length, 0);
+
+interface CallNavigationProps {
+  stepIdx: number;
+  callIdx: number;
+  onPrev: () => void;
+  onNext: () => void;
+}
+
+function CallNavigation({ stepIdx, callIdx, onPrev, onNext }: CallNavigationProps) {
+  const current = FLOW_STEPS.slice(0, stepIdx).reduce((n, s) => n + s.calls.length, 0) + callIdx + 1;
+  const nextStep = callIdx + 1 === FLOW_STEPS[stepIdx].calls.length && current < totalCalls;
+  return (
+    <>
+      <button type="button" className="step-btn" aria-label="Previous call" disabled={current === 1} onClick={onPrev}>
+        <ArrowLeft size={18} aria-hidden="true" />
+      </button>
+      <span
+        className="transport__count num"
+        role="progressbar"
+        aria-label="Walkthrough progress"
+        aria-valuemin={0}
+        aria-valuemax={totalCalls}
+        aria-valuenow={current}
+      >
+        {current}
+        <span className="transport__of"> of {totalCalls}</span>
+      </span>
+      <button
+        type="button"
+        className="step-btn step-btn--next"
+        disabled={current === totalCalls}
+        aria-label={nextStep ? "Next step" : "Next call"}
+        onClick={onNext}
+      >
+        <ArrowRight size={18} aria-hidden="true" />
+      </button>
+    </>
+  );
+}
 
 export function Sandbox() {
   const [stepIdx, setStepIdx] = useState(0);
@@ -59,8 +105,6 @@ export function Sandbox() {
   const lastStep = SIM_STEPS.length - 1;
   const atStart = stepIdx === 0 && callIdx === 0;
   const atEnd = stepIdx === lastStep && callIdx === callCount - 1;
-  const totalCalls = FLOW_STEPS.reduce((n, s) => n + s.calls.length, 0);
-  const doneCalls = FLOW_STEPS.slice(0, stepIdx).reduce((n, s) => n + s.calls.length, 0) + callIdx + 1;
 
   const goStep = (idx: number) => {
     setStepIdx(idx);
@@ -91,29 +135,37 @@ export function Sandbox() {
   }, [autoPlaying, stepIdx, callIdx]);
 
   return (
-    <div className="section-pad-tight">
-      <div className="container container--wide stack-xl">
+    <div className="sandbox">
+      <div className="container container--wide stack-lg">
         <SandboxIntro realRaiseHref={`/raise/${VERIFIED_E2E_RUN1.launcher}`} />
 
-        <div className="well stack-md" data-testid="sandbox-stepper">
-          <div className="row-between">
-            <div className="flow-tabs" role="group" aria-label="Choose a step">
-              {SIM_STEPS.map((s, idx) => (
-                <button
-                  key={s.short}
-                  type="button"
-                  className="flow-tab"
-                  aria-pressed={idx === stepIdx}
-                  onClick={() => {
-                    setAutoPlaying(false);
-                    goStep(idx);
-                  }}
-                >
-                  <span className="flow-tab__n num"><span className="visually-hidden">Step </span>{idx + 1}</span>
-                  <span>{s.short}</span>
-                </button>
-              ))}
-            </div>
+        <div className="stack-md" data-testid="sandbox-stepper">
+          <div className="flow-tabs" role="group" aria-label="Choose a step">
+            {SIM_STEPS.map((s, idx) => (
+              <button
+                key={s.short}
+                type="button"
+                className="flow-tab"
+                aria-pressed={idx === stepIdx}
+                aria-label={`Step ${idx + 1}: ${s.short}. ${s.title}`}
+                onClick={() => {
+                  setAutoPlaying(false);
+                  goStep(idx);
+                }}
+              >
+                <span className="num">0{idx + 1}</span>
+                <span>{s.short}</span>
+              </button>
+            ))}
+          </div>
+          <div className="sandbox-player">
+            <MotionSwap swapKey={stepIdx} className="stack-xs">
+              <h2>{step.title}</h2>
+              <p className="step-privacy">
+                <span><Eye size={15} aria-hidden="true" />Public: {step.visible}</span>
+                <span><Lock size={14} aria-hidden="true" />Encrypted: {step.encrypted}</span>
+              </p>
+            </MotionSwap>
             <div className="transport" role="group" aria-label="Play the walkthrough" data-playing={autoPlaying || undefined}>
               <button
                 type="button"
@@ -130,12 +182,20 @@ export function Sandbox() {
                 }}
               >
                 {autoPlaying ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
-                <span>{autoPlaying ? "Pause" : atEnd ? "Play again" : "Play all calls"}</span>
+                <span>{autoPlaying ? "Pause" : atEnd ? "Replay" : "Play"}</span>
               </button>
-              <span className="transport__count num" aria-label={`${doneCalls} of ${totalCalls} calls done`}>
-                {doneCalls}
-                <span className="transport__of"> of {totalCalls}</span>
-              </span>
+              <CallNavigation
+                stepIdx={stepIdx}
+                callIdx={callIdx}
+                onPrev={() => {
+                  setAutoPlaying(false);
+                  prev();
+                }}
+                onNext={() => {
+                  setAutoPlaying(false);
+                  next();
+                }}
+              />
               <button
                 type="button"
                 className="transport__reset"
@@ -147,27 +207,9 @@ export function Sandbox() {
                 disabled={atStart && !autoPlaying}
               >
                 <RotateCcw size={16} aria-hidden="true" />
-                <span>Reset</span>
               </button>
             </div>
           </div>
-
-          <div className="meter" role="progressbar" aria-label="Walkthrough progress" aria-valuemin={0} aria-valuemax={totalCalls} aria-valuenow={doneCalls}>
-            <span style={{ ["--meter-ratio" as string]: doneCalls / totalCalls }} />
-          </div>
-
-          {/* Every step's heading sits in one grid cell and only the current one shows, so the block keeps the height
-              of the longest and the diagram below it never moves when the step changes. */}
-          <MotionSwap swapKey={stepIdx}>
-            <div className="step-heading">
-              {SIM_STEPS.map((s, i) => (
-                <div key={s.title} className="step-heading__item stack-sm" data-current={i === stepIdx ? "true" : undefined} aria-hidden={i === stepIdx ? undefined : true}>
-                  <h2>{s.title}</h2>
-                  <p className="ok-txt">{s.outcome}</p>
-                </div>
-              ))}
-            </div>
-          </MotionSwap>
 
           <ContractFlowDemo
             stepIdx={stepIdx}
@@ -176,17 +218,6 @@ export function Sandbox() {
               setAutoPlaying(false);
               setCallIdx(i);
             }}
-            onPrev={() => {
-              setAutoPlaying(false);
-              prev();
-            }}
-            onNext={() => {
-              setAutoPlaying(false);
-              next();
-            }}
-            hasPrev={!atStart}
-            hasNext={!atEnd}
-            nextCrossesStep={callIdx === callCount - 1 && stepIdx < lastStep}
           />
 
           {step.liveTx && (
