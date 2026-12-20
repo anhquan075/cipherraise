@@ -104,9 +104,11 @@ export function Proof() {
 
   return (
     <div className="section-pad-tight">
-      <div className="container stack-xl">
-        <h1>Proof</h1>
-
+      <div className="container stack-lg">
+        <header className="row-between">
+          <h1>Proof</h1>
+          <p className="meta-txt">BSC Testnet · Recorded with a local build</p>
+        </header>
         <ReceiptTrail />
         <div className="stack-md">
           <div className="row-between">

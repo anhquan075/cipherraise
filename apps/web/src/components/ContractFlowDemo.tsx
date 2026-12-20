@@ -38,22 +38,13 @@ export function ContractFlowDemo(props: Props) {
               </button>
             ))}
           </div>
-          <ul className="flow-legend meta-txt" aria-label="Legend">
-            <li>
-              <Lock size={12} aria-hidden="true" />
-              <span>Hidden</span>
-            </li>
-            <li>
-              <LockOpen size={12} aria-hidden="true" />
-              <span>Only you</span>
-            </li>
-            <li>
-              <span className="flow-legend__plain num" aria-hidden="true">
-                123
-              </span>
-              <span>Public</span>
-            </li>
-          </ul>
+          <div className="flow-legend meta-txt" role="status">
+            {view === "observer" ? (
+              <><Lock size={14} aria-hidden="true" /> Choose Alice or Bob to see their amounts.</>
+            ) : (
+              <><LockOpen size={14} aria-hidden="true" /> {view === "alice" ? "Bob’s" : "Alice’s"} amounts stay hidden.</>
+            )}
+          </div>
         </div>
         <MotionSwap swapKey={compact ? view : `${stepIdx}-${view}`}>
           {compact ? (

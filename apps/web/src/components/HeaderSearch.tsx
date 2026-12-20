@@ -122,7 +122,6 @@ export function HeaderSearch({ onOpen }: { onOpen: () => void }) {
         ref={panelRef}
         className="search-panel"
         aria-label="Find a raise"
-        data-lenis-prevent
         onKeyDown={handleKeyDown}
         onClose={(event) => setOpen(event.currentTarget.open)}
         onClick={(event) => {

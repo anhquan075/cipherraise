@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useInView } from "motion/react";
 import { ArrowRight, Play } from "lucide-react";
 import { createPublicClient, http, parseAbiItem, type Address } from "viem";
 import { bscTestnet } from "wagmi/chains";
-import { ChainBackdrop } from "../components/ChainBackdrop";
+import { useMediaQuery } from "../lib/use-media-query";
 import { HeroGrid } from "../components/HeroGrid";
 import { SignalCore } from "../components/SignalCore";
 import { HeroReadout } from "../components/HeroReadout";
@@ -27,7 +26,31 @@ import { FlapMark } from "../components/FlapMark";
 import { FourMemeMark } from "../components/FourMemeMark";
 import { HomeHowItWorks, HomeProof, HomeVisibility } from "../components/HomeSections";
 
-gsap.registerPlugin(ScrollTrigger);
+const ChainBackdrop = lazy(() =>
+  import("../components/ChainBackdrop")
+    .then(({ ChainBackdrop }) => ({ default: ChainBackdrop }))
+    .catch(() => ({ default: () => <></> }))
+);
+
+function HeroMotion() {
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const desktop = useMediaQuery("(width > 57rem) and (pointer: fine)");
+  const [held, setHeld] = useState(false);
+  if (reduced) return null;
+  return (
+    <>
+      {desktop && (
+        <Suspense fallback={null}>
+          <ChainBackdrop paused={held} />
+        </Suspense>
+      )}
+      <button type="button" className="btn btn--ghost btn--sm hero-motion-toggle"
+        aria-pressed={held} onClick={() => setHeld((v) => !v)}>
+        {held ? "Play motion" : "Pause motion"}
+      </button>
+    </>
+  );
+}
 
 interface RaiseListItem {
   address: Address;
@@ -36,7 +59,6 @@ interface RaiseListItem {
   state: number;
   minRaise: bigint;
   contributorCount: bigint;
-  launchedToken: Address;
   note: string;
 }
 
@@ -48,8 +70,7 @@ const FALLBACK_RAISES: RaiseListItem[] = [
     state: 4,
     minRaise: 1_600_000_000n,
     contributorCount: 2n,
-    launchedToken: VERIFIED_E2E_RUN1.launchedToken as Address,
-    note: "Verified live v2.0.0 launch and tax vault E2E",
+    note: "Launch and tax vault verified",
   },
   {
     address: VERIFIED_E2E_RUN2.launcher as Address,
@@ -58,17 +79,21 @@ const FALLBACK_RAISES: RaiseListItem[] = [
     state: 2,
     minRaise: 1_600_000_000n,
     contributorCount: 1n,
-    launchedToken: "0x0000000000000000000000000000000000000000",
-    note: "Verified live below-minimum refund run",
+    note: "Refund verified",
   },
 ];
 
 export function Home() {
   const [raises, setRaises] = useState<RaiseListItem[]>(FALLBACK_RAISES);
   const pageRef = useRef<HTMLDivElement | null>(null);
+  const raisesRef = useRef<HTMLElement>(null);
+  const portalRef = useRef<HTMLElement>(null);
+  const showRaises = useInView(raisesRef, { once: true, margin: "480px" });
+  const showPortal = useInView(portalRef, { once: true, margin: "480px" });
 
   useEffect(() => {
-    const client = createPublicClient({ chain: bscTestnet, transport: http(BSC_TESTNET_RPC) });
+    if (!showRaises) return;
+    const client = createPublicClient({ chain: bscTestnet, transport: http(BSC_TESTNET_RPC), batch: { multicall: true } });
 
     async function discoverRaises() {
       try {
@@ -97,13 +122,12 @@ export function Home() {
 
         const loaded = await Promise.all(
           uniqueAddrs.map(async (addr): Promise<RaiseListItem> => {
-            const [name, symbol, st, minRaise, count, launchedToken] = await Promise.all([
+            const [name, symbol, st, minRaise, count] = await Promise.all([
               client.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "name" }),
               client.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "symbol" }),
               client.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "state" }),
               client.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "minRaise" }),
               client.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "contributorCount" }),
-              client.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "launchedToken" }),
             ]);
             return {
               address: addr,
@@ -112,8 +136,7 @@ export function Home() {
               state: Number(st),
               minRaise,
               contributorCount: count,
-              launchedToken,
-              note: "Indexed from factory events on BSC Testnet",
+              note: "Latest factory events",
             };
           })
         );
@@ -124,30 +147,21 @@ export function Home() {
     }
 
     void discoverRaises();
-  }, []);
+  }, [showRaises]);
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced || !pageRef.current) return;
 
-    const ctx = gsap.context(() => {
-      gsap.utils.toArray<HTMLElement>("[data-reveal]").forEach((el) => {
-        gsap.from(el, {
-          y: 22,
-          opacity: 0.25,
-          duration: 0.65,
-          ease: "power3.out",
-          clearProps: "transform,opacity",
-          scrollTrigger: {
-            trigger: el,
-            start: "top 86%",
-            once: true,
-          },
-        });
-      });
-    }, pageRef);
-
-    return () => ctx.revert();
+    const observer = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        target.classList.add("settle");
+        observer.unobserve(target);
+      }
+    });
+    pageRef.current.querySelectorAll("[data-reveal]").forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
   }, []);
 
   function scrollToBody() {
@@ -158,7 +172,7 @@ export function Home() {
   return (
     <div ref={pageRef}>
       <section className="hero-stage">
-        <ChainBackdrop />
+        <HeroMotion />
         <HeroGrid />
         <div className="container hero-console">
           <div className="hero-copy settle">
@@ -202,7 +216,7 @@ export function Home() {
       <HomeProof />
       <HomeVisibility />
 
-      <section className="band-2" data-reveal>
+      <section className="band-2" ref={raisesRef} data-reveal>
         <div className="container stack-lg">
           <h2>Raises on BSC Testnet</h2>
           <div className="stack-xs">
@@ -231,14 +245,14 @@ export function Home() {
 
       <section className="section-pad">
         <div className="container stack-lg">
-          <h2>What can an observer see?</h2>
+          <h2>Compare public and encrypted transfers</h2>
           <ContainerScroll>
             <LeakComparator />
           </ContainerScroll>
         </div>
       </section>
 
-      <section className="band-2" data-reveal>
+      <section className="band-2" ref={portalRef} data-reveal>
         <div className="container stack-lg">
           <div className="chain-head">
             <h2 className="chain-head__title">Flap Portal status</h2>
@@ -252,7 +266,7 @@ export function Home() {
               />
             </p>
           </div>
-          <PortalTelemetry />
+          {showPortal && <PortalTelemetry />}
         </div>
       </section>
     </div>

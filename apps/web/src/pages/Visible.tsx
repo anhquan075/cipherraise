@@ -36,11 +36,11 @@ const VISIBLE_ITEMS = [
       "Closing lets anyone decrypt the total, even if finalization stalls.",
   },
   {
-    title: "Small-crowd subtraction",
+    title: "Deposits in small pools",
     kind: "inference",
     tag: "Inferable",
     detail:
-      "With very few wallets, anyone controlling the other wallets can subtract their own deposits from totalRaised.",
+      "In a two-wallet pool, either contributor can subtract their own deposit from the public total to find the other amount.",
   },
   {
     title: "Failed or aborted raises",
@@ -136,7 +136,7 @@ export function Visible() {
         <section className="privacy-split" aria-label="Encrypted versus public on-chain data">
           <div className="privacy-split__col" data-kind="encrypted">
             <div className="privacy-split__head">
-              <Lock size={15} className="visual-strip__icon" aria-hidden="true" />
+              <Lock size={15} aria-hidden="true" />
               <span>Encrypted by Zama</span>
             </div>
             <ul className="privacy-split__list">
@@ -174,17 +174,22 @@ export function Visible() {
         </section>
 
         <section className="stack-md" data-testid="visible-figures" aria-labelledby="visible-figs-title">
-          <h2 id="visible-figs-title" className="wb-section__title">Public in the verified run</h2>
+          <div className="row-between">
+            <h2 id="visible-figs-title" className="wb-section__title">What two wallets revealed</h2>
+            <Link to={`/raise/${VERIFIED_E2E_RUN1.launcher}`} className="accent-link row-wrap">
+              Inspect Run 1 <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </div>
           <div className="vis-figures">
             <div className="vis-fig">
-              <span className="label-txt">Pool total, revealed once at close</span>
+              <span className="label-txt">Pool total at close</span>
               <span className="vis-fig__value fig">
                 <Odometer value={REVEALED_POOL_TOTAL} width={String(REVEALED_POOL_TOTAL).length} />
                 <span className="vis-fig__unit">cUSD</span>
               </span>
             </div>
             <div className="vis-fig">
-              <span className="label-txt">Vault revenue synced from swap tax</span>
+              <span className="label-txt">Trading tax sent to the vault</span>
               <span className="vis-fig__value fig">
                 <Odometer value={VAULT_REVENUE_SYNCED} decimals={2} />
                 <span className="vis-fig__unit">cUSD</span>
@@ -192,9 +197,7 @@ export function Visible() {
             </div>
           </div>
           <p className="meta-txt">
-            <Link to={`/raise/${VERIFIED_E2E_RUN1.launcher}`} className="accent-link">
-              Inspect this run
-            </Link>
+            Each wallet can subtract its deposit from the total to infer the other deposit.
           </p>
         </section>
 
@@ -276,22 +279,10 @@ export function Visible() {
           </MotionSwap>
         </div>
 
-        <section className="wb-section vis-next" aria-labelledby="visible-next-title">
-          <div className="stack-xs">
-            <h2 id="visible-next-title" className="wb-section__title">See it on a real raise</h2>
-            <p className="meta-txt">Every figure on the Raise page is tagged locked or public.</p>
-          </div>
-          <div className="row-wrap">
-            <Link to={`/raise/${VERIFIED_E2E_RUN1.launcher}`} className="btn btn--primary">
-              <span>Open verified raise</span>
-              <ArrowRight size={14} aria-hidden="true" />
-            </Link>
-            <Link to="/sandbox" className="btn btn--secondary">
-              <Play size={14} aria-hidden="true" />
-              <span>30s sandbox</span>
-            </Link>
-          </div>
-        </section>
+        <Link id="visible-next-title" to="/sandbox" className="accent-link row-wrap">
+          <Play size={14} aria-hidden="true" />
+          Compare wallet views in Sandbox
+        </Link>
       </div>
     </div>
   );

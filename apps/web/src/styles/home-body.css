@@ -1,47 +1,25 @@
-/* Landing page body: the steps, the proof strip, the visibility split and the closing band. */
-
-/* ---------- Steps, joined by a hairline through the icon tiles ---------- */
 .home-steps {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--gap-columns);
 }
 
 .home-step {
   display: grid;
   gap: var(--space-sm);
   align-content: start;
-  padding: var(--space-md) var(--space-md) var(--space-lg);
-  border: var(--rule-hair) solid var(--color-rule);
-  border-top: 2px solid var(--color-rule-2);
-  border-radius: var(--radius-card);
-  background: var(--surface-panel);
-  transition:
-    opacity var(--dur-short) var(--ease-out),
-    border-color var(--dur-short) var(--ease-out),
-    transform var(--dur-short) var(--ease-out);
+  position: relative;
+  padding-inline-end: var(--gap-columns);
 }
 
-/* PODIE kokonut--spotlight-cards pattern: focus-dimming siblings + crisp active top rail on pointer hover. */
-@media (hover: hover) and (pointer: fine) {
-  .home-steps:has(.home-step:hover) .home-step:not(:hover) {
-    opacity: 0.56;
-  }
-
-  .home-step:hover {
-    border-color: var(--accent-border);
-    border-top-color: var(--color-accent);
-    transform: translateY(-2px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-step:hover {
-    transform: none;
-  }
+.home-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--space-xl) / 2) 0 auto 0;
+  height: 1px;
+  background: var(--accent-border);
 }
 
 .home-step__title {
@@ -49,6 +27,10 @@
   align-items: center;
   gap: var(--space-sm);
   font-size: var(--text-title);
+  position: relative;
+  width: fit-content;
+  background: var(--color-paper);
+  padding-inline-end: var(--space-md);
 }
 
 .home-step__icon {
@@ -73,6 +55,7 @@
 }
 
 .home-figure {
+  container-type: inline-size;
   display: grid;
   gap: var(--space-xs);
   align-content: start;
@@ -97,48 +80,10 @@
 .home-figure__unit {
   margin-inline-start: var(--space-xs);
   font-family: var(--font-body);
-  font-size: var(--text-body);
+  font-size: min(10cqi, var(--text-body));
   font-weight: 500;
   letter-spacing: 0;
   color: var(--color-muted);
-}
-
-/* ---------- Visibility split ---------- */
-.home-split {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--gap-columns);
-}
-
-.home-col {
-  display: grid;
-  gap: var(--space-sm);
-  align-content: start;
-}
-
-.home-col__title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  font-size: var(--text-title);
-}
-
-.home-col--sealed .home-col__title {
-  color: var(--color-accent);
-}
-
-.home-col--open .home-col__title {
-  color: var(--color-ink-2);
-}
-
-.home-col__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.home-col__list .hair-row:last-child {
-  border-bottom: 0;
 }
 
 @media (max-width: 52rem) {
@@ -155,8 +100,23 @@
     padding-inline-start: 0;
   }
 
-  .home-split {
-    grid-template-columns: minmax(0, 1fr);
+  .home-figure:nth-child(even) {
+    padding-inline-end: 0;
+  }
+
+  .home-step {
+    padding: 0 0 var(--space-md);
+    gap: var(--space-2xs);
+  }
+
+  .home-step p {
+    margin-inline-start: calc(var(--space-xl) + var(--space-sm));
+  }
+
+  .home-step:not(:last-child)::before {
+    inset: 0 auto 0 calc(var(--space-xl) / 2);
+    width: 1px;
+    height: auto;
   }
 }
 

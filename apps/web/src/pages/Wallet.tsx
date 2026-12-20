@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, Coins, Eye, Lock, Unlock, Shield } from "lucide-react";
+import { Coins, Eye, Lock, Unlock, Shield } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, parseEther, type Address } from "viem";
 import { bscTestnet } from "wagmi/chains";
@@ -32,7 +32,9 @@ export function Wallet() {
 
   const [assetMode, setAssetMode] = useState<"cusd" | "cwbnb" | "custom">("cusd");
   const [customToken, setCustomToken] = useState("");
-  const [amountInput, setAmountInput] = useState("100");
+  const [amounts, setAmounts] = useState({ cusd: "100", cwbnb: "0.01", custom: "" });
+  const amountInput = amounts[assetMode];
+  const setAmountInput = (value: string) => setAmounts((prev) => ({ ...prev, [assetMode]: value }));
   const [decryptedBalance, setDecryptedBalance] = useState<{
     token: Address;
     account: Address;
@@ -241,10 +243,7 @@ export function Wallet() {
   return (
     <div className="section-pad-tight">
       <div className="container stack-lg">
-        <div className="stack-xs">
-          <h1>Confidential token wallet</h1>
-        </div>
-
+        <h1>Token wallet</h1>
 
         <div className="wb-layout" data-rail-first data-testid="wallet-workbench">
           <div className="wb-main">
@@ -298,11 +297,12 @@ export function Wallet() {
               <div className="wb-balance">
                 <div className="field-group">
                   <label htmlFor="wallet-amount" className="meta-txt">
-                    Amount (e.g. 100, up to 6 decimals)
+                    Amount in {assetMode === "cwbnb" ? "BNB" : assetMode === "cusd" ? "USD" : "tokens"} (up to 6 decimals)
                   </label>
                   <input
                     id="wallet-amount"
                     type="text"
+                    inputMode="decimal"
                     className="input num"
                     value={amountInput}
                     onChange={(e) => setAmountInput(e.target.value)}
@@ -375,7 +375,7 @@ export function Wallet() {
                   </button>
                 </div>
                 <div className="wb-action">
-                  <p className="meta-txt">Return to public tokens in two transactions.</p>
+                  <p className="meta-txt">Unwrap in two transactions. <strong>The amount is public.</strong> A full unwrap can reveal your deposit.</p>
                   <button type="button" className="btn btn--secondary btn--sm" disabled={cannotAct} onClick={handleUnwrapTwoStep}>
                     <Unlock size={14} aria-hidden="true" />
                     <span>Two-step unwrap</span>
@@ -385,15 +385,8 @@ export function Wallet() {
             </section>
           </div>
 
-          <aside className="wb-rail" aria-label="Connection, privacy note and result">
-            <ConnectPrompt>Use a BSC Testnet wallet.</ConnectPrompt>
-
-            <div className="notice-band notice-band--warn row-wrap">
-              <AlertTriangle size={16} aria-hidden="true" />
-              <p className="meta-txt">
-                Unwrap amounts are public. A full unwrap can reveal your original deposit.
-              </p>
-            </div>
+          <aside className="wb-rail" aria-label="Connection and result">
+            <ConnectPrompt primary>Connect to wrap tokens or check an encrypted balance on BSC Testnet.</ConnectPrompt>
 
             {(status || pendingReqId) && (
               <section className="raise-card">
