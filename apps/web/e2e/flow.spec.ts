@@ -3,6 +3,29 @@ import { expect, test } from "@playwright/test";
 const VERIFIED_RUN1_LAUNCHER = "0xA379fB1eD945acd2859D83678e77009dC05D7bFa";
 
 test.describe("CipherRaise Phase 4 web app verification", () => {
+  test("the hero keeps both launch partners on one line", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const heading = page.getByRole("heading", { name: "Raise in private. Launch on Flap & Four.meme." });
+    await expect(heading).toBeVisible();
+    await page.evaluate(async () => { await document.fonts.ready; });
+    const flap = heading.getByText("Flap", { exact: true });
+    const four = heading.getByText("Four.meme.", { exact: true });
+    for (const width of [320, 390, 768, 912, 913, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(flap).toBeInViewport({ ratio: 1 });
+      await expect(four).toBeInViewport({ ratio: 1 });
+      await expect(async () => {
+        const a = await flap.boundingBox();
+        const b = await four.boundingBox();
+        if (!a || !b) throw new Error(`Missing partner at ${width}px`);
+        expect(a.y + a.height / 2).toBeCloseTo(b.y + b.height / 2, 0);
+        expect(a.x + a.width).toBeLessThan(b.x);
+      }).toPass({ timeout: 3000 });
+      await expect(page.getByRole("link", { name: "Open 30s sandbox" })).toBeInViewport({ ratio: 1 });
+    }
+  });
+
   for (const width of [360, 390]) {
     test(`mobile hero and sandbox call controls fit at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
