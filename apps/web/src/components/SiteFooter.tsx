@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowUp } from "lucide-react";
 import { BrandMark } from "./BrandMark";
 import { FlapMark } from "./FlapMark";
+import { FourMemeMark } from "./FourMemeMark";
 import { FooterWordmark } from "./FooterWordmark";
 import { addressUrl, DEPLOYMENTS, shortHex, VERIFIED_E2E_RUN1 } from "../lib/contracts";
 
@@ -23,12 +24,14 @@ interface StackEntry {
   name: string;
   role: string;
   href: string;
-  /** Logo file under /partners, or null for Flap, whose mark is drawn inline. */
+  /** Logo file under /partners, or inline mark key for Flap / Four.meme. */
   logo: { src: string; width: number; height: number } | null;
+  inlineMark?: "flap" | "four";
 }
 
 const STACK: StackEntry[] = [
-  { name: "Flap", role: "Pool launch", href: "https://flap.sh", logo: null },
+  { name: "Flap", role: "Pool launch", href: "https://flap.sh", logo: null, inlineMark: "flap" },
+  { name: "Four.meme", role: "Bonding curve launch", href: "https://four.meme", logo: null, inlineMark: "four" },
   {
     name: "Powered by Zama",
     role: "Encrypted amounts",
@@ -115,6 +118,11 @@ export function SiteFooter() {
                     alt={tech.name}
                     loading="lazy"
                   />
+                ) : tech.inlineMark === "four" ? (
+                  <span className="hero-four footer-stack-item__flap">
+                    <FourMemeMark className="hero-four__mark" />
+                    {tech.name}
+                  </span>
                 ) : (
                   <span className="hero-flap footer-stack-item__flap">
                     <FlapMark className="hero-flap__mark" />

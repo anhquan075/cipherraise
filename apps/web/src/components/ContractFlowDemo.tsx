@@ -10,6 +10,7 @@ import { useMediaQuery } from "../lib/use-media-query";
 import { LauncherPanel } from "./LauncherPanel";
 import { RichText } from "./RichText";
 import { StatusCard, StatusSection } from "./StatusCard";
+import { MotionSwap } from "./MotionSwap";
 
 interface Props {
   stepIdx: number;
@@ -64,11 +65,13 @@ export function ContractFlowDemo(props: Props) {
             </li>
           </ul>
         </div>
-        {phone ? (
-          <FlowFocus stepIdx={stepIdx} callIdx={callIdx} view={view} selected={selected} onSelectNode={setSelected} />
-        ) : (
-          <FlowDiagram stepIdx={stepIdx} callIdx={callIdx} view={view} selected={selected} onSelectNode={setSelected} onSelectCall={props.onSelectCall} />
-        )}
+        <MotionSwap swapKey={`${stepIdx}-${view}`}>
+          {phone ? (
+            <FlowFocus stepIdx={stepIdx} callIdx={callIdx} view={view} selected={selected} onSelectNode={setSelected} />
+          ) : (
+            <FlowDiagram stepIdx={stepIdx} callIdx={callIdx} view={view} selected={selected} onSelectNode={setSelected} onSelectCall={props.onSelectCall} />
+          )}
+        </MotionSwap>
       </div>
 
       {node && (
