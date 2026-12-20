@@ -7,7 +7,8 @@
 //   refund : N wallets contribute a total under the minimum, then close, finalize (the raise moves to Refunding) and each
 //            wallet takes its refund.
 //   abort  : target a below-floor launch, confirm a revert by simulation, then rerun after the 24 h delay for refunds.
-//            This creates a NEW raise. For the existing timed raises use live-path-checks.ts instead.
+//            This creates a NEW raise. Set BSC_TESTNET_RPC_URL to an archive node for resume and the leak scan.
+//            For the existing timed raises use live-path-checks.ts instead.
 //
 // Every transaction hash is written to <run-dir>/transactions.json the moment it is sent, and the run resumes where it
 // stopped when started again with the same <run-dir>: a step already recorded as done is skipped, one recorded as sent
@@ -264,6 +265,9 @@ const call = (wallet: Wallet, params: Record<string, unknown>) => (gasPrice: big
 async function main(mode: "launch" | "refund" | "abort", dir: string, n: number, saleSeconds: number, pk: Hex) {
   if (!Number.isSafeInteger(n) || n < 2) throw new Error("use at least 2 wallets");
   if (!Number.isSafeInteger(saleSeconds) || saleSeconds <= 0) throw new Error("invalid sale length");
+  if (mode === "abort" && !process.env.BSC_TESTNET_RPC_URL) {
+    throw new Error("set BSC_TESTNET_RPC_URL to a testnet archive RPC: resume and the leak scan need over 24 hours of history");
+  }
   if (await publicClient.getChainId() !== chain.id) throw new Error("expected BSC testnet (97)");
   const run = new Run(resolve(dir));
   const creator = walletFor(pk);

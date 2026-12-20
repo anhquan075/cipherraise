@@ -116,6 +116,8 @@ Review checklist for the contracts. The reviewer should be someone who did not w
 
 ### Recording a new below-floor abort
 
+Before setup, set `BSC_TESTNET_RPC_URL` to a BSC testnet archive endpoint that retains transactions, receipts and logs for the entire run. Keep it set for resume and `pnpm exec tsx scripts/check-no-amount-leak.ts evidence/flap-abort`. The [default public RPC](../../docs/keeper.md#limits-to-know) can prune the first blocks before the 24-hour delay expires. If history is missing, repeat the check on an archive endpoint; never skip blocks or report a pass from a partial scan.
+
 This is **not** the stalled-close command for raise B. With an approved funded BSC testnet key in `PRIVATE_KEY`, no keeper watching the factory, and a fresh directory, run `pnpm exec tsx scripts/evidence-run.ts abort evidence/flap-abort 5 900`. It records the Portal multiplier in `floor.json`, aims below the estimated floor and above the raise minimum, and simulates `launch` after unwrap. A revert is recorded in `abort.json` with its block; this is not a mined launch transaction or proof of the cause.
 
 Exit 3 means wait until `abortableAt` (chain seconds), then repeat the identical command with the same directory and wallets. It checks the simulation again before `abortLaunch`, refunds each wallet and writes `balances-restored.txt`. If the simulation succeeds, resolve the raise manually; do not claim a failed launch. Keep `*.private.json` local. Run the leak check on the complete record.
