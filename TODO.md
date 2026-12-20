@@ -33,10 +33,11 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 - [x] Recheck [Sourcify coverage and exclusions](docs/submission/checklist.md) on 20 Dec. Both Flap beacon implementation addresses matched the deployment record at block 149604559.
 - [ ] Contracts-verified box: BscScan needs an explorer API key from the owner or a decision to skip it. Disclose the unverified addresses either way.
 - [x] Fresh clone passed in clean Docker. [Agent review and checklist](docs/submission/checklist.md), 20 Dec; repeat final checklist on 14 Jan.
-- [ ] Two Phase 5 boxes (the four live paths, and run 3 abort path) stay unticked until both abort runs above have succeeded.
+- [ ] Two Phase 5 boxes (the four live paths, and run 3 abort path) stay unticked until raise B's abort and refund succeed. Raise A is complete.
 
 ## Remaining evidence and decisions
 
+- [x] [Recheck auditor permissions](docs/submission/hosted-run.md#named-auditor-sample) for both contributions in the keeper run, using public receipts and permission flags only.
 - Phase 5: follow the [five-wallet recording checklist](docs/submission/hosted-run.md). Verify receipts and private balance changes separately. Repeat the privacy checks and named-auditor demo on that run. Do not count OpenFour runs as Flap evidence.
 - Record a failed launch, abort and restored balances. Raise A was deliberately left unlaunched; its refund transaction alone does not prove the balance.
 - Confirm the [draft decision](docs/decisions/2026-12-20-go-no-go.md). F5 confirms testnet funds, not organiser approval.

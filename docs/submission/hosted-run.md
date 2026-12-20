@@ -36,6 +36,12 @@ In Raise, choose **Check balance and allowance** before wrapping. Confirm each r
 
 For each self payout, wait for confirmation before another transfer involving that account. On Raise, connect the **contributor**, open **Verify my share balance** or **Verify my dividend balance**, paste the mined hash (not the voucher) and choose **Check balance change**. For a separate refund run use **Verify my refund balance**. Compare balances locally and publish only the result. A missed signature, stale RPC, redirected recipient or ambiguous block is not a pass. If a balance fails to match, stop and investigate before continuing.
 
+## Named auditor sample
+
+Run `pnpm exec tsx apps/web/scripts/check-recorded-runs.ts` from the repo root. It uses the [creation receipt](https://testnet.bscscan.com/tx/0x645ca61c55c2d1a6988d550e9a3d49b1f8e3e39bd3dafdb63a5dc3b46dd03cc6) and two `Contributed` events to identify the keeper raise and its contributors. At [block 149627825](https://testnet.bscscan.com/block/149627825), contributor A was the named auditor and had persistent access to both contribution records. B had access to B's record but not A's. Public decryption was off for both.
+
+The check samples those permissions at the latest block. It does not enumerate other accounts, prove positive deposits or decrypt amounts. The [Auditor page](https://cipherraise.vercel.app/auditor/0x369d8adb5966e723921FfB6979E05dB0C890dc81) still needs a real-wallet run. If the node has pruned the logs, enter the senders from [A](https://testnet.bscscan.com/tx/0xa3ab4e22212ecc917e742207de0cf9d29d2bd0d3a6fb078468e2c3bf0a90bc51) and [B](https://testnet.bscscan.com/tx/0xd473a112d55ee19397d88f2f6943293e6f312bf414e53f30b3c0978c7d4aa24a) manually. Keep decrypted values off camera.
+
 ## Read-only receipt checks
 
 From the repo root, with dependencies installed, use an archive-capable chain 97 RPC (`BSC_TESTNET_RPC_URL` optional). Arguments: `refund|share|dividend|leftover`, launcher, contributor, transaction hash. Example for Run 4's relayed dividend:

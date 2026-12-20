@@ -18,7 +18,7 @@ In a local build, open `/proof` and choose **Check Run 4 on chain**. Compare the
 | `/proof?run=7&step=returns` | [OpenFour Run 7](evidence/testnet-run-7-openfour/): sale amount, unused quote, shares and returns on our fork | Three scripted wallets checked both balances locally. Pool migration unverified. |
 | `/proof` | [Run 2](evidence/testnet-run-2-refund/): three refund events and encrypted transfers | Three scripted wallets checked restored balances |
 
-Or run `pnpm exec tsx apps/web/scripts/check-recorded-runs.ts` after installing dependencies. The checker reads selected receipts and contract state from a BSC Testnet RPC (`BSC_TESTNET_RPC_URL` optional). It trusts the RPC, checks **events, not decrypted amounts**, and samples three wallet permission flags plus public decryption for one record per successful launch. It cannot rule out access by other accounts. [Holder checks](docs/submission/hosted-run.md) require the contributor's wallet.
+Or run `pnpm exec tsx apps/web/scripts/check-recorded-runs.ts` after installing dependencies. The checker trusts a BSC Testnet RPC (`BSC_TESTNET_RPC_URL` optional) and checks **events, not decrypted amounts**. It samples three wallets and public decryption on one record each for Runs 4 and 7, then [checks named auditor access](docs/submission/hosted-run.md#named-auditor-sample) on two contributions in the keeper run. It cannot rule out access by other accounts. [Holder checks](docs/submission/hosted-run.md) require the contributor's wallet.
 
 ## Check the five demo presets
 
