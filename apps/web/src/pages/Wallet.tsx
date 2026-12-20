@@ -305,7 +305,7 @@ export function Wallet() {
                     inputMode="decimal"
                     className="input num"
                     value={amountInput}
-                    onChange={(e) => setAmountInput(e.target.value)}
+                    onChange={(e) => setAmountInput(e.target.value.replace(",", "."))}
                   />
                   <div className="chip-row" role="group" aria-label="Quick amount presets">
                     {(assetMode === "cwbnb" ? ["0.005", "0.01", "0.05", "0.1"] : ["10", "100", "500", "1000"]).map((amt) => (
