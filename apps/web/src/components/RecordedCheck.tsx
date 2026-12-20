@@ -1,3 +1,4 @@
+import { HintButton } from "./HintButton";
 import { useState } from "react";
 import { Check, ScanLine } from "lucide-react";
 import { checkPermissions, checkRecordedRun, type RecordedRun } from "../lib/recorded-check";
@@ -38,13 +39,13 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
   return (
     <div className="stack-sm">
       <div className="row-wrap recorded-check">
-        <button type="button" className={`btn btn--sm ${primary && state !== "matched" ? "btn--primary" : "btn--secondary"}`}
-          onClick={check} disabled={state === "pending"} aria-busy={state === "pending"}>
+        <HintButton type="button" className={`btn btn--sm ${primary && state !== "matched" ? "btn--primary" : "btn--secondary"}`}
+          onClick={check} reason={state === "pending" && messages.pending} aria-busy={state === "pending"}>
           {state === "matched" ? <Check size={16} aria-hidden="true" /> : <ScanLine size={16} aria-hidden="true" />}
           {state === "pending" ? `Checking ${progress.count} of ${total}` :
             state === "matched" ? `Run ${run} matched · Recheck` :
             state === "idle" ? `Check Run ${run} on chain` : `Retry Run ${run}`}
-        </button>
+        </HintButton>
         <div role="status" className={state === "matched" ? "ok-txt" : "meta-txt"}>
           <MotionSwap swapKey={state}>{messages[state]}</MotionSwap>
         </div>
@@ -70,9 +71,9 @@ function PermissionSample({ run }: { run: 4 | 7 }) {
   return (
     <div className="stack-xs">
       <div className="row-wrap">
-        <button className="btn btn--primary btn--sm" type="button" disabled={result === "loading"} onClick={read}>
+        <HintButton className="btn btn--primary btn--sm" type="button" reason={result === "loading" && "Wait for the testnet permission check to finish."} onClick={read}>
           Check decryption permissions
-        </button>
+        </HintButton>
         <span className="meta-txt">{run === 4 ? "B’s cumulative dividend" : "Wallet 1’s share balance"}</span>
       </div>
       <div role="status">

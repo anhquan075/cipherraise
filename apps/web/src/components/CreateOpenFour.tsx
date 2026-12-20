@@ -1,3 +1,4 @@
+import { HintButton, walletHint } from "./HintButton";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, Rocket } from "lucide-react";
@@ -268,10 +269,10 @@ export function CreateOpenFour() {
               walletCap={form.walletCap}
             />
             <ConnectPrompt primary>Deploy with a BSC Testnet wallet.</ConnectPrompt>
-            <button type="submit" className="btn btn--primary" disabled={busy || !address}>
+            <HintButton type="submit" className="btn btn--primary" reason={busy ? "Wait for this raise to finish deploying." : walletHint(false, address)}>
               <Rocket size={14} aria-hidden="true" />
               <span>{busy ? "Creating raise" : "Deploy on OpenFour fork"}</span>
-            </button>
+            </HintButton>
             {status && (
               <p className="meta-txt" role="status">
                 {status}
@@ -294,10 +295,10 @@ export function CreateOpenFour() {
           )}
         </div>
         {address ? (
-          <button type="submit" className="btn btn--primary" disabled={busy}>
+          <HintButton type="submit" className="btn btn--primary" reason={busy && "Wait for this raise to finish deploying."}>
             <Rocket size={14} aria-hidden="true" />
             <span>{busy ? "Creating raise" : "Deploy OpenFour"}</span>
-          </button>
+          </HintButton>
         ) : <ConnectButton compact primary />}
       </div>
     </form>

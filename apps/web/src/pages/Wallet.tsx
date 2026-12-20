@@ -1,3 +1,4 @@
+import { HintButton, walletHint } from "../components/HintButton";
 import { useState } from "react";
 import { Coins, Eye, Lock, Unlock, Shield } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
@@ -233,14 +234,14 @@ export function Wallet() {
     }
   };
 
-  const cannotAct = busy || !address || !activeConfidentialToken;
   const actionHint = !address
-    ? "Wallet connection required."
+    ? "Connect your wallet on BSC Testnet to continue."
     : !activeConfidentialToken
       ? "Enter a valid cTOKEN address."
       : busy
         ? "Waiting for confirmation."
         : null;
+  const amountHint = actionHint || (amount === null && "Enter a positive amount without thousands separators, or choose a preset.");
 
   return (
     <div className="section-pad-tight">
@@ -363,32 +364,32 @@ export function Wallet() {
                 {assetMode === "cusd" && (
                   <div className="wb-action">
                     <p className="meta-txt">Testnet only. No monetary value.</p>
-                    <button type="button" className="btn btn--secondary btn--sm" disabled={busy || !address} onClick={handleMintUsd}>
+                    <HintButton type="button" className="btn btn--secondary btn--sm" reason={walletHint(busy, address)} onClick={handleMintUsd}>
                       <Coins size={14} aria-hidden="true" />
                       Mint 2,000 test USD
-                    </button>
+                    </HintButton>
                   </div>
                 )}
                 <div className="wb-action">
                   <p className="meta-txt">The wrap amount is public. Your new balance is encrypted.</p>
-                  <button type="button" className="btn btn--primary btn--sm" disabled={cannotAct || amount === null} onClick={handleWrap}>
+                  <HintButton type="button" className="btn btn--primary btn--sm" reason={amountHint} onClick={handleWrap}>
                     <Shield size={14} aria-hidden="true" />
                     <span>Wrap to confidential</span>
-                  </button>
+                  </HintButton>
                 </div>
                 <div className="wb-action">
                   <p className="meta-txt">Sign a request to view your balance in this browser.</p>
-                  <button type="button" className="btn btn--secondary btn--sm" disabled={cannotAct} onClick={handleDecryptBalance}>
+                  <HintButton type="button" className="btn btn--secondary btn--sm" reason={actionHint} onClick={handleDecryptBalance}>
                     <Eye size={14} aria-hidden="true" />
                     <span>Decrypt my balance</span>
-                  </button>
+                  </HintButton>
                 </div>
                 <div className="wb-action">
                   <p className="meta-txt">Unwrap in two transactions. <strong>The amount is public.</strong> A full unwrap can reveal your deposit.</p>
-                  <button type="button" className="btn btn--secondary btn--sm" disabled={cannotAct || amount === null} onClick={handleUnwrapTwoStep}>
+                  <HintButton type="button" className="btn btn--secondary btn--sm" reason={amountHint} onClick={handleUnwrapTwoStep}>
                     <Unlock size={14} aria-hidden="true" />
                     <span>Two-step unwrap</span>
-                  </button>
+                  </HintButton>
                 </div>
               </MotionSwap>
             </section>

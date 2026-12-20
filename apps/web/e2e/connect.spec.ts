@@ -119,6 +119,9 @@ test("Close waits for its receipt across reload and never auto-submits Finalize"
   await expect(evidence).toContainText("pending");
   await expect(evidence.getByRole("link")).toHaveCount(0);
   await expect(close).toBeDisabled();
+  await expect(close).toHaveAccessibleDescription(/pending transaction/);
+  await page.locator(".hint-anchor").filter({ has: close }).click();
+  await expect(page.getByRole("tooltip")).toContainText("Raise workflow");
   await page.reload();
   await expect(evidence).toContainText("pending");
   await expect(close).toBeDisabled();

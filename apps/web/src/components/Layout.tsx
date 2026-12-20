@@ -1,3 +1,4 @@
+import { HintButton } from "./HintButton";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { MotionConfig } from "motion/react";
@@ -98,16 +99,16 @@ export function Layout({ children }: { children: ReactNode }) {
             <div className="nav-actions">
 
               {wrongChain ? (
-                <button
+                <HintButton
                   type="button"
                   className="btn btn--primary btn--sm"
                   aria-label="Switch to BSC Testnet"
-                  disabled={switching}
+                  reason={switching && "Confirm the switch to BSC Testnet in your wallet."}
                   onClick={() => switchChain({ chainId: bscTestnet.id })}
                 >
                   <AlertTriangle size={14} aria-hidden="true" />
                   <span>Switch<span className="nav-connect__more"> to testnet</span></span>
-                </button>
+                </HintButton>
               ) : isConnected && address ? (
                 <button
                   type="button"
