@@ -128,6 +128,7 @@ export function Proof() {
             <section
               id={`proof-panel-${section.status}`}
               role="tabpanel"
+              tabIndex={0}
               aria-labelledby={`proof-tab-${section.status}`}
               className="wb-section"
               data-testid={`proof-${section.status}`}
