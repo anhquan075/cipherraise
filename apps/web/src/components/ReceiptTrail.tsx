@@ -1,14 +1,30 @@
 import { useState } from "react";
 import { ArrowRight, ExternalLink, Receipt } from "lucide-react";
-import { Link } from "react-router-dom";
-import { RUN_FOUR } from "../lib/proof-ledger";
+import { Link, useSearchParams } from "react-router-dom";
+import { proofHashes, RUN_FOUR, RUN_SEVEN } from "../lib/proof-ledger";
+import { FlapMark } from "./FlapMark";
+import { FourMemeMark } from "./FourMemeMark";
+import { RecordedCheck } from "./RecordedCheck";
 import { DEPLOYMENTS, shortHex, txUrl } from "../lib/contracts";
 import { MotionCollapse, MotionSwap } from "./MotionSwap";
 
-const { runs, txHashes } = DEPLOYMENTS.cipherraise.evidence;
-const total = RUN_FOUR.reduce((sum, step) => sum + step.receipts.length, 0);
+const { runs } = DEPLOYMENTS.cipherraise.evidence;
+const txHashes = proofHashes(DEPLOYMENTS);
 
 const glyphs = {
+    Close: <>
+      <path className="facet" d="M21 25h38v28H21z" />
+      <path d="M28 25v-8a12 12 0 0 1 24 0v8M40 38v8" />
+      <circle cx="40" cy="35" r="3" />
+    </>,
+    Unwrap: <>
+      <path className="facet" d="M15 27l25 12 25-12v21L40 60 15 48z" />
+      <path d="M40 39v21m-25-33 14-7m36 7-14-7M40 28V4m-9 9 9-9 9 9" />
+    </>,
+    Returns: <>
+      <path d="M62 32a23 23 0 1 1-8-17M43 15h12V3" />
+      <path className="facet" d="M26 32l14-7 14 7-14 7zM26 32v9l14 7 14-7v-9M40 39v9" />
+    </>,
     Raise: <>
       <path d="M16 27 46 14l18 8-29 13zM16 27v21l19 10 29-13V22M35 35v23" />
       <path className="facet" d="M35 35 16 27v21l19 10z" />
@@ -61,42 +77,64 @@ function Milestone({ title }: { title: (typeof RUN_FOUR)[number]["title"] }) {
 }
 
 export function ReceiptTrail() {
-  const [index, setIndex] = useState(0);
-  const [showRecovery, setShowRecovery] = useState(false);
-  const step = RUN_FOUR[index];
-  const last = index === RUN_FOUR.length - 1;
+  const [params, setParams] = useSearchParams();
+  const fork = params.get("run") === "7";
+  const trail = fork ? RUN_SEVEN : RUN_FOUR;
+  const index = Math.max(0, trail.findIndex(({ title }) => title.toLowerCase() === params.get("step")));
+  const run = fork ? DEPLOYMENTS.openfour.run : runs.ev4;
+  const total = trail.reduce((sum, stage) => sum + stage.receipts.length, 0);
+  function select(nextFork: boolean, stage?: string) {
+    const next = new URLSearchParams(params);
+    if (nextFork) next.set("run", "7");
+    else next.delete("run");
+    if (stage) next.set("step", stage.toLowerCase());
+    else next.delete("step");
+    setParams(next, { replace: true, preventScrollReset: true });
+  }
+  const step = trail[index];
+  const last = index === trail.length - 1;
   return (
     <section className="receipt-trail stack-md" aria-labelledby="trail-title">
       <div className="row-between">
-        <h2 className="wb-section__title" id="trail-title">From raise to dividend</h2>
-        <Link to={`/raise/${runs.ev4.launcher}`} className="accent-link num">Run 4: {shortHex(runs.ev4.launcher)}</Link>
+        <div className="seg-group trail-switch" role="group" aria-label="Recorded launch">
+          <button className="seg-btn" type="button" aria-pressed={!fork} onClick={() => select(false)}>
+            <FlapMark /> Flap
+          </button>
+          <button className="seg-btn" type="button" aria-pressed={fork} onClick={() => select(true)}>
+            <FourMemeMark /> Four.meme fork
+          </button>
+        </div>
+        <Link to={`/raise/${run.launcher}`} className="accent-link num">Run {fork ? 7 : 4}: {shortHex(run.launcher)}</Link>
       </div>
+      <h2 className="wb-section__title" id="trail-title">{fork ? "From raise to returned quote" : "From raise to dividend"}</h2>
       <div className="receipt-map" role="group" aria-label="Recorded milestones">
-        {RUN_FOUR.map(({ title }, i) => (
+        {trail.map(({ title }, i) => (
           <button key={title} type="button" aria-pressed={i === index} aria-controls="milestone-receipts"
-            data-traced={i < index} onClick={() => setIndex(i)}>
+            data-traced={i < index} onClick={() => select(fork, title)}>
             <Milestone title={title} />
             <span><span className="num">0{i + 1}</span> {title}</span>
-            {i < RUN_FOUR.length - 1 && <span className="receipt-wire" aria-hidden="true" />}
+            {i < trail.length - 1 && <span className="receipt-wire" aria-hidden="true" />}
           </button>
         ))}
       </div>
       <div id="milestone-receipts" aria-live="polite">
         <div className="receipt-scene">
           <div className="stack-sm">
-            <MotionSwap swapKey={index} className="stack-xs">
+            <MotionSwap swapKey={`${run.launcher}-${index}`} className="stack-xs">
               <span className="receipt-count row-wrap">
                 <Receipt size={16} aria-hidden="true" />
                 {step.receipts.length} of {total} receipts
               </span>
               <h3 className="row-wrap">{step.route[0]} <ArrowRight aria-label="to" size={21} /> {step.route[1]}</h3>
               <p>{step.summary}</p>
+              {last && <Link className="accent-link" to="/visible">What can observers infer?</Link>}
             </MotionSwap>
-            <button type="button" className="btn btn--primary btn--sm" onClick={() => setIndex(last ? 0 : index + 1)}>
-              {last ? "Back to raise" : `Next: ${RUN_FOUR[index + 1].title}`} <ArrowRight size={15} aria-hidden="true" />
+            <button type="button" className={`btn btn--sm ${last ? "btn--ghost" : "btn--primary"}`}
+              onClick={() => select(fork, trail[index + 1]?.title)}>
+              {last ? "Back to raise" : `Next: ${trail[index + 1].title}`} <ArrowRight size={15} aria-hidden="true" />
             </button>
           </div>
-          <MotionSwap swapKey={index}>
+          <MotionSwap swapKey={`${run.launcher}-${index}`}>
             <ol className="receipt-events" aria-label="BscScan transactions">
               {step.receipts.map(([label, key]) => (
                 <li key={key}>
@@ -111,9 +149,24 @@ export function ReceiptTrail() {
           </MotionSwap>
         </div>
       </div>
+      <RecordedCheck key={run.launcher} run={fork ? 7 : 4} primary={last} />
       <div className="row-between">
-        <p className="meta-txt">Run 4 confirms the claims, not the dividend amounts.</p>
-        <Link className="accent-link meta-txt" to="/sandbox">Try the simulation</Link>
+        {fork ? <p className="meta-txt">Our OpenFour fork, not production. Wallet checks are not public proof.</p>
+          : !last && <p className="meta-txt">Run 4 confirms the claims, not the dividend amounts.</p>}
+        <Link className="accent-link meta-txt" to={fork ? "/create?target=fourmeme" : "/sandbox"}>
+          {fork ? "Explore fork settings" : "Try the simulation"}
+        </Link>
+      </div>
+      {!fork && <RecoveryPaths />}
+    </section>
+  );
+}
+
+function RecoveryPaths() {
+  const [showRecovery, setShowRecovery] = useState(false);
+  return (
+    <>
+      <div className="row-between">
         <button type="button" className="btn btn--ghost btn--sm" aria-expanded={showRecovery}
           onClick={() => setShowRecovery(!showRecovery)}>
           {showRecovery ? "Hide recovery paths" : "What if launch fails?"}
@@ -125,7 +178,13 @@ export function ReceiptTrail() {
           <dl className="recovery-paths">
             <div>
               <dt>Minimum missed</dt>
-              <dd>Claim after finalization. <Link to={`/raise/${runs.ev2.launcher}`} className="accent-link">Run 2</Link>: all three wallets verified their restored balances.</dd>
+              <dd>
+                Claim after finalization. <Link to={`/raise/${runs.ev2.launcher}`} className="accent-link">Run 2</Link>: all three wallets verified their restored balances.
+                <div className="row-wrap">
+                  {[txHashes.ev2_wallet1_refund, txHashes.ev2_wallet2_refund, txHashes.ev2_wallet3_refund].map((hash, i) =>
+                    <a key={hash} className="accent-link" target="_blank" rel="noreferrer" href={txUrl(hash)}>Refund {i + 1}</a>)}
+                </div>
+              </dd>
             </div>
             <div>
               <dt>Close stalled</dt>
@@ -140,8 +199,9 @@ export function ReceiptTrail() {
               <dd>Anyone can abort an unlaunched raise 24 hours after finalization. <Link to={`/raise/${runs.abortLaunch.launcher}`} className="accent-link">Raise A</Link>: refund confirmed, balance not checked.</dd>
             </div>
           </dl>
+          <RecordedCheck run={2} />
         </section>
       </MotionCollapse>
-    </section>
+    </>
   );
 }

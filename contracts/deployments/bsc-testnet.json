@@ -672,8 +672,16 @@
       "launcher": "0x5358B50B6cC1448A979932B2472091Bc3AF5f26C",
       "token": "0x65c2dBf446Ecf2893Aa795cD339D8eC04c3FF5Ff",
       "shareToken": "0xF126e763D47B2f488B8161Dd840bE7569692d422",
+      "wallets": [
+        "0x3fc1b267d934290746CD6DD9406bBf16047A0CAd",
+        "0x0e1BbC78B80EFeAF944138C70C7D3e8570586470",
+        "0x020376a8f85224E5045bB033B8b2989Fee92FCb5"
+      ],
       "txHashes": {
         "create": "0x661866dd4b60d1efdf96830071049373fd5ffe3a218b605a8b5ad7312c535566",
+        "wallet1.contribute": "0x70b114c3c224c634c50d0c99a6111f8da03d589ac8f45951a3462ba659d11c40",
+        "wallet2.contribute": "0xe4042d20221e5870a2a45a5b248b206f050d7d7d60d7aae82a712db9111b748e",
+        "wallet3.contribute": "0xf76f204d14a237cfbb050f855e90b2daccce202340bd5b4b6d3a7b1f82392e14",
         "close": "0x6c51dd1097ec0584ff2b48a17b9a546dc0e7c2f7b11e0552e9f077dd4224fa7a",
         "finalize": "0x243b24948b3185051e28863d8563a2730a227f06d0e1474e71e262d1b09997ae",
         "finalizeUnwrap": "0x03ecff5a80ac9d09c01cd4593c5d4e0a5e8191b9d66ccc0e0c69556d012f0f85",

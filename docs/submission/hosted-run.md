@@ -25,7 +25,7 @@ For each self payout, wait for confirmation before another transfer involving th
 
 ## Read-only receipt checks
 
-From the repo root, with dependencies installed, use an archive-capable chain 97 RPC (`BSC_TESTNET_RPC_URL` optional). Arguments: `refund|share|dividend`, launcher, contributor, transaction hash. Example for Run 4's relayed dividend:
+From the repo root, with dependencies installed, use an archive-capable chain 97 RPC (`BSC_TESTNET_RPC_URL` optional). Arguments: `refund|share|dividend|leftover`, launcher, contributor, transaction hash. Example for Run 4's relayed dividend:
 
 ```sh
 pnpm exec tsx apps/web/scripts/check-payout-receipt.ts dividend \
@@ -42,6 +42,10 @@ Exit 0 means the self-payment events could be isolated and the historical reads 
 | [Run 4 direct dividend](https://testnet.bscscan.com/tx/0x26dd8ce6dbb4e482ae3a10c0bb17087dc2fd8569a1384f9015412ab1b2edd107) | 149387994 | Isolated | Not checked |
 | [Run 4 relayed dividend](https://testnet.bscscan.com/tx/0x76ce9c1fea123da29c9c8ab500475fb2502692fccfc9278e473d661272230f5e) | 149388008 | Isolated for B, rejected for relayer A | Not checked |
 | [Raise A refund](https://testnet.bscscan.com/tx/0xb8d67f774183f6774030c91172e40d69601aebdf43e944952a60eb303c0ba93b) | 149549957 | Isolated | Not checked |
+| [Run 7 fork shares](../../evidence/testnet-run-7-openfour/transactions.md) | 149566233, 149566256, 149566278 | All three isolated | Original scripted wallet checks only |
+| [Run 7 fork returns](../../evidence/testnet-run-7-openfour/transactions.md) | 149566305, 149566328, 149566350 | All three isolated | Original scripted wallet checks only |
+
+On our OpenFour fork, use **Verify my share balance** for `claimTo` and **Verify my returned quote balance** for `claimLeftoverTo`. The latter checks the positive change against `floor(contribution * leftoverUnits / revealedTotal)`. Small allocations can round to zero; a confirmed receipt alone never counts as a positive payment.
 
 Raise A was left unlaunched deliberately. It does not establish recovery from a reverted launch. Raise B's stalled-close abort is separate and cannot be attempted before **26 Dec 2026 08:54 UTC**.
 

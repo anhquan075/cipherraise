@@ -1,7 +1,8 @@
-export type PayoutKind = "share" | "dividend" | "refund";
+export type PayoutKind = "share" | "dividend" | "refund" | "leftover";
 
 type Terms =
   | { kind: "share"; reserved: bigint; total: bigint }
+  | { kind: "leftover"; unused: bigint; total: bigint }
   | { kind: "dividend"; accumulator: bigint; paidBefore: bigint; paidAfter: bigint }
   | { kind: "refund"; remaining: bigint };
 
@@ -14,6 +15,9 @@ export function payoutMatches(contribution: bigint, before: bigint, after: bigin
       return terms.remaining === 0n && increase === contribution;
     case "share":
       return terms.total >= contribution && increase === (contribution * terms.reserved) / terms.total;
+    case "leftover":
+      return terms.total >= contribution && terms.unused <= terms.total
+        && increase === (contribution * terms.unused) / terms.total;
     case "dividend": {
       const entitled = (contribution * terms.accumulator) / 1_000_000_000n;
       return terms.paidAfter === entitled && increase === entitled - terms.paidBefore;

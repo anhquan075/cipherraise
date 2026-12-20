@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { CheckCircle2, LockKeyhole } from "lucide-react";
 import { capExample } from "../lib/cap-example";
 import { MotionSwap } from "./MotionSwap";
@@ -46,9 +47,12 @@ export function CapComparison() {
           })}
         </MotionSwap>
       </div>
-      <p>{holder
-        ? "Only 300 cUSD of room remained. The contract returned all 350 cUSD."
-        : "Both transactions succeeded. Switch to Holder view to see which deposit counted."}</p>
+      <div className="row-between">
+        <p>{holder
+          ? "Only 300 cUSD of room remained. The contract returned all 350 cUSD."
+          : "Both transactions succeeded. Switch to Holder view to see which deposit counted."}</p>
+        <Link className="accent-link" to="/proof?step=dividends">Check real dividend receipts</Link>
+      </div>
     </section>
   );
 }
