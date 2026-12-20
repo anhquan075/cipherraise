@@ -59,7 +59,7 @@ Checked against [HackQuest](https://www.hackquest.io/hackathons/BNB-Privacy-Hack
 
 ## Next milestone
 
-OpenFour governance registers a preset after an audit; the signature then comes from OpenFour's own signer, and the launcher would need an agreed signing flow with OpenFour. Until then this is a working prototype on a fork. **[owner]** fill OpenFour's partner submission form; the form's questions have not been read.
+OpenFour governance registers a preset after an audit; the signature then comes from OpenFour's own signer, and the launcher would need an agreed signing flow with OpenFour. Until then this is a working prototype on a fork. **[owner]** If approved on 5 Jan, submit the [OpenFour Builder Form](https://forms.gle/PHLkDp7UPaMd7tog8) using the [field drafts](owner-pack.md#4-fourmeme-openfour-partner-form-and-the-5-jan-gono-go). No submission yet.
 
 ## Prior work
 

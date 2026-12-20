@@ -12,7 +12,9 @@ Status on 20 Dec 2026. Items marked **[owner]** need a person. Drafts: [owner pa
 | Hosting | [Vercel](https://cipherraise.vercel.app). **[owner]** confirm the final deployment addresses, run with a real wallet extension and make the repository public before 12 Jan |
 | Video, three minutes at most, a real person and voice | **[owner]** script in `video-script.md` |
 | X thread posted and linked | **[owner]** draft in `x-thread.md` |
-| Flap write-up with screenshots of Flap's own form and listing | Text in `flap-track.md`; **[owner]** try Flap's creation form and add screenshots |
+| Flap creation and listing | [Screenshots](flap-track.md#screenshots-of-flaps-own-pages) show the Run 1 listing and public creation route error. **[owner]** ask for the supported testnet preview URL |
+| Source verification | 20 Dec: Sourcify v2 returned `runtimeMatch: match` for all nine [listed addresses](../../contracts/deployments/bsc-testnet.json) under `cipherraise.verification.contracts`. Excludes the two beacons. BscScan verification or explicit waiver still pending |
+| Private payouts | [Read-only checks](hosted-run.md) isolated four receipts. No balances decrypted. Owner signatures and a new hosted run still needed |
 | Zama write-up | Text in `zama-track.md` |
 | Questions to the organisers (multiple tracks, factory enablement, HackQuest votes, real-person video rule) | **[owner]** confirm whether the tracks question was posted on 17 Dec, then send outstanding questions by 22 Dec |
 | Re-read every track page for changes | **[owner]** on 11 Jan |

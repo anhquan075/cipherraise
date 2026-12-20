@@ -26,7 +26,7 @@ CipherRaise is a Flap Launcher where each contribution amount is encrypted on ch
 - Staffing: standalone primary project (`priority: P1`) — role **X** owns contracts/forks/spikes from 17 Dec, role **Y** owns the web app, Judge Sandbox, evidence, and submission (with optional Phase 7 gated on 5 Jan only if Phase 5 has dedicated cover).<!-- Updated: Validation Session 1 - Standalone P1 staffing -->
 - Research behind this plan: [Four.meme, Flap and rules research](./reports/researcher-261216-2105-fourmeme-flap-tracks.md) and [Competitive deep research: ShadowFlap, Blind Launch by SealedFlap, and Velumi](./reports/researcher-261217-competitors-shadowflap-sealedflap-velumi.md) and [Eight rival Flap entries and enhancements](./reports/researcher-261218-eight-flap-entries-and-enhancements.md).
 
-Phase 1 is a four-day spike with a go/no-go gate on 20 Dec. Five things the design rests on are not verified yet (listed in Phase 1 and under Red Team Review). Phases 2-7 are written on the assumption that they pass, and each one names what changes if a spike result differs.
+Phase 1 has a 20 Dec go/no-go gate. See the [spike results and outstanding owner decisions](../../docs/decisions/2026-12-20-go-no-go.md). The launch and refund have run; the hosted five-wallet recording has not.
 
 ## What we claim
 
@@ -46,7 +46,7 @@ Eight rival Flap entries were reviewed on 18 Dec ([report](./reports/researcher-
 
 Beyond hidden amounts, CipherRaise adds the following. None of the eight checks a cap under encryption or keeps shares and dividends encrypted. Some offer a public per-wallet ticket (SignalX, SealedLaunch), claims to another address (VeilLaunch, ShadowFlap, CloakFlap, Poodfun) or private dividend claims through ZK notes (Velumi, Poodfun). All eight were re-read on 20 Dec; two repositories have since been deleted.
 
-**A ninth rival to watch: FogLaunch** (not yet submitted to any track on 20 Dec). It encrypts each participant's bid ratio with Zama FHE on top of an equal public 0.1 tBNB deposit, reveals three aggregates, has an auditor grant, and its token on BSC testnet is a clone of the same Flap tax-token implementation as our run 1 token, so it very likely launched through the live Portal (we could not read the receipt). If it submits, "the only entry with FHE and a live Portal launch" stops being a claim we can make. Re-check on 5 Jan. Other new entries (SealedTicker, WraithBNB, BlindRaise) are not launchers with encrypted amounts; in the Zama track three FHE token-sale entries exist (Quietfill, privacy.MEME, SealedClear) and were not opened.
+**20 Dec follow-up.** [FogLaunch](https://www.hackquest.io/projects/FogLaunch-aGn4Ec) is listed for Flap, Zama and Nym. It combines a uniform public deposit with encrypted voting. Its [Portal launch](https://testnet.bscscan.com/tx/0x657d8d8d9aebe90dffae2713a16617c8b7044c2ff296a660be49b274b4a48ce8) succeeded in block 149308737. [Spotlesssoul's SealedLaunch](https://www.hackquest.io/projects/SealedLaunch-PcElWh) also [launched](https://testnet.bscscan.com/tx/0x25bb77124791256cb0a7bdb89bc7b2aa17a61319dcfac8dcbd8034d8d350acaf) in block 149194378. It is not [Ardi Ketong's entry](https://www.hackquest.io/projects/SealedLaunch) in the table. Both receipts contain events from the official Portal. Neither proves private payouts. Lead with encrypted caps, shares and tax dividends, not exclusivity. Re-check on 5 Jan.
 
 - A per-wallet limit and a hard cap checked under encryption. The limit values are public (`uint64 public` in `ConfidentialCrowdLauncher.sol:112-114`); what stays hidden from onlookers is whether a contribution was accepted or refused.
 - No walk-away problem: funds move at contribution and every claim costs the same, so no non-reveal penalty or bidder cap is needed.
@@ -169,7 +169,7 @@ Flap's criteria are marked preliminary; no weights are published.
 - [x] On BSC testnet, at least three wallets contribute different amounts (Phase 5 aims for five), the raise closes, a token launches through Flap's Portal, and each wallet claims. All transaction hashes recorded; runs recorded after 18 Dec use names that do not state an amount. See `evidence/testnet-run-1/transactions.md` (three wallets, scripted).
 - [ ] No contribution amount and no claim amount appears in any transaction input, event or storage slot of that run. A script in the repo checks this. Run 1 scanned contributions only, not shares; a new run is needed.
 - [x] The total raised is revealed with a proof checked on chain, and equals the liquidity sent to the pool. See `contracts/test/unit/Launch.t.sol` (pool balance) and run 1 (finalize and launch).
-- [ ] A contribution over the per-wallet limit or the hard cap is refused and the funds go back in the same transaction, and an outside observer cannot tell it from an accepted one. The contributor can tell, and near the cap that reveals the running total; a test shows this and the README and the app state it.
+- [x] [Cap tests](../../contracts/test/unit/Cap.t.sol) check same-call returns over either limit and demonstrate the hard-cap inference risk described in the README and Visibility page. [Inference tests](../../contracts/test/unit/Inference.t.sol) compare event signatures and FHE operation order for accepted and refused deposits. Mocked FHE only, not proof of equal live gas or privacy against all observers.
 - [x] A raise below its minimum refunds every contributor without revealing any individual amount. The total is revealed even when the raise fails, and the README and the app say so. See `evidence/testnet-run-2-refund/` (three balances restored; small pools remain inferable).
 - [ ] A raise that reveals its total but cannot launch is aborted after 24 hours and refunds every contributor. Recorded on testnet. The 20 Dec abort was deliberate, not a failed launch. The refund succeeded but the restored balance was not checked.
 - [x] Each claim equals `contribution × reserved / total`, rounded down. A test shows the claims never add up to more than the reserve and states the worst-case rounding loss. See `contracts/test/unit/ShareMath.t.sol` (two claimants).
@@ -233,12 +233,12 @@ Flap's criteria are marked preliminary; no weights are published.
 7. Resolved 18 Dec: wrapper path. Run 1 recorded a `shareToken` (cTOKEN) and `ShareTokenDeployer.sol` exists. A plain transfer and a wrap seven days after launch were tested on a BSC testnet fork with no tax taken (`spike/f3-tax-token-wrapper/NOTES.md`, test `test_F3_taxTokenPlainTransfersAndERC7984WrapperAfterExemptWindow`); not repeated on a live pool.<!-- Updated: Red Team Session 2 - Spike F3 notes found -->
 8. Resolved 18 Dec: `lf-v1` for the launcher factory (`contracts/src/flap/LauncherFactoryBase.sol:88`) and `pl-v1` for the vault factory (`DirectLaunchVaultFactoryBase.sol:147`), read from source.
 9. Extra quote assets such as USDT or USD1: not decided and not in Phase 9. Needs an owner and a check that Zama wrappers exist on testnet.<!-- Updated: Validation Session 2 - Closed questions 2, 3, 7, 8 from evidence; added 9 -->
-10. Is there a published Flap pre-audit checklist with nine items, and where? The "9/9" figure came from a rival's entry; our suite has five tests per chain.
+10. Is there a published Flap pre-audit checklist with nine items, and where? The "9/9" figure came from a rival's entry; our [fork suite](../../evidence/fork-suite.txt) has seven tests per chain.
 11. Do HackQuest votes count in judging for any track?
 12. Did the owner's GitHub account submit in an earlier Zama season? If so, a win in any track with this project also earns a share of Zama's bonus pool.
 13. Does Zama's Season 6 enforce Season 5's "real-person pitch only" video rule? The Season 6 post is silent; Phase 6 assumes yes.<!-- Updated: Red Team Session 2 - Added 10 to 13 -->
-14. If Flap enables our factory, with what floor multiplier? A lower multiplier than today's default lowers the floor and changes what the abort run needs. What `launcherFactoryMultiplier` returns for our factory today has not been read.
-15. Do Flap's own creation form and listing work with a factory Flap has not enabled? Not tried.
+14. If Flap enables our factory, with what floor multiplier? At [block 149598412](https://testnet.bscscan.com/block/149598412), the Portal returned `(false, 10000)` for the v3.0.0 factory: no discount. Repeat the read before any new run.
+15. [Flap's own listing](../../docs/submission/flap-track.md#screenshots-of-flaps-own-pages) shows our launcher and factory. Its public creation route rendered "page not found" on 20 Dec. Ask for the supported preview host.
 16. If the redeploy is not verified by the end of 3 Jan, does the 18 Dec deployment become the submission deployment (proposed), or does the freeze move?
 17. The owner writes and posts the three organiser questions (two tracks, factory enabling, votes) by 22 Dec; answers are recorded here.
 <!-- Updated: Red Team Session 3 - Added 14 and 15 -->
@@ -530,7 +530,7 @@ Left as written on purpose: the first-pass session above and the three Validatio
 - [x] Sync statuses; close open questions 2, 3, 7, 8; fix the Phase 8 size command; clarify the relayer wording.
 - [x] Phase 9 spike on creator vesting; decision on 24 Dec (lead X). Done 18 Dec: no-go recommended; the owner's confirmation is still pending.
 - [x] Create `README.md` by 24 Dec (lead Y). Done 18 Dec; `README.md:22` needs the correction listed in Phase 9.
-- [ ] Verify contracts on BscScan and Sourcify and record links in both copies of `bsc-testnet.json` (lead X). Sourcify done 18 Dec (runtime `match` on 11 addresses); BscScan not submitted, no explorer API key.
+- [ ] Verify contracts on BscScan and Sourcify and record links in both copies of `bsc-testnet.json` (lead X). Sourcify runtime `match` on nine v3 addresses, excluding two beacons. BscScan not submitted, no explorer API key.
 - [x] Rival re-read on 20 Dec: `plans/reports/261220-researcher-rival-entries-reread.md`. Two repos were unavailable; their current code is not verified.
 
 #### Impact on Phases
@@ -673,8 +673,7 @@ Three of these items were changed by the second red-team pass later the same day
 2. [Fact Checker] `ConfidentialCrowdLauncher.sol:26-29` was cited for `CIPHER_SUMMARY_EN`. Lines 26-27 are the Chinese string; the English one is at `:28-29`. Corrected in `plan.md` and Phase 9. Phase 10 cites `:26-29` on purpose, because it changes both strings.
 
 #### Unverified
-- What `launcherFactoryMultiplier` returns for our factory on the live Portal. Needs a network read.
-- Whether Flap's own creation form and listing work with our factory. Not tried.
+- Follow-up on 20 Dec: see questions 14 and 15 for the live multiplier, listing and unsupported public creation route.
 - The scope reviewer's capacity arithmetic. The figures in the plan match that report (`reports/red-team-261218-pass2-scope-and-complexity.md:153`, `:162`); they were not re-derived.
 
 #### Verified, worth knowing

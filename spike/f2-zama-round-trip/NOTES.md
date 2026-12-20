@@ -4,6 +4,21 @@
 - **Verdict:** **PASS (Fork verified AND live BSC Testnet Chain 97 end-to-end encrypted round-trip + relayer decryption + KMS on-chain verification PASSED)**
 - **Test Harness:** `contracts/test/spike/SpikeF2_BeaconFHE.fork.t.sol` & `spike/f2-zama-round-trip/run-live.ts`
 
+## 20 Dec receipt cross-check
+
+The public total decryption durations come from the two spike runs below and `livePhase3E2E` in the [deployment record](../../contracts/deployments/bsc-testnet.json). UTC times are successful `finalize` receipt block timestamps on chain 97, not SDK start times. These samples span versions and are not three repeats of every decryption on the same build.
+
+| Run | Finalization (UTC, 2026) | Total decryption |
+|---|---|---:|
+| F2 v1.0 | [17 Dec 02:53:12](https://testnet.bscscan.com/block/148925903) | 5292 ms |
+| F2 v1.1 | [17 Dec 03:05:29](https://testnet.bscscan.com/block/148927534) | 5926 ms |
+| v2 launch | [17 Dec 04:01:56](https://testnet.bscscan.com/block/148935042) | 4666 ms |
+| v2 refund | [17 Dec 04:04:01](https://testnet.bscscan.com/block/148935320) | 4091 ms |
+| v3 launch | [18 Dec 17:11:04](https://testnet.bscscan.com/block/149231203) | 4388 ms |
+| v3 refund | [18 Dec 17:13:16](https://testnet.bscscan.com/block/149231495) | 3935 ms |
+
+The later [Run 1](../../evidence/testnet-run-1/transactions.md) `claimTo` receipts succeeded in blocks 149363676, 149363686 and 149363696 (528914 gas each). The launcher calls [ShareMath.computeShare](../../contracts/src/ShareMath.sol) with a 128-bit intermediate. This records execution, not decrypted correctness.
+
 ## Verified Chain 97 Protocol Contracts (`cast code` + `@zama-fhe/sdk@3.9.2` `bscTestnet`)
 - `ACLAddress`: `0x9Adac873Ae2f737AF011f0778305Cff0B220ac36` (code verified on-chain)
 - `CoprocessorAddress` (`FHEVMExecutor`): `0x24f6bBCd97E2FE90E43cb9C32B89A9828d8Ece08` (code verified on-chain)

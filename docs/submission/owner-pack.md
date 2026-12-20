@@ -12,7 +12,7 @@ The app is a static Vite build. `pnpm --filter @cipherraise/web build` writes `a
 
 [CipherRaise](https://cipherraise.vercel.app) is a direct static deployment with SPA rewrites. A Git push does not update this deployment. Before recording, publish the approved build and check its Flap and OpenFour factory addresses against the deployment record.
 
-Check on a clean profile and phone: home, `/create`, a launched raise, the no-wallet Sandbox, BSC Testnet (chain 97) connection and RPC access. No real wallet-extension run has been recorded on the hosted app. **Make the repo public before 12 Jan.**
+Check on a clean profile and phone: home, `/create`, a launched raise, the no-wallet Sandbox, BSC Testnet (chain 97) connection and RPC access. The [hosted recording checklist](hosted-run.md) is still open. **Make the repo public before 12 Jan.**
 The keeper (`scripts/keeper.ts`, `docs/keeper.md`) is a separate process; hosting it needs a key and a container. The plan (Phase 8, plan.md:139) has it proven on one live raise from a hosted container on 3-5 Jan. **Owner decision:** keep that item, or drop it and say in the entry that no keeper is hosted.
 
 ## 2. Questions to the organisers (post in the BNB Hack Telegram)
@@ -20,7 +20,7 @@ The keeper (`scripts/keeper.ts`, `docs/keeper.md`) is a separate process; hostin
 > Hi, I'm building **CipherRaise**, a confidential crowd-raise launcher: contribution amounts are encrypted with Zama FHE, the total is revealed at the close, and the token then launches through Flap's Portal on BSC testnet. Four questions before we submit:
 >
 > 1. **Tracks.** May one project enter more than one track (Flap and Zama; Four.meme through an OpenFour adapter)? If not, which one should we pick?
-> 2. **Flap factory.** Our launcher factory is a custom `LauncherFactoryBase` deployment. On testnet a launch through the live Portal worked without Flap enabling it. Do you need to enable it for the judging listing, and what floor multiplier will it get?
+> 2. **Flap factory.** [Run 1 appears on Flap](https://flap.sh/launcher/0x00C5a8aa64636B49Bf6D079DFa31F1b8145C849a?chain=bnb-testnet), but `/create/launcher` on flap.sh showed "page not found" with `chain=bnb-testnet` and our factory `0x0E1265A330C048B074a93E33Ee24273F33f01342`. Which preview host supports creation? Is enablement required for judging, and what floor multiplier would apply?
 > 3. **Votes.** Do HackQuest votes count in judging for any track, or are they only a community signal?
 >
 > 4. **Video.** Does Zama's Season 6 still require a real person and a real voice in the demo video? Thanks. Demo: https://cipherraise.vercel.app
@@ -32,10 +32,14 @@ Question 12 (does your GitHub account have an earlier Zama season submission, wh
 
 **Project name:** CipherRaise
 
-**One line:** Token raises that do not show how much each wallet put in: amounts are encrypted with Zama FHE, the total is revealed at the close, and the token launches through Flap's Portal.
+**One line:** CipherRaise checks contribution limits under encryption, launches on Flap, and keeps shares and trading-tax dividends encrypted after launch.
 
-**Description (about 150 words):**
-In a crowd-funded token launch, every contribution is public. Large contributors get copied or targeted; small ones are shown up. CipherRaise encrypts each contribution in the browser with Zama FHE. The contract checks the wallet limit and hard cap on encrypted values, encrypts the totals, reveals the total at the close with a proof it verifies, and then launches the token through Flap's Portal on BSC testnet. Contributors claim encrypted shares and encrypted trading-tax dividends; a claim can go to a fresh wallet or be relayed with a signature. What it does not do: it hides amounts, not addresses, wallets and timing stay public, and a failed raise still reveals its total. Flap v3.0.0 evidence: [launch](../../evidence/testnet-run-1/transactions.md), [refund](../../evidence/testnet-run-2-refund/transactions.md) and [local app flow](../../evidence/testnet-run-4-full-flow/). The [launch abort and refund](checklist.md) ran on 20 Dec. The stalled-close abort is pending. No third-party audit; testnet only.
+**Description:**
+A public token sale lets observers rank wallets by contribution. CipherRaise encrypts each amount in the browser with Zama FHE. The launcher checks wallet and pool caps without publishing the individual amounts. At finalization it verifies a proof of the total and either opens refunds or proceeds to launch through Flap's Portal on BSC Testnet.
+
+After launch, contributors can claim encrypted token shares and trading-tax dividends directly or through a signed relay. Run 4 recorded a taxed trade, vault sync and two successful dividend claims on a local build. Those receipts do not establish the payout amounts. Follow them at https://cipherraise.vercel.app/proof or try the wallet-free simulation at https://cipherraise.vercel.app/sandbox.
+
+Addresses, timing and wraps are public. Even a below-minimum raise reveals its total at finalization. Small pools and public conversions can expose amounts. A named auditor can read contributions. Testnet only, no third-party audit.
 
 **Tracks:** Flap (main). Zama, and Four.meme (OpenFour fork prototype), **only if the organisers confirm multi-track entries** (question 1).
 
@@ -49,9 +53,20 @@ Also link: `docs/submission/flap-track.md`, `zama-track.md`, `fourmeme-track.md`
 
 ## 4. Four.meme: OpenFour partner form and the 5 Jan go/no-go
 
-**The form's questions have not been read.** Open it first and map the answers below to its fields. Do not state anything stronger than this table.
+The [HackQuest partner link](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) opens the [OpenFour Builder Form](https://forms.gle/PHLkDp7UPaMd7tog8), checked 20 Dec. This is not the OpenFour Boost application. The track deadline was still pending. Confirm the selections and current fields before submitting.
 
-| Likely field | Draft answer |
+| Form field | Suggested response, not submitted |
+|---|---|
+| Email | [Owner: confirm the address Google will record] |
+| Team & Contact | CipherRaise, [contact person], [X or Telegram handle] |
+| What do you want to build on OpenFour? | Integrate token creation & trading into my product |
+| Tell us about your idea in one sentence | CipherRaise pools encrypted contributions, buys a token on our OpenFour fork on BSC Testnet and distributes token shares and unused quote pro rata. |
+| Are you participating in the privacy hackathon? | Yes |
+| What's your biggest challenge when building or launching? | Liquidity & trading integration |
+| What support do you need most from the platform? | Technical support & documentation |
+| Anything else you'd like us to know? | Our prototype uses our own Core fork and signer, not production. In scripted Run 7 three wallets checked shares and unused quote. We verified curve sell-out, not migration. We need a signing flow with OpenFour and guidance on preset review. Demo: https://cipherraise.vercel.app/create?target=fourmeme |
+
+| Supporting detail | Evidence |
 |---|---|
 | Project and one line | CipherRaise: a confidential crowd raise whose launch step buys a token on OpenFour's bonding curve and returns unspent quote pro rata |
 | What we built | `OpenFourCrowdLauncher` and its clone factory (`contracts/src/adapters/`): the raise, reveal, claim and refund code is copied unchanged from our Flap launcher; a new `launch` creates and buys on OpenFour's Core; minimal-proxy clones; no tax vault. 23 unit tests and a fork test against the real fork Core |
@@ -70,9 +85,9 @@ Also link: `docs/submission/flap-track.md`, `zama-track.md`, `fourmeme-track.md`
 
 ## 5. Flap's own creation form (screenshots for `flap-track.md`)
 
-Not tried yet. Steps for you:
-1. Open Flap's site at the path `/create/launcher?chain=bnb-testnet&factory=<our factory>` (path from the plan, phase 6; take the host from Flap's own track page, the host is not recorded in this repository). Our factory address is in `apps/web/src/data/bsc-testnet.json`.
-2. Screenshot: the form with our factory selected; the form after filling; the listing page of a launched raise if it shows.
+20 Dec: [listing and screenshots](flap-track.md#screenshots-of-flaps-own-pages) captured. The public creation URL showed "page not found". To finish:
+1. Get the supported preview host from Flap (question 2). Open `/create/launcher?chain=bnb-testnet&factory=0x0E1265A330C048B074a93E33Ee24273F33f01342` there.
+2. Screenshot the form with our factory selected and again after filling. Do not sign a transaction just to capture a screenshot.
 3. A create sent from that form reverts unless it pays the exact salt fee (`InvalidFee` in `ConfidentialCrowdLauncher.sol`). A revert is a result: screenshot it and say so.
 4. Put the images in `docs/submission/screens/` and link them from `flap-track.md`. Never show a contribution amount.
 

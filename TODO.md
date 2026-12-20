@@ -8,7 +8,7 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 
 - [x] **20 Dec: `abortLaunch` live run done** on raise A `0xdf5C…A641` at 09:05 UTC: abort `0x43f911ec…4b8d`, Alice's refund `0xb8d67f77…a93b`; hashes recorded in the Phase 5 plan.
 - [ ] **26 Dec, from 08:54 UTC: `abortStalledClose` live run** on raise B `0xC48b130D11f284FF9964A63F238cc8E69f71D446`. Reminder at 09:05 UTC. Same command with `abort-stalled` (runs `abortStalledClose`, then a refund). Record the hashes the same way.
-- Never run a keeper against raises A or B. Keep enough tBNB on the deployer for these two runs (four transactions: two aborts, two refunds; gas limits 1.5M and 3M each; the deployer held about 0.29 tBNB on 19 Dec). Sweep test-wallet gas back to the deployer after any live run.
+- Never run a keeper against raises A or B. Reserve gas for B's abort and refund. At [block 149598412](https://testnet.bscscan.com/block/149598412) B was still Closing. Recheck state and deadline before signing.
 
 ## Owner only (a person, an account or a decision is needed)
 
@@ -19,11 +19,12 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 - [ ] Publish the final approved build before the hosted run. The updated OpenFour factory and proof rows are in preview, not production. Git pushes do not auto-deploy.
 - [ ] Decide whether to host the keeper or drop it from the entry. Name the container host and arrange the key separately. The local Docker run does not prove hosted operation or recovery from a reverted launch.
 - [ ] **Make the repository public before 12 Jan.**
-- [ ] **Try Flap's own creation form** (`/create/launcher?chain=bnb-testnet&factory=<our factory>`) and add screenshots to `docs/submission/flap-track.md`. Draft: owner-pack section 5.
+- [x] **Try Flap's creation form and listing.** [Screenshots, 20 Dec](docs/submission/flap-track.md#screenshots-of-flaps-own-pages): the listing shows our launcher and factory. The public creation URL rendered "page not found", not a transaction revert.
+- [ ] Ask Flap for a supported testnet preview host with the organiser questions. Capture the selected factory and filled form there if available.
 - [ ] **Record the video** (three minutes at most, a real person and voice; never show a contribution amount). Script: `docs/submission/video-script.md`. Record a fresh raise through the app for the contribution shots.
 - [ ] **Post the X thread** and link it. Draft: `docs/submission/x-thread.md`. Add video, check repo access and verify tags on 11 Jan.
 - [ ] **Run the app with a real wallet extension** and from the hosted app (all recorded runs used test wallets and a local build).
-- [ ] **5 Jan: Four.meme go/no-go**, and then OpenFour's partner submission form (its questions have not been read). Memo and answers: owner-pack section 4.
+- [ ] **5 Jan: Four.meme go/no-go**, then the [OpenFour Builder Form](https://forms.gle/PHLkDp7UPaMd7tog8) if approved. [Field-by-field draft](docs/submission/owner-pack.md#4-fourmeme-openfour-partner-form-and-the-5-jan-gono-go) checked on 20 Dec. Owner contact and submission pending.
 - [ ] **HackQuest entry** with four links (repo, app, video, X thread), draft entry in owner-pack section 3. Submit by 15 Jan 12:00 UTC. Check the links from a clean browser profile and a phone on 13 Jan.
 - [ ] **Answer whether your GitHub account entered an earlier Zama season** (`plan.md` open question 12; it affects a bonus pool).
 
@@ -36,11 +37,12 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 
 ## Remaining evidence and decisions
 
-- Phase 5: record the five-wallet hosted run including a relay, trading tax, vault claim, share conversion and vesting release. Repeat amount and decrypt-denied checks on that run; the existing run 1 scan did not cover shares. Check the named auditor through the app. Do not count OpenFour runs as Flap evidence.
+- Phase 5: follow the [five-wallet recording checklist](docs/submission/hosted-run.md). Verify receipts and private balance changes separately. Repeat the privacy checks and named-auditor demo on that run. Do not count OpenFour runs as Flap evidence.
 - Record a failed launch, abort and restored balances. Raise A was deliberately left unlaunched; its refund transaction alone does not prove the balance.
 - Confirm the [draft decision](docs/decisions/2026-12-20-go-no-go.md). F5 confirms testnet funds, not organiser approval.
+- Repeat the [decryption timings](spike/f2-zama-round-trip/NOTES.md#20-dec-receipt-cross-check) at three distinct hours on the same build. The recorded samples span multiple versions.
 - Phase 1 step 6: the Zama workshop is confirmed for Tuesday 22 Dec 2026 at 10:00 UTC (11:00 CET), per the HackQuest page and Zama's Luma page. Register if it is wanted.
-- **FogLaunch** (a new rival with Zama FHE and an apparent live Flap Portal launch, not yet submitted on 20 Dec): re-check on 5 Jan; if it submits, the "only FHE entry with a live Portal launch" claim must go from every text.
+- **[FogLaunch](https://www.hackquest.io/projects/FogLaunch-aGn4Ec)** is listed and has a [successful Portal launch](https://testnet.bscscan.com/tx/0x657d8d8d9aebe90dffae2713a16617c8b7044c2ff296a660be49b274b4a48ce8). No exclusivity claims. Re-check on 5 Jan.
 
 ## Dates
 
