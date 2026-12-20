@@ -10,20 +10,20 @@ Rules to keep in every text: amounts are encrypted and the total is revealed at 
 
 The app is a static Vite build. `pnpm --filter @cipherraise/web build` writes `apps/web/dist`. Reads go to public BSC RPCs from the browser (optional `VITE_BSC_TESTNET_RPC_URL`, see `.env.example`) and decryption goes to Zama's relayer; there is no server of ours. The preview artifact in Claude is a static simulation and is **not** the hosted app.
 
-[CipherRaise](https://cipherraise.vercel.app) is a direct static deployment with SPA rewrites. A Git push does not update this deployment. Before recording, publish the approved build and check its Flap and OpenFour factory addresses against the deployment record.
+[CipherRaise](https://cipherraise.vercel.app) is a direct static deployment with SPA rewrites. A Git push does not update this deployment. **Do not use the 20 Dec production build for the recording.** It still contains the retired OpenFour factory. Publish the approved build and follow the [hosted comparison](hosted-run.md#before-signing).
 
 Check on a clean profile and phone: home, `/create`, a launched raise, the no-wallet Sandbox, BSC Testnet (chain 97) connection and RPC access. The [hosted recording checklist](hosted-run.md) is still open. **Make the repo public before 12 Jan.**
 The keeper (`scripts/keeper.ts`, `docs/keeper.md`) is a separate process; hosting it needs a key and a container. The plan (Phase 8, plan.md:139) has it proven on one live raise from a hosted container on 3-5 Jan. **Owner decision:** keep that item, or drop it and say in the entry that no keeper is hosted.
 
 ## 2. Questions to the organisers (post in the BNB Hack Telegram)
 
-> Hi, I'm building **CipherRaise**, a confidential crowd-raise launcher: contribution amounts are encrypted with Zama FHE, the total is revealed at the close, and the token then launches through Flap's Portal on BSC testnet. Four questions before we submit:
+> Hi, I'm building CipherRaise. Zama FHE encrypts contribution amounts, not wallet addresses. We launched through Flap's Portal on BSC Testnet and also tested our own OpenFour fork. Could you clarify these points before submission?
 >
-> 1. **Tracks.** May one project enter more than one track (Flap and Zama; Four.meme through an OpenFour adapter)? If not, which one should we pick?
+> 1. **Tracks.** May one project enter Flap, Zama and Four.meme? Does a self-hosted OpenFour fork with our own signer qualify for Four.meme?
 > 2. **Flap factory.** [Run 1 appears on Flap](https://flap.sh/launcher/0x00C5a8aa64636B49Bf6D079DFa31F1b8145C849a?chain=bnb-testnet), but `/create/launcher` on flap.sh showed "page not found" with `chain=bnb-testnet` and our factory `0x0E1265A330C048B074a93E33Ee24273F33f01342`. Which preview host supports creation? Is enablement required for judging, and what floor multiplier would apply?
 > 3. **Votes.** Do HackQuest votes count in judging for any track, or are they only a community signal?
 >
-> 4. **Video.** Does Zama's Season 6 still require a real person and a real voice in the demo video? Thanks. Demo: https://cipherraise.vercel.app
+> 4. **Video.** Does Zama Season 6 require an on-camera presenter and their own voice? Are synthetic narration or animated intros allowed? Thanks.
 
 **Before posting:** plan.md:225 says the two-tracks question was asked in the BNB Hack Telegram on 17 Dec, but there is no reply on file. Confirm which is true and drop any question already answered. Record each answer in `plans/261216-2127-confidential-flap-launcher/plan.md`, open questions 1, 11, 13 and 17 (the factory question also maps to 14 and 15; question 2 there is already resolved). Post by 22 Dec.
 Question 12 (does your GitHub account have an earlier Zama season submission, which affects Zama's bonus pool) is yours to answer; the repository cannot.

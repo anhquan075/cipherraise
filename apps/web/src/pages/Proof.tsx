@@ -5,12 +5,12 @@ import { ReceiptTrail } from "../components/ReceiptTrail";
 import { usePageMeta } from "../lib/use-page-meta";
 import deployment from "../data/bsc-testnet.json";
 import { shortHex, txUrl } from "../lib/contracts";
-import { buildProofRows, proofHashes, type ProofRow, type ProofStatus } from "../lib/proof-ledger";
+import { buildProofRows, proofHashes, verifiedSources, type ProofRow, type ProofStatus } from "../lib/proof-ledger";
 
 const ROWS = buildProofRows(
   proofHashes(deployment),
   undefined,
-  deployment.cipherraise.verification,
+  verifiedSources(deployment),
 );
 
 const SECTIONS: { status: ProofStatus; title: string; lead: string }[] = [

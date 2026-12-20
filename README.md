@@ -72,7 +72,7 @@ A second raise missed its minimum and ended in a refund. An earlier run on the 1
 
 ## Verified source
 
-The nine contracts of the first deployment, and the launcher and vault implementations behind its two beacons, match their published source on [Sourcify](https://sourcify.dev) (checked 18 Dec 2026). So do the five new contracts of the v3.0.0 deployment (same day); its two beacons were not submitted. The match is on runtime bytecode (`match`), not the stricter `exact_match` that also compares the metadata hash. Links are under `cipherraise.verification` in [`apps/web/src/data/bsc-testnet.json`](apps/web/src/data/bsc-testnet.json). Nothing was submitted to BscScan.
+On 20 Dec 2026 [Sourcify](https://sourcify.dev) reported runtime bytecode matches for nine current Flap-path contracts and our OpenFour launcher factory and implementation. Links are under `cipherraise.verification` and `openfour.verification` in the [deployment record](apps/web/src/data/bsc-testnet.json). These are `match`, not `exact_match` (which also compares the metadata hash). No records were found for the two Flap beacons or our fork's Core, Registry and WBNB adapter. Nothing was submitted to BscScan.
 
 ## What the creator gets
 

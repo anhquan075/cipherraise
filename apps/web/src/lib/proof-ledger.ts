@@ -2,10 +2,9 @@
  * The proof ledger: what CipherRaise has shown, and how.
  *
  * Every claim carries one of three labels and the evidence for that label:
- *  - "testnet": a transaction on BSC testnet. Needs at least one transaction hash from the deployment record.
+ *  - "testnet": a BSC Testnet receipt or published source match.
  *  - "tests": a test suite that passes on a mock or a fork. Needs a file path.
  *  - "open": not shown yet. Needs the reason and the owner of the next step.
- * A row can never say "testnet" without a hash, so the page cannot claim more than the record supports.
  */
 
 export type ProofStatus = "testnet" | "tests" | "open";
@@ -165,11 +164,11 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     title: "Source matches on Sourcify",
-    claim: "The listed Flap contracts and implementations match their published source on Sourcify.",
+    claim: "Sourcify matched the runtime code for nine Flap-path contracts and our OpenFour launcher factory and implementation.",
     status: "testnet",
     evidence: {
       kind: "verification",
-      note: "Checked 18 Dec 2026. The match is on runtime bytecode (match), not the stricter exact match that also compares the metadata hash. The two beacons were not submitted.",
+      note: "20 Dec 2026: runtime matches, not exact metadata matches or audits. No Sourcify records found for the two Flap beacons or our fork’s Core, Registry and WBNB adapter.",
     },
   },
   {
@@ -381,10 +380,14 @@ export const PROOF_SPECS: ProofSpec[] = [
     status: "open",
     evidence: {
       kind: "none",
-      reason: "No BscScan API key was available, so nothing was submitted there. The same source is verified on Sourcify, shown above.",
+      reason: "No submission to BscScan. See the separate Sourcify matches and exclusions under Shown on testnet.",
     },
   },
 ];
+
+export function verifiedSources({ cipherraise, openfour }: typeof import("../data/bsc-testnet.json")) {
+  return { contracts: { ...cipherraise.verification.contracts, ...openfour.verification.contracts } };
+}
 
 /** Resolve transaction keys to hashes. A key missing from the record becomes an empty list, which `problems` reports. */
 export function buildProofRows(

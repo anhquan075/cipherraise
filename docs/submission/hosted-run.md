@@ -4,6 +4,8 @@
 
 ## Before signing
 
+From the approved checkout, build once with `pnpm --filter @cipherraise/web build`. Publish that exact static output. From the same checkout run `node scripts/check-hosted-build.ts` (defaults to `https://cipherraise.vercel.app`). The check compares the HTML returned for every route and each local asset byte for byte. Redirects, sign-in pages and stale assets fail. If it fails, stop before signing. It does not confirm wallet behavior, RPC availability or the absence of extra files on the host.
+
 - [ ] Record the deployed commit, URL, browser, extension version, UTC start and block. Confirm HTTPS and the expected [factory and adapters](../../apps/web/src/data/bsc-testnet.json). The host serves the code handling decryption. Use a fresh test profile without mainnet funds. Never export a key or record signatures, wallet prompts, private inputs, decrypted values or browser storage.
 - [ ] Prepare five funded test accounts A to E. A creates and relays for B. Use a separate consenting auditor if testing auditor access. Confirm in advance who can read contributions. Do not run a keeper on the recording or timed abort raises.
 - [ ] Choose **Flap Portal**, cUSD, enough time for all five contributions, a nonzero creator vesting allocation and the named auditor. Confirm the salt fee and live floor. At [block 149598412](https://testnet.bscscan.com/block/149598412) the v3 factory had no discount. The app minimum was 1,950 cUSD, not a guarantee. Plan for the accepted total to meet the raise minimum without crossing either cap.
@@ -48,6 +50,14 @@ Exit 0 means the self-payment events could be isolated and the historical reads 
 On our OpenFour fork, use **Verify my share balance** for `claimTo` and **Verify my returned quote balance** for `claimLeftoverTo`. The latter checks the positive change against `floor(contribution * leftoverUnits / revealedTotal)`. Small allocations can round to zero; a confirmed receipt alone never counts as a positive payment.
 
 Raise A was left unlaunched deliberately. It does not establish recovery from a reverted launch. Raise B's stalled-close abort is separate and cannot be attempted before **26 Dec 2026 08:54 UTC**.
+
+## Timed raise B
+
+Use the approved app on chain 97. Open [raise B](https://testnet.bscscan.com/address/0xC48b130D11f284FF9964A63F238cc8E69f71D446) by its exact address in the app. Do not choose **Close and launch** or run a keeper.
+
+1. Confirm the chain timestamp is at least `closedAt + CLOSE_TIMEOUT` and the state is still Closing. Choose **Abort close**. Anyone can do this. Wait for the receipt and confirm `CloseAborted` and Refunding. If already Refunding, locate the event and check why before continuing. If another path won, do not report a stalled-close abort.
+2. Connect the original contributor. Check whether a refund was already claimed before choosing **Claim refund**. Save the successful refund receipt and confirm the contributor's `refunded` flag. Do not repeat a successful abort if the second step is interrupted.
+3. Use **Verify my refund balance** off camera. Record pass, fail or inconclusive, never the amount. This is not evidence of recovery from a reverted launch.
 
 ## Before publishing evidence
 

@@ -4,6 +4,19 @@
 - **Verdict:** **PASS (Fork verified AND live BSC Testnet Chain 97 end-to-end encrypted round-trip + relayer decryption + KMS on-chain verification PASSED)**
 - **Test Harness:** `contracts/test/spike/SpikeF2_BeaconFHE.fork.t.sol` & `spike/f2-zama-round-trip/run-live.ts`
 
+## Same-build public replays
+
+Run `pnpm exec tsx scripts/time-public-decryption.ts` from the root. No signing key is needed. For each sample start a new process with Node 22.23.5, SDK 3.9.2 and the same lockfile. Use the v3.0.0 Phase 3 launch (`livePhase3E2E.run1`, `0xB0f59D04E32f921500407c7aFd3eA7f2c370ac63`), not the later evidence Run 1. Check both handles and the previously revealed total at the indicated chain 97 block. Both public responses must match that total.
+
+Times cover `decryptPublicValues` only, first total, then unwrap in the same SDK instance. These already-public handles may be cached. This is not fresh close latency, private payout verification or a new on-chain proof. Space the three measurements at least an hour apart.
+
+| UTC date | Read block | Total start UTC | Total ms | Unwrap start UTC | Unwrap ms |
+|---|---:|---|---:|---|---:|
+| 2026-12-20 | [149604449](https://testnet.bscscan.com/block/149604449) | 15:55:30.146 | 3786 | 15:55:33.932 | 2504 |
+| 2026-12-20 | [149613181](https://testnet.bscscan.com/block/149613181) | 17:01:06.891 | 3622 | 17:01:10.513 | 2432 |
+
+A repeat at 16:00:07 UTC (block 149605064) matched in 3682 ms and 2508 ms respectively. Excluded from the hourly sample because it was less than five minutes later.
+
 ## 20 Dec receipt cross-check
 
 The public total decryption durations come from the two spike runs below and `livePhase3E2E` in the [deployment record](../../contracts/deployments/bsc-testnet.json). UTC times are successful `finalize` receipt block timestamps on chain 97, not SDK start times. These samples span versions and are not three repeats of every decryption on the same build.
