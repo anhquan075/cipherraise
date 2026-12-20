@@ -270,6 +270,16 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
+    title: "Named auditor permissions",
+    claim: "In the keeper run, contributor A was the named auditor. A had access to both contribution records. B had access to B’s record but not A’s. Neither was public.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      keys: ["keeper_create", "keeper_contributeA", "keeper_contributeB"],
+      note: "The receipts identify the raise and contributors. The permission check at block 149627825 sampled A, B and public access. It did not decrypt amounts or test the Auditor page.",
+    },
+  },
+  {
     title: "Automated launch by keeper",
     claim: "The keeper takes a raise from open to launched: after the contributions, the keeper alone sent the close, finalize, unwrap and launch.",
     status: "testnet",
