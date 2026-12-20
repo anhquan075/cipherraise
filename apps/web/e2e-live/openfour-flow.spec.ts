@@ -1,6 +1,6 @@
 // The Four.meme target through the app's own pages, on BSC Testnet (chain 97), against OUR fork of OpenFour:
 //   A (the deployer, which is also Core.signer on the fork) creates a raise from the Four.meme form and contributes.
-//   B (a throwaway wallet) contributes, then runs "Close and launch" (close, finalize, finalizeUnwrap), where the page stops
+//   B (a throwaway wallet) contributes, then confirms close, finalize and finalizeUnwrap separately. The page stops
 //   and asks for the Core signer's signature. The test gets it from scripts/openfour-sign-launch.ts and B pastes it and launches.
 //   Both wallets then claim their shares from the page.
 // No contribution amount is printed or written to a committed file; the two amounts live in the git-ignored state file.
@@ -11,7 +11,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { parseAbi, type Address, type Hex } from "viem";
-import { connect, fund, launcherAbi, loadState, openWithWallet, saveState, SALE_SECONDS } from "./helpers";
+import { connect, fund, launcherAbi, loadState, openWithWallet, saveState, SALE_SECONDS, wrap } from "./helpers";
 import { publicClient } from "./wallet";
 
 const STATE_FILE = "run-openfour.private.json";
@@ -52,9 +52,7 @@ test("the Four.meme target: create, contribute, close, reveal, unwrap, signed la
   // ---- both contribute: deposit BNB into WBNB, wrap into cWBNB, send the encrypted amount ----
   const contribute = async (page: typeof A.page, amount: string) => {
     await expect(page.getByRole("button", { name: "Mint 2,000 test USD" })).toHaveCount(0); // WBNB has no mint
-    await page.locator("#wrap-amt").fill("0.005");
-    await page.getByRole("button", { name: /^Wrap to c/ }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Wrapped cleanly" })).toBeVisible({ timeout: 240_000 });
+    await wrap(page, "0.005");
     await page.locator("#contrib-amt").fill(amount);
     await page.getByRole("button", { name: "Encrypt and contribute" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Encrypted contribution mined" })).toBeVisible({ timeout: 300_000 });
@@ -73,8 +71,9 @@ test("the Four.meme target: create, contribute, close, reveal, unwrap, signed la
     await new Promise((r) => setTimeout(r, Math.min(30_000, Number(deadline - now) * 1000 + 3000)));
   }
   await B.page.reload();
-  await expect(B.page.getByRole("button", { name: "Close and launch" })).toBeEnabled({ timeout: 60_000 });
-  await B.page.getByRole("button", { name: "Close and launch" }).click();
+  for (const name of ["Close raise", "Finalize total", "Complete unwrap"]) {
+    await B.page.getByRole("button", { name, exact: true }).click({ timeout: 15 * 60_000 });
+  }
   console.log("[stage] close, finalize and unwrap through the page");
   await expect(B.page.getByTestId("openfour-launch-panel")).toBeVisible({ timeout: 30 * 60_000 });
   // Without the signature the launch button stays off.

@@ -1,3 +1,4 @@
+import { HintButton, walletHint } from "./HintButton";
 import { useState } from "react";
 import { Eye } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
@@ -105,10 +106,10 @@ export function MyAmount({ raise, onChecked }: { raise: RaiseSnapshot; onChecked
       {contribHandle && <p className="meta-txt raise-mono">Handle {shortHex(contribHandle)}</p>}
 
       <div>
-        <button type="button" className="btn btn--secondary btn--sm" disabled={busy || !address} onClick={decryptMine}>
+        <HintButton type="button" className="btn btn--secondary btn--sm" reason={walletHint(busy, address)} onClick={decryptMine}>
           <Eye size={14} aria-hidden="true" />
           <span>{busy ? "Decrypting" : "Decrypt mine"}</span>
-        </button>
+        </HintButton>
       </div>
 
       {status && <p className="meta-txt" role="status">{status}</p>}

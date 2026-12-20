@@ -1,3 +1,4 @@
+import { HintButton, walletHint } from "./HintButton";
 import { PayoutCheck } from "./PayoutCheck";
 import { useState } from "react";
 import { AlertTriangle, Send, FileSignature } from "lucide-react";
@@ -9,7 +10,7 @@ import { claimTypedData } from "../lib/claim-typed-data";
 import { LAUNCHER_BOUND_RELAYER_MAJOR, LEGACY_SIGNED_CLAIM_NOTE, majorVersion } from "../lib/contract-version";
 import type { RaiseSnapshot } from "./RaiseStatus";
 import { describeError } from "../lib/friendly-error";
-import { waitForSuccess } from "../lib/wait-for-success";
+import { waitForRaiseTx } from "../lib/raise-receipts";
 
 interface ClaimVoucher {
   contributor: Address;
@@ -30,9 +31,24 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
   const [status, setStatus] = useState("");
   const [lastHash, setLastHash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [claimed, setClaimed] = useState(false);
+
+  async function checkClaim(contributor: Address) {
+    if (!publicClient) throw new Error("BSC Testnet unavailable.");
+    const taken = await publicClient.readContract({
+      address: raise.address, abi: LAUNCHER_ABI, functionName: "claimed", args: [contributor],
+    });
+    if (taken) {
+      if (contributor.toLowerCase() === address?.toLowerCase()) setClaimed(true);
+      throw new Error("This wallet already claimed its share.");
+    }
+  }
 
   const canSignClaims = majorVersion(raise.launcherVersion) >= LAUNCHER_BOUND_RELAYER_MAJOR;
   const isLaunched = raise.state === 4 && raise.shareToken !== "0x0000000000000000000000000000000000000000";
+  const shareHint = !isLaunched ? "Wait for the token to launch before claiming shares."
+    : !address ? "Select Connect testnet and choose the wallet you used to contribute."
+    : walletHint(busy, walletClient);
 
   const handleDirectClaimTo = async () => {
     if (!walletClient || !publicClient || !address) return;
@@ -44,6 +60,7 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
     setBusy(true);
     setStatus(`Submitting confidential claimTo(${dest})...`);
     try {
+      await checkClaim(address);
       const hash = await walletClient.writeContract({
         address: raise.address,
         abi: LAUNCHER_ABI,
@@ -53,12 +70,12 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
         chain: bscTestnet,
         gas: 3_000_000n,
       });
-      setLastHash(hash);
-      await waitForSuccess(publicClient, hash);
+      setLastHash(await waitForRaiseTx(publicClient, raise.address, address, "share", hash));
+      setClaimed(true);
       setStatus(`Encrypted c${raise.symbol} share transferred to ${dest}.`);
       onClaimed();
     } catch (err) {
-      setStatus(describeError(err, "Claim reverted"));
+      setStatus(describeError(err, "Could not confirm the share claim"));
     } finally {
       setBusy(false);
     }
@@ -123,6 +140,7 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
         setStatus(`This voucher can only be submitted by ${parsed.relayer}. Connect that wallet to relay it.`);
         return;
       }
+      await checkClaim(parsed.contributor);
       setStatus(`Submitting EIP-712 claimToWithSig for ${parsed.contributor}...`);
       const hash = await walletClient.writeContract({
         address: raise.address,
@@ -133,12 +151,11 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
         chain: bscTestnet,
         gas: 4_000_000n,
       });
-      setLastHash(hash);
-      await waitForSuccess(publicClient, hash);
+      setLastHash(await waitForRaiseTx(publicClient, raise.address, address, "relayShare", hash));
       setStatus("Relayed claimToWithSig succeeded cleanly.");
       onClaimed();
     } catch (err) {
-      setStatus(describeError(err, "Relayed claim reverted"));
+      setStatus(describeError(err, "Could not confirm the relayed claim"));
     } finally {
       setBusy(false);
     }
@@ -154,15 +171,15 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
             contribution, even at a fresh address.
           </p>
         </div>
-        <button
+        <HintButton
           type="button"
           className="btn btn--primary"
-          disabled={busy || !address || !isLaunched}
+          reason={claimed ? "This wallet already claimed its share. Switch to another contributing wallet to claim again." : shareHint}
           onClick={handleDirectClaimTo}
         >
           <Send size={14} aria-hidden="true" />
-          <span>{recipient.trim() ? "Claim to recipient" : "Claim share"}</span>
-        </button>
+          <span>{claimed ? "Share claimed" : recipient.trim() ? "Claim to recipient" : "Claim share"}</span>
+        </HintButton>
       </div>
 
       <details className="advanced">
@@ -210,15 +227,15 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
           {canSignClaims && (
           <>
           <div className="row-wrap">
-            <button
+            <HintButton
               type="button"
               className="btn btn--secondary btn--sm"
-              disabled={busy || !address || !isLaunched}
+              reason={shareHint}
               onClick={handleSignVoucher}
             >
               <FileSignature size={14} aria-hidden="true" />
               <span>Sign EIP-712 claim voucher</span>
-            </button>
+            </HintButton>
           </div>
 
           <div className="field-group">
@@ -235,14 +252,15 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
               disabled={!isLaunched}
             />
             <div>
-              <button
+              <HintButton
                 type="button"
                 className="btn btn--secondary btn--sm"
-                disabled={busy || !address || !isLaunched || !voucherJson.trim()}
+                reason={walletHint(busy, walletClient) || (!isLaunched && "Wait for launch before relaying a claim.")
+                  || (!voucherJson.trim() && "Sign or paste a share voucher before relaying it.")}
                 onClick={handleRelayVoucher}
               >
                 Relay claimToWithSig
-              </button>
+              </HintButton>
             </div>
           </div>
           </>
