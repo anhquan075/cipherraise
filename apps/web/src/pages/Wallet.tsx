@@ -15,6 +15,7 @@ import {
 } from "../lib/contracts";
 import { decryptPublicHandleWithRetry, decryptUserHandle, formatUnits6, parseUnits6 } from "../lib/zama";
 import { describeError } from "../lib/friendly-error";
+import { walletAmount } from "../lib/wallet-amount";
 import { ConnectPrompt } from "../components/ConnectPrompt";
 import { QuoteMark } from "../components/QuoteMark";
 import { MotionSwap } from "../components/MotionSwap";
@@ -34,6 +35,7 @@ export function Wallet() {
   const [customToken, setCustomToken] = useState("");
   const [amounts, setAmounts] = useState({ cusd: "100", cwbnb: "0.01", custom: "" });
   const amountInput = amounts[assetMode];
+  const amount = walletAmount(amountInput);
   const setAmountInput = (value: string) => setAmounts((prev) => ({ ...prev, [assetMode]: value }));
   const [decryptedBalance, setDecryptedBalance] = useState<{
     token: Address;
@@ -88,7 +90,7 @@ export function Wallet() {
   };
 
   const handleWrap = async () => {
-    if (!walletClient || !publicClient || !address || !activeConfidentialToken) return;
+    if (!walletClient || !publicClient || !address || !activeConfidentialToken || amount === null) return;
     setBusy(true);
     try {
       const underlying = await publicClient.readContract({
@@ -96,7 +98,7 @@ export function Wallet() {
         abi: CQUOTE_ABI,
         functionName: "underlying",
       });
-      const rawWei = parseEther(amountInput.trim());
+      const rawWei = parseEther(amount);
       if (underlying.toLowerCase() === WBNB_ADDRESS.toLowerCase()) {
         setStatus("Depositing tBNB into WBNB...");
         const dHash = await walletClient.writeContract({
@@ -182,10 +184,10 @@ export function Wallet() {
   };
 
   const handleUnwrapTwoStep = async () => {
-    if (!walletClient || !publicClient || !address || !activeConfidentialToken) return;
+    if (!walletClient || !publicClient || !address || !activeConfidentialToken || amount === null) return;
     setBusy(true);
     try {
-      const units6 = parseUnits6(amountInput);
+      const units6 = parseUnits6(amount);
       setStatus("Step 1/2: Submitting confidential unwrap request...");
       const reqHash = await walletClient.writeContract({
         address: activeConfidentialToken,
@@ -305,15 +307,18 @@ export function Wallet() {
                     inputMode="decimal"
                     className="input num"
                     value={amountInput}
-                    onChange={(e) => setAmountInput(e.target.value.replace(",", "."))}
+                    onChange={(e) => setAmountInput(e.target.value)}
+                    aria-invalid={amount === null}
+                    aria-describedby={amount === null ? "wallet-format" : undefined}
                   />
+                  {amount === null && <span className="meta-txt" id="wallet-format">Use 2000 for two thousand or 2.000 for two. Enter up to 6 decimals.</span>}
                   <div className="chip-row" role="group" aria-label="Quick amount presets">
                     {(assetMode === "cwbnb" ? ["0.005", "0.01", "0.05", "0.1"] : ["10", "100", "500", "1000"]).map((amt) => (
                       <button
                         key={amt}
                         type="button"
                         className="quick-chip num"
-                        aria-pressed={amountInput.trim() === amt}
+                        aria-pressed={amount === amt}
                         onClick={() => setAmountInput(amt)}
                       >
                         {amt} {assetMode === "cwbnb" ? "BNB" : assetMode === "custom" ? "tokens" : "USD"}
@@ -362,7 +367,7 @@ export function Wallet() {
                 )}
                 <div className="wb-action">
                   <p className="meta-txt">The wrap amount is public. Your new balance is encrypted.</p>
-                  <button type="button" className="btn btn--primary btn--sm" disabled={cannotAct} onClick={handleWrap}>
+                  <button type="button" className="btn btn--primary btn--sm" disabled={cannotAct || amount === null} onClick={handleWrap}>
                     <Shield size={14} aria-hidden="true" />
                     <span>Wrap to confidential</span>
                   </button>
@@ -376,7 +381,7 @@ export function Wallet() {
                 </div>
                 <div className="wb-action">
                   <p className="meta-txt">Unwrap in two transactions. <strong>The amount is public.</strong> A full unwrap can reveal your deposit.</p>
-                  <button type="button" className="btn btn--secondary btn--sm" disabled={cannotAct} onClick={handleUnwrapTwoStep}>
+                  <button type="button" className="btn btn--secondary btn--sm" disabled={cannotAct || amount === null} onClick={handleUnwrapTwoStep}>
                     <Unlock size={14} aria-hidden="true" />
                     <span>Two-step unwrap</span>
                   </button>
