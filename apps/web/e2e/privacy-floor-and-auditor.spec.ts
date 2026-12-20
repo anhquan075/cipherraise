@@ -155,7 +155,7 @@ test.describe("privacy floor meter and auditor view", () => {
     const note = page.getByTestId("auditor-note");
     await expect(note).toBeVisible({ timeout: 20_000 });
     await expect(note).toContainText(FAKE_AUDITOR, { ignoreCase: true });
-    await expect(note).toContainText("cannot read your token share or your tax dividends");
+    await expect(note).toContainText("can calculate both from your contribution and the public total");
     await note.getByRole("link", { name: "Open the auditor view" }).click();
     await expect(page).toHaveURL(new RegExp(`/auditor/${LAUNCHER}$`));
   });
