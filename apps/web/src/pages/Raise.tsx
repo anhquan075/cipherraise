@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, zeroAddress, type Address } from "viem";
 import { bscTestnet } from "wagmi/chains";
+import { ActionBlock, HintButton } from "../components/HintButton";
 import { ADAPTER_ABI, ERC20_ABI, LAUNCHER_ABI, shortHex, txUrl } from "../lib/contracts";
 import { inspectLauncherStep, runPostDeadlineStep, type OpenFourLaunchInput, type PostDeadlineInspection } from "../lib/post-deadline-steps";
 import { RaiseDetails, RaiseStatus, type RaiseSnapshot } from "../components/RaiseStatus";
@@ -341,8 +342,11 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
   const claimable = raise.state === 4 && raise.shareToken !== zeroAddress;
   const showClaims = claimable && (tab === "workbench" || raise.launcherKind === "openfour");
 
+  const blocked = wrongNetwork ? "Switch your wallet to BSC Testnet (chain 97)."
+    : pending ? "Wait for the pending transaction to confirm. Check its status in Raise workflow."
+    : busy && "Wait for the current raise step to finish.";
   const actions = (
-    <>
+    <ActionBlock.Provider value={blocked}>
       <ConnectPrompt>
         {raise.state === 2 ? "Use the wallet you contributed with to claim a refund."
           : raise.state === 0 && stepInfo?.nextAction !== "close" ? "Connect before entering your contribution."
@@ -367,7 +371,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
           onLaunch={(input) => void handleStep(input)}
         />
       )}
-    </>
+    </ActionBlock.Provider>
   );
 
   return (
@@ -422,11 +426,11 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                 <RaiseNextStep data={raise} step={stepInfo}>
                   {actions}
                   {(raise.state === 0 || raise.state === 1 || raise.state === 3) && (
-                    <button type="button" className="btn btn--secondary btn--sm" disabled={busy}
+                    <HintButton type="button" className="btn btn--secondary btn--sm" reason={busy && "Wait for the current step to finish before refreshing."}
                       onClick={async () => {
                         setBusy(true);
                         try { await loadRaise(); } finally { setBusy(false); }
-                      }}>Refresh step</button>
+                      }}>Refresh step</HintButton>
                   )}
                 </RaiseNextStep>
                 {userAddr && (
@@ -445,7 +449,8 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
               <FlapLauncher raise={raise} />
             ) : (
               <div className="stack-lg">
-                <fieldset className="raise-deck" disabled={pending || busy || wrongNetwork}>
+                <ActionBlock.Provider value={blocked}>
+                <fieldset className="raise-deck" disabled={!!blocked}>
                   {raise.state === 0 && stepInfo?.nextAction === "wait-deadline" && (
                     <RaiseBlock title="Contribute" privacy="locked" wide>
                       <AuditorNote auditor={raise.auditor} launcher={raise.address} />
@@ -477,6 +482,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                     </>
                   )}
                 </fieldset>
+                </ActionBlock.Provider>
 
                 <PrivacyMap data={raise} />
                 <div className="raise-context">

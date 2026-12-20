@@ -1,3 +1,4 @@
+import { HintButton } from "../components/HintButton";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, Eye, Plus } from "lucide-react";
@@ -60,9 +61,9 @@ function LauncherPicker() {
             {value.trim() && !valid ? "Enter a valid 0x address with 40 hex digits." : "Use the launcher address, not a wallet or token."}
           </p>
           <div className="row-wrap">
-            <button type="submit" className="btn btn--primary btn--sm" disabled={!valid}>
+            <HintButton type="submit" className="btn btn--primary btn--sm" reason={!valid && "Enter the launcher address: 0x followed by 40 hex digits."}>
               Open auditor view
-            </button>
+            </HintButton>
             <Link to={`/auditor/${VERIFIED_E2E_RUN1.launcher}`} className="accent-link row-wrap">
               <span>Try Run 1 without a wallet</span>
               <ArrowRight size={14} aria-hidden="true" />
@@ -186,6 +187,11 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
   }
 
   const noAuditor = raise && raise.auditor === zeroAddress;
+  const decryptHint = busy ? "Wait for decryption to finish."
+    : !raise ? "Load a raise to check its auditor."
+    : noAuditor ? "No auditor was named for this raise. Only contributors can read their own amounts."
+    : !isAuditor ? `Connect the named auditor wallet (${shortHex(raise.auditor)}) to decrypt.`
+    : rows.length === 0 && (scan ? "Add a contributor wallet below to decrypt its amount." : "Wait for the contributor scan or add a wallet below.");
 
   return (
     <div className="section-pad-tight">
@@ -248,15 +254,15 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
                   : "Scanning recent blocks for wallets that sent to this raise..."}
               </p>
             </div>
-            <button
+            <HintButton
               type="button"
               className="btn btn--primary btn--sm"
-              disabled={busy || !isAuditor || rows.length === 0}
+              reason={decryptHint}
               onClick={decryptAll}
             >
               <Eye size={14} aria-hidden="true" />
               <span>{busy ? "Decrypting" : "Decrypt all amounts"}</span>
-            </button>
+            </HintButton>
           </div>
 
           {rows.length === 0 ? (
@@ -294,10 +300,10 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
               spellCheck={false}
               autoComplete="off"
             />
-            <button type="submit" className="btn btn--secondary btn--sm" disabled={!isAddress(manual.trim())}>
+            <HintButton type="submit" className="btn btn--secondary btn--sm" reason={!isAddress(manual.trim()) && "Enter a wallet address: 0x followed by 40 hex digits."}>
               <Plus size={14} aria-hidden="true" />
               <span>Add</span>
-            </button>
+            </HintButton>
           </form>
 
           {status && (

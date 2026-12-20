@@ -1,3 +1,4 @@
+import { HintButton, walletHint } from "./HintButton";
 import { useCallback, useEffect, useState } from "react";
 import { PayoutCheck } from "./PayoutCheck";
 import type { RaiseSnapshot } from "./RaiseStatus";
@@ -231,9 +232,9 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
             <>
               <div className="row-wrap">
                 <span className="label-txt">Synced c{quoteSymbol}</span>
-                <button type="button" className="btn btn--ghost btn--sm" onClick={refreshVault} aria-label="Refresh vault">
+                <HintButton reason={null} type="button" className="btn btn--ghost btn--sm" onClick={refreshVault} aria-label="Refresh vault">
                   <RefreshCw size={14} aria-hidden="true" />
-                </button>
+                </HintButton>
               </div>
               <span className="vault-figure__num num">{formatUnits6(vaultState.totalRevenueSynced)}</span>
             </>
@@ -244,13 +245,13 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
           </a>
         </div>
         <div className="row-wrap vault-actions">
-          <button type="button" className="btn btn--primary" disabled={busy || !address} onClick={handleClaimTax}>
+          <HintButton type="button" className="btn btn--primary" reason={walletHint(busy, address)} onClick={handleClaimTax}>
             <Send size={14} aria-hidden="true" />
             <span>Claim dividends</span>
-          </button>
-          <button type="button" className="btn btn--secondary" disabled={busy || !address} onClick={handleSync}>
+          </HintButton>
+          <HintButton type="button" className="btn btn--secondary" reason={walletHint(busy, address)} onClick={handleSync}>
             Sync revenue
-          </button>
+          </HintButton>
         </div>
       </div>
 
@@ -314,15 +315,15 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
           {canSignClaims && (
           <>
           <div className="row-wrap">
-            <button
+            <HintButton
               type="button"
               className="btn btn--secondary btn--sm"
-              disabled={busy || !address}
+              reason={walletHint(busy, address)}
               onClick={handleSignTaxVoucher}
             >
               <FileSignature size={14} aria-hidden="true" />
               <span>Sign EIP-712 vault claim</span>
-            </button>
+            </HintButton>
           </div>
 
           <div className="field-group">
@@ -335,14 +336,14 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
               aria-label="Vault EIP-712 claim voucher JSON"
             />
             <div>
-              <button
+              <HintButton
                 type="button"
                 className="btn btn--secondary btn--sm"
-                disabled={busy || !address || !voucherJson.trim()}
+                reason={walletHint(busy, address) || (!voucherJson.trim() && "Sign or paste a dividend voucher before relaying it.")}
                 onClick={handleRelayTaxVoucher}
               >
                 Relay vault claimToWithSig
-              </button>
+              </HintButton>
             </div>
           </div>
           </>

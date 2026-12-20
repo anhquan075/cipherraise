@@ -513,6 +513,8 @@
 
 @media (max-width: 30rem) {
   .claim-actions > .btn,
+  .claim-actions > .hint-anchor,
+  .vault-actions .hint-anchor,
   .vault-actions,
   .vault-actions .btn {
     width: 100%;
