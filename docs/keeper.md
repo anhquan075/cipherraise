@@ -62,7 +62,7 @@ The image runs as a non-root user and contains no key. Its health check calls `/
 
 - **Public RPC history.** The default public node keeps roughly the last half day of blocks and refuses log ranges wider than 10,000 blocks. The keeper scans in 10,000-block steps and skips pruned ranges with a warning. A raise created longer ago than the node remembers is not found by the scan, so list it in `KEEPER_EXTRA_LAUNCHERS`, or point `BSC_TESTNET_RPC_URL` at an archive node.
 - **The `blockNumber` in `apps/web/src/data/bsc-testnet.json`** is not a usable start for the scan (it is far below the chain head), so the keeper does not use it.
-- **The `Unwrapping` stall has no on-chain exit.** If `finalizeUnwrap` never completes, the keeper keeps retrying but no call can unblock the raise. See the boundaries table in [audit-phase3.md](./audit-phase3.md).
+- **The `Unwrapping` stall has no on-chain exit.** If `finalizeUnwrap` never completes, the keeper keeps retrying but no call can unblock the raise. See [mainnet readiness](mainnet-readiness.md).
 - **One keeper, one wallet.** Running two against the same raise is safe (each call is idempotent and a second caller's call simply reverts), but they will spend gas racing each other.
 
 ## What was verified, and what was not
@@ -72,8 +72,8 @@ Verified:
 - Run `node --test scripts/keeper-decision.test.ts scripts/keeper-step.test.ts` on Node 22.23.5. The offline step tests exercise simulation, receipt handling and both abort calls with mocked clients. They need no key or network and do not prove hosted recovery.
 - `abortStalledClose` still behaves as the keeper expects: `forge test --root contracts --match-test abortStalledClose` passes.
 - A real pass against BSC Testnet with an unfunded throwaway key: it found the watched launcher, read it as Refunding, and left it alone. In `--watch` mode `/healthz` returned 200 with the launcher counted, any other path returned 404, and `SIGTERM` stopped it cleanly.
-- The filtered install the Dockerfile uses (`pnpm install --frozen-lockfile --filter ciperraise`) works with exactly the files the Dockerfile copies, and the keeper runs from that tree.
+- The filtered install the Dockerfile uses (`pnpm install --frozen-lockfile --filter cipherraise`) works with exactly the files the Dockerfile copies, and the keeper runs from that tree.
 
 Not verified:
 
-- **Always-on hosting and recovery from a reverted launch.** On 19 Dec a local Docker container drove a funded BSC testnet raise from open to launched, using the creator's wallet. The build used a proxy CA for installation. See [Phase 8](../plans/261216-2127-confidential-flap-launcher/phase-08-novelty-and-production-hardening.md). The 20 Dec launch abort used a separate script, not the keeper. Do not run a factory-wide keeper while the stalled-close test is pending.
+- **Always-on hosting and recovery from a reverted launch.** On 19 Dec a local Docker container drove a funded BSC testnet raise from open to launched, using the creator's wallet. The 20 Dec launch abort used a separate script, not the keeper. Do not run a factory-wide keeper while the stalled-close test is pending.

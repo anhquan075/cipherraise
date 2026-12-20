@@ -2,7 +2,7 @@
 
 What CipherRaise does not hide, and what you have to trust. Zama FHE hides **amounts**, not **addresses**. This is not wallet anonymity, and nothing on this page or in the app should be read as saying it is.
 
-This is the one place the limits are written down in full. The README, the Visibility page (`/visible`) and the proof page (`/proof`) link here instead of repeating them.
+This is the one place the limits are written down in full. The README, the Visibility page (`/visible`) and the proof page (`/proof`) summarize the main risks.
 
 Each limit names the code behind it. Line numbers are for the current launcher (`v3.0.0`). Three limits applied only to the earlier 18 Dec deployment (`v2.0.0`) and are listed separately at the end.
 
@@ -54,7 +54,7 @@ Which wallets sent to a raise and when, who claims to whom (also with `claimTo` 
 
 A creator may name one auditor at creation (`ConfidentialCrowdLauncher.sol:280-282`). The auditor can decrypt each running contribution (`:351-352`). A refund replaces the record with an encrypted zero that the auditor can also read (`:616-617`). It receives no direct grant on claimed shares or dividends, but can calculate entitlements using public figures.
 
-In the [keeper run](submission/hosted-run.md#named-auditor-sample), A was the auditor with permission on both records. B had permission on B's but not A's. At block 149628631 the [launcher](https://testnet.bscscan.com/address/0x369d8adb5966e723921FfB6979E05dB0C890dc81) reported `reservedUnits = 500000000000000` and `revealedTotal = 2039750000`. For a credited contribution `c` in base units the share is `floor(c * 500000000000000 / 2039750000)`. Cumulative dividend entitlement is `floor(c * accRevenuePerUnit / ACC_PRECISION)`. This example uses public figures only. The permission check did not read `c` or verify a payout.
+In the [keeper run](../apps/web/scripts/check-recorded-runs.ts), A was the auditor with permission on both records. B had permission on B's but not A's. At block 149628631 the [launcher](https://testnet.bscscan.com/address/0x369d8adb5966e723921FfB6979E05dB0C890dc81) reported `reservedUnits = 500000000000000` and `revealedTotal = 2039750000`. For a credited contribution `c` in base units the share is `floor(c * 500000000000000 / 2039750000)`. Cumulative dividend entitlement is `floor(c * accRevenuePerUnit / ACC_PRECISION)`. This example uses public figures only. The permission check did not read `c` or verify a payout.
 
 The grant cannot be withdrawn, and the creator may name its own wallet. Leave the field blank unless necessary. Check the auditor shown on Raise before contributing and do not contribute if you do not trust it.
 
@@ -87,5 +87,5 @@ The `v3.0.0` launcher removed these. They still describe the earlier deployment 
 
 ## 4. What has not been proven
 
-- [Raise A](submission/checklist.md) was deliberately left unlaunched. Its `abortLaunch` and refund succeeded on 20 Dec, but that does not demonstrate recovery from a rejected launch or prove the restored balance. [Raise B](submission/hosted-run.md#timed-raise-b) tests a different path, `abortStalledClose`, eligible from 26 Dec 2026 at 08:54 UTC.
-- The contracts have had internal reviews and static analysis only, no external audit. See [mainnet readiness](./mainnet-readiness.md) and the audit notes linked there.
+- [Raise A](https://testnet.bscscan.com/tx/0x43f911ec22f87c58a4d46d18e6b1044d6bb05919af8ba4048d0f675990f84b8d) was deliberately left unlaunched. Its `abortLaunch` and refund succeeded on 20 Dec, but that does not demonstrate recovery from a rejected launch or prove the restored balance. [Raise B](https://testnet.bscscan.com/address/0xC48b130D11f284FF9964A63F238cc8E69f71D446) tests a different path, `abortStalledClose`, eligible from 26 Dec 2026 at 08:54 UTC.
+- The contracts have had internal reviews and static analysis only, no external audit. See [mainnet readiness](./mainnet-readiness.md).

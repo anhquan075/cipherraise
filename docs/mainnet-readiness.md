@@ -1,28 +1,28 @@
 # CipherRaise Mainnet Readiness
 
 - **Date:** 2026-12-18
-- **Verdict:** Not ready for BNB Chain mainnet, and not close to being so by the 15 January 2027 hackathon deadline. CipherRaise runs on BSC Testnet only. This page lists what blocks mainnet, what risk remains after those blockers clear, and what has to be true before anyone puts real money in.
+- **Verdict:** CipherRaise runs on BSC Testnet only. This page lists what blocks mainnet, what risk remains after those blockers clear, and what has to be true before anyone puts real money in.
 
 ## 1. What blocks mainnet
 
 | Blocker | Why it blocks | Source |
 |---|---|---|
 | **Zama is not on BNB Chain mainnet.** | Every confidential amount in CipherRaise depends on the Zama Protocol's contracts and key service. They are live on BSC testnet since 15 Dec 2026, with mainnet "planned for Q1 2027". A plan is not a date; nothing can be deployed until Zama publishes mainnet addresses. | [Zama announcement, 15 Dec 2026](https://www.zama.org/post/zama-is-now-multichain-bringing-confidentiality-to-the-bnb-chain-ecosystem). The Block reports the target only as "2027". |
-| **No independent audit.** | The contracts have had three internal reviews ([phase 2](./audit-phase2.md), [phase 3](./audit-phase3.md), [static analysis and fuzzing](./audit-phase4.md)). None is independent. The contracts hold pooled user funds between close and launch, so an outside audit is the minimum. | Those three documents. |
+| **No independent audit.** | The contracts have had internal reviews only. The contracts hold pooled user funds between close and launch, so an outside audit is the minimum. | No external report. |
 | **Flap must enable the launcher factory.** | On BSC testnet `Portal.newLauncher` does not require this; on mainnet it does, and reverts with `LauncherFactoryNotEnabled` until Flap enables the factory. Flap has not been asked for mainnet, and the vendored Flap code under `contracts/src/flap/` (commit `29334f689774f6b3a39720b3fc802ab0d6a61718`) and the launcher's Portal calls (`lockSalt`, `launchTaxTokenV2`) have had no review by Flap. | Plan phase 1, `phase-01-start.md` lines 25-27 (checked 16 Dec); `AGENTS.md`. |
-| **The full flow has not run against Zama on mainnet.** | The Flap launch path is fork-tested on both chains: 7 tests pass on a BSC mainnet fork and 7 on testnet. Those tests do not run Zama on mainnet, because its mainnet contracts do not exist yet. | [audit-phase3.md](./audit-phase3.md) section 4. |
+| **The full flow has not run against Zama on mainnet.** | The Flap launch path is fork-tested on both chains: 7 tests pass on a BSC mainnet fork and 7 on testnet. Those tests do not run Zama on mainnet, because its mainnet contracts do not exist yet. | [Fork tests](../contracts/test/fork/) |
 
 ## 2. Risk that remains after the blockers clear
 
 | Risk | What happens | Status |
 |---|---|---|
-| **`Unwrapping` stall has no on-chain exit.** | After `finalize`, if Zama's service never completes the unwrap of the pooled quote, both `launch()` and `abortLaunch()` revert and the funds sit in the launcher. | Disclosed in [audit-phase3.md](./audit-phase3.md) section 5. Not fixed. Fixing it means changing the contract. |
-| **Flap's guardian can change the contracts.** | The guardian address controls beacon upgrades and the allowed quote adapters on both factories, so it can replace the implementation that existing launchers run. Contributors trust the guardian as well as the code. | [audit-phase3.md](./audit-phase3.md) section 5 (guardian `0x00004d58290854c5E9880F4b5B1993c6Ad8b0000`); upgrade functions are `onlyGuardian` in both factories. |
+| **`Unwrapping` stall has no on-chain exit.** | After `finalize`, if Zama's service never completes the unwrap of the pooled quote, both `launch()` and `abortLaunch()` revert and the funds sit in the launcher. | See [limits](limits.md). Not fixed. Fixing it means changing the contract. |
+| **Flap's guardian can change the contracts.** | The guardian address controls beacon upgrades and the allowed quote adapters on both factories, so it can replace the implementation that existing launchers run. Contributors trust the guardian as well as the code. | Flap guardian `0x00004d58290854c5E9880F4b5B1993c6Ad8b0000`; upgrade functions are `onlyGuardian` in both factories. |
 | **Zama's key service is a trust point.** | Close and unwrap depend on Zama's threshold decryption. | Verify the operator set, availability and recovery procedures before mainnet deployment. |
 | **The crowd size is not enforced.** | The contract does not require a minimum number of contributors, so a raise with one or two wallets reveals their amounts when the total is published. The app shows a meter that says so; it does not prevent it. | A minimum would need an encrypted non-zero count, a redeploy, and a change to `finalize`. Deliberately not built; see phase 8, item 6. |
 | **The wallet count can be inflated.** | `contributorCount` counts every wallet that sent, including refused and zero-value attempts, so anyone can raise it cheaply. It cannot prove a wide crowd. | `ConfidentialCrowdLauncher.sol` lines 313-318; handled in the app by calling it "wallets that tried". |
 | **Little room to change the launcher.** | The v3.0.0 implementation is 23,461 bytes against the 24,576-byte limit, leaving 1,115 bytes. | `eth_getCode` for the [implementation](https://testnet.bscscan.com/address/0x7B7cB65d224Bf345B9a0aa6c4aDA8264a8B4f829) at block 149628631 and the local Forge runtime artifact. |
-| **Test coverage has limits.** | Echidna did not cover the `finalize` path or the tax vault, ran against mocks, and no bug was seeded to prove the properties can fail. | [audit-phase4.md](./audit-phase4.md) section 3. |
+| **Test coverage has limits.** | Echidna did not cover the `finalize` path or the tax vault, ran against mocks, and no bug was seeded to prove the properties can fail. | [Properties](../contracts/test/echidna/) |
 
 ## 3. What stays public, whatever else changes
 
