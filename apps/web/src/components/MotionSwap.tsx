@@ -22,8 +22,8 @@ export function MotionSwap({ swapKey, className, children }: MotionSwapProps) {
         key={swapKey}
         className={className}
         initial={reduced ? false : { opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={reduced ? { opacity: 1 } : { opacity: 0, y: -4 }}
+        animate={{ opacity: 1, y: 0, pointerEvents: "auto" }}
+        exit={reduced ? { opacity: 1, pointerEvents: "none" } : { opacity: 0, y: -4, pointerEvents: "none" }}
         transition={reduced ? { duration: 0 } : { duration: 0.2, ease: EASE }}
       >
         {children}
