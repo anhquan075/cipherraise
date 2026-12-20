@@ -1,5 +1,19 @@
 import { expect, test } from "@playwright/test";
 
+test("Sandbox starts either testnet target without carrying simulated amounts", async ({ page }) => {
+  await page.goto("/sandbox");
+  await page.getByRole("link", { name: "Create on Four.meme fork" }).click();
+  await expect(page.locator("#create-of-minRaise")).toHaveValue("0.002");
+  await page.goBack();
+  await page.getByRole("link", { name: "Create on Flap" }).click();
+  await expect(page.locator("#create-minRaise")).toHaveValue("2000");
+  await page.locator("#create-salt").fill(`0x${"ab".repeat(32)}`);
+  await page.locator("#create-salt").blur();
+  await expect(page.locator("#create-salt-help")).toContainText("Mine a new salt");
+  await page.getByRole("button", { name: /cWBNB/ }).click();
+  await expect(page.locator("#create-minRaise")).toHaveValue("3.5");
+});
+
 // Run 5's launcher: an OpenFour raise on BSC Testnet that finished on our own fork of OpenFour (evidence/testnet-run-5-openfour).
 const OPENFOUR_RAISE = "0x42EDA21cC9ecAC7CAe9d1fF5c0F034C48fe38F17";
 

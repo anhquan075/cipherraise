@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { ChevronDown, FileCheck2, Receipt } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ChevronDown, FileCheck2, ListChecks, Receipt } from "lucide-react";
+import { PresetChecks } from "../components/PresetChecks";
 import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { ReceiptTrail } from "../components/ReceiptTrail";
 import { usePageMeta } from "../lib/use-page-meta";
@@ -93,9 +95,11 @@ function EvidenceEntry({ row }: { row: ProofRow }) {
 }
 
 export function Proof() {
+  const [params] = useSearchParams();
+  const presets = params.get("view") === "presets";
   const [active, setActive] = useState<ProofStatus>("testnet");
   usePageMeta(
-    "Proof",
+    presets ? "Preset checks" : "Proof",
     "What CipherRaise has shown on BSC testnet, what only passes in tests, and what is not shown yet, each with its evidence.",
   );
 
@@ -106,10 +110,21 @@ export function Proof() {
     <div className="section-pad-tight">
       <div className="container stack-lg">
         <header className="row-between">
-          <h1>Proof</h1>
-          <p className="meta-txt">BSC Testnet · Recorded with a local build</p>
+          <div className="stack-xs">
+            <h1>Proof</h1>
+            <p className="meta-txt">{presets ? "Simulation and fork tests" : "BSC Testnet · Recorded with a local build"}</p>
+          </div>
+          {presets ? (
+            <Link className="btn btn--ghost btn--sm" to="/proof">
+              <Receipt size={16} aria-hidden="true" /> Recorded runs
+            </Link>
+          ) : (
+            <Link className="btn btn--ghost btn--sm" to="/proof?view=presets">
+              <ListChecks size={16} aria-hidden="true" /> Preset checks
+            </Link>
+          )}
         </header>
-        <ReceiptTrail />
+        {presets ? <PresetChecks /> : <ReceiptTrail />}
         <div className="stack-md">
           <div className="row-between">
             <h2 className="wb-section__title">All evidence</h2>

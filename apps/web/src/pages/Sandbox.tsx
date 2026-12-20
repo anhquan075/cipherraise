@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ExternalLink, Eye, Lock, Pause, Play, RotateCcw } from "lucide-react";
 import { SandboxIntro } from "../components/SandboxIntro";
 import { usePageMeta } from "../lib/use-page-meta";
@@ -230,6 +231,10 @@ export function Sandbox() {
           )}
         </div>
 
+        <div className="row-wrap" aria-label="Start a new testnet raise" role="group">
+          <Link className="btn btn--primary btn--sm" to="/create">Create on Flap</Link>
+          <Link className="btn btn--ghost btn--sm" to="/create?target=fourmeme">Create on Four.meme fork</Link>
+        </div>
         <CapComparison />
         <TechnicalProofs />
       </div>
