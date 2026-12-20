@@ -325,15 +325,19 @@ export function Wallet() {
                     ))}
                   </div>
                 </div>
-                <div className="stack-xs">
+                <div className="vault-readout">
                   <span className="label-txt">
                     My confidential balance{" "}
                     <span className="privacy-chip" data-access="locked">
                       <Lock size={12} aria-hidden="true" />
-                      Locked
+                      {balanceDisplay ? "Decrypted" : "Locked"}
                     </span>
                   </span>
                   <p className="fig wb-balance__num num" aria-live="polite">{balanceDisplay ?? (address ? "Encrypted" : "Not connected")}</p>
+                  <div className="vault-readout__cipher num" aria-hidden="true">
+                    <span>ERC-7984 handle</span>
+                    <span>{balanceDisplay ? "euint64 · unlocked locally" : "0x7e4a · •••• · •••• · 9c2f"}</span>
+                  </div>
                 </div>
               </div>
             </section>

@@ -25,6 +25,7 @@ import { usePageMeta } from "../lib/use-page-meta";
 import { waitForSuccess } from "../lib/wait-for-success";
 import { CreateOpenFour } from "../components/CreateOpenFour";
 import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
+import { RaiseVisualPreview } from "../components/RaiseVisualPreview";
 import { FlapMark } from "../components/FlapMark";
 import { FourMemeMark } from "../components/FourMemeMark";
 
@@ -501,9 +502,16 @@ export function Create() {
             <section className="raise-card" data-testid="create-summary">
               <h2 className="raise-card__title">Your raise</h2>
               <div className="raise-card__body stack-md">
-                <p className="wb-summary__name">
-                  {form.name.trim() || "Unnamed token"} <span className="meta-txt">({form.symbol.trim() || "SYMBOL"})</span>
-                </p>
+                <RaiseVisualPreview
+                  target="flap"
+                  name={form.name}
+                  symbol={form.symbol}
+                  quoteSymbol={quoteSymbol}
+                  minRaise={form.minRaise}
+                  hardCap={form.hardCap}
+                  walletCap={form.walletCap}
+                  hasSalt={form.salt.startsWith("0x") && form.salt.length === 66}
+                />
                 <dl className="wb-facts">
                   <div className="wb-facts__row">
                     <dt>Raised in</dt>
