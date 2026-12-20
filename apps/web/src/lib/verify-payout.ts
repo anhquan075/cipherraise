@@ -2,10 +2,12 @@ import { isAddressEqual, parseAbiItem, type Address, type Hex, type PublicClient
 import type { RaiseSnapshot } from "../components/RaiseStatus";
 import { CQUOTE_ABI, LAUNCHER_ABI, VAULT_ABI, ZERO_HANDLE } from "./contracts";
 import { payoutMatches, type PayoutKind } from "./payout-check";
+import { OPENFOUR_LAUNCHER_ABI } from "./openfour";
 
 const transfer = parseAbiItem("event ConfidentialTransfer(address indexed from, address indexed to, bytes32 indexed amount)");
 const synced = parseAbiItem("event RevenueSynced(uint64 addedUnits, uint256 accRevenuePerUnit)");
 const claims = {
+  leftover: parseAbiItem("event LeftoverClaimed(address indexed contributor, address indexed recipient)"),
   share: parseAbiItem("event Claimed(address indexed contributor, address indexed recipient)"),
   dividend: parseAbiItem("event TaxClaimed(address indexed contributor, address indexed recipient)"),
   refund: parseAbiItem("event Refunded(address indexed contributor)"),
@@ -44,16 +46,19 @@ export async function readPayoutEvidence(
   const paid = (blockNumber: bigint) => publicClient.readContract({
     address: payer, abi: VAULT_ABI, functionName: "claimedTax", args: [owner], blockNumber,
   });
-  const [creditBefore, creditAfter, before, after, dividend] = await Promise.all([
+  const [creditBefore, creditAfter, before, after, dividend, unused] = await Promise.all([
     credit(previous), credit(blockNumber), balance(previous), balance(blockNumber),
     kind === "dividend" ? Promise.all([
       paid(previous), paid(blockNumber),
       publicClient.readContract({ address: payer, abi: VAULT_ABI, functionName: "accRevenuePerUnit", blockNumber }),
     ]) : null,
+    kind === "leftover" ? publicClient.readContract({
+      address: raise.address, abi: OPENFOUR_LAUNCHER_ABI, functionName: "leftoverUnits", blockNumber,
+    }) : null,
   ]);
   if ((await publicClient.getBlock({ blockNumber })).hash !== receipt.blockHash) return "ambiguous";
   if (creditBefore === ZERO_HANDLE || after === ZERO_HANDLE || creditAfter === ZERO_HANDLE) return "wrong-claim";
-  return { blockNumber, payer, token, creditBefore, creditAfter, before, after, dividend };
+  return { blockNumber, payer, token, creditBefore, creditAfter, before, after, dividend, unused };
 }
 
 export async function verifyPayout(
@@ -72,6 +77,9 @@ export async function verifyPayout(
   };
   const [contribution, remaining] = await read(raise.address, creditBefore, creditAfter);
   const [start, end] = await read(token, before, after);
+  if (evidence.unused !== null) {
+    return payoutMatches(contribution, start, end, { kind: "leftover", unused: evidence.unused, total: raise.revealedTotal });
+  }
   if (dividend) {
     const [oldPaid, newPaid, accumulator] = dividend;
     const [paidBefore, paidAfter] = await read(payer, oldPaid, newPaid);

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { bscTestnet } from "wagmi/chains";
-import type { Address } from "viem";
+import type { RaiseSnapshot } from "./RaiseStatus";
+import { PayoutCheck } from "./PayoutCheck";
 import { txUrl } from "../lib/contracts";
 import { OPENFOUR_LAUNCHER_ABI } from "../lib/openfour";
 import { describeError } from "../lib/friendly-error";
@@ -12,7 +13,8 @@ import { waitForSuccess } from "../lib/wait-for-success";
  * need. The launcher wraps it as confidential quote and each contributor claims `floor(contribution x leftover / total)`
  * with a second call, separate from the share claim so each transaction stays small. Nothing is shown here about the amount.
  */
-export function OpenFourLeftoverPanel({ launcher, quoteSymbol }: { launcher: Address; quoteSymbol: string }) {
+export function OpenFourLeftoverPanel({ raise }: { raise: RaiseSnapshot }) {
+  const { address: launcher, quoteSymbol } = raise;
   const { address } = useAccount();
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
@@ -51,7 +53,7 @@ export function OpenFourLeftoverPanel({ launcher, quoteSymbol }: { launcher: Add
       });
       setLastHash(hash);
       await waitForSuccess(publicClient, hash);
-      setStatus(`Encrypted c${quoteSymbol} sent to your wallet.`);
+      setStatus("Claim confirmed. Check your balance change below.");
       await load();
     } catch (err) {
       setStatus(describeError(err, "Claim reverted"));
@@ -64,9 +66,8 @@ export function OpenFourLeftoverPanel({ launcher, quoteSymbol }: { launcher: Add
   return (
     <div className="stack-xs" data-testid="openfour-leftover-panel">
       <p className="meta-txt">
-        The curve sold out, so OpenFour&apos;s Core handed part of the budget back to the launcher. It is shared among contributors in
-        proportion to their contributions and paid as encrypted c{quoteSymbol}. Nobody can see your part. Only the whole size of the
-        returned amount is public.
+        The curve sold out. Your share of the unused funds is paid in encrypted c{quoteSymbol},
+        rounded down. The total returned and recipient addresses are public.
       </p>
       <button type="button" className="btn btn--primary" disabled={busy || !address || claimed} onClick={() => void claim()}>
         {claimed ? "Returned quote claimed" : busy ? "Claiming" : "Claim returned quote"}
@@ -77,6 +78,7 @@ export function OpenFourLeftoverPanel({ launcher, quoteSymbol }: { launcher: Add
           View transaction
         </a>
       )}
+      <PayoutCheck raise={raise} kind="leftover" lastHash={lastHash} />
     </div>
   );
 }

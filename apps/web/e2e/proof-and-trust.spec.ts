@@ -1,6 +1,32 @@
 import { expect, test } from "@playwright/test";
 
 for (const width of [360, 1440]) {
+  test(`OpenFour deep links and unavailable checks stay separate from Flap at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.route("https://bsc-testnet-rpc.publicnode.com/**", route => route.fulfill({
+      json: { jsonrpc: "2.0", id: route.request().postDataJSON()?.id, result: "0x38" },
+    }));
+    await page.goto("/proof?run=7&step=returns");
+    const trail = page.getByRole("region", { name: "From raise to returned quote" });
+    await expect(trail).toContainText("3 of 14 receipts");
+    await expect(trail).toContainText("20 of 1,875");
+    await expect(trail.getByRole("button", { name: "What if launch fails?" })).toHaveCount(0);
+    await trail.getByRole("button", { name: "Check Run 7 on chain" }).click();
+    await expect(trail).toContainText("Wrong network");
+    await expect(trail.getByRole("button", { name: "Check decryption permissions" })).toHaveCount(0);
+    await trail.getByRole("button", { name: "Back to raise" }).click();
+    for (const [stage, count] of [["Raise", 4], ["Close", 2], ["Unwrap", 1], ["Launch", 1], ["Shares", 3], ["Returns", 3]] as const) {
+      await trail.getByRole("group", { name: "Recorded milestones" }).getByRole("button", { name: new RegExp(stage) }).click();
+      await expect(trail.locator('a[href*="/tx/0x"]')).toHaveCount(count);
+      await expect(page).toHaveURL(`/proof?run=7&step=${stage.toLowerCase()}`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await trail.getByRole("button", { name: "Flap" }).click();
+    await expect(page).toHaveURL("/proof");
+    await expect(page.getByText("Wrong network", { exact: false })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Check Run 4 on chain" })).toBeVisible();
+  });
+
   test(`wallet-free receipt trail and cap comparison at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/proof");
