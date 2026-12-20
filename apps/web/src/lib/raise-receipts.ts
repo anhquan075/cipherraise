@@ -1,5 +1,7 @@
-import type { Address, Hex } from "viem";
-import { RevertedTransactionError, waitForSuccess, type ReceiptClient } from "./wait-for-success.ts";
+import { TransactionNotFoundError, type Address, type Hex } from "viem";
+import {
+  callIdentity, RevertedTransactionError, waitForSuccess, type CallIdentity, type ReceiptClient, type SentCall,
+} from "./wait-for-success.ts";
 
 export const actionLabels = {
   create: "Create raise", mint: "Mint test USD", deposit: "Deposit BNB", approve: "Approve wrapper",
@@ -13,6 +15,7 @@ export type RaiseReceipt = {
   action: RaiseAction;
   hash: Hex;
   status: "pending" | "confirmed" | "reverted" | "unverified";
+  identity?: CallIdentity;
 };
 
 const histories = new Map<string, RaiseReceipt[]>();
@@ -50,20 +53,46 @@ export function saveReceipt(key: string, entry: RaiseReceipt, original = entry.h
   subscribers.forEach(notify => notify());
 }
 
+type RaiseClient = ReceiptClient<{ status: "success" | "reverted"; transactionHash: Hex }> & {
+  getTransaction?: (args: { hash: Hex }) => Promise<SentCall>;
+};
+
+async function readIdentity(client: RaiseClient, hash: Hex, account: Address) {
+  if (!client.getTransaction) return;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const tx = await client.getTransaction({ hash });
+      if (tx.hash !== hash || tx.from.toLowerCase() !== account.toLowerCase()) return;
+      return callIdentity(tx);
+    } catch (error) {
+      if (!(error instanceof TransactionNotFoundError) || attempt === 2) return;
+      await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
+    }
+  }
+}
+
 export async function waitForRaiseTx(
-  client: ReceiptClient<{ status: "success" | "reverted"; transactionHash: Hex }>, launcher: Address, account: Address,
+  client: RaiseClient, launcher: Address, account: Address,
   action: RaiseAction, hash: Hex,
 ) {
   const key = receiptKey(launcher, account);
-  saveReceipt(key, { action, hash, status: "pending" });
+  let identity = getReceipts(key).find(item => item.hash === hash && item.action === action)?.identity;
+  if (identity && (!Number.isSafeInteger(identity.nonce) || identity.nonce < 0 || !/^0x[\da-f]{64}$/i.test(identity.fingerprint))) {
+    identity = undefined;
+  }
+  saveReceipt(key, { action, hash, status: "pending", identity });
+  if (!identity) {
+    identity = await readIdentity(client, hash, account);
+    if (identity) saveReceipt(key, { action, hash, status: "pending", identity });
+  }
   try {
-    const receipt = await waitForSuccess(client, hash);
+    const receipt = await waitForSuccess(client, hash, identity && { ...identity, from: account });
     saveReceipt(key, { action, hash: receipt.transactionHash, status: "confirmed" }, hash);
     return receipt.transactionHash;
   } catch (error) {
     saveReceipt(key, error instanceof RevertedTransactionError
       ? { action, hash: error.hash, status: "reverted" }
-      : { action, hash, status: "unverified" }, hash);
+      : { action, hash, status: "unverified", ...(identity && { identity }) }, hash);
     throw error;
   }
 }
