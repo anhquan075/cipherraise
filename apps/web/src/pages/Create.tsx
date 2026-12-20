@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, Circle, Cpu, Lock, LockOpen, Rocket } from "lucide-react";
+import { ChevronDown, Circle, Cpu, Rocket } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { decodeEventLog, encodeAbiParameters, isAddress, parseAbiParameters, zeroAddress } from "viem";
 import { bscTestnet } from "wagmi/chains";
@@ -21,6 +21,7 @@ import { describeError } from "../lib/friendly-error";
 import { formatDuration, validateRaiseForm, walletLimitWarning } from "../lib/raise-form-validation";
 import { checkMinimumRaise } from "../lib/creation-floor";
 import { ConnectPrompt } from "../components/ConnectPrompt";
+import { ConnectButton } from "../components/WalletConnection";
 import { QuoteMark } from "../components/QuoteMark";
 import { usePageMeta } from "../lib/use-page-meta";
 import { waitForSuccess } from "../lib/wait-for-success";
@@ -298,7 +299,7 @@ export function Create() {
     hardCap: `Maximum raise (${quoteSymbol})`,
     walletCap: `Per-wallet limit (${quoteSymbol})`,
     saleDuration: "Duration (seconds)",
-    salt: "Salt for a token address ending in 7777",
+    salt: "Address salt",
   };
 
   const renderField = (field: LauncherFieldSchema) => {
@@ -311,7 +312,7 @@ export function Create() {
           : field.name === "vestingDuration" && !errors.vestingDuration && vestingSeconds > 0
             ? `That is ${formatDuration(vestingSeconds)}, released a little at a time from the launch.`
             : field.name === "salt" && !form.salt
-          ? "Mine the required salt in your browser."
+          ? "Generate a salt here so the token address ends in 7777. No wallet needed."
           : null;
     const warning = field.name === "walletCap" && !error ? walletLimitWarning(form) : null;
     const helpId = `create-${field.name}-help`;
@@ -382,9 +383,7 @@ export function Create() {
   return (
     <div className="section-pad-tight">
       <div className="container stack-lg create-page">
-        <div className="stack-xs">
-          <h1>Create a confidential raise</h1>
-        </div>
+        <h1>Create a raise</h1>
 
         <div className="stack-xs launch-target" data-testid="launch-target-switch">
           <span className="label-txt">Launch on</span>
@@ -484,14 +483,16 @@ export function Create() {
               </span>
               {status ? (
                 <span className="wb-bar__status" role="status">{status}</span>
-              ) : !address ? (
-                <span className="wb-bar__status">Connect a wallet to deploy.</span>
+              ) : !form.salt ? (
+                <span className="wb-bar__status">Generate an address salt</span>
               ) : null}
             </p>
-            <button type="submit" className="btn btn--primary btn--sm" disabled={busy || !address}>
-              <Rocket size={14} aria-hidden="true" />
-              <span>{busy ? "Creating launcher" : "Deploy"}</span>
-            </button>
+            {address ? (
+              <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>
+                <Rocket size={14} aria-hidden="true" />
+                <span>{busy ? "Creating launcher" : "Deploy"}</span>
+              </button>
+            ) : <ConnectButton compact primary />}
           </div>
 
           <aside className="wb-rail" aria-label="Summary and deploy">
@@ -537,7 +538,8 @@ export function Create() {
                     </span>
                   ))}
                 </div>
-                <ConnectPrompt>Deploy with a BSC Testnet wallet.</ConnectPrompt>
+                <p className="meta-txt">Deposits are encrypted. Wallet addresses and the final pool total are public.</p>
+                <ConnectPrompt primary>Deploy with a BSC Testnet wallet.</ConnectPrompt>
                 <button type="submit" className="btn btn--primary" disabled={busy || !address}>
                   <Rocket size={14} aria-hidden="true" />
                   <span>{busy ? "Creating launcher" : "Deploy via Flap Portal"}</span>
@@ -550,23 +552,6 @@ export function Create() {
               </div>
             </section>
 
-            <section className="raise-card">
-              <h2 className="raise-card__title">What this keeps private</h2>
-              <ul className="wb-checks raise-card__body">
-                <li data-ok="true">
-                  <Lock size={14} aria-hidden="true" />
-                  <span>Encrypted contributions</span>
-                </li>
-                <li data-ok="true">
-                  <LockOpen size={14} aria-hidden="true" />
-                  <span>Public wallet addresses</span>
-                </li>
-                <li data-ok="true">
-                  <LockOpen size={14} aria-hidden="true" />
-                  <span>Public total after close</span>
-                </li>
-              </ul>
-            </section>
           </aside>
         </form>
         )}

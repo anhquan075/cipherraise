@@ -58,9 +58,9 @@ export function RaiseStatus({ data }: { data: RaiseSnapshot }) {
     <section className="raise-head" data-testid="raise-status">
       <header className="raise-head__title">
         <div className="raise-head__name">
-          <h2>
+          <h1>
             {data.name} ({data.symbol})
-          </h2>
+          </h1>
           <span className="state-pill" data-state={data.state}>
             {stateLabel}
           </span>

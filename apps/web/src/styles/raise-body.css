@@ -74,7 +74,7 @@
   min-width: 0;
 }
 
-.raise-head__name h2 {
+.raise-head__name h1 {
   max-width: none;
   margin: 0;
   font-size: var(--text-display-s);

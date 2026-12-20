@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, ExternalLink, Eye, Lock, Pause, Play, RotateCcw } from "lucide-react";
 import { SandboxIntro } from "../components/SandboxIntro";
+import { usePageMeta } from "../lib/use-page-meta";
 import { TechnicalProofs } from "../components/TechnicalProofs";
 import { ContractFlowDemo } from "../components/ContractFlowDemo";
 import { CapComparison } from "../components/CapComparison";
@@ -96,6 +97,7 @@ function CallNavigation({ stepIdx, callIdx, onPrev, onNext }: CallNavigationProp
 }
 
 export function Sandbox() {
+  usePageMeta("Sandbox", "Follow two simulated deposits from funding through dividends. No wallet required.");
   const [stepIdx, setStepIdx] = useState(0);
   const [callIdx, setCallIdx] = useState(0);
   const [autoPlaying, setAutoPlaying] = useState(false);
@@ -222,7 +224,7 @@ export function Sandbox() {
 
           {step.liveTx && (
             <a href={txUrl(step.liveTx)} target="_blank" rel="noreferrer" className="accent-link meta-txt num row-wrap">
-              <span>See this step on BSC Testnet</span>
+              <span>View the recorded {step.short.toLowerCase()} transaction</span>
               <ExternalLink size={12} aria-hidden="true" />
             </a>
           )}

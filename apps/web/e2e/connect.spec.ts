@@ -93,6 +93,34 @@ test("a single extension can reject, retry, switch to 97 and disconnect", async 
   await expect(connect(page)).toBeVisible();
 });
 
+test("each wallet asset keeps its own amount", async ({ page }) => {
+  await page.goto("/wallet");
+  const assets = page.getByRole("group", { name: "Confidential asset" });
+  const amount = page.locator("#wallet-amount");
+  await amount.fill("250");
+  await assets.getByRole("button", { name: /cWBNB/ }).click();
+  await expect(amount).toHaveValue("0.01");
+  await amount.fill("0.02");
+  await assets.getByRole("button", { name: /Custom/ }).click();
+  await expect(amount).toHaveValue("");
+  await assets.getByRole("button", { name: /cUSD/ }).click();
+  await expect(amount).toHaveValue("250");
+  await assets.getByRole("button", { name: /cWBNB/ }).click();
+  await expect(amount).toHaveValue("0.02");
+});
+
+test("both mobile creation forms offer wallet connection before deployment", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 750 });
+  for (const path of ["/create", "/create?target=fourmeme"]) {
+    await page.goto(path);
+    const connectWallet = page.getByRole("main").getByRole("button", { name: "Connect testnet wallet" });
+    await expect(connectWallet).toBeInViewport({ ratio: 1 });
+    await connectWallet.click();
+    await expect(dialog(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+});
+
 test("the inline prompt lists distinct wallets and connects the selected provider", async ({ page }) => {
   await installWallet(page, "multiple");
   await page.goto("/wallet");
