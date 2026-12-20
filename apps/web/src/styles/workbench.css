@@ -472,7 +472,8 @@
     font-size: var(--text-label);
   }
 
-  .wb-bar__name {
+  .wb-bar__name,
+  .wb-bar__cap {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
