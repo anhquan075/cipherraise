@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Eye, Plus } from "lucide-react";
+import { ArrowRight, Eye, Plus, ShieldCheck, UserCheck } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, zeroAddress, type Address, type Hex } from "viem";
 import { bscTestnet } from "wagmi/chains";
-import { LAUNCHER_ABI, addressUrl, shortHex } from "../lib/contracts";
+import { LAUNCHER_ABI, VERIFIED_E2E_RUN1, addressUrl, shortHex } from "../lib/contracts";
 import { scanContributedWallets, type ContributedScan } from "../lib/launcher-events";
 import { decryptUserHandles, formatUnits6 } from "../lib/zama";
 import { describeError } from "../lib/friendly-error";
@@ -38,8 +38,33 @@ function LauncherPicker() {
       <div className="container stack-xl">
         <div className="stack-xs">
           <h1>Auditor view</h1>
-          <p className="meta-txt">Open the raise you were named auditor for to read the amount credited to each wallet.</p>
+          <p className="lead">Read-only decryption console for a raise&apos;s named auditor.</p>
         </div>
+
+        <ul className="visual-strip" aria-label="Auditor rules">
+          <li className="visual-strip__card">
+            <span className="visual-strip__head">
+              <UserCheck size={15} className="visual-strip__icon" aria-hidden="true" />
+              <span>Named at creation</span>
+            </span>
+            <span className="meta-txt">Set immutably when the raise deploys and shown before deposit.</span>
+          </li>
+          <li className="visual-strip__card">
+            <span className="visual-strip__head">
+              <Eye size={15} className="visual-strip__icon" aria-hidden="true" />
+              <span>Amounts only</span>
+            </span>
+            <span className="meta-txt">Decrypts each wallet&apos;s credited deposit locally in your browser.</span>
+          </li>
+          <li className="visual-strip__card">
+            <span className="visual-strip__head">
+              <ShieldCheck size={15} className="visual-strip__icon" aria-hidden="true" />
+              <span>Never moves funds</span>
+            </span>
+            <span className="meta-txt">Strictly read-only — cannot withdraw, claim, or alter launch terms.</span>
+          </li>
+        </ul>
+
         <form className="well stack-md" onSubmit={submit} data-testid="auditor-picker">
           <label className="stack-xs">
             <span className="label-txt">Launcher address</span>
@@ -52,10 +77,14 @@ function LauncherPicker() {
               autoComplete="off"
             />
           </label>
-          <div>
+          <div className="row-wrap">
             <button type="submit" className="btn btn--primary btn--sm" disabled={!valid}>
               Open auditor view
             </button>
+            <Link to={`/auditor/${VERIFIED_E2E_RUN1.launcher}`} className="btn btn--secondary btn--sm">
+              <span>Inspect verified live raise</span>
+              <ArrowRight size={14} aria-hidden="true" />
+            </Link>
           </div>
         </form>
       </div>
@@ -189,10 +218,9 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
         </div>
 
         <div className="well stack-sm" data-testid="auditor-scope">
-          <h2>What an auditor can read</h2>
-          <p>
-            The amount credited to each wallet that contributed. Not a wallet&apos;s token share, not its tax dividends,
-            not its balances outside this raise. Contributors are shown the auditor&apos;s address before they send.
+          <h2>Auditor scope</h2>
+          <p className="meta-txt">
+            Reads each contributor&apos;s credited amount only — never shares, dividends, or outside balances. Shown to contributors before they deposit.
           </p>
           {raise && (
             <p className="meta-txt" data-testid="auditor-named">

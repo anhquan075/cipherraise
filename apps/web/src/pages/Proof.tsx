@@ -1,24 +1,30 @@
+import { useState } from "react";
+import { MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
 import { EVIDENCE_DEPLOYMENT, shortHex, txUrl } from "../lib/contracts";
 import { buildProofRows, type ProofRow, type ProofStatus } from "../lib/proof-ledger";
 
-const ROWS = buildProofRows({ ...EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes, ...EVIDENCE_DEPLOYMENT.evidence.txHashes }, undefined, EVIDENCE_DEPLOYMENT.verification);
+const ROWS = buildProofRows(
+  { ...EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes, ...EVIDENCE_DEPLOYMENT.evidence.txHashes },
+  undefined,
+  EVIDENCE_DEPLOYMENT.verification,
+);
 
 const SECTIONS: { status: ProofStatus; title: string; lead: string }[] = [
   {
     status: "testnet",
     title: "Shown on testnet",
-    lead: "Each claim links to the transactions on BSC testnet that show it.",
+    lead: "Verified on-chain transactions on BSC Testnet.",
   },
   {
     status: "tests",
-    title: "Passes in tests only",
-    lead: "These run on a mock or a fork. They show the logic, not the live service.",
+    title: "Tests only",
+    lead: "Verified on local mocks or forks, not yet live.",
   },
   {
     status: "open",
     title: "Not shown yet",
-    lead: "Said plainly, with the reason. Nothing here is claimed.",
+    lead: "Explicitly unverified items and why.",
   },
 ];
 
@@ -62,30 +68,69 @@ function Evidence({ row }: { row: ProofRow }) {
 }
 
 export function Proof() {
+  const [active, setActive] = useState<ProofStatus>("testnet");
   usePageMeta(
     "Proof",
     "What CipherRaise has shown on BSC testnet, what only passes in tests, and what is not shown yet, each with its evidence.",
   );
+
+  const section = SECTIONS.find((s) => s.status === active) ?? SECTIONS[0];
+  const rows = ROWS.filter((r) => r.status === section.status);
+  const titleId = `proof-${section.status}-title`;
+
   return (
     <div className="section-pad-tight">
       <div className="container stack-xl">
         <div className="stack-xs">
           <h1>Proof</h1>
-          <p className="lead">What has been shown, what has only been tested, and what has not been shown yet.</p>
+          <p className="lead">Live BSC Testnet evidence, local test coverage, and open gaps.</p>
           <p className="meta-txt" data-testid="proof-deployment-note">
-            The transactions below come from a live run on 19 Dec 2026 against the {EVIDENCE_DEPLOYMENT.version} launcher, the one with
-            the creator share and relayer-bound claims. The earlier run on the 18 Dec v2.0.0 launcher is kept in the deployment record.
+            Recorded 19 Dec 2026 on launcher {EVIDENCE_DEPLOYMENT.version} (creator share + relayer-bound claims).
           </p>
         </div>
 
-        {SECTIONS.map((section) => {
-          const rows = ROWS.filter((r) => r.status === section.status);
-          const titleId = `proof-${section.status}-title`;
-          return (
+        <div className="stack-md">
+          <div className="seg-group" role="tablist" aria-label="Proof category">
+            {SECTIONS.map((s, idx) => {
+              const count = ROWS.filter((r) => r.status === s.status).length;
+              const isSelected = active === s.status;
+              return (
+                <button
+                  key={s.status}
+                  id={`proof-tab-${s.status}`}
+                  type="button"
+                  role="tab"
+                  className="seg-btn"
+                  aria-selected={isSelected}
+                  aria-controls={`proof-panel-${s.status}`}
+                  tabIndex={isSelected ? 0 : -1}
+                  onClick={() => setActive(s.status)}
+                  onKeyDown={(e) => {
+                    let nextIdx = idx;
+                    if (e.key === "ArrowRight") nextIdx = (idx + 1) % SECTIONS.length;
+                    else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + SECTIONS.length) % SECTIONS.length;
+                    else if (e.key === "Home") nextIdx = 0;
+                    else if (e.key === "End") nextIdx = SECTIONS.length - 1;
+                    else return;
+                    e.preventDefault();
+                    const next = SECTIONS[nextIdx]!;
+                    setActive(next.status);
+                    document.getElementById(`proof-tab-${next.status}`)?.focus();
+                  }}
+                >
+                  {s.title} ({count})
+                </button>
+              );
+            })}
+          </div>
+
+          <MotionSwap swapKey={section.status}>
             <section
-              key={section.status}
+              id={`proof-panel-${section.status}`}
+              role="tabpanel"
+              tabIndex={0}
+              aria-labelledby={`proof-tab-${section.status}`}
               className="wb-section"
-              aria-labelledby={titleId}
               data-testid={`proof-${section.status}`}
             >
               <div className="stack-xs">
@@ -113,8 +158,8 @@ export function Proof() {
                 </tbody>
               </table>
             </section>
-          );
-        })}
+          </MotionSwap>
+        </div>
       </div>
     </div>
   );

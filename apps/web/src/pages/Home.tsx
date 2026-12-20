@@ -23,6 +23,7 @@ import {
 import { BSC_TESTNET_RPC } from "../lib/wagmi";
 import { formatUnits6 } from "../lib/zama";
 import { FlapMark } from "../components/FlapMark";
+import { FourMemeMark } from "../components/FourMemeMark";
 import { HomeClose, HomeHowItWorks, HomeProof, HomeVisibility } from "../components/HomeSections";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -161,10 +162,17 @@ export function Home() {
         <div className="container">
           <div className="hero-copy settle">
             <h1>
-              Raise in <span className="hero-stealth">private</span>. Launch on <span className="hero-flap">
+              Raise in <span className="hero-stealth">private</span>. Launch on{" "}
+              <span className="hero-flap">
                 <FlapMark className="hero-flap__mark" />
                 Flap
-              </span>.
+              </span>{" "}
+              &amp;{" "}
+              <span className="hero-four">
+                <FourMemeMark className="hero-four__mark" />
+                Four.meme
+              </span>
+              .
             </h1>
             <p className="lead">
               Encrypted contributions on BSC Testnet, revealing only the aggregate pool total.
