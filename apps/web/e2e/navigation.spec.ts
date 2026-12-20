@@ -33,6 +33,40 @@ test("the startup loader works before JavaScript and respects reduced motion", a
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
+test("a deep link starts in parallel with the app and can recover from a failed startup", async ({ page }) => {
+  const proof = page.waitForRequest(/\/(?:assets\/Proof-[^/]+\.js|src\/pages\/Proof\.tsx)$/);
+  await page.route(/\/(?:assets\/bootstrap-[^/]+\.js|src\/bootstrap\.tsx)$/, route => route.abort(), { times: 1 });
+  await page.goto("/proof?view=presets");
+  await proof;
+  await page.getByRole("link", { name: "Reload page" }).click();
+  await expect(page.getByRole("region", { name: "Preset checks" })).toBeVisible();
+});
+
+test("reduced motion navigation ignores a late page and restores it on forward", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/create");
+  const heading = page.locator("main h1");
+  await expect(heading).toHaveText("Create a raise");
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const walletModule = /\/(?:assets\/Wallet-[^/]+\.js|src\/pages\/Wallet\.tsx)$/;
+  await page.route(walletModule, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  const nav = page.getByRole("navigation", { name: "Primary navigation" });
+  await nav.getByRole("link", { name: "Wallet" }).click();
+  await expect(page.getByText("Loading page")).toBeVisible();
+  await page.goBack();
+  await expect(heading).toHaveText("Create a raise");
+  const downloaded = page.waitForResponse(walletModule);
+  release();
+  await (await downloaded).finished();
+  await expect(heading).toHaveText("Create a raise");
+  await page.goForward();
+  await expect(heading).toHaveText("Token wallet");
+});
+
 test("only pending routes show a loader, and a failed import offers a reload", async ({ page }) => {
   await page.goto("/create");
   await expect(page.locator("main h1")).toBeVisible();

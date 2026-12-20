@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { createPublicClient, http } from "viem";
+import { watchBlockNumber } from "viem/actions";
 import { bscTestnet } from "wagmi/chains";
-import { BSC_TESTNET_RPC } from "./wagmi";
+import { wagmiConfig } from "./wagmi";
 
 /**
  * The latest BSC Testnet block height, read straight from the public RPC. Returns null until the first answer, and
@@ -12,12 +12,12 @@ export function useChainBlock(): number | null {
   const [block, setBlock] = useState<number | null>(null);
 
   useEffect(() => {
-    const client = createPublicClient({ chain: bscTestnet, transport: http(BSC_TESTNET_RPC) });
+    const client = wagmiConfig.getClient({ chainId: bscTestnet.id });
     let unwatch: (() => void) | null = null;
 
     const start = () => {
       if (unwatch) return;
-      unwatch = client.watchBlockNumber({
+      unwatch = watchBlockNumber(client, {
         emitOnBegin: true,
         pollingInterval: 3000,
         onBlockNumber: (number) => setBlock(Number(number)),

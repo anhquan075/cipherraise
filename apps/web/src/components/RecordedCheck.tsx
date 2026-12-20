@@ -1,6 +1,4 @@
 import { useState } from "react";
-import { usePublicClient } from "wagmi";
-import { bscTestnet } from "wagmi/chains";
 import { ScanLine } from "lucide-react";
 import { checkPermissions, checkRecordedRun, type RecordedRun } from "../lib/recorded-check";
 import { MotionCollapse, MotionSwap } from "./MotionSwap";
@@ -12,7 +10,6 @@ const outcomes = {
 };
 
 export function RecordedCheck({ run, primary = false }: { run: RecordedRun; primary?: boolean }) {
-  const client = usePublicClient({ chainId: bscTestnet.id });
   const [state, setState] = useState<"idle" | "pending" | "matched" | "mismatch" | "network" | "unavailable">("idle");
   const messages = {
     idle: "Check public events without a wallet. Private amounts stay encrypted.",
@@ -23,10 +20,11 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
     unavailable: "Could not read all records. Retry or open the receipts in BscScan.",
   };
   async function check() {
-    if (!client || state === "pending") return;
+    if (state === "pending") return;
     setState("pending");
     try {
-      setState(await checkRecordedRun(client, run));
+      const { testnetClient } = await import("../lib/public-reads");
+      setState(await checkRecordedRun(testnetClient, run));
     } catch {
       setState("unavailable");
     }
@@ -35,7 +33,7 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
     <div className="stack-sm">
       <div className="row-wrap recorded-check">
         <button type="button" className={`btn btn--sm ${primary && state !== "matched" ? "btn--primary" : "btn--secondary"}`}
-          onClick={check} disabled={!client || state === "pending"}>
+          onClick={check} disabled={state === "pending"}>
           <ScanLine size={16} aria-hidden="true" /> Check Run {run} on chain
         </button>
         <div role="status" className={state === "matched" ? "ok-txt" : "meta-txt"}>
@@ -48,14 +46,14 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
 }
 
 function PermissionSample({ run }: { run: 4 | 7 }) {
-  const client = usePublicClient({ chainId: bscTestnet.id });
   const [result, setResult] = useState<Awaited<ReturnType<typeof checkPermissions>> | "loading" | "error" | null>(null);
   const labels = run === 4 ? ["Relayer A", "Holder B", "Wallet C"] : ["Holder 1", "Wallet 2", "Wallet 3"];
   async function read() {
-    if (!client) return;
+    if (result === "loading") return;
     setResult("loading");
     try {
-      setResult(await checkPermissions(client, run));
+      const { testnetClient } = await import("../lib/public-reads");
+      setResult(await checkPermissions(testnetClient, run));
     } catch {
       setResult("error");
     }
@@ -63,7 +61,7 @@ function PermissionSample({ run }: { run: 4 | 7 }) {
   return (
     <div className="stack-xs">
       <div className="row-wrap">
-        <button className="btn btn--primary btn--sm" type="button" disabled={!client || result === "loading"} onClick={read}>
+        <button className="btn btn--primary btn--sm" type="button" disabled={result === "loading"} onClick={read}>
           Check decryption permissions
         </button>
         <span className="meta-txt">{run === 4 ? "B’s cumulative dividend" : "Wallet 1’s share balance"}</span>
