@@ -46,36 +46,103 @@ button.threat__title[aria-expanded="true"] svg:last-child { transform: rotate(18
 }
 .recovery-paths dt { color: var(--color-accent); }
 .recovery-paths dd { margin: 0; color: var(--color-ink-2); max-width: 76ch; }
-.receipt-rail {
+.receipt-map {
+  --node: clamp(4rem, 7vw, 6rem);
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--space-2xs);
+  padding-block: var(--space-md);
+  background: radial-gradient(var(--color-rule) 0.8px, transparent 1px) center / 16px 16px;
 }
-.receipt-rail button {
+.receipt-map button {
+  position: relative;
   display: grid;
+  justify-items: center;
   gap: var(--space-xs);
-  text-align: left;
   border: none;
-  border-top: 2px solid var(--color-rule-2);
   background: transparent;
-  padding: var(--space-sm) var(--space-xs);
+  padding: 0;
   font: inherit;
   font-size: var(--text-sm);
   color: var(--color-ink-2);
   cursor: pointer;
-  transition: color var(--dur-short), background-color var(--dur-short), border-color var(--dur-short);
+  transition: color var(--dur-short);
 }
-.receipt-rail .num { font-size: var(--text-xs); }
-.receipt-rail button:hover { border-color: var(--color-ink-2); }
-.receipt-rail button[aria-pressed="true"] {
-  border-color: var(--color-accent);
+.receipt-map .num { font-size: var(--text-xs); color: var(--color-muted); }
+.receipt-map svg { width: var(--node); color: var(--color-muted); }
+.receipt-map .facet { fill: color-mix(in oklab, currentColor 18%, var(--color-paper-2)); }
+.receipt-map .pedestal { opacity: 0.55; fill: var(--color-paper-3); }
+.receipt-map button:is(:hover, :focus-visible, [aria-pressed="true"]) :is(svg, .num),
+.receipt-map button:is(:hover, :focus-visible, [aria-pressed="true"]) { color: var(--color-accent); }
+.receipt-map button[aria-pressed="true"] svg {
+  transform: translateY(-4px);
+  filter: drop-shadow(0 4px 12px var(--accent-border));
+}
+.receipt-wire {
+  position: absolute;
+  pointer-events: none;
+  top: calc(var(--node) * 0.65);
+  left: calc(50% + var(--node) / 2);
+  width: calc(100% - var(--node));
+  height: 1px;
+  color: var(--color-field-edge);
+  background: currentColor;
+}
+.receipt-wire::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-top: 1px solid;
+  border-right: 1px solid;
+  transform: translateX(-50%) rotate(45deg);
+}
+.receipt-map [data-traced="true"] :is(.receipt-wire, .pedestal),
+.receipt-map [aria-pressed="true"] .receipt-wire { color: var(--color-accent); }
+.receipt-count {
   color: var(--color-accent);
-  background: var(--accent-tint);
+  font-size: var(--text-sm);
+}
+.receipt-scene .btn { justify-self: start; align-self: start; }
+@media (prefers-reduced-motion: no-preference) {
+  .receipt-map svg { transition: transform var(--dur-short) var(--ease-out), color var(--dur-short); }
+  .receipt-map .receipt-wire { transition: color var(--dur-short); }
+  .receipt-map button[aria-pressed="true"] svg { animation: trace-node 400ms var(--ease-out); }
+}
+@keyframes trace-node {
+  from { stroke-dasharray: 0 300; }
+  to { stroke-dasharray: 300 300; }
 }
 @media (max-width: 680px) {
   .recovery-paths > div { grid-template-columns: 1fr; }
-  .receipt-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .receipt-rail button { padding-inline: var(--space-2xs); }
+  .receipt-map {
+    --node: 3.5rem;
+    --row-gap: var(--space-lg);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: var(--row-gap);
+    padding-right: var(--space-xs);
+  }
+  .receipt-map button { font-size: var(--text-xs); gap: var(--space-2xs); }
+  .receipt-map button:nth-child(4) { grid-area: 2 / 3; }
+  .receipt-map button:nth-child(5) { grid-area: 2 / 2; }
+  .receipt-map button:nth-child(6) { grid-area: 2 / 1; }
+  .receipt-map button:nth-child(n+4) .receipt-wire { left: auto; right: calc(50% + var(--node) / 2); transform: rotate(180deg); }
+  .receipt-map button:nth-child(3) .receipt-wire {
+    width: calc(50% - var(--node) / 2 + var(--space-2xs));
+    height: calc(100% + var(--row-gap));
+    background: none;
+    border: 1px solid;
+    border-left: 0;
+    border-radius: 0 var(--space-xs) var(--space-xs) 0;
+  }
+  .receipt-map button:nth-child(3) .receipt-wire::after {
+    top: 50%;
+    left: 100%;
+    transform: translate(-35%, -50%) rotate(135deg);
+  }
+  .receipt-trail .receipt-scene { min-width: 0; }
+  .receipt-events a { font-size: var(--text-xs); }
 }
 
 .proofs {
