@@ -214,6 +214,11 @@
     "evidence": {
       "note": "Recorded on 19 Dec 2026 on the v3.0.0 launcher. ev1 and ev2 come from scripts/evidence-run.ts (evidence/ folders hold the full records and check outputs); keeper_* is the keeper-driven raise 0x369d8adb5966e723921FfB6979E05dB0C890dc81 (keeper sent close, finalize, finalizeUnwrap and launch); lp_* are from scripts/live-path-checks.ts quick on that raise. ev3 is the stranger test: two fresh browser profiles drove the app (apps/web/e2e-live) on 19 Dec 2026; the wallets were injected test wallets, not a wallet extension.",
       "runs": {
+        "abortLaunch": {
+          "kind": "abort-launch",
+          "launcher": "0xdf5C2977cAf65366305aA579b67B533418c1A641",
+          "date": "2026-12-20"
+        },
         "ev1": {
           "kind": "launch",
           "folder": "evidence/testnet-run-1",
@@ -318,6 +323,8 @@
         "lp_vaultClaimToWithSig": "0x4e6cd309b2e78ca593047b179d6171973fcbaa7dae5e6f9841a5433a4f5c9ec1",
         "lp_unwrapShare": "0xa0ac745b59774880857ecbbce1211c00f2edef8b95ea2d989844e713ea286a43",
         "lp_finalizeUnwrapShare": "0x0e0a188c6bd13267c513c7225626821d2b8d50907ce236fbc82d9d8140b4477f",
+        "abortLaunch": "0x43f911ec22f87c58a4d46d18e6b1044d6bb05919af8ba4048d0f675990f84b8d",
+        "abortLaunchRefund": "0xb8d67f774183f6774030c91172e40d69601aebdf43e944952a60eb303c0ba93b",
         "ev3_newLauncher": "0x0625ea0125714e65a0a357f55f02a0320a167e7b9b0c42e254503b90f9a97349",
         "ev3_contributeA": "0x0f74f9eeab258987541d204d2f1d308699d7cba25de0a26c41c376b944c747a9",
         "ev3_contributeB": "0x62f57b02f7dbe76b6bc3541c7e0c0ad3fbf1e340a8ec83dee4d6ba6bd68a1d7f",
