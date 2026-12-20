@@ -6,6 +6,32 @@
 }
 
 .receipt-trail a { font-size: var(--text-sm); }
+.preset-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  gap: var(--space-md);
+}
+.preset-checks article {
+  padding: clamp(12px, 2vw, 24px);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-card);
+}
+.preset-checks h3 { font-size: var(--text-md); }
+.preset-checks svg.target-pill-mark { color: var(--color-flap); }
+.preset-checks table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.preset-checks :is(th, td) { text-align: center; padding-block: var(--space-sm); }
+.preset-checks tr { border-bottom: 1px solid var(--color-rule-2); }
+.preset-checks thead { font-size: var(--text-xs); color: var(--color-muted); }
+.preset-checks th:first-child { text-align: left; }
+.preset-checks td svg { width: 18px; margin-inline: auto; color: var(--color-accent); }
+.preset-checks .btn { align-self: start; margin-top: auto; }
+.preset-method summary { cursor: pointer; color: var(--color-ink); }
+.preset-method > :is(p, code) { display: block; margin-top: var(--space-sm); overflow-wrap: anywhere; }
+@media (max-width: 26rem) {
+  .preset-checks table { font-size: var(--text-xs); }
+  .preset-checks td.num { max-width: 7ch; }
+}
 .recorded-check [role="status"] { flex: 1 1 18rem; font-size: var(--text-sm); }
 .access-sample {
   display: grid;

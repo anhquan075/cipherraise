@@ -1,4 +1,4 @@
-import { isAddress } from "viem";
+import { isAddress, maxUint64 } from "viem";
 
 /** Limits enforced by ConfidentialCrowdLauncher.initialize; keeping them here lets the form say so before a transaction is sent. */
 export const MIN_SALE_SECONDS = 60;
@@ -63,6 +63,9 @@ export function validateRaiseForm(form: Record<string, string>): Record<string, 
   if (min === null || min === 0n) errors.minRaise = amountMessage;
   if (max === null || max === 0n) errors.hardCap = amountMessage;
   if (wallet === null || wallet === 0n) errors.walletCap = amountMessage;
+  for (const [key, amount] of Object.entries({ minRaise: min, hardCap: max, walletCap: wallet })) {
+    if (amount !== null && amount > maxUint64) errors[key] = "The contract supports up to 18446744073709.551615.";
+  }
   if (!errors.minRaise && !errors.hardCap && max! < min!) errors.hardCap = "The maximum raise must be at least the minimum raise.";
   if (!errors.walletCap && !errors.hardCap && wallet! > max!) errors.walletCap = "The per-wallet limit cannot be above the maximum raise.";
 

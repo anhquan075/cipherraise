@@ -1,4 +1,4 @@
-import deploymentsJson from "../data/bsc-testnet.json";
+import deploymentsJson from "../data/bsc-testnet.json" with { type: "json" };
 import { parseAbi, type Address, type Hex } from "viem";
 
 export const DEPLOYMENTS = deploymentsJson;
