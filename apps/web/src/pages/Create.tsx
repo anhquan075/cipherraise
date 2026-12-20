@@ -191,8 +191,11 @@ export function Create() {
     setSubmitted(true);
     const firstInvalid = fields.find((f) => errors[f.name]);
     if (firstInvalid) {
+      if (ADVANCED_FIELDS.has(firstInvalid.name) && !showAdvanced) {
+        setShowAdvanced(true);
+      }
       setStatus("Some fields need attention before this can be deployed. They are marked below.");
-      document.getElementById(`create-${firstInvalid.name}`)?.focus();
+      requestAnimationFrame(() => document.getElementById(`create-${firstInvalid.name}`)?.focus());
       return;
     }
     if (!form.salt.startsWith("0x") || form.salt.length !== 66) {
@@ -200,7 +203,10 @@ export function Create() {
       return;
     }
     if (!isAddress(form.quoteAdapter) || !isAddress(form.vaultFactory || zeroAddress) || !isAddress(form.auditor || zeroAddress)) {
+      if (!showAdvanced) setShowAdvanced(true);
       setStatus("All contract address fields must be valid EVM addresses.");
+      const badAddr = !isAddress(form.quoteAdapter) ? "quoteAdapter" : !isAddress(form.vaultFactory || zeroAddress) ? "vaultFactory" : "auditor";
+      requestAnimationFrame(() => document.getElementById(`create-${badAddr}`)?.focus());
       return;
     }
 
