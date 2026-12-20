@@ -1,5 +1,9 @@
 # CipherRaise
 
+[Open CipherRaise](https://cipherraise.vercel.app) · [Try the no-wallet simulation](https://cipherraise.vercel.app/sandbox) · [Testnet evidence](evidence/)
+
+The hosted build has not been tested with a real wallet extension. For the current OpenFour fork deployment, use [run 7](evidence/testnet-run-7-openfour/README.md) as the reference, not the hosted build.
+
 A confidential crowd-raise launcher for [Flap](https://docs.flap.sh) Pool Launch on BNB Chain, built with Zama FHE. Each contribution amount is encrypted on chain and the contract never reveals it. It adds the encrypted amounts, reveals only the total, launches the token through Flap's live Portal with that total as pool liquidity, and pays each contributor their share as an encrypted balance. Contributors also receive their part of the trading tax as an encrypted dividend.
 
 CipherRaise runs on **BSC testnet only**. It has not been audited by a third party. See [what blocks mainnet](docs/mainnet-readiness.md).
