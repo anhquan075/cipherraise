@@ -334,11 +334,16 @@ export function CreateOpenFour() {
       </aside>
 
       <div className="wb-bar" aria-label="Deploy">
-        <div className="wb-bar__summary">
-          <span className="wb-bar__name">{form.symbol.trim() || "New raise"}</span>
+        <div className="wb-bar__text">
+          <strong className="wb-bar__name">{form.symbol.trim() || "New raise"}</strong>
           <span className="meta-txt num">
             {form.minRaise || "—"}–{form.hardCap || "—"} WBNB
           </span>
+          {status && (
+            <span className="wb-bar__status" role="status">
+              {status}
+            </span>
+          )}
         </div>
         <button type="submit" className="btn btn--primary" disabled={busy || !address}>
           <Rocket size={14} aria-hidden="true" />
