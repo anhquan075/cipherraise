@@ -21,6 +21,51 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     });
   }
 
+  for (const width of [320, 900]) {
+    test(`sandbox keeps the active transfer and all stages in reach at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("/sandbox");
+      const stages = page.getByRole("group", { name: "Choose a step" }).getByRole("button");
+      await expect(stages).toHaveCount(5);
+      for (const stage of await stages.all()) await expect(stage).toBeInViewport({ ratio: 1 });
+      const transfer = page.locator(".flow-focus");
+      await expect(transfer).toBeInViewport({ ratio: 1 });
+      await expect(transfer).not.toContainText("1,250");
+      await page.getByRole("group", { name: "Whose view" }).getByRole("button", { name: "Alice" }).click();
+      await expect(transfer).toContainText("1,250");
+
+      const controls = page.getByRole("group", { name: "Play the walkthrough" });
+      const progress = controls.getByRole("progressbar");
+      await controls.getByRole("button", { name: "Play" }).click();
+      await expect(controls.getByRole("button", { name: "Pause" })).toBeVisible();
+      await controls.getByRole("button", { name: "Next call" }).click();
+      await expect(controls.getByRole("button", { name: "Play" })).toBeVisible();
+      await expect(progress).toHaveAttribute("aria-valuenow", "2");
+      await expect(transfer).not.toContainText("750");
+      await stages.last().click();
+      await expect(page.getByRole("heading", { name: "Trading tax pays dividends" })).toBeVisible();
+      await controls.getByRole("button", { name: "Previous call" }).click();
+      await expect(stages.nth(3)).toHaveAttribute("aria-pressed", "true");
+      await controls.getByRole("button", { name: "Reset the walkthrough" }).click();
+      await expect(progress).toHaveAttribute("aria-valuenow", "1");
+      await expect(stages.first()).toHaveAttribute("aria-pressed", "true");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    });
+  }
+
+  test("compact playback keeps keyboard focus on a continuing contract", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.clock.install();
+    await page.goto("/sandbox");
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    const token = page.locator(".flow-focus").getByRole("button", { name: "cUSD" });
+    await token.focus();
+    await page.clock.fastForward(6500);
+    await expect(page.getByRole("progressbar", { name: "Walkthrough progress" })).toHaveAttribute("aria-valuenow", "2");
+    await expect(token).toBeFocused();
+  });
+
   test("home hero fits above the fold at 1280x800", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
