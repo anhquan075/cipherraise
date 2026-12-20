@@ -20,6 +20,7 @@ export function PayoutCheck(props: Props) {
 }
 
 function CheckForm({ raise, kind, lastHash, owner }: Props & { owner: `0x${string}` }) {
+  const label = kind === "leftover" ? "returned quote" : kind;
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
   const [hash, setHash] = useState(lastHash ?? "");
@@ -35,9 +36,10 @@ function CheckForm({ raise, kind, lastHash, owner }: Props & { owner: `0x${strin
       if (result === "ambiguous") {
         setStatus("Inconclusive. The block changed or contains other activity that prevents isolating this payout.");
       } else if (result === "wrong-claim") {
-        setStatus(`Not checked. Use a successful ${kind} transaction from this raise that paid your own contribution to this wallet.`);
+        setStatus(`Not checked. Use a successful ${label} transaction from this raise that paid your own contribution to this wallet.`);
       } else {
-        setStatus(result ? `Pass: your ${kind} increased your balance by the expected amount.`
+        setStatus(result ? `Pass: your ${label} increased your balance by the expected amount.`
+          : kind === "leftover" ? "No matching positive return. A small allocation can round down to zero."
           : "Fail: no positive payout or the balance change did not match.");
       }
     } catch {
@@ -49,7 +51,7 @@ function CheckForm({ raise, kind, lastHash, owner }: Props & { owner: `0x${strin
 
   return (
     <details className="advanced">
-      <summary>Verify my {kind} balance</summary>
+      <summary>Verify my {label} balance</summary>
       <div className="advanced__body stack-sm">
         <p className="meta-txt">For claims to yourself, including relayed claims. Sign to compare balances locally. Only the result is shown.</p>
         <label className="field-group meta-txt">

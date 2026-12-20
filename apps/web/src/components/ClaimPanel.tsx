@@ -243,7 +243,7 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
         </div>
       </details>
 
-      {raise.launcherKind === "flap" && <PayoutCheck raise={raise} kind="share" lastHash={lastHash} />}
+      <PayoutCheck raise={raise} kind="share" lastHash={lastHash} />
       <div className="notice-band row-wrap">
         <AlertTriangle size={16} aria-hidden="true" />
         <p className="meta-txt">
