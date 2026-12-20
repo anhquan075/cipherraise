@@ -1,6 +1,6 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Vantage structure, BNB-inspired gold on graphite, retuned (named by request) · redesign: full · job: try
- * hero: Stage (home only) · nav: floating pill · footer: colophon · imagery: product · signature: a chain of hairline blocks whose confirmation pulse lights each block in turn, the live head block in gold, ahead of the sealed-vault prism
- * states: loading, empty, error and full on the screens that fetch · vantage: object, sodium-warm
+/* Hallmark · shape: app screen · genre: atmospheric · theme: Vantage structure, deep-cyber obsidian + sovereign gold (by request) · redesign: full · job: try
+ * hero: Stage (home only) · nav: floating liquid-glass pill · footer: colophon · imagery: product · signature: a chain of hairline blocks whose confirmation pulse lights each block in turn, the live head block in gold, ahead of the sealed-vault prism
+ * states: loading, empty, error and full on the screens that fetch · vantage: object, cyber-obsidian-gold
  * axes: dark/grotesk-sans/chromatic-yellow · posture: restrained · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: E, the chain must stay behind the headline mask so the lede keeps contrast; the radial paper mask and a still frame under reduced motion answer it */
 /* Hallmark · waive 39b · .flow-node is a diagram box that holds the contract's stored values, and it is a button only so it can be selected; its height is the content, and the hit target is far above 44px · the diagram boxes are not marketing controls */
@@ -62,9 +62,12 @@
   gap: var(--space-md);
   min-height: 56px;
   padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-lg);
-  background: color-mix(in oklab, var(--color-paper) 90%, transparent);
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
   border: var(--rule-hair) solid var(--color-rule-2);
   border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-nav);
 }
 
 .nav-left {
@@ -150,7 +153,8 @@
 
 .nav-link[aria-current="page"] {
   color: var(--color-ink);
-  background: var(--color-paper-3);
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 var(--rule-hair) var(--accent-border);
 }
 
 .nav-actions {
@@ -417,7 +421,7 @@ p.meta-txt {
 /* The word "Flap" is set in Flap's own brand typeface so the name reads as theirs */
 /* "private" is cloaked: dimmed into the background, and briefly decloaks to full ink twice after load, then rests */
 .hero-stealth {
-  color: var(--color-muted);
+  color: color-mix(in oklab, var(--color-accent) 42%, var(--color-muted));
   animation: stealth-decloak 4.6s ease-in-out 1.4s 2;
 }
 
@@ -430,30 +434,46 @@ p.meta-txt {
 @keyframes stealth-decloak {
   0%,
   45% {
-    color: var(--color-muted);
+    color: color-mix(in oklab, var(--color-accent) 42%, var(--color-muted));
   }
   70% {
     color: var(--color-ink);
   }
   100% {
-    color: var(--color-muted);
+    color: color-mix(in oklab, var(--color-accent) 42%, var(--color-muted));
   }
 }
 
-.hero-flap {
+.hero-flap,
+.hero-four {
   font-family: var(--font-flap);
   font-weight: 400;
   letter-spacing: -0.04em;
-  color: var(--color-flap);
   white-space: nowrap;
 }
 
-.hero-flap__mark {
+.hero-flap {
+  color: var(--color-flap);
+}
+
+.hero-four {
+  color: var(--color-four);
+}
+
+.hero-flap__mark,
+.hero-four__mark {
   display: inline-block;
-  width: 0.82em;
-  height: 0.82em;
+  width: 0.84em;
+  height: 0.84em;
   margin-right: 0.12em;
-  vertical-align: -0.1em;
+  vertical-align: -0.11em;
+  object-fit: contain;
+}
+
+.hero-four__mark {
+  width: 0.92em;
+  height: 0.92em;
+  vertical-align: -0.15em;
 }
 
 /* ---------- Hero grid: hairlines, quiet behind the copy, gathering toward the edges ---------- */
@@ -581,23 +601,24 @@ p.meta-txt {
   inset: -1px;
   pointer-events: none;
   background:
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) left top / var(--tick) 1px no-repeat,
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) left top / 1px var(--tick) no-repeat,
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) right top / var(--tick) 1px no-repeat,
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) right top / 1px var(--tick) no-repeat,
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) left bottom / var(--tick) 1px no-repeat,
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) left bottom / 1px var(--tick) no-repeat,
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) right bottom / var(--tick) 1px no-repeat,
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) right bottom / 1px var(--tick) no-repeat;
+    linear-gradient(var(--color-field-edge), var(--color-field-edge)) left top / var(--tick) 1px no-repeat,
+    linear-gradient(var(--color-field-edge), var(--color-field-edge)) left top / 1px var(--tick) no-repeat,
+    linear-gradient(var(--color-field-edge), var(--color-field-edge)) right top / var(--tick) 1px no-repeat,
+    linear-gradient(var(--color-field-edge), var(--color-field-edge)) right top / 1px var(--tick) no-repeat,
+    linear-gradient(var(--color-field-edge), var(--color-field-edge)) left bottom / var(--tick) 1px no-repeat,
+    linear-gradient(var(--color-field-edge), var(--color-field-edge)) left bottom / 1px var(--tick) no-repeat,
+    linear-gradient(var(--color-field-edge), var(--color-field-edge)) right bottom / var(--tick) 1px no-repeat,
+    linear-gradient(var(--color-field-edge), var(--color-field-edge)) right bottom / 1px var(--tick) no-repeat;
 }
 
 .well {
-  background: var(--color-paper-2);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-card);
   padding: var(--space-lg);
 }
 
 .well--raised {
-  background: var(--color-paper-3);
+  background: linear-gradient(180deg, var(--color-paper-3), var(--color-paper-2));
   box-shadow: var(--shadow-card);
   padding: var(--space-lg);
 }
@@ -621,6 +642,7 @@ p.meta-txt {
 .band-2 {
   background: var(--color-paper-2);
   color: var(--color-ink);
+  border-block: var(--rule-hair) solid var(--color-rule);
   padding-block: var(--section-gap-s);
 }
 
@@ -677,7 +699,7 @@ p.meta-txt {
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: translateY(1px) scale(0.99);
 }
 
 .btn:disabled,
@@ -694,6 +716,7 @@ p.meta-txt {
   background: var(--color-accent);
   border-color: var(--color-accent);
   color: var(--color-accent-ink);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-ink) 32%, transparent);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -704,14 +727,18 @@ p.meta-txt {
 }
 
 .btn--secondary {
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   border-color: var(--color-field-edge);
   color: var(--color-ink);
+  box-shadow: inset 0 1px 0 var(--edge-specular);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .btn--secondary:hover:not(:disabled) {
     background: var(--color-paper-3);
-    border-color: var(--color-ink-2);
+    border-color: var(--accent-border);
   }
 }
 
@@ -1648,35 +1675,33 @@ textarea.input {
   }
 }
 
-/* ---------- Sandbox intro: what this is, then three things to do ---------- */
+/* ---------- Sandbox intro: borderless editorial header + hairline telemetry guide (no card-inside-a-card) ---------- */
 .sandbox-intro {
   display: grid;
-  gap: var(--space-lg);
-  padding: var(--space-lg);
-  background: var(--color-paper-2);
-  border: var(--rule-hair) solid var(--color-rule-2);
-  border-radius: var(--radius-card);
+  gap: var(--space-md);
+  padding-bottom: var(--space-md);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
 }
 
 .sandbox-intro__top {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-md);
 }
 
 .sandbox-intro__copy {
   display: grid;
-  gap: var(--space-sm);
+  gap: var(--space-xs);
   min-width: 0;
 }
 
 .sandbox-intro__lead {
-  max-width: 40ch;
+  max-width: 44ch;
   color: var(--color-ink-2);
-  font-size: var(--text-title);
-  line-height: 1.5;
+  font-size: var(--text-lead);
+  line-height: 1.45;
 }
 
 .sandbox-intro__facts {
@@ -1693,6 +1718,7 @@ textarea.input {
   align-items: center;
   gap: var(--space-xs);
   padding: var(--space-2xs) var(--space-sm);
+  background: var(--color-paper-2);
   border: var(--rule-hair) solid var(--color-rule-2);
   border-radius: var(--radius-pill);
   color: var(--color-muted);
@@ -1712,13 +1738,14 @@ textarea.input {
   flex: none;
 }
 
-/* Three things to do, side by side, each with its own icon. */
+/* Three concise action cues separated by crisp vertical hairlines so the FHE flow diagram stays above the fold. */
 .sandbox-intro__how {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-sm);
+  gap: 0;
   margin: 0;
-  padding: 0;
+  padding-top: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--color-rule);
   list-style: none;
   counter-reset: how;
 }
@@ -1728,45 +1755,53 @@ textarea.input {
   align-items: center;
   gap: var(--space-sm);
   min-width: 0;
-  padding: var(--space-sm) var(--space-md);
-  background: var(--color-paper);
-  border: var(--rule-hair) solid var(--color-rule);
-  border-radius: var(--radius-card);
-  color: var(--color-ink);
+  padding: var(--space-xs) var(--space-md);
+  border-inline-start: var(--rule-hair) solid var(--color-rule);
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
   counter-increment: how;
+}
+
+.sandbox-intro__how li:first-child {
+  border-inline-start: 0;
+  padding-inline-start: 0;
 }
 
 .sandbox-intro__icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border: var(--rule-hair) solid var(--color-accent);
-  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  background: var(--accent-tint);
+  border: var(--rule-hair) solid var(--accent-border);
+  border-radius: var(--radius-card);
   color: var(--color-accent);
 }
 
 .sandbox-intro__how b {
+  color: var(--color-ink);
   font-weight: 500;
 }
 
 /* The button's name, set as a key cap so it is easy to find on the page. */
 .sandbox-intro__key {
-  padding: 0 var(--space-xs);
+  padding: 1px var(--space-xs);
   background: var(--color-paper-3);
-  border: var(--rule-hair) solid var(--color-rule-2);
+  border: var(--rule-hair) solid var(--accent-border);
   border-radius: var(--space-2xs);
   color: var(--color-accent);
 }
 
-@media (max-width: 40rem) {
-  .sandbox-intro {
-    padding: var(--space-md);
-  }
-
+@media (max-width: 48rem) {
   .sandbox-intro__how {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-xs);
+  }
+
+  .sandbox-intro__how li {
+    border-inline-start: 0;
+    padding: var(--space-2xs) 0;
   }
 }
 
@@ -2307,14 +2342,14 @@ textarea.input {
   inset: 5px;
   pointer-events: none;
   background:
-    linear-gradient(var(--color-accent), var(--color-accent)) top left / 16px 2px no-repeat,
-    linear-gradient(var(--color-accent), var(--color-accent)) top left / 2px 16px no-repeat,
-    linear-gradient(var(--color-accent), var(--color-accent)) top right / 16px 2px no-repeat,
-    linear-gradient(var(--color-accent), var(--color-accent)) top right / 2px 16px no-repeat,
-    linear-gradient(var(--color-accent), var(--color-accent)) bottom left / 16px 2px no-repeat,
-    linear-gradient(var(--color-accent), var(--color-accent)) bottom left / 2px 16px no-repeat,
-    linear-gradient(var(--color-accent), var(--color-accent)) bottom right / 16px 2px no-repeat,
-    linear-gradient(var(--color-accent), var(--color-accent)) bottom right / 2px 16px no-repeat;
+    linear-gradient(var(--color-ink-2), var(--color-ink-2)) top left / 16px 2px no-repeat,
+    linear-gradient(var(--color-ink-2), var(--color-ink-2)) top left / 2px 16px no-repeat,
+    linear-gradient(var(--color-ink-2), var(--color-ink-2)) top right / 16px 2px no-repeat,
+    linear-gradient(var(--color-ink-2), var(--color-ink-2)) top right / 2px 16px no-repeat,
+    linear-gradient(var(--color-ink-2), var(--color-ink-2)) bottom left / 16px 2px no-repeat,
+    linear-gradient(var(--color-ink-2), var(--color-ink-2)) bottom left / 2px 16px no-repeat,
+    linear-gradient(var(--color-ink-2), var(--color-ink-2)) bottom right / 16px 2px no-repeat,
+    linear-gradient(var(--color-ink-2), var(--color-ink-2)) bottom right / 2px 16px no-repeat;
 }
 
 .flow-node[data-kind="hub"][data-active="true"] {
@@ -2680,12 +2715,17 @@ textarea.input {
   color: var(--color-ink-2);
   text-align: left;
   cursor: pointer;
+  transition:
+    background-color var(--dur-short) var(--ease-out),
+    border-color var(--dur-short) var(--ease-out),
+    color var(--dur-short) var(--ease-out);
 }
 
 .flow-tab[aria-pressed="true"] {
-  border-color: var(--color-accent);
-  background: var(--color-paper-3);
+  border-color: var(--accent-border);
+  background: var(--accent-tint);
   color: var(--color-ink);
+  box-shadow: inset 0 2px 0 var(--color-accent);
 }
 
 .flow-tab__n {
@@ -2693,9 +2733,29 @@ textarea.input {
   color: var(--color-muted);
 }
 
+.flow-tab[aria-pressed="true"] .flow-tab__n {
+  color: var(--color-accent);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .flow-tab:hover {
-    border-color: var(--color-ink-2);
+    border-color: var(--accent-border);
+    color: var(--color-ink);
+  }
+}
+
+@media (max-width: 48rem) {
+  .flow-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: none;
+    padding-bottom: var(--space-2xs);
+  }
+
+  .flow-tab {
+    flex: none;
+    white-space: nowrap;
   }
 }
 
