@@ -47,6 +47,7 @@ import {
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { gasPriceWithFloor, LAUNCH_GAS_LIMIT, RaiseState as State } from "./keeper-decision.ts";
 import { abortBudget, prepareAbort } from "./evidence-abort.ts";
+import { MAX_SALE_SECONDS, MIN_SALE_SECONDS } from "../apps/web/src/lib/raise-form-validation.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const deployments = JSON.parse(readFileSync(resolve(here, "../contracts/deployments/bsc-testnet.json"), "utf8"));
@@ -264,7 +265,9 @@ const call = (wallet: Wallet, params: Record<string, unknown>) => (gasPrice: big
 
 async function main(mode: "launch" | "refund" | "abort", dir: string, n: number, saleSeconds: number, pk: Hex) {
   if (!Number.isSafeInteger(n) || n < 2) throw new Error("use at least 2 wallets");
-  if (!Number.isSafeInteger(saleSeconds) || saleSeconds <= 0) throw new Error("invalid sale length");
+  if (!Number.isSafeInteger(saleSeconds) || saleSeconds < MIN_SALE_SECONDS || saleSeconds > MAX_SALE_SECONDS) {
+    throw new Error(`sale length must be ${MIN_SALE_SECONDS} to ${MAX_SALE_SECONDS} whole seconds`);
+  }
   if (mode === "abort" && !process.env.BSC_TESTNET_RPC_URL) {
     throw new Error("set BSC_TESTNET_RPC_URL to a testnet archive RPC: resume and the leak scan need over 24 hours of history");
   }
