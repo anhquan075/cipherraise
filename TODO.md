@@ -13,11 +13,9 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 ## Owner only (a person, an account or a decision is needed)
 
 - [x] **OpenFour sell-out question: decided 20 Dec, change it.** Built, deployed (factory `0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962`) and run live (run 7); pull request 9.
-- [ ] **Flap factory redeploy: decided 20 Dec ("everything, now"), NOT DONE.** The Flap contracts are unchanged since v3.0.0 (18 Dec), which already has every Phase 10 change, so a redeploy changes no behaviour and resets the evidence: runs 1 to 4, raises A and B and the Sourcify links become the previous deployment, and the abort timers restart. Steps: `DeployFactories` and Sourcify verification, both deployment records, README and proof pages, new timed-setup raises (the stalled-close one before about 28 Dec to beat the 4 Jan freeze), re-recorded runs 1 and 2, the quick live-path check, a gas-table retake. Each live step needs a fresh `.env` approval. Then update `plan.md` lines 136-145 and 739-744, Phase 5 steps 3-4, Phase 9 lines 85 and 87, and Phase 10 (its status says pending). If the owner drops it, only that plan text needs a pass.
+- [x] **Keep Flap v3.0.0.** The owner approved the existing factories for this release. No contract was redeployed. Runs 1 to 4, the source links and the original timers for A and B still apply.
 - [ ] **Post the four organiser questions by 22 Dec** (BNB Hack Telegram). Confirm whether the tracks question was already asked on 17 Dec. Draft: [owner pack](docs/submission/owner-pack.md).
-- [x] **Static app hosted on [Vercel](https://cipherraise.vercel.app)** with SPA rewrites. Linked from the README and all three write-ups.
-- [x] Check the hosted release against the current factory addresses. **Mismatch on 20 Dec:** [production](https://cipherraise.vercel.app) still references the retired OpenFour factory. Do not sign there yet.
-- [ ] Publish the final approved build and [check the hosted files](docs/submission/hosted-run.md#before-signing) before the hosted run. Git pushes do not auto-deploy.
+- [x] Published [cdb91d3](https://github.com/anhquan075/cipherraise/commit/cdb91d317e0d435df77a7c86ed45213bd9f48334) to [Vercel](https://cipherraise.vercel.app). [Release check](docs/submission/hosted-run.md#before-signing): nine routes and 65 assets matched, including Flap v3.0.0 and OpenFour v1.1.0. Repeat immediately before the wallet run. Git pushes do not auto-deploy.
 - [ ] Decide whether to host the keeper or drop it from the entry. Name the container host and arrange the key separately. The local Docker run does not prove hosted operation or recovery from a reverted launch.
 - [ ] **Release public source before 12 Jan.** Review history first. If any earlier commits must stay private, publish a reviewed source snapshot separately with owner approval and update all submission links.
 - [x] **Try Flap's creation form and listing.** [Screenshots, 20 Dec](docs/submission/flap-track.md#screenshots-of-flaps-own-pages): the listing shows our launcher and factory. The public creation URL rendered "page not found", not a transaction revert.
@@ -52,7 +50,6 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 | 20 Dec | `abortLaunch` run (done) |
 | 22 Dec | Post the organiser questions |
 | 26 Dec | `abortStalledClose` run |
-| 28 Dec | Latest sensible date for a Flap redeploy's stalled-close raise (7 days, before the 4 Jan freeze) |
 | 4 Jan | Contract freeze |
 | 5 Jan | Four.meme go/no-go |
 | 11 Jan | Re-read every track page |

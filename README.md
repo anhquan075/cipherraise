@@ -2,7 +2,7 @@
 
 [Open CipherRaise](https://cipherraise.vercel.app) · [Try the no-wallet simulation](https://cipherraise.vercel.app/sandbox) · [Testnet evidence](evidence/)
 
-The hosted build has not been tested with a real wallet extension. For the current OpenFour fork deployment, use [run 7](evidence/testnet-run-7-openfour/README.md) as the reference, not the hosted build.
+The [verified Vercel build](docs/submission/hosted-run.md#before-signing) uses Flap v3.0.0 and our OpenFour v1.1.0 fork on BSC Testnet. It has not been tested with a real wallet extension. [Run 7](evidence/testnet-run-7-openfour/README.md) is scripted evidence, not a hosted wallet run.
 
 A confidential crowd-raise launcher for [Flap](https://docs.flap.sh) Pool Launch on BNB Chain, built with Zama FHE. Each contribution amount is encrypted on chain and the contract never reveals it. It adds the encrypted amounts, reveals only the total, launches the token through Flap's live Portal with that total as pool liquidity, and pays each contributor their share as an encrypted balance. Contributors also receive their part of the trading tax as an encrypted dividend.
 

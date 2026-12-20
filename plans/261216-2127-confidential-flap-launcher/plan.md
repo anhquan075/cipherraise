@@ -37,7 +37,7 @@ On BSC testnet, Run 1 launched through the Flap Portal and Run 2 refunded contri
 
 What stays public, and we say so: who took part, when, the total raised, and any amount a holder later converts back to a normal token. Converting the whole share in one step gives away the share, and with it the contribution. With few contributors, whoever controls all the other wallets can work out the last one's amount from the total. Zama hides amounts, not addresses.
 
-Limits found by the 18 Dec red team, each read in source and none yet stated in the README or the app (tasks in Phase 9):
+Historical findings from the 18 Dec review, before Phase 10. For current behavior see [the limits](../../docs/limits.md) and [submission evidence](../../docs/submission/checklist.md).
 
 - **The hard cap is an oracle.** A contributor can decrypt their own result, so they learn whether a contribution fitted under the cap. Within one wallet limit of the cap, refused contributions that cost only gas reveal the running total, and from it a contribution made between two probes (`:328-331`, `:336`).
 - **A relayed claim with a tip tells the relayer the share.** The tip is a percentage of the encrypted share and the relayer can decrypt what it receives, so share and contribution follow by arithmetic. The signature does not name the relayer, so whoever submits first learns it (`ShareMath.sol:71-73`; the signed claim is checked at `ConfidentialCrowdLauncher.sol:522-524` and the relayer is paid at `:548-551`). A tip of zero leaks nothing.
@@ -50,7 +50,7 @@ Limits found by the 18 Dec red team, each read in source and none yet stated in 
 - **Four paths have never run on the live network:** the vault's relayed claim with a tip, `abortLaunch`, a refund after an abort, and a share converted back. `abortStalledClose` needs a seven-day wait and stays fork-tested. Phase 5 runs the first four.
 <!-- Updated: Red Team Session 3 - Citation corrected; key rename dropped; four limits added from the second pass -->
 
-On 18 Dec the owner chose one redeploy on 3 Jan (Phase 10). It removes the relayer tip and names the submitter in the signed claim, fixes the auditor when the raise is created, and corrects the two descriptions, so those three limits then describe the 18 Dec deployment only. It also adds a creator tranche of up to 20%, vested and public, which contributors fund; the earlier line "the creator takes no tokens" no longer holds for a raise that sets one.
+Flap v3.0.0 includes the Phase 10 changes: no relayer tip, a named submitter, an auditor fixed at creation, corrected descriptions and an optional public creator tranche of up to 20%, vested and funded by contributors. The owner chose to keep this deployment. Earlier proposals for a 3 Jan redeploy are historical.
 <!-- Updated: Validation Session 4 - Redeploy decided; three limits removed, creator tranche added -->
 <!-- Updated: Red Team Session 2 - Qualified the claims and listed five limits found in source -->
 
@@ -100,12 +100,12 @@ Budget: zero real funds. Testnet only.
 | 2 | [Phase 2: Confidential raise contracts](./phase-02-confidential-raise-contracts.md) | Done (Hardened v2.0.0 + `40/40` unit/fuzz PASS + live `scripts/e2e-testnet.ts` verified) |
 | 3 | [Phase 3: Flap launch and confidential claim](./phase-03-flap-launch-and-confidential-claim.md) | Done (`10/10` BSC 97+56 fork PASS + `docs/audit-phase3.md` + live `0x7777` launch, claims, V2 swap tax & `CrowdTaxVault` dividends on Chain 97) |
 | 4 | [Phase 4: Web app](./phase-04-web-app.md) | In progress (six routes built and redesigned; the hosted "stranger completes the flow" gate is not yet verified) |
-| 5 | [Phase 5: Testnet evidence and hardening](./phase-05-testnet-evidence-and-hardening.md) | In progress (19 Dec: two of the four never-run-live paths proven on testnet and two waiting on the clock, 20 and 26 Dec; no success box ticked yet: the five-wallet run tooling, three recorded runs, leak and decrypt-denied checks, fork-suite output and fresh-clone check are not started) |
-| 6 | [Phase 6: Submission package](./phase-06-submission-package.md) | Pending |
-| 7 | [Phase 7: OpenFour adapter for Four.meme (optional)](./phase-07-openfour-adapter-for-fourmeme.md) | Pending |
-| 8 | [Phase 8: Novelty and production hardening](./phase-08-novelty-and-production-hardening.md) | In progress (items 1-5 built and tested; the keeper's launch and abort path was repaired on 19 Dec and a raise went from Open to Launched under the keeper in Docker on testnet, and a real auditor wallet decrypted on testnet; still unproven live: `abortLaunch`, `abortStalledClose` and a reverted launch reaching the abort branch on chain; item 6, the on-chain minimum contributors, is off: the owner's redeploy does not include it) |
-| 9 | [Phase 9: Proof and trust](./phase-09-proof-and-trust.md) | In progress (seven of the eight original boxes ticked on 18 Dec; the vesting no-go was overruled by the owner and the build moved to Phase 10; red-team disclosure tasks added; links, gas table and proof rows to be retaken after the 3 Jan redeploy) |
-| 10 | [Phase 10: Contract changes and redeploy](./phase-10-contract-changes-and-redeploy.md) | Pending (decided 18 Dec: no relayer tip and a bound submitter, auditor fixed at creation, descriptions corrected, creator vesting; one redeploy on 3 Jan) |
+| 5 | [Phase 5: Testnet evidence and hardening](./phase-05-testnet-evidence-and-hardening.md) | In progress. Raise A aborted and refunded. Raise B and the hosted five-wallet run are pending. |
+| 6 | [Phase 6: Submission package](./phase-06-submission-package.md) | Vercel release verified. Submission pending. |
+| 7 | [Phase 7: OpenFour adapter for Four.meme (optional)](./phase-07-openfour-adapter-for-fourmeme.md) | Run 7 used our v1.1.0 fork. Track decision pending. |
+| 8 | [Phase 8: Novelty and production hardening](./phase-08-novelty-and-production-hardening.md) | The keeper launched a testnet raise from local Docker. Hosting and recovery from a reverted launch are unproven. No minimum contributor count. |
+| 9 | [Phase 9: Proof and trust](./phase-09-proof-and-trust.md) | In progress. Recheck existing deployment links at the 4 Jan freeze. |
+| 10 | [Phase 10: Contract changes and redeploy](./phase-10-contract-changes-and-redeploy.md) | Done on Flap v3.0.0. No additional redeploy planned. |
 
 ### Schedule (Vietnam time)
 
@@ -115,16 +115,16 @@ Budget: zero real funds. Testnet only.
 | 2 | 21-28 Dec | X | 1 | Raise, close, reveal and refund pass unit tests and one run on live testnet |
 | 3 | 29 Dec-4 Jan | X | 2 | One full raise launches a token on BSC testnet and two wallets claim; one aborted raise refunds |
 | 4 | 29 Dec-7 Jan | Y | 2 (uses 3 from 4 Jan) | A stranger can complete the flow in the hosted app; scope checkpoint 5 Jan |
-| 5 | 22 Dec-11 Jan | X, Y | 3, 4, 9, 10 | Contract review closed by 26 Dec, before the owner's contract decision; run tooling done by 3 Jan; three evidence runs recorded 4-9 Jan on the contracts redeployed on 3 Jan; app and docs freeze 12 Jan |
+| 5 | 22 Dec-11 Jan | X, Y | 3, 4, 9, 10 | Contract review, timed abort, hosted wallet run and remaining evidence on v3.0.0; app and docs freeze 12 Jan |
 | 6 | 11-15 Jan | Y | 5 | Submitted by 15 Jan 12:00 UTC |
 | 7 | 6-11 Jan | X | 3; decision on 5 Jan | Optional. Same days as Phase 5, so it runs only if someone other than X can carry X's part of Phase 5 |
-| 8 | 18 Dec-8 Jan | X, Y | 3 | Keeper, privacy-floor meter, Slither and Echidna results, auditor view and mainnet gate done by 8 Jan; keeper launch and abort fixed by 30 Dec and proven on one live raise on the redeployed contracts, 3-5 Jan, from a hosted container; item 6 off |
-| 9 | 18 Dec-5 Jan | X, Y | 3, 8, 10 | Contracts verified and linked, gas table, `/proof` page, trust section and first README done; vesting no-go recorded 18 Dec and overruled the same day; red-team disclosures and wording fixes done by 2 Jan; links, gas table and proof rows retaken on 3-4 Jan; contracts frozen 4 Jan |
-| 10 | 19 Dec-3 Jan | X | 3 | New launcher factory and vault factory deployed and source-verified on 3 Jan with all four changes, size check and both fork suites green |
+| 8 | 18 Dec-8 Jan | X, Y | 3 | Keeper, privacy-floor meter, Slither and Echidna results, auditor view and mainnet gate. Keeper hosting needs an owner decision. If retained, use a separate raise on v3.0.0, never A or B. |
+| 9 | 18 Dec-5 Jan | X, Y | 3, 8, 10 | Review source links, gas figures and proof rows at the 4 Jan freeze. |
+| 10 | 18-19 Dec | X | 3 | Existing launcher and vault factories retained. See [source coverage](../../docs/submission/checklist.md). |
 
 **One contract freeze.** Contracts freeze on 4 Jan and the deployment that exists then is the final one. There is no redeploy on 8 Jan. 12 Jan is the freeze for the app and the docs.
 
-**Contract-change decision, taken 18 Dec (Validation Session 4).** The owner chose one redeploy before the freeze, carrying four changes: the relayer tip removed and the submitter bound in the signed claim (launcher and vault), the auditor fixed when the raise is created, the two on-chain descriptions corrected, and creator vesting built with no decision gate. The work is Phase 10: tests and build 19 Dec-1 Jan, an agent review of the diff on 2 Jan, redeploy and verification on 3 Jan. Hiding a failed raise's total, the on-chain minimum of contributors and the pro-rata hard cap are not taken and stay disclosed limits. The 18 Dec deployment becomes the previous deployment, and every piece of evidence is recorded again on the new one in 4-9 Jan. Proposed fallback, for the owner to confirm: if no verified new factory exists at the end of 3 Jan, the 18 Dec deployment stays the submission deployment.<!-- Updated: Validation Session 4 - Decision taken; replaces the 27-28 Dec proposal and the no-change default -->
+**Release decision, 20 Dec UTC.** The [hosted build](../../docs/submission/hosted-run.md#before-signing) uses the existing Flap v3.0.0 deployment. Keep the original evidence and abort timers. Failed totals remain public, there is no minimum contributor count and the hard cap is not pro-rata.
 **Work before 4 Jan was overbooked.** The scope reviewer of the second pass counted about 13 person-days of tasks in 29 Dec-3 Jan and about 22.5 days of work in about 21; the plan's author did not re-derive the figures. The second pass therefore cut five tasks the first pass had added: three adversary-demonstration scripts, a repository scan, a stricter `problems()` check, a separate dress rehearsal and a pre-audit-checks document. The owner then added Phase 10 to the same window, with vesting ungated; this is the plan's largest schedule risk and has a row under Top risks.
 <!-- Updated: Red Team Session 2 - Single freeze date, Phase 5 window widened, contract-change decision added -->
 <!-- Updated: Red Team Session 3 - Decision moved after the review; five duplicate tasks cut; Phase 5 starts 22 Dec -->
@@ -190,9 +190,8 @@ Flap's criteria are marked preliminary; no weights are published.
 | FHE work per transaction exceeds Zama's compute limit (the token's transfer and our callback share one transaction; the share math uses 128-bit values) | Spike F2 or Phase 2: a contribution or a claim reverts on the limit | Contribution: drop the per-wallet limit first. Claim: fall back to a plain multiplier with a tight hard cap |
 | Flap publishes final requirements that we do not meet | Flap's track page changes | Check the page every Monday; the 5 Jan checkpoint re-reads it |
 | One project cannot enter two tracks | Organisers' answer | Enter Flap only, or Zama only if Flap fails its spike; decide on 5 Jan |
-| The 3 Jan redeploy is late | A change in Phase 10 is unfinished on 2 Jan, the launcher exceeds 24,576 B, or a fork suite fails | Vesting has no gate by the owner's choice, so a late change delays all four. Proposed fallback, for the owner to confirm: with no verified new factory at the end of 3 Jan, submit on the 18 Dec deployment with its limits disclosed |
 | Creator vesting reads as a hidden allocation | A judge or contributor finds the tranche without having been told | Percentage, period and who pays are shown on the Create and Raise pages before the contribute step and in the README; the tranche is public on chain |
-| Evidence window is five days for three runs and a keeper raise | Redeploy on 3 Jan, run 1 due 9 Jan, the abort run waits 24 hours | Run tooling finished and tested against the old deployment before 3 Jan; abort run first on 4 Jan; Phase 7 starts only if the 5 Jan gate finds cover for this work |
+| Hosted evidence is incomplete | Five funded accounts or a real extension are unavailable | Keep earlier runs labelled by method. Do not count script or local runs as hosted evidence. |
 
 **No-go fallback:** if the 20 Dec gate fails, reassess architecture or pivot before committing Phase 2 contract engineering. Four days of one person spent on spikes.<!-- Updated: Validation Session 1 - Standalone project fallback -->
 
@@ -213,7 +212,7 @@ Flap's criteria are marked preliminary; no weights are published.
 13. Does Zama's Season 6 enforce Season 5's "real-person pitch only" video rule? The Season 6 post is silent; Phase 6 assumes yes.<!-- Updated: Red Team Session 2 - Added 10 to 13 -->
 14. If Flap enables our factory, with what floor multiplier? At [block 149598412](https://testnet.bscscan.com/block/149598412), the Portal returned `(false, 10000)` for the v3.0.0 factory: no discount. Repeat the read before any new run.
 15. [Flap's own listing](../../docs/submission/flap-track.md#screenshots-of-flaps-own-pages) shows our launcher and factory. Its public creation route rendered "page not found" on 20 Dec. Ask for the supported preview host.
-16. If the redeploy is not verified by the end of 3 Jan, does the 18 Dec deployment become the submission deployment (proposed), or does the freeze move?
+16. Resolved: keep Flap v3.0.0 and the 4 Jan contract freeze.
 17. The owner writes and posts the three organiser questions (two tracks, factory enabling, votes) by 22 Dec; answers are recorded here.
 <!-- Updated: Red Team Session 3 - Added 14 and 15 -->
 

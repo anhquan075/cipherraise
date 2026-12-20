@@ -10,7 +10,7 @@ Rules to keep in every text: amounts are encrypted and the total is revealed at 
 
 The app is a static Vite build. `pnpm --filter @cipherraise/web build` writes `apps/web/dist`. Reads go to public BSC RPCs from the browser (optional `VITE_BSC_TESTNET_RPC_URL`, see `.env.example`) and decryption goes to Zama's relayer; there is no server of ours. The preview artifact in Claude is a static simulation and is **not** the hosted app.
 
-[CipherRaise](https://cipherraise.vercel.app) is a direct static deployment with SPA rewrites. A Git push does not update this deployment. **Do not use the 20 Dec production build for the recording.** It still contains the retired OpenFour factory. Publish the approved build and follow the [hosted comparison](hosted-run.md#before-signing).
+[CipherRaise](https://cipherraise.vercel.app) is a direct static deployment with SPA rewrites. A Git push does not update it. The approved build passed the [hosted comparison](hosted-run.md#before-signing) on 20 Dec. Repeat it before recording. Keep the existing Flap v3.0.0 factories.
 
 Check on a clean profile and phone: home, `/create`, a launched raise, the no-wallet Sandbox, BSC Testnet (chain 97) connection and RPC access. The [hosted recording checklist](hosted-run.md) is still open. **Make the repo public before 12 Jan.**
 The keeper (`scripts/keeper.ts`, `docs/keeper.md`) is a separate process; hosting it needs a key and a container. The plan (Phase 8, plan.md:139) has it proven on one live raise from a hosted container on 3-5 Jan. **Owner decision:** keep that item, or drop it and say in the entry that no keeper is hosted.
@@ -104,7 +104,6 @@ The [HackQuest partner link](https://www.hackquest.io/hackathons/BNB-Privacy-Hac
 | 20 Dec | `abortLaunch` and refund completed by script |
 | 22 Dec | Post the organiser questions |
 | 26 Dec | `abortStalledClose` becomes callable; run it (reminder set) |
-| By 28 Dec | If proceeding with the outstanding Flap redeploy, start the new stalled-close timer in time for the 4 Jan freeze. Reverify contracts and repeat the affected runs. |
 | 4 Jan | Contract freeze (plan.md:143) |
 | 5 Jan | Four.meme go/no-go |
 | 11 Jan | Re-read every track page |

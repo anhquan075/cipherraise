@@ -9,7 +9,7 @@ Status on 20 Dec 2026. Items marked **[owner]** need a person. Drafts: [owner pa
 | Code, README, limits, threat model, proof page | Done in the repo |
 | Flap testnet runs | [Launch](../../evidence/testnet-run-1/transactions.md) and [refund](../../evidence/testnet-run-2-refund/transactions.md) by script. Runs [3](../../evidence/testnet-run-3-app/) and [4](../../evidence/testnet-run-4-full-flow/) used a local build and test wallets. Five-wallet recording and privacy checks on that run still due |
 | Abort runs on testnet | 20 Dec: [abortLaunch](https://testnet.bscscan.com/tx/0x43f911ec22f87c58a4d46d18e6b1044d6bb05919af8ba4048d0f675990f84b8d) and [refund](https://testnet.bscscan.com/tx/0xb8d67f774183f6774030c91172e40d69601aebdf43e944952a60eb303c0ba93b) succeeded, balance not decrypted. `abortStalledClose` opens 26 Dec, 08:54 UTC |
-| Hosting | **Do not sign yet.** On 20 Dec the [public site](https://cipherraise.vercel.app) returned the SPA on eight routes, but `index-D-sih17j.js` contained the old OpenFour v1.0.0 factory and not v1.1.0. Publish the approved build and [compare it](hosted-run.md#before-signing) before recording. HTTP 200 is not a wallet test. |
+| Hosting | [Production](https://cipherraise.vercel.app) matched the [approved release](hosted-run.md#before-signing) on 20 Dec: nine routes, 65 assets, Flap v3.0.0 and OpenFour v1.1.0. Repeat before recording. The hosted extension run is still pending. |
 | Repository | Private on 20 Dec. **[owner]** approve the public release and review all reachable history before 12 Jan. An ignore rule cannot hide prior commits. |
 | Video, three minutes at most, a real person and voice | **[owner]** script in `video-script.md` |
 | X thread posted and linked | **[owner]** draft in `x-thread.md` |
