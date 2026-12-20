@@ -350,36 +350,3 @@ function manhattan(rects: Record<string, RouteRect>, r: RouteRequest): number {
   if (!a || !b) return Infinity;
   return Math.abs(a.x + a.w / 2 - (b.x + b.w / 2)) + Math.abs(a.y + a.h / 2 - (b.y + b.h / 2));
 }
-
-/** How many times two different connectors cross each other, for comparing layouts. */
-export function countCrossings(routes: Map<string, Route>): number {
-  const list = [...routes.values()];
-  let crossings = 0;
-  for (let a = 0; a < list.length; a++) {
-    for (let b = a + 1; b < list.length; b++) {
-      crossings += crossingsBetween(list[a].points, list[b].points);
-    }
-  }
-  return crossings;
-}
-
-function crossingsBetween(p: RoutePoint[], q: RoutePoint[]): number {
-  let n = 0;
-  for (let i = 1; i < p.length; i++) {
-    for (let j = 1; j < q.length; j++) {
-      if (segmentsCross(p[i - 1], p[i], q[j - 1], q[j])) n++;
-    }
-  }
-  return n;
-}
-
-/** True when one segment is horizontal, the other vertical, and they cross in the open interior of both. */
-function segmentsCross(a: RoutePoint, b: RoutePoint, c: RoutePoint, d: RoutePoint): boolean {
-  const aH = a.y === b.y;
-  const cH = c.y === d.y;
-  if (aH === cH) return false;
-  const [h1, h2, v1, v2] = aH ? [a, b, c, d] : [c, d, a, b];
-  const x = v1.x;
-  const y = h1.y;
-  return x > Math.min(h1.x, h2.x) && x < Math.max(h1.x, h2.x) && y > Math.min(v1.y, v2.y) && y < Math.max(v1.y, v2.y);
-}

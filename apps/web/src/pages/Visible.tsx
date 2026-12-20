@@ -128,8 +128,8 @@ export function Visible() {
       <div className="container stack-xl">
         <div className="row-between">
           <h1>What stays visible</h1>
-          <a href="https://github.com/anhquan075/cipherraise/blob/main/docs/limits.md" target="_blank" rel="noreferrer" className="accent-link">
-            Technical limits
+          <a href={new URL("../../../../docs/limits.md", import.meta.url).href} download="CipherRaise-limits.md" className="accent-link">
+            Download limits (.md)
           </a>
         </div>
 
