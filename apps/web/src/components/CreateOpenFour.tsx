@@ -83,7 +83,6 @@ export function CreateOpenFour() {
     vaultFactory: "",
   });
   const warning = !errors.walletCap ? walletLimitWarning(form) : null;
-  const ready = FIELDS.every((f) => !errors[f.name]);
 
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
