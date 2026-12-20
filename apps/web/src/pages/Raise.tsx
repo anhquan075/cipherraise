@@ -29,9 +29,14 @@ import { MotionSwap } from "../components/MotionSwap";
 import { formatDuration } from "../lib/raise-form-validation";
 import { waitForSuccess } from "../lib/wait-for-success";
 
+function hasTaxDividends(raise: RaiseSnapshot) {
+  return raise.launcherKind === "flap" && raise.taxVault !== zeroAddress;
+}
+
 function ClaimGuide({ raise }: { raise: RaiseSnapshot }) {
   const { address } = useAccount();
   const [checked, setChecked] = useState(false);
+  const proceeds = raise.launcherKind === "openfour" ? "Returned quote" : hasTaxDividends(raise) ? "Tax dividends" : null;
   return (
     <section className="raise-card claim-guide" data-testid="raise-next-step" aria-labelledby="claim-start">
       <h2 id="claim-start">How to claim</h2>
@@ -49,12 +54,10 @@ function ClaimGuide({ raise }: { raise: RaiseSnapshot }) {
           )}
         </li>
         <li aria-current={checked ? "step" : undefined}>
-          <strong>Choose what to claim</strong>
+          <strong>{proceeds ? "Choose what to claim" : "Claim your share"}</strong>
           <div className="claim-guide__links">
             <a className="accent-link" href="#claim-share">Token share</a>
-            <a className="accent-link" href="#claim-proceeds">
-              {raise.launcherKind === "flap" ? "Tax dividends" : "Returned quote"}
-            </a>
+            {proceeds && <a className="accent-link" href="#claim-proceeds">{proceeds}</a>}
           </div>
         </li>
       </ol>
@@ -415,7 +418,7 @@ export function Raise() {
                           <OpenFourLeftoverPanel launcher={raise.address} quoteSymbol={raise.quoteSymbol} />
                         </RaiseBlock>
                       )}
-                      {raise.launcherKind === "flap" && (
+                      {hasTaxDividends(raise) && (
                         <RaiseBlock id="claim-proceeds" title="Tax dividends">
                           <VaultPanel raise={raise} />
                         </RaiseBlock>
