@@ -65,7 +65,10 @@ function installWallet(page: Page, mode: "retry" | "multiple" | "wrong-chain" | 
 async function mockRaise(page: Page, funding = false) {
   const launcher = `0x${"3".repeat(40)}`;
   const hash = `0x${"9".repeat(64)}`;
-  const chain = { state: 0, mined: funding, balance: 0n, allowance: 0n };
+  const sender = `0x${"1".repeat(40)}`;
+  const original = { hash, from: sender, to: launcher, nonce: "0x0", input: toFunctionSelector("close()"), value: "0x0", type: "0x0" };
+  const replacement = { ...original, hash: `0x${"7".repeat(64)}`, blockNumber: "0x4" };
+  const chain = { state: 0, mined: funding, balance: 0n, allowance: 0n, dropped: false };
   const abi = [...LAUNCHER_ABI, ...ADAPTER_ABI, ...ERC20_ABI];
   function read(data: Hex) {
     const { functionName } = decodeFunctionData({ abi, data });
@@ -94,12 +97,17 @@ async function mockRaise(page: Page, funding = false) {
     }
     if (method === "eth_getBlockByNumber") return reply({ timestamp: "0x400", number: "0x4", transactions: [] });
     if (method === "eth_getTransactionReceipt") {
+      if (chain.dropped && params[0] === hash) return reply(null);
       if (!chain.mined) return reply(null);
       if (funding && params[0] === hash) chain.balance = parseEther("2");
       if (funding && params[0] === `0x${"a".repeat(64)}`) chain.allowance = chain.balance;
       return reply({ status: "0x1", transactionHash: params[0], blockNumber: "0x4", logs: [], type: "0x0" });
     }
-    if (method === "eth_getTransactionByHash") return reply({ hash, blockNumber: null, nonce: "0x0", type: "0x0" });
+    if (method === "eth_getTransactionByHash") return reply(chain.dropped ? null : { ...original, blockNumber: null });
+    if (method === "eth_getTransactionBySenderAndNonce") {
+      expect(params).toEqual([sender, "0x0"]);
+      return reply(chain.dropped ? replacement : original);
+    }
     if (method === "eth_blockNumber") return reply(chain.mined ? "0x4" : "0x3");
     if (method === "eth_chainId") return reply("0x61");
     return route.abort();
@@ -108,7 +116,36 @@ async function mockRaise(page: Page, funding = false) {
   await connect(page).click();
   const close = page.getByRole("button", { name: "Close raise", exact: true });
   if (!funding) await expect(close).toBeEnabled();
-  return { close, chain, hash };
+  return { close, chain, hash, replacement };
+}
+
+for (const kind of ["speed-up", "cancel", "different call", "different value"] as const) {
+  test(`Close after reload with a dropped original hash: ${kind}`, async ({ page }) => {
+    const { close, chain, replacement } = await mockRaise(page);
+    await close.click();
+    const evidence = page.getByRole("region", { name: "Close evidence" });
+    await expect(evidence).toContainText("pending");
+    await expect.poll(() => page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find(k => k.startsWith("cipherraise:97:"))!;
+      return JSON.parse(sessionStorage[key])[0].identity?.nonce;
+    })).toBe(0);
+    if (kind === "cancel") Object.assign(replacement, { to: replacement.from, input: "0x" });
+    if (kind === "different call") replacement.input = toFunctionSelector("launch()");
+    if (kind === "different value") replacement.value = "0x1";
+    chain.dropped = true;
+    chain.mined = true;
+    if (kind === "speed-up") chain.state = 1;
+    await page.reload();
+    const confirmed = kind === "speed-up";
+    await expect(evidence).toContainText(confirmed ? "confirmed" : "unverified", { timeout: 12_000 });
+    if (confirmed) {
+      await expect(evidence.getByRole("link")).toHaveAttribute("href", `https://testnet.bscscan.com/tx/${replacement.hash}`);
+      await expect(evidence.getByRole("button", { name: "Check receipt" })).toHaveCount(0);
+    } else {
+      await expect(evidence.getByRole("link")).toHaveCount(0);
+    }
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("writes")!))).toEqual([toFunctionSelector("close()")]);
+  });
 }
 
 test("Close waits for its receipt across reload and never auto-submits Finalize", async ({ page }) => {
