@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
+import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { MotionCollapse, MotionSwap } from "./MotionSwap";
 import { FLOW_NODES, type NodeKey } from "../lib/sandbox-flow-nodes";
 import { FLOW_STEPS } from "../lib/sandbox-contract-flow";
@@ -10,11 +10,6 @@ interface Props {
   stepIdx: number;
   callIdx: number;
   onSelectCall: (idx: number) => void;
-  onPrev: () => void;
-  onNext: () => void;
-  hasPrev: boolean;
-  hasNext: boolean;
-  nextCrossesStep: boolean;
 }
 
 /** One end of a call: the box's icon and name, as a small chip. */
@@ -28,8 +23,7 @@ function RouteEnd({ node }: { node: NodeKey }) {
   );
 }
 
-/** Two cards: the current call with its back and next buttons, and the list of every call in the step with where each stands. */
-export function FlowCalls({ stepIdx, callIdx, onSelectCall, onPrev, onNext, hasPrev, hasNext, nextCrossesStep }: Props) {
+export function FlowCalls({ stepIdx, callIdx, onSelectCall }: Props) {
   const calls = FLOW_STEPS[stepIdx].calls;
   const call = calls[callIdx];
   const [details, setDetails] = useState(false);
@@ -37,17 +31,6 @@ export function FlowCalls({ stepIdx, callIdx, onSelectCall, onPrev, onNext, hasP
   return (
     <div className="stack-sm" data-testid="flow-calls">
       <section className="status-card" aria-label="Current call">
-        {/* Back and next sit at the top of the card, so they stay in one place whatever the length of the call below. */}
-        <div className="status-card__foot status-card__foot--top">
-          <button type="button" className="step-btn" onClick={onPrev} disabled={!hasPrev}>
-            <ArrowLeft size={16} aria-hidden="true" />
-            <span>Previous call</span>
-          </button>
-          <button type="button" className="step-btn step-btn--next" onClick={onNext} disabled={!hasNext}>
-            <span>{nextCrossesStep ? "Next step" : "Next call"}</span>
-            <ArrowRight size={16} aria-hidden="true" />
-          </button>
-        </div>
         <header className="status-card__head">
           <h3 className="status-card__title">{call.verb}</h3>
           <span className="status-card__meta meta-txt">{`Call ${callIdx + 1} of ${calls.length}`}</span>
@@ -57,12 +40,7 @@ export function FlowCalls({ stepIdx, callIdx, onSelectCall, onPrev, onNext, hasP
             <p className="status-body__lead">
               <RichText>{call.does}</RichText>
             </p>
-            <p className="route-line" aria-label={`${FLOW_NODES[call.from].name} to ${FLOW_NODES[call.to].name}`}>
-              <RouteEnd node={call.from} />
-              <ArrowRight size={14} aria-hidden="true" className="route-line__arrow" />
-              <RouteEnd node={call.to} />
-              {call.offChain && <span className="route-line__tag">off chain</span>}
-            </p>
+            {call.offChain && <span className="route-line__tag">Off chain</span>}
           </MotionSwap>
         </div>
         <button type="button" className="call-details" aria-expanded={details} onClick={() => setDetails(!details)}>
@@ -70,6 +48,11 @@ export function FlowCalls({ stepIdx, callIdx, onSelectCall, onPrev, onNext, hasP
         </button>
         <MotionCollapse open={details}>
           <MotionSwap swapKey={`${stepIdx}-${callIdx}`} className="status-explain">
+            <p className="route-line" aria-label={`${FLOW_NODES[call.from].name} to ${FLOW_NODES[call.to].name}`}>
+              <RouteEnd node={call.from} />
+              <ArrowRight size={14} aria-hidden="true" className="route-line__arrow" />
+              <RouteEnd node={call.to} />
+            </p>
             <FnSignature fn={call.fn} />
             <p><RichText>{call.effect}</RichText></p>
           </MotionSwap>
