@@ -92,12 +92,19 @@ export function CreateOpenFour() {
       return;
     }
     setSubmitted(true);
-    if (!ready) {
+    const firstInvalid = FIELDS.find((f) => errors[f.name]);
+    if (firstInvalid) {
+      if (ADV_FIELDS.some((f) => f.name === firstInvalid.name) && !showAdvanced) {
+        setShowAdvanced(true);
+      }
       setStatus("Some fields need attention before this can be deployed. They are marked below.");
+      requestAnimationFrame(() => document.getElementById(`create-of-${firstInvalid.name}`)?.focus());
       return;
     }
     if (!isAddress(form.auditor.trim() || zeroAddress)) {
+      if (!showAdvanced) setShowAdvanced(true);
       setStatus("The auditor must be a valid EVM address, or left empty.");
+      requestAnimationFrame(() => document.getElementById("create-of-auditor")?.focus());
       return;
     }
     setBusy(true);
