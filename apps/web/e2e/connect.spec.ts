@@ -100,13 +100,20 @@ test("each wallet asset keeps its own amount", async ({ page }) => {
   await amount.fill("250");
   await assets.getByRole("button", { name: /cWBNB/ }).click();
   await expect(amount).toHaveValue("0.01");
-  await amount.fill("0.02");
+  await amount.fill("2,000");
+  await expect(amount).toHaveAttribute("aria-invalid", "true");
+  await amount.fill("02");
+  await amount.press("Home");
+  await amount.press("ArrowRight");
+  await amount.pressSequentially(",0");
+  await expect(amount).toHaveValue("0,02");
+  await expect(amount).toHaveAttribute("aria-invalid", "false");
   await assets.getByRole("button", { name: /Custom/ }).click();
   await expect(amount).toHaveValue("");
   await assets.getByRole("button", { name: /cUSD/ }).click();
   await expect(amount).toHaveValue("250");
   await assets.getByRole("button", { name: /cWBNB/ }).click();
-  await expect(amount).toHaveValue("0.02");
+  await expect(amount).toHaveValue("0,02");
 });
 
 test("both mobile creation forms offer wallet connection before deployment", async ({ page }) => {
