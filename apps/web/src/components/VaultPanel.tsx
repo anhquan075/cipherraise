@@ -224,31 +224,33 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
 
   return (
     <div className="stack-md" data-testid="vault-panel">
-      {vaultState && (
+      <div className="claim-actions">
         <div className="vault-figure">
-          <div className="row-between">
-            <span className="label-txt">Synced c{quoteSymbol}</span>
-            <button type="button" className="btn btn--ghost btn--sm" onClick={refreshVault} aria-label="Refresh vault">
-              <RefreshCw size={14} aria-hidden="true" />
-            </button>
-          </div>
-          <span className="vault-figure__num num">{formatUnits6(vaultState.totalRevenueSynced)}</span>
+          {vaultState && (
+            <>
+              <div className="row-wrap">
+                <span className="label-txt">Synced c{quoteSymbol}</span>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={refreshVault} aria-label="Refresh vault">
+                  <RefreshCw size={14} aria-hidden="true" />
+                </button>
+              </div>
+              <span className="vault-figure__num num">{formatUnits6(vaultState.totalRevenueSynced)}</span>
+            </>
+          )}
+          <a href={addressUrl(taxVault)} target="_blank" rel="noreferrer" className="accent-link meta-txt raise-mono row-wrap">
+            <span>CrowdTaxVault {shortHex(taxVault)}</span>
+            <ExternalLink size={12} aria-hidden="true" />
+          </a>
         </div>
-      )}
-
-      <a href={addressUrl(taxVault)} target="_blank" rel="noreferrer" className="accent-link meta-txt raise-mono row-wrap">
-        <span>CrowdTaxVault {shortHex(taxVault)}</span>
-        <ExternalLink size={12} aria-hidden="true" />
-      </a>
-
-      <div className="row-wrap">
-        <button type="button" className="btn btn--primary" disabled={busy || !address} onClick={handleClaimTax}>
-          <Send size={14} aria-hidden="true" />
-          <span>Claim dividends</span>
-        </button>
-        <button type="button" className="btn btn--secondary" disabled={busy || !address} onClick={handleSync}>
-          Sync revenue
-        </button>
+        <div className="row-wrap vault-actions">
+          <button type="button" className="btn btn--primary" disabled={busy || !address} onClick={handleClaimTax}>
+            <Send size={14} aria-hidden="true" />
+            <span>Claim dividends</span>
+          </button>
+          <button type="button" className="btn btn--secondary" disabled={busy || !address} onClick={handleSync}>
+            Sync revenue
+          </button>
+        </div>
       </div>
 
       <PayoutCheck raise={raise} kind="dividend" lastHash={claimHash} />
@@ -256,7 +258,7 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
         <summary>Another address, voucher or details</summary>
         <div className="stack-md advanced__body">
           {vaultState && (
-            <div className="stack-sm">
+            <div className="vault-details">
               <p className="meta-txt">{vaultState.description}</p>
               <div className="stack-xs">
                 <span className="label-txt">Vault type</span>
