@@ -54,6 +54,18 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     });
   }
 
+  test("compact playback keeps keyboard focus on a continuing contract", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.clock.install();
+    await page.goto("/sandbox");
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    const token = page.locator(".flow-focus").getByRole("button", { name: "cUSD" });
+    await token.focus();
+    await page.clock.fastForward(6500);
+    await expect(page.getByRole("progressbar", { name: "Walkthrough progress" })).toHaveAttribute("aria-valuenow", "2");
+    await expect(token).toBeFocused();
+  });
+
   test("home hero fits above the fold at 1280x800", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
