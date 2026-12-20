@@ -1,8 +1,7 @@
-import { isAddressEqual, parseAbiItem, type Address, type Hex, type PublicClient, type WalletClient } from "viem";
+import { isAddressEqual, parseAbiItem, type Address, type Hex, type PublicClient, type TransactionReceipt, type WalletClient } from "viem";
 import type { RaiseSnapshot } from "../components/RaiseStatus";
 import { CQUOTE_ABI, LAUNCHER_ABI, VAULT_ABI, ZERO_HANDLE } from "./contracts";
 import { payoutMatches, type PayoutKind } from "./payout-check";
-import { decryptUserHandles } from "./zama";
 
 const transfer = parseAbiItem("event ConfidentialTransfer(address indexed from, address indexed to, bytes32 indexed amount)");
 const synced = parseAbiItem("event RevenueSynced(uint64 addedUnits, uint256 accRevenuePerUnit)");
@@ -12,12 +11,10 @@ const claims = {
   refund: parseAbiItem("event Refunded(address indexed contributor)"),
 };
 
-export async function verifyPayout(
-  publicClient: PublicClient, walletClient: WalletClient, owner: Address,
-  raise: RaiseSnapshot, kind: PayoutKind, hash: Hex,
+export async function readPayoutEvidence(
+  publicClient: PublicClient, owner: Address,
+  raise: Pick<RaiseSnapshot, "address" | "taxVault" | "shareToken" | "cQuote">, kind: PayoutKind, receipt: TransactionReceipt,
 ) {
-  if (!walletClient.account || !isAddressEqual(owner, walletClient.account.address)) throw new Error("Wallet changed");
-  const receipt = await publicClient.getTransactionReceipt({ hash });
   const blockNumber = receipt.blockNumber;
   const previous = blockNumber - 1n;
   const payer = kind === "dividend" ? raise.taxVault : raise.address;
@@ -56,6 +53,19 @@ export async function verifyPayout(
   ]);
   if ((await publicClient.getBlock({ blockNumber })).hash !== receipt.blockHash) return "ambiguous";
   if (creditBefore === ZERO_HANDLE || after === ZERO_HANDLE || creditAfter === ZERO_HANDLE) return "wrong-claim";
+  return { blockNumber, payer, token, creditBefore, creditAfter, before, after, dividend };
+}
+
+export async function verifyPayout(
+  publicClient: PublicClient, walletClient: WalletClient, owner: Address,
+  raise: RaiseSnapshot, kind: PayoutKind, hash: Hex,
+) {
+  if (!walletClient.account || !isAddressEqual(owner, walletClient.account.address)) throw new Error("Wallet changed");
+  const receipt = await publicClient.getTransactionReceipt({ hash });
+  const evidence = await readPayoutEvidence(publicClient, owner, raise, kind, receipt);
+  if (typeof evidence === "string") return evidence;
+  const { payer, token, creditBefore, creditAfter, before, after, dividend } = evidence;
+  const { decryptUserHandles } = await import("./zama");
   const read = async (contractAddress: Address, a: Hex, b: Hex) => {
     const values = await decryptUserHandles({ publicClient, walletClient, contractAddress, handles: [a, b] });
     return [values.get(a)!, values.get(b)!];
