@@ -382,6 +382,263 @@
   transform: rotate(180deg);
 }
 
+/* Visual token launch preview + live cap-ratio gauge */
+.token-preview {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: var(--radius-card);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  background: linear-gradient(155deg, color-mix(in oklab, var(--color-accent) 9%, var(--color-paper-2)), var(--color-paper));
+  color: var(--color-ink);
+}
+
+.token-preview[data-target="fourmeme"] {
+  background: linear-gradient(155deg, color-mix(in oklab, var(--color-four) 10%, var(--color-paper-2)), var(--color-paper));
+}
+
+.token-preview__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.token-preview__badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-sm);
+  border: var(--rule-hair) solid color-mix(in oklab, var(--color-accent) 55%, var(--color-rule));
+  background: color-mix(in oklab, var(--color-accent) 14%, var(--color-paper));
+  color: var(--color-accent);
+  font-size: var(--text-lead);
+  font-weight: 700;
+}
+
+.token-preview[data-target="fourmeme"] .token-preview__badge {
+  border-color: color-mix(in oklab, var(--color-four) 55%, var(--color-rule));
+  background: color-mix(in oklab, var(--color-four) 14%, var(--color-paper));
+  color: var(--color-four);
+}
+
+.token-preview__id {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.token-preview__name {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--color-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.token-preview__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+}
+
+.token-preview__venue {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-sm);
+  border: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+.token-preview__vanity {
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--color-accent) 16%, var(--color-paper));
+  color: var(--color-accent);
+}
+
+.cap-gauge {
+  display: grid;
+  gap: var(--space-2xs);
+}
+
+.cap-gauge__track {
+  position: relative;
+  height: 0.5rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--color-ink) 10%, var(--color-paper));
+  overflow: visible;
+}
+
+.cap-gauge__min {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, color-mix(in oklab, var(--color-accent) 70%, var(--color-paper)), var(--color-accent));
+  transform-origin: left center;
+  transition: transform var(--dur-med) var(--ease-out);
+}
+
+.token-preview[data-target="fourmeme"] .cap-gauge__min {
+  background: linear-gradient(90deg, color-mix(in oklab, var(--color-four) 65%, var(--color-paper)), var(--color-four));
+}
+
+.cap-gauge__marker {
+  position: absolute;
+  top: -0.2rem;
+  bottom: -0.2rem;
+  width: 2px;
+  background: var(--color-ink);
+  transform: translateX(-50%);
+}
+
+.cap-gauge__legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+}
+
+.cap-gauge__legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.cap-gauge__swatch {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 2px;
+}
+
+.cap-gauge__swatch--min {
+  background: var(--color-accent);
+}
+
+.token-preview[data-target="fourmeme"] .cap-gauge__swatch--min {
+  background: var(--color-four);
+}
+
+.cap-gauge__swatch--wallet {
+  width: 2px;
+  height: 0.7rem;
+  background: var(--color-ink);
+}
+
+/* Wallet encrypted balance vault card */
+.vault-readout {
+  display: grid;
+  gap: var(--space-2xs);
+  padding: var(--space-md);
+  border-radius: var(--radius-card);
+  border: var(--rule-hair) solid color-mix(in oklab, var(--color-accent) 35%, var(--color-rule));
+  background: linear-gradient(160deg, color-mix(in oklab, var(--color-accent) 8%, var(--color-paper-2)), var(--color-paper));
+  color: var(--color-ink);
+}
+
+.vault-readout__cipher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper);
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+  overflow: hidden;
+}
+
+/* Visibility Encrypted vs Public visual split diagram */
+.privacy-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+.privacy-split__col {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: var(--radius-card);
+  border: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+}
+
+.privacy-split__col[data-kind="encrypted"] {
+  border-color: color-mix(in oklab, var(--color-accent) 45%, var(--color-rule));
+  background: linear-gradient(160deg, color-mix(in oklab, var(--color-accent) 8%, var(--color-paper-2)), var(--color-paper-2));
+}
+
+.privacy-split__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.privacy-split__list {
+  display: grid;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.privacy-split__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper);
+  font-size: var(--text-meta);
+  color: var(--color-ink);
+}
+
+.privacy-split__tag {
+  flex: none;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.privacy-split__tag[data-kind="encrypted"] {
+  background: color-mix(in oklab, var(--color-accent) 16%, var(--color-paper));
+  color: var(--color-accent);
+}
+
+.privacy-split__tag[data-kind="public"] {
+  background: color-mix(in oklab, var(--color-ink) 10%, var(--color-paper));
+  color: var(--color-muted);
+}
+
+@media (max-width: 48rem) {
+  .privacy-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .vis-card {
   display: grid;
   align-content: start;

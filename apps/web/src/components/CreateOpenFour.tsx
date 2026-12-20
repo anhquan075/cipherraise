@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, GitBranch, Lock, Rocket, TrendingUp } from "lucide-react";
 import { MotionCollapse } from "./MotionSwap";
+import { RaiseVisualPreview } from "./RaiseVisualPreview";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { decodeEventLog, isAddress, zeroAddress } from "viem";
 import { bscTestnet } from "wagmi/chains";
@@ -316,9 +317,15 @@ export function CreateOpenFour() {
         <section className="raise-card" data-testid="create-summary">
           <h2 className="raise-card__title">Your raise</h2>
           <div className="raise-card__body stack-md">
-            <p className="wb-summary__name">
-              {form.name.trim() || "Unnamed token"} <span className="meta-txt">({form.symbol.trim() || "SYMBOL"})</span>
-            </p>
+            <RaiseVisualPreview
+              target="fourmeme"
+              name={form.name}
+              symbol={form.symbol}
+              quoteSymbol="WBNB"
+              minRaise={form.minRaise}
+              hardCap={form.hardCap}
+              walletCap={form.walletCap}
+            />
             <ConnectPrompt>Connect a BSC Testnet wallet to deploy. You can fill in the form first.</ConnectPrompt>
             <button type="submit" className="btn btn--primary" disabled={busy || !address}>
               <Rocket size={14} aria-hidden="true" />

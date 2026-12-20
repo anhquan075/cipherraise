@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Play } from "lucide-react";
+import { ArrowRight, Eye, Lock, Play } from "lucide-react";
 import { Odometer } from "../components/Odometer";
 import { MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
@@ -119,6 +119,49 @@ export function Visible() {
             .
           </p>
         </div>
+
+        <section className="privacy-split" aria-label="Encrypted versus public on-chain data">
+          <div className="privacy-split__col" data-kind="encrypted">
+            <div className="privacy-split__head">
+              <Lock size={15} className="visual-strip__icon" aria-hidden="true" />
+              <span>Encrypted on-chain (Zama FHE)</span>
+            </div>
+            <ul className="privacy-split__list">
+              <li className="privacy-split__item">
+                <span>Each wallet&apos;s deposit size</span>
+                <span className="privacy-split__tag num" data-kind="encrypted">euint64</span>
+              </li>
+              <li className="privacy-split__item">
+                <span>Individual cTOKEN allocation</span>
+                <span className="privacy-split__tag num" data-kind="encrypted">euint64</span>
+              </li>
+              <li className="privacy-split__item">
+                <span>Tax dividend share per holder</span>
+                <span className="privacy-split__tag num" data-kind="encrypted">euint64</span>
+              </li>
+            </ul>
+          </div>
+          <div className="privacy-split__col" data-kind="public">
+            <div className="privacy-split__head">
+              <Eye size={15} aria-hidden="true" />
+              <span>Public on BSC ledger</span>
+            </div>
+            <ul className="privacy-split__list">
+              <li className="privacy-split__item">
+                <span>Participating wallet addresses</span>
+                <span className="privacy-split__tag num" data-kind="public">plaintext</span>
+              </li>
+              <li className="privacy-split__item">
+                <span>ERC-20 wrap &amp; unwrap amounts</span>
+                <span className="privacy-split__tag num" data-kind="public">plaintext</span>
+              </li>
+              <li className="privacy-split__item">
+                <span>Final pool total revealed at close</span>
+                <span className="privacy-split__tag num" data-kind="public">plaintext</span>
+              </li>
+            </ul>
+          </div>
+        </section>
 
         <section className="stack-md" data-testid="visible-figures" aria-labelledby="visible-figs-title">
           <h2 id="visible-figs-title" className="wb-section__title">Public in the verified run</h2>
