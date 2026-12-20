@@ -149,20 +149,47 @@ export function Visible() {
 
         <div className="stack-md">
           <div className="seg-group" role="tablist" aria-label="Visibility sections">
-            <button type="button" role="tab" className="seg-btn" aria-selected={tab === "limits"} onClick={() => setTab("limits")}>
-              Observer limits ({VISIBLE_ITEMS.length})
-            </button>
-            <button type="button" role="tab" className="seg-btn" aria-selected={tab === "risks"} onClick={() => setTab("risks")}>
-              Misuse risks ({MISUSE_RISKS.length})
-            </button>
-            <button type="button" role="tab" className="seg-btn" aria-selected={tab === "trust"} onClick={() => setTab("trust")}>
-              Who can do what
-            </button>
+            {(
+              [
+                { id: "limits", label: `Observer limits (${VISIBLE_ITEMS.length})` },
+                { id: "risks", label: `Misuse risks (${MISUSE_RISKS.length})` },
+                { id: "trust", label: "Who can do what" },
+              ] as const
+            ).map((item, idx, list) => {
+              const isSelected = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  id={`visible-tab-${item.id}`}
+                  type="button"
+                  role="tab"
+                  className="seg-btn"
+                  aria-selected={isSelected}
+                  aria-controls={`visible-panel-${item.id}`}
+                  tabIndex={isSelected ? 0 : -1}
+                  onClick={() => setTab(item.id)}
+                  onKeyDown={(e) => {
+                    let nextIdx = idx;
+                    if (e.key === "ArrowRight") nextIdx = (idx + 1) % list.length;
+                    else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + list.length) % list.length;
+                    else if (e.key === "Home") nextIdx = 0;
+                    else if (e.key === "End") nextIdx = list.length - 1;
+                    else return;
+                    e.preventDefault();
+                    const next = list[nextIdx]!;
+                    setTab(next.id);
+                    document.getElementById(`visible-tab-${next.id}`)?.focus();
+                  }}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
 
           <MotionSwap swapKey={tab}>
             {tab === "limits" && (
-              <section className="stack-md" aria-labelledby="visible-list-title">
+              <section id="visible-panel-limits" role="tabpanel" aria-labelledby="visible-tab-limits" className="stack-md">
                 <h2 id="visible-list-title" className="wb-section__title">What an observer can still learn</h2>
                 <div className="vis-grid" data-testid="visible-list">
                   {VISIBLE_ITEMS.map((item, i) => (
@@ -179,7 +206,7 @@ export function Visible() {
             )}
 
             {tab === "risks" && (
-              <section className="wb-section" aria-labelledby="visible-risks-title">
+              <section id="visible-panel-risks" role="tabpanel" aria-labelledby="visible-tab-risks" className="wb-section">
                 <h2 id="visible-risks-title" className="wb-section__title">Misuse risks &amp; mitigations</h2>
                 <table className="data-table">
                   <thead>
@@ -200,7 +227,11 @@ export function Visible() {
               </section>
             )}
 
-            {tab === "trust" && <TrustAssumptions />}
+            {tab === "trust" && (
+              <div id="visible-panel-trust" role="tabpanel" aria-labelledby="visible-tab-trust">
+                <TrustAssumptions />
+              </div>
+            )}
           </MotionSwap>
         </div>
 
