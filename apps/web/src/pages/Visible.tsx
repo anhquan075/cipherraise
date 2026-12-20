@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Eye, Lock, Play } from "lucide-react";
+import { ArrowRight, ChevronDown, Eye, Lock, Play } from "lucide-react";
 import { Odometer } from "../components/Odometer";
-import { MotionSwap } from "../components/MotionSwap";
+import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
 import { VERIFIED_E2E_RUN1 } from "../lib/contracts";
 import { TrustAssumptions } from "../components/TrustAssumptions";
@@ -19,7 +19,7 @@ const VISIBLE_ITEMS = [
     kind: "public",
     tag: "Always public",
     detail:
-      "Every wrap, contribution, and claim address is public on BSC Testnet. Zama FHE hides amounts, never wallet anonymity.",
+      "Zama FHE hides amounts, not addresses. Anyone can see who transacted and when.",
   },
   {
     title: "Quote wrap amounts",
@@ -33,7 +33,7 @@ const VISIBLE_ITEMS = [
     kind: "public",
     tag: "Public once",
     detail:
-      "After the deadline, close() reveals totalRaised once so Flap or OpenFour can seed launch liquidity.",
+      "Closing lets anyone decrypt the total, even if finalization stalls.",
   },
   {
     title: "Small-crowd subtraction",
@@ -47,7 +47,7 @@ const VISIBLE_ITEMS = [
     kind: "size",
     tag: "Reveals total",
     detail:
-      "Closing or aborting still publishes totalRaised. With a single contributor, that total equals their deposit.",
+      "A failed raise still exposes its total after close. With one contributor, that reveals the deposit.",
   },
   {
     title: "Hard-cap probing",
@@ -97,6 +97,26 @@ const MISUSE_RISKS = [
   },
 ];
 
+function ObserverLimits() {
+  const [expanded, setExpanded] = useState<number | null>(0);
+  return (
+    <ul className="ledger-list" data-testid="visible-list">
+      {VISIBLE_ITEMS.map((item, i) => (
+        <li key={item.title}>
+          <button type="button" aria-expanded={expanded === i} onClick={() => setExpanded(i === expanded ? null : i)}>
+            <span className="vis-tag" data-kind={item.kind}>{item.tag}</span>
+            <span>{item.title}</span>
+            <ChevronDown size={18} aria-hidden="true" />
+          </button>
+          <MotionCollapse open={expanded === i}>
+            <p className="ledger-entry">{item.detail}</p>
+          </MotionCollapse>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function Visible() {
   const [tab, setTab] = useState<VisibleTab>("limits");
   usePageMeta(
@@ -106,58 +126,48 @@ export function Visible() {
   return (
     <div className="section-pad-tight">
       <div className="container stack-xl">
-        <div className="stack-xs">
+        <div className="row-between">
           <h1>What stays visible</h1>
-          <p className="lead">
-            Amounts stay encrypted. Wallet addresses, wraps, and the final pool total stay public.
-          </p>
-          <p className="meta-txt">
-            Full technical threat model in{" "}
-            <a href="https://github.com/anhquan075/cipherraise/blob/main/docs/limits.md" target="_blank" rel="noreferrer" className="accent-link">
-              docs/limits.md
-            </a>
-            .
-          </p>
+          <a href="https://github.com/anhquan075/cipherraise/blob/main/docs/limits.md" target="_blank" rel="noreferrer" className="accent-link">
+            Technical limits
+          </a>
         </div>
 
         <section className="privacy-split" aria-label="Encrypted versus public on-chain data">
           <div className="privacy-split__col" data-kind="encrypted">
             <div className="privacy-split__head">
               <Lock size={15} className="visual-strip__icon" aria-hidden="true" />
-              <span>Encrypted on-chain (Zama FHE)</span>
+              <span>Encrypted by Zama</span>
             </div>
             <ul className="privacy-split__list">
               <li className="privacy-split__item">
-                <span>Each wallet&apos;s deposit size</span>
-                <span className="privacy-split__tag num" data-kind="encrypted">euint64</span>
+                <span>Deposit amounts</span>
+                <span className="cipher-mask" aria-hidden="true" />
               </li>
               <li className="privacy-split__item">
-                <span>Individual cTOKEN allocation</span>
-                <span className="privacy-split__tag num" data-kind="encrypted">euint64</span>
+                <span>Token shares</span>
+                <span className="cipher-mask" aria-hidden="true" />
               </li>
               <li className="privacy-split__item">
-                <span>Tax dividend share per holder</span>
-                <span className="privacy-split__tag num" data-kind="encrypted">euint64</span>
+                <span>Tax dividends</span>
+                <span className="cipher-mask" aria-hidden="true" />
               </li>
             </ul>
           </div>
           <div className="privacy-split__col" data-kind="public">
             <div className="privacy-split__head">
               <Eye size={15} aria-hidden="true" />
-              <span>Public on BSC ledger</span>
+              <span>Public on BSC</span>
             </div>
             <ul className="privacy-split__list">
               <li className="privacy-split__item">
-                <span>Participating wallet addresses</span>
-                <span className="privacy-split__tag num" data-kind="public">plaintext</span>
+                <span>Wallet addresses and timing</span>
               </li>
               <li className="privacy-split__item">
-                <span>ERC-20 wrap &amp; unwrap amounts</span>
-                <span className="privacy-split__tag num" data-kind="public">plaintext</span>
+                <span>Wrap and unwrap amounts</span>
               </li>
               <li className="privacy-split__item">
-                <span>Final pool total revealed at close</span>
-                <span className="privacy-split__tag num" data-kind="public">plaintext</span>
+                <span>Pool total after close</span>
               </li>
             </ul>
           </div>
@@ -182,11 +192,9 @@ export function Visible() {
             </div>
           </div>
           <p className="meta-txt">
-            Only totals are public. Individual deposits and shares stayed encrypted.{" "}
             <Link to={`/raise/${VERIFIED_E2E_RUN1.launcher}`} className="accent-link">
               Inspect this run
             </Link>
-            .
           </p>
         </section>
 
@@ -234,17 +242,7 @@ export function Visible() {
             {tab === "limits" && (
               <section id="visible-panel-limits" role="tabpanel" tabIndex={0} aria-labelledby="visible-tab-limits" className="stack-md">
                 <h2 id="visible-list-title" className="wb-section__title">What an observer can still learn</h2>
-                <div className="vis-grid" data-testid="visible-list">
-                  {VISIBLE_ITEMS.map((item, i) => (
-                    <article key={item.title} className="vis-card" data-lead={i === 0 ? "" : undefined}>
-                      <span className="vis-tag" data-kind={item.kind}>
-                        {item.tag}
-                      </span>
-                      <h3 className="vis-card__title">{item.title}</h3>
-                      <p className="meta-txt">{item.detail}</p>
-                    </article>
-                  ))}
-                </div>
+                <ObserverLimits />
               </section>
             )}
 
