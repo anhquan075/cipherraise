@@ -1,13 +1,13 @@
 // Read-only preflight for the Raise page. No wallet, signature or decryption.
-import { createPublicClient, http, isAddress, isHash, type Chain, type Transport } from "viem";
+import { createPublicClient, http, isAddress, isHash, zeroAddress, type Chain, type Transport } from "viem";
 import { bscTestnet } from "viem/chains";
 import { LAUNCHER_ABI } from "../src/lib/contracts.ts";
 import { readPayoutEvidence } from "../src/lib/verify-payout.ts";
 
 const [kind, address, owner, hash] = process.argv.slice(2);
-if (!(kind === "refund" || kind === "share" || kind === "dividend") ||
+if (!(kind === "refund" || kind === "share" || kind === "dividend" || kind === "leftover") ||
     !isAddress(address) || !isAddress(owner) || !isHash(hash)) {
-  console.error("Usage: pnpm exec tsx apps/web/scripts/check-payout-receipt.ts <refund|share|dividend> <launcher> <contributor> <tx>");
+  console.error("Usage: pnpm exec tsx apps/web/scripts/check-payout-receipt.ts <refund|share|dividend|leftover> <launcher> <contributor> <tx>");
   process.exit(2);
 }
 const client = createPublicClient<Transport, Chain | undefined>({
@@ -19,7 +19,9 @@ try {
   const receipt = await client.getTransactionReceipt({ hash });
   const read = (functionName: "cQuote" | "taxVault" | "shareToken") =>
     client.readContract({ address, abi: LAUNCHER_ABI, functionName, blockNumber: receipt.blockNumber });
-  const [cQuote, taxVault, shareToken] = await Promise.all([read("cQuote"), read("taxVault"), read("shareToken")]);
+  const [cQuote, taxVault, shareToken] = await Promise.all([
+    read("cQuote"), kind === "dividend" ? read("taxVault") : zeroAddress, read("shareToken"),
+  ]);
   const result = await readPayoutEvidence(client, owner, { address, cQuote, taxVault, shareToken }, kind, receipt);
   if (typeof result === "string") {
     console.error(`Not verified: ${result}`);

@@ -417,7 +417,7 @@ export function Raise() {
                       </RaiseBlock>
                       {raise.launcherKind === "openfour" && (
                         <RaiseBlock id="claim-proceeds" title="Returned quote" privacy="locked">
-                          <OpenFourLeftoverPanel launcher={raise.address} quoteSymbol={raise.quoteSymbol} />
+                          <OpenFourLeftoverPanel raise={raise} />
                         </RaiseBlock>
                       )}
                       {hasTaxDividends(raise) && (
