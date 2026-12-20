@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ScanLine } from "lucide-react";
+import { Check, ScanLine } from "lucide-react";
 import { checkPermissions, checkRecordedRun, type RecordedRun } from "../lib/recorded-check";
 import { MotionCollapse, MotionSwap } from "./MotionSwap";
 
@@ -11,9 +11,11 @@ const outcomes = {
 
 export function RecordedCheck({ run, primary = false }: { run: RecordedRun; primary?: boolean }) {
   const [state, setState] = useState<"idle" | "pending" | "matched" | "mismatch" | "network" | "unavailable">("idle");
+  const [progress, setProgress] = useState({ count: 0, backup: false });
+  const total = { 2: 3, 4: 8, 7: 10 }[run];
   const messages = {
     idle: "Check public events without a wallet. Private amounts stay encrypted.",
-    pending: "Reading BSC Testnet…",
+    pending: progress.backup ? "Retrying on a second BSC Testnet node..." : "Reading BSC Testnet receipts...",
     matched: `${outcomes[run]} Private amounts not verified.`,
     mismatch: "The chain data did not match the recording. Inspect the receipts.",
     network: "Wrong network. This check requires BSC Testnet.",
@@ -21,10 +23,14 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
   };
   async function check() {
     if (state === "pending") return;
+    setProgress({ count: 0, backup: false });
     setState("pending");
     try {
-      const { testnetClient } = await import("../lib/public-reads");
-      setState(await checkRecordedRun(testnetClient, run));
+      const { readRecording } = await import("../lib/public-reads");
+      setState(await readRecording((client, backup) => {
+        setProgress({ count: 0, backup });
+        return checkRecordedRun(client, run, count => setProgress({ count, backup }));
+      }));
     } catch {
       setState("unavailable");
     }
@@ -33,8 +39,11 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
     <div className="stack-sm">
       <div className="row-wrap recorded-check">
         <button type="button" className={`btn btn--sm ${primary && state !== "matched" ? "btn--primary" : "btn--secondary"}`}
-          onClick={check} disabled={state === "pending"}>
-          <ScanLine size={16} aria-hidden="true" /> Check Run {run} on chain
+          onClick={check} disabled={state === "pending"} aria-busy={state === "pending"}>
+          {state === "matched" ? <Check size={16} aria-hidden="true" /> : <ScanLine size={16} aria-hidden="true" />}
+          {state === "pending" ? `Checking ${progress.count} of ${total}` :
+            state === "matched" ? `Run ${run} matched · Recheck` :
+            state === "idle" ? `Check Run ${run} on chain` : `Retry Run ${run}`}
         </button>
         <div role="status" className={state === "matched" ? "ok-txt" : "meta-txt"}>
           <MotionSwap swapKey={state}>{messages[state]}</MotionSwap>
@@ -52,8 +61,8 @@ function PermissionSample({ run }: { run: 4 | 7 }) {
     if (result === "loading") return;
     setResult("loading");
     try {
-      const { testnetClient } = await import("../lib/public-reads");
-      setResult(await checkPermissions(testnetClient, run));
+      const { readRecording } = await import("../lib/public-reads");
+      setResult(await readRecording(client => checkPermissions(client, run)));
     } catch {
       setResult("error");
     }
