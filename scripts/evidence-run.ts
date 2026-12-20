@@ -15,7 +15,7 @@
 //   transactions.json      step, wallet label, hash, status. Safe to commit.
 //   transactions.md        the same as a table with explorer links.
 //   wallets.private.json   the test wallets' keys.            git-ignored (*.private.json): never commit
-//   amounts.private.json   the plain amounts each wallet used. git-ignored: read by check-no-amount-leak.ts
+//   amounts.private.json   the plain contribution, wrap and (after the claims) share amounts of each wallet. git-ignored: read by check-no-amount-leak.ts
 // Amounts are never printed or written to a committed file (the wraps are public on chain but are kept out too). Every wallet wraps the same amount, the wallet limit, so a public wrap says nothing about
 // the contribution. Do not run a keeper on the factory during a recorded run: two senders for one step make
 // one of them revert.
