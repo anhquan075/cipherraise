@@ -36,7 +36,9 @@ pnpm exec tsx apps/web/scripts/check-demo-targets.ts
 forge test --root contracts --match-test 'test_demo.*AtMinimum'
 ```
 
-The first command simulates Create against the deployed factories at one BSC Testnet block. The second tests launch at each minimum on a local fork with fresh factories, mock FHE and a test signer. Neither sends transactions. These checks do not prove a hosted wallet run or Four.meme production access.
+The first command simulates Create against the deployed factories at one BSC Testnet block. Add `--snapshot` to use the historical block shown at `/proof?view=presets` instead of the latest block. This requires an RPC with historical state (`BSC_TESTNET_RPC_URL`).
+
+The second tests launch at each minimum on a local fork with fresh factories, mock FHE and a test signer. Neither sends transactions. These checks do not prove a hosted wallet run or Four.meme production access.
 
 ## What stays public
 
