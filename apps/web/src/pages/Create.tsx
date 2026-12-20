@@ -24,7 +24,7 @@ import { ConnectPrompt } from "../components/ConnectPrompt";
 import { usePageMeta } from "../lib/use-page-meta";
 import { waitForSuccess } from "../lib/wait-for-success";
 import { CreateOpenFour } from "../components/CreateOpenFour";
-import { MotionSwap } from "../components/MotionSwap";
+import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { FlapMark } from "../components/FlapMark";
 import { FourMemeMark } from "../components/FourMemeMark";
 
@@ -466,18 +466,16 @@ export function Create() {
                 <span>Advanced options (Metadata, Contracts, Auditor &amp; Creator share)</span>
                 <ChevronDown size={16} className="adv-toggle__chev" aria-hidden="true" />
               </button>
-              {showAdvanced && (
-                <MotionSwap swapKey="create-advanced">
-                  <section className="wb-section" aria-label="Advanced launch options">
-                    <div className="wb-fields">
-                      {fields.filter((f) => ADVANCED_FIELDS.has(f.name)).map(renderField)}
-                    </div>
-                    <p className="meta-txt" data-testid="creator-share-disclosure">
-                      Creator share is public and paid in tokens to the deploying wallet on a fixed vesting schedule (leave both at 0 for none).
-                    </p>
-                  </section>
-                </MotionSwap>
-              )}
+              <MotionCollapse open={showAdvanced}>
+                <section className="wb-section" aria-label="Advanced launch options">
+                  <div className="wb-fields">
+                    {fields.filter((f) => ADVANCED_FIELDS.has(f.name)).map(renderField)}
+                  </div>
+                  <p className="meta-txt" data-testid="creator-share-disclosure">
+                    Creator share is public and paid in tokens to the deploying wallet on a fixed vesting schedule (leave both at 0 for none).
+                  </p>
+                </section>
+              </MotionCollapse>
             </div>
           </div>
 
