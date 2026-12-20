@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-128 -128 256 256">
+  <title>CipherRaise</title>
+  <desc>Motion inspired by Onyx Glyph Preloader by @kedhareswer via PODIE.
+    https://podie.dev/components/kedhareswer--onyx-glyph-preloader</desc>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .orbit { animation: orbit 3s cubic-bezier(.45,0,.35,1) infinite; }
+      .tile { animation: gather 3s cubic-bezier(.65,0,.3,1) infinite; }
+      .glyph { animation: light 3s ease-in-out infinite; }
+      .core { animation: seal 3s ease-out infinite; }
+    }
+    @keyframes orbit {
+      from { transform: rotate(-36deg); }
+      to { transform: rotate(36deg); }
+    }
+    @keyframes gather {
+      0%, 100% { transform: scale(.2); opacity: 0; }
+      20%, 73% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes light {
+      0%, 45%, 100% { opacity: .38; }
+      60%, 78% { opacity: 1; }
+    }
+    @keyframes seal {
+      0%, 100% { transform: scale(1.13); }
+      24%, 78% { transform: scale(1); }
+    }
+  </style>
+  <defs>
+    <linearGradient id="face" x2=".35" y2="1">
+      <stop stop-color="#3e3524"/>
+      <stop offset=".52" stop-color="#16130e"/>
+      <stop offset="1" stop-color="#090806"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".7" y2="1">
+      <stop stop-color="#fff0ae"/>
+      <stop offset=".45" stop-color="#604621"/>
+      <stop offset=".7" stop-color="#342714"/>
+      <stop offset="1" stop-color="#dda937"/>
+    </linearGradient>
+    <radialGradient id="aura">
+      <stop stop-color="#ffca48" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#e8b931" stop-opacity="0"/>
+    </radialGradient>
+    <rect id="plate" x="-16" y="-110" width="32" height="32" rx="8" fill="url(#face)" stroke="url(#edge)"/>
+  </defs>
+  <circle r="126" fill="url(#aura)"/>
+  <g stroke="#e8b931" fill="none" opacity=".28">
+    <circle r="94" stroke-width=".7"/>
+    <circle r="65" stroke-dasharray="1 5.38"/>
+  </g>
+  <g class="orbit" stroke="#ffda75" stroke-width="1.6" fill="none" stroke-linejoin="round">
+    <g class="tile">
+      <use href="#plate"/>
+      <path class="glyph" d="M-6-95H6V-87H-6Z M-4-95V-98a4 4 0 0 1 8 0v3 M0-92v2"/>
+    </g>
+    <g transform="rotate(72)">
+      <g class="tile">
+        <use href="#plate"/>
+        <path class="glyph" style="animation-delay:-.24s" d="M0-103L7-94 0-85-7-94Z M-7-94H7"/>
+      </g>
+    </g>
+    <g transform="rotate(144)">
+      <g class="tile">
+        <use href="#plate"/>
+        <path class="glyph" style="animation-delay:-.48s" d="M-7-90L-2-95 2-91 8-99 M2-99H8V-93"/>
+      </g>
+    </g>
+    <g transform="rotate(216)">
+      <g class="tile">
+        <use href="#plate"/>
+        <path class="glyph" style="animation-delay:-.72s" d="M0-102L7-98V-90L0-86-7-90V-98Z M-7-98L0-94 7-98 M0-94V-86"/>
+      </g>
+    </g>
+    <g transform="rotate(288)">
+      <g class="tile">
+        <use href="#plate"/>
+        <path class="glyph" style="animation-delay:-.96s" d="M-7-94L-2-89 7-99"/>
+      </g>
+    </g>
+  </g>
+  <g class="core">
+    <rect x="-40" y="-38" width="80" height="81" rx="19" fill="#48391f"/>
+    <rect x="-40" y="-40" width="80" height="80" rx="19" fill="url(#face)" stroke="url(#edge)"/>
+    <g transform="scale(.25) translate(-128 -128)">
+      <path fill="#f7f5f0" d="M82 28H206L178 56H94L56 94V162L94 200H118V228H82L28 174V82Z"/>
+      <path fill="#ffcf4b" d="M102 88H190L228 126V148L196 180H168L200 148V138L178 116H130V176H102Z M148 164H188L228 204V228H188L148 188Z"/>
+    </g>
+  </g>
+</svg>
