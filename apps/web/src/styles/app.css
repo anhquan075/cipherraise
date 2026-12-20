@@ -24,6 +24,7 @@
 
 .app-main {
   flex: 1 0 auto;
+  min-height: 100svh;
   padding-top: var(--nav-h);
 }
 
@@ -1517,7 +1518,7 @@ textarea.input {
 }
 
 /* ---------- Page transition ---------- */
-/* The old page fades out quickly, then the new one fades in while rising a few pixels. The header has its own name, so
+/* The old page fades out as the new one rises a few pixels. The header has its own name, so
    it stays put instead of dipping while the two snapshots cross. */
 .nav-bar__rail {
   view-transition-name: site-nav;
@@ -1530,11 +1531,11 @@ textarea.input {
 }
 
 ::view-transition-old(root) {
-  animation: page-fade-out var(--dur-short) var(--ease-out) both;
+  animation: page-fade-out var(--dur-micro) var(--ease-out) both;
 }
 
 ::view-transition-new(root) {
-  animation: page-rise-in var(--dur-long) var(--ease-out) var(--dur-micro) both;
+  animation: page-rise-in var(--dur-short) var(--ease-out) both;
 }
 
 @keyframes page-fade-out {

@@ -15,7 +15,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           three: ["three"],
-          web3: ["viem", "wagmi", "@tanstack/react-query"],
+          icons: ["lucide-react"],
         },
       },
     },

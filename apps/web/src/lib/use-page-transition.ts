@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router-dom";
+import { preloadPage } from "../pages";
 
 /**
  * Wraps every internal link click in a browser view transition, so the old page fades out and the new one fades in
@@ -17,7 +18,6 @@ export function usePageTransition() {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     const onClick = (event: MouseEvent) => {
-      if (!document.startViewTransition || reduced.matches) return;
       if (event.defaultPrevented || event.button !== 0) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
@@ -27,6 +27,8 @@ export function usePageTransition() {
       const url = new URL(link.href, window.location.href);
       if (url.origin !== window.location.origin) return;
       if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      preloadPage(url.pathname);
+      if (!document.startViewTransition || reduced.matches) return;
 
       // Stop the router's own handler, so the page is not navigated twice.
       event.preventDefault();

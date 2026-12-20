@@ -2,8 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useInView } from "motion/react";
 import { ArrowRight, Play } from "lucide-react";
-import { createPublicClient, http, parseAbiItem, type Address } from "viem";
-import { bscTestnet } from "wagmi/chains";
+import { parseAbiItem, type Address } from "viem";
 import { useMediaQuery } from "../lib/use-media-query";
 import { HeroGrid } from "../components/HeroGrid";
 import { SignalCore } from "../components/SignalCore";
@@ -20,7 +19,6 @@ import {
   VERIFIED_E2E_RUN2,
   shortHex,
 } from "../lib/contracts";
-import { BSC_TESTNET_RPC } from "../lib/wagmi";
 import { formatUnits6 } from "../lib/zama";
 import { FlapMark } from "../components/FlapMark";
 import { FourMemeMark } from "../components/FourMemeMark";
@@ -93,10 +91,9 @@ export function Home() {
 
   useEffect(() => {
     if (!showRaises) return;
-    const client = createPublicClient({ chain: bscTestnet, transport: http(BSC_TESTNET_RPC), batch: { multicall: true } });
-
     async function discoverRaises() {
       try {
+        const { testnetClient: client } = await import("../lib/public-reads");
         const latestBlock = await client.getBlockNumber();
         const deployBlock = BigInt(DEPLOYMENTS.cipherraise.blockNumber);
         const fromBlock = latestBlock - deployBlock > 40_000n ? latestBlock - 40_000n : deployBlock;

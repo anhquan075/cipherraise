@@ -31,6 +31,12 @@ for (const width of [320, 1440]) {
 for (const width of [360, 1440]) {
   test(`OpenFour deep links and unavailable checks stay separate from Flap at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
+    const readers: string[] = [];
+    page.on("request", request => {
+      if (/\/(?:assets\/public-reads-[^/]+\.js|src\/lib\/public-reads\.ts)$/.test(request.url())) {
+        readers.push(request.url());
+      }
+    });
     await page.route("https://bsc-testnet-rpc.publicnode.com/**", route => route.fulfill({
       json: { jsonrpc: "2.0", id: route.request().postDataJSON()?.id, result: "0x38" },
     }));
@@ -39,8 +45,10 @@ for (const width of [360, 1440]) {
     await expect(trail).toContainText("3 of 14 receipts");
     await expect(trail).toContainText("20 of 1,875");
     await expect(trail.getByRole("button", { name: "What if launch fails?" })).toHaveCount(0);
+    expect(readers).toHaveLength(0);
     await trail.getByRole("button", { name: "Check Run 7 on chain" }).click();
     await expect(trail).toContainText("Wrong network");
+    expect(readers).toHaveLength(1);
     await expect(trail.getByRole("button", { name: "Check decryption permissions" })).toHaveCount(0);
     await trail.getByRole("button", { name: "Back to raise" }).click();
     for (const [stage, count] of [["Raise", 4], ["Close", 2], ["Unwrap", 1], ["Launch", 1], ["Shares", 3], ["Returns", 3]] as const) {
