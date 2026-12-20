@@ -104,14 +104,21 @@ contract OpenFourForkTest is BaseUnitTest {
         t.validTimestamp = block.timestamp + 1 hours;
         t.initParams.name = "Cipher Fork Token";
         t.initParams.symbol = "CFORK";
-        // The launcher requires raiseAmount >= the total. Core takes ~1% fee out of the budget, so the curve is not
-        // sold out by this buy (it stays in Trading, nothing migrates); this test does not assert either.
-        t.initParams.raiseAmount = quoteWei;
+        // The largest raise the launcher accepts: 99% of the total. Core keeps about 1% of the budget as fee, so
+        // the budget covers the whole curve and the buy sells it out; Core hands the rest of the budget back.
+        t.initParams.raiseAmount = (quoteWei * 9_900) / 10_000;
         enc = abi.encode(t);
         bytes32 digest =
             keccak256(abi.encodePacked("createOpenFourToken", block.chainid, address(launcher), keccak256(enc)));
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(SIGNER_PK, MessageHashUtils.toEthSignedMessageHash(digest));
         sig = abi.encodePacked(r, s, v);
+    }
+
+    function _leftoverOf(OpenFourCrowdLauncher launcher, address who) internal returns (uint256) {
+        vm.prank(who);
+        launcher.claimLeftoverTo(who);
+        acl.cleanTransientStorage();
+        return executor.clearValue(euint64.unwrap(cWbnb.confidentialBalanceOf(who)));
     }
 
     function _shareOf(OpenFourCrowdLauncher launcher, address who) internal returns (uint256) {
@@ -122,7 +129,7 @@ contract OpenFourForkTest is BaseUnitTest {
         return executor.clearValue(euint64.unwrap(share.confidentialBalanceOf(who)));
     }
 
-    function test_launchOnTheRealForkCoreFromAContractCaller() public {
+    function test_launchOnTheRealForkCoreSellsTheCurveOutAndReturnsTheLeftover() public {
         OpenFourCreateArgs memory t = abi.decode(TEMPLATE, (OpenFourCreateArgs));
         OpenFourCrowdLauncher launcher = _newLauncher(t);
 
@@ -131,7 +138,10 @@ contract OpenFourForkTest is BaseUnitTest {
         _contributeWbnb(carol, launcher, 800);
         _finalizeTotal(launcher, 4000);
 
-        (bytes memory enc, bytes memory sig) = _signedArgs(t, launcher, 4000 * wAdapter.rate());
+        uint256 rate = wAdapter.rate();
+        uint256 quoteWei = 4000 * rate;
+        uint256 coreBefore = IERC20(WBNB).balanceOf(CORE);
+        (bytes memory enc, bytes memory sig) = _signedArgs(t, launcher, quoteWei);
         vm.prank(address(0x574A9)); // a stranger sends launch
         launcher.launch(enc, sig);
 
@@ -143,14 +153,31 @@ contract OpenFourForkTest is BaseUnitTest {
         assertTrue(ok);
         assertEq(address(uint160(uint256(_word(ret, 1)))), address(launcher), "the launcher is the creator on Core");
         assertEq(uint256(_word(ret, 17)), 1, "Core knows the token");
-        assertGt(launcher.reservedTokens(), 0);
-        emit log_named_uint("tokens bought", launcher.reservedTokens());
-        emit log_named_uint("quote left in launcher", IERC20(WBNB).balanceOf(address(launcher)));
+
+        assertEq(launcher.reservedTokens(), t.initParams.saleAmount, "the buy sold the curve out");
+        uint256 leftover = launcher.leftoverWei();
+        uint256 raiseAmount = (quoteWei * 9_900) / 10_000;
+        assertGe(leftover, quoteWei - raiseAmount, "Core handed back at least the budget beyond the raise");
+        assertLe(leftover, quoteWei - raiseAmount + 1e9, "and kept about the raise amount");
+        assertEq(launcher.leftoverUnits(), leftover / rate);
+        assertEq(IERC20(WBNB).balanceOf(address(launcher)), leftover % rate, "only sub-unit dust stays as WBNB");
+        assertEq(
+            executor.clearValue(euint64.unwrap(cWbnb.confidentialBalanceOf(address(launcher)))),
+            launcher.leftoverUnits(),
+            "the leftover is held as cWBNB"
+        );
+        emit log_named_uint("WBNB Core kept", IERC20(WBNB).balanceOf(CORE) - coreBefore);
+        emit log_named_uint("leftover wei", leftover);
 
         uint256 units = launcher.reservedUnits();
         assertEq(_shareOf(launcher, alice), units / 2);
         assertEq(_shareOf(launcher, bob), (units * 3) / 10);
         assertEq(_shareOf(launcher, carol), units / 5);
+
+        uint256 left = launcher.leftoverUnits();
+        assertEq(_leftoverOf(launcher, alice), (left * 2000) / 4000);
+        assertEq(_leftoverOf(launcher, bob), (left * 1200) / 4000);
+        assertEq(_leftoverOf(launcher, carol), (left * 800) / 4000);
     }
 
     function _word(bytes memory data, uint256 i) internal pure returns (bytes32 w) {
