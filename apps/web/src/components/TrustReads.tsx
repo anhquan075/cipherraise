@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
-import { createPublicClient, getAddress, http } from "viem";
-import { bscTestnet } from "wagmi/chains";
+import { getAddress } from "viem";
 import { Check, ExternalLink, TriangleAlert } from "lucide-react";
 import { LAUNCHER_ABI, PORTAL_ADDRESS, VERIFIED_E2E_RUN1, addressUrl, shortHex } from "../lib/contracts";
-import { BSC_TESTNET_RPC } from "../lib/wagmi";
 import { describeError } from "../lib/friendly-error";
 
 /** The Guardian address Flap documents for Pool Launch; the live read below is checked against it. */
@@ -25,13 +23,13 @@ export function TrustReads() {
 
   useEffect(() => {
     let live = true;
-    const client = createPublicClient({ chain: bscTestnet, transport: http(BSC_TESTNET_RPC) });
     const address = VERIFIED_E2E_RUN1.launcher as `0x${string}`;
-    Promise.all([
-      client.readContract({ address, abi: LAUNCHER_ABI, functionName: "version" }),
-      client.readContract({ address, abi: LAUNCHER_ABI, functionName: "guardian" }),
-      client.readContract({ address, abi: LAUNCHER_ABI, functionName: "hub" }),
-    ])
+    import("../lib/public-reads")
+      .then(({ testnetClient }) => Promise.all([
+        testnetClient.readContract({ address, abi: LAUNCHER_ABI, functionName: "version" }),
+        testnetClient.readContract({ address, abi: LAUNCHER_ABI, functionName: "guardian" }),
+        testnetClient.readContract({ address, abi: LAUNCHER_ABI, functionName: "hub" }),
+      ]))
       .then(([version, guardian, hub]) => live && setReads({ version, guardian, hub }))
       .catch((err) => live && setError(describeError(err, "Could not read the chain")));
     return () => {

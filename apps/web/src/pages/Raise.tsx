@@ -92,10 +92,9 @@ export function Raise() {
     setLoadStage(0);
     const addr = paramAddr as Address;
     try {
-      // The version tells the Flap launcher from the OpenFour variant, which has no pool, tax vault or vault factory.
-      const launcherVersion = await publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "version" });
-      const kind = launcherKindFromVersion(launcherVersion);
+      // Batch the fields shared by every launcher with the version lookup.
       const [
+        launcherVersion,
         name,
         symbol,
         meta,
@@ -110,13 +109,11 @@ export function Raise() {
         quoteAdapter,
         cQuote,
         launchedToken,
-        launchedPool,
         shareToken,
-        taxVault,
         reservedUnits,
-        vaultFactory,
         auditor,
       ] = await Promise.all([
+        publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "version" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "name" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "symbol" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "meta" }),
@@ -131,38 +128,37 @@ export function Raise() {
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "quoteAdapter" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "cQuote" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "launchedToken" }),
-        kind === "openfour" ? Promise.resolve(zeroAddress) : publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "launchedPool" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "shareToken" }),
-        kind === "openfour" ? Promise.resolve(zeroAddress) : publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "taxVault" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "reservedUnits" }),
-        kind === "openfour" ? Promise.resolve(zeroAddress) : publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "vaultFactory" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "auditor" }),
       ]);
 
-      // Only launchers from v3 have a creator share. Older ones are shown as having none, decided by the version
-      // they report, so a failed read on a current raise is an error and never "no creator share".
-      const hasCreatorShare = kind === "openfour" || majorVersion(launcherVersion) >= LAUNCHER_BOUND_RELAYER_MAJOR;
-      const [creatorBps, vestingDuration, vestingWallet] = hasCreatorShare
-        ? await Promise.all([
-            publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "creatorBps" }),
-            publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "vestingDuration" }),
-            publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "vestingWallet" }),
-          ])
-        : ([0, 0, zeroAddress] as const);
-
       setLoadStage(1);
-      const [underlyingToken, isNativeQuote] = await Promise.all([
+      const kind = launcherKindFromVersion(launcherVersion);
+      // Only older Flap launchers lack creator shares. A failed read must not imply zero.
+      const hasCreatorShare = kind === "openfour" || majorVersion(launcherVersion) >= LAUNCHER_BOUND_RELAYER_MAJOR;
+      // Launched raises have no remaining settlement actions. Otherwise overlap the check with quote reads.
+      const inspection = Number(state) === 4 ? null : inspectLauncherStep(publicClient, addr, kind).catch(() => null);
+      const [
+        underlyingToken, isNativeQuote, launchedPool, taxVault, vaultFactory,
+        creatorBps, vestingDuration, vestingWallet,
+      ] = await Promise.all([
         publicClient.readContract({ address: quoteAdapter, abi: ADAPTER_ABI, functionName: "underlyingToken" }),
         publicClient.readContract({ address: quoteAdapter, abi: ADAPTER_ABI, functionName: "isNative" }),
+        kind === "openfour" ? zeroAddress : publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "launchedPool" }),
+        kind === "openfour" ? zeroAddress : publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "taxVault" }),
+        kind === "openfour" ? zeroAddress : publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "vaultFactory" }),
+        hasCreatorShare ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "creatorBps" }) : 0,
+        hasCreatorShare ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "vestingDuration" }) : 0,
+        hasCreatorShare ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "vestingWallet" }) : zeroAddress,
       ]);
 
       const quoteSymbol = isNativeQuote
         ? "BNB"
         : await publicClient.readContract({ address: underlyingToken, abi: ERC20_ABI, functionName: "symbol" });
 
-      // The next-step check is not needed to show the raise, so a failure here only leaves the action buttons off.
-      setLoadStage(2);
-      const info = await inspectLauncherStep(publicClient, addr, kind).catch(() => null);
+      if (inspection) setLoadStage(2);
+      const info = await inspection;
 
       setRaise({
         address: addr,
