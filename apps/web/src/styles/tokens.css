@@ -7,23 +7,29 @@
   --lh-hero: 1; --lh-display: 1.1; --lh-heading: 1.2; --lh-body: 1.55; --lh-label: 1.4;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
-  --color-error: oklch(72% 0.15 27); --color-success: oklch(76% 0.13 150);
+  --color-error: oklch(70% 0.16 22); --color-success: oklch(78% 0.14 162);
   --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
   --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
-  --color-paper: oklch(14% 0.008 75); --color-paper-2: oklch(17.5% 0.009 75); --color-paper-3: oklch(21.5% 0.010 75);
-  --color-ink: oklch(95% 0.006 85); --color-ink-2: oklch(82% 0.010 85); --color-muted: oklch(66% 0.012 85);
-  --color-rule: oklch(27% 0.010 75); --color-rule-2: oklch(34% 0.012 75);
-  --color-accent: oklch(85% 0.165 92); --color-accent-hi: oklch(90% 0.15 94); --color-accent-ink: oklch(20% 0.04 85); --color-focus: oklch(85% 0.165 92);
-  --point-lo: oklch(40% 0.025 80); --point-mid: oklch(70% 0.035 85); --point-hi: oklch(96% 0.035 95);
-  --color-slot: oklch(21.5% 0.010 75);
-  --color-field-edge: oklch(54% 0.014 80);
-  --color-flap: #D0FF00;
-  /* Logo faces: a shaded gold, the exchange teal and the sealed-core violet. Gold itself is --color-accent. */
-  --mark-amber: #CFA11B; --mark-teal: #1FC7D4; --mark-violet: #8B5CF6;
+  --color-paper: oklch(10.5% 0.008 78); --color-paper-2: oklch(14.2% 0.010 78); --color-paper-3: oklch(18.6% 0.012 78);
+  --color-ink: oklch(96% 0.007 85); --color-ink-2: oklch(81% 0.012 84); --color-muted: oklch(64% 0.014 82);
+  --color-rule: oklch(24% 0.012 78); --color-rule-2: oklch(33% 0.016 80);
+  --color-accent: oklch(84% 0.145 84); --color-accent-hi: oklch(89% 0.135 86); --color-accent-ink: oklch(13% 0.018 75); --color-focus: oklch(84% 0.145 84);
+  --point-lo: oklch(34% 0.022 80); --point-mid: oklch(66% 0.055 83); --point-hi: oklch(96% 0.032 86);
+  --color-slot: oklch(16% 0.010 78);
+  --color-field-edge: oklch(44% 0.022 80);
+  --color-flap: #D0FF00; --color-four: #43E3A7;
+  /* Secondary accents: exchange teal and sealed-core violet (OKLCH). Primary UI signal is sovereign cyber gold (--color-accent). */
+  --mark-amber: #CFA11B; --mark-teal: #1FC7D4; --mark-violet: oklch(62% 0.19 292);
+  --surface-glass: color-mix(in oklab, var(--color-paper-2) 78%, transparent);
+  --surface-panel: linear-gradient(180deg, var(--color-paper-2), color-mix(in oklab, var(--color-paper-2) 84%, var(--color-paper)));
+  --edge-specular: color-mix(in oklab, var(--color-ink) 9%, transparent);
+  --accent-tint: color-mix(in oklab, var(--color-accent) 11%, var(--color-paper-2));
+  --accent-border: color-mix(in oklab, var(--color-accent) 38%, var(--color-rule-2));
   --font-flap: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --font-display: "Geologica", "Geologica Fallback", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display);
-  --radius-card: 4px; --radius-pill: 999px; --rule-hair: 1px; --tick: 10px;
-  --shadow-card: none;
-  --tracking-display: -0.035em; --display-weight: 300;
+  --radius-card: 6px; --radius-pill: 999px; --rule-hair: 1px; --tick: 11px;
+  --shadow-card: 0 20px 48px -28px oklch(4% 0.01 78 / 0.85), inset 0 1px 0 var(--edge-specular);
+  --shadow-nav: 0 18px 42px -20px oklch(4% 0.01 78 / 0.9), inset 0 1px 0 color-mix(in oklab, var(--color-ink) 11%, transparent);
+  --tracking-display: -0.035em; --display-weight: 400;
   --text-raise: clamp(4.5rem, 2.5rem + 9vw, 10.5rem); --text-hero: clamp(2.75rem, 1.4rem + 4.6vw, 5.5rem); --text-hero-lede: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); --nav-h: calc(76px + env(safe-area-inset-top, 0px));
 }

@@ -1,18 +1,15 @@
-import { useId } from "react";
-
 /**
- * The CipherRaise mark: a block seen in three faces with a hollow centre that holds a sealed core. Hidden amounts sit
- * inside the block; the lime beam is the one thing that leaves it, the revealed total.
- * The faces carry the stack the raise runs on: gold for BNB Chain and Zama, teal for the exchange, lime for Flap.
- * These are colours only; none of those marks is reproduced. Fills come from the --color-* and --mark-* tokens.
- * `mono` draws the whole mark in currentColor for places that need a single tint.
+ * The CipherRaise mark (Split Aperture CR): a chamfered 45° C vault shell framing an open-channel cryptographic R
+ * with a detached 45° bevel kick. The outer C shell sits in crisp ink (--color-ink) while the sealed inner R carries
+ * the primary surgical ice-cyan signal (--color-accent).
+ * `mono` renders the entire mark in currentColor for single-colour contexts.
  */
-const HEX = "M128 20 L221.5 74 L221.5 182 L128 236 L34.5 182 L34.5 74 Z";
-const HOLE = "M128 84 L166.1 106 L166.1 150 L128 172 L89.9 150 L89.9 106 Z";
-const CORE = "M128 107 L146.2 117.5 L146.2 138.5 L128 149 L109.8 138.5 L109.8 117.5 Z";
+const C_VAULT = "M 82 28 L 206 28 L 178 56 L 94 56 L 56 94 L 56 162 L 94 200 L 118 200 L 118 228 L 82 228 L 28 174 L 28 82 Z";
+const R_BOWL =
+  "M 102 88 L 190 88 L 228 126 L 228 148 L 196 180 L 168 180 L 200 148 L 200 138 L 178 116 L 130 116 L 130 176 L 102 176 Z";
+const R_KICK = "M 148 164 L 188 164 L 228 204 L 228 228 L 188 228 L 148 188 Z";
 
 export function BrandMark({ size = 24, className, mono = false }: { size?: number; className?: string; mono?: boolean }) {
-  const maskId = `brand-mark-${useId().replace(/:/g, "")}`;
   const fill = (token: string) => (mono ? "currentColor" : token);
   return (
     <svg
@@ -23,19 +20,9 @@ export function BrandMark({ size = 24, className, mono = false }: { size?: numbe
       aria-hidden="true"
       focusable="false"
     >
-      <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
-        <rect width="256" height="256" fill="#000" />
-        <path d={HEX} fill="#fff" />
-        <path d={HOLE} fill="#000" />
-        <path d="M34.5 74 L128 128 L221.5 74" stroke="#000" strokeWidth="8" fill="none" />
-      </mask>
-      <g mask={`url(#${maskId})`}>
-        <path d="M128 20 L221.5 74 L128 128 L34.5 74 Z" fill={fill("var(--color-accent)")} />
-        <path d="M34.5 74 L128 128 L128 236 L34.5 182 Z" fill={fill("var(--mark-amber)")} />
-        <path d="M221.5 74 L221.5 182 L128 236 L128 128 Z" fill={fill("var(--mark-teal)")} />
-        <path d="M128 160 V240" stroke={fill("var(--color-flap)")} strokeWidth="11" fill="none" />
-      </g>
-      <path d={CORE} fill={fill("var(--mark-violet)")} />
+      <path d={C_VAULT} fill={fill("var(--color-ink)")} />
+      <path d={R_BOWL} fill={fill("var(--color-accent)")} />
+      <path d={R_KICK} fill={fill("var(--color-accent)")} />
     </svg>
   );
 }
