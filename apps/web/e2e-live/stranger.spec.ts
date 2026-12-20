@@ -82,9 +82,15 @@ test("a stranger creates, contributes, launches and claims through the app alone
     await new Promise((r) => setTimeout(r, Math.min(30_000, Number(deadline - now) * 1000 + 3000)));
   }
   await B.page.reload();
+  const steps = ["Close raise", "Finalize total", "Complete unwrap", "Launch on Flap"];
   if ((await publicClient.readContract({ address: raise, abi: launcherAbi, functionName: "state" })) !== 4) {
-    await expect(B.page.getByRole("button", { name: "Close and launch" })).toBeEnabled({ timeout: 60_000 });
-    await B.page.getByRole("button", { name: "Close and launch" }).click();
+    const next = B.page.getByTestId("raise-actions").locator("button.btn--primary");
+    await expect(next).toBeEnabled({ timeout: 60_000 });
+    const first = steps.indexOf((await next.innerText()).trim());
+    expect(first).toBeGreaterThanOrEqual(0);
+    for (const name of steps.slice(first)) {
+      await B.page.getByRole("button", { name, exact: true }).click({ timeout: 15 * 60_000 });
+    }
   }
   for (let i = 0; i < 120; i++) {
     const s = await publicClient.readContract({ address: raise, abi: launcherAbi, functionName: "state" });

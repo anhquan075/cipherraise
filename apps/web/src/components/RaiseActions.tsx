@@ -7,7 +7,9 @@ interface RaiseActionsProps {
   busy: boolean;
   connected: boolean;
   onRefund: () => void;
-  onCloseAndLaunch: () => void;
+  refunded: boolean;
+  onStep: () => void;
+  openFour: boolean;
   onEscapeHatch: (fn: "abortLaunch" | "abortStalledClose") => void;
 }
 
@@ -15,9 +17,11 @@ interface RaiseActionsProps {
  * The one thing this raise can do next, as buttons above the panels.
  * Renders nothing when no step is open, so the rail never carries an empty box.
  */
-export function RaiseActions({ state, stepInfo, busy, connected, onRefund, onCloseAndLaunch, onEscapeHatch }: RaiseActionsProps) {
+export function RaiseActions({ state, stepInfo, busy, connected, onRefund, refunded, onStep, openFour, onEscapeHatch }: RaiseActionsProps) {
   const refund = state === 2;
-  const step = stepInfo && stepInfo.nextAction !== "done" ? stepInfo : null;
+  const step = stepInfo?.nextAction;
+  const label = step === "close" ? "Close raise" : step === "finalize" ? "Finalize total" :
+    step === "finalize-unwrap" ? "Complete unwrap" : step === "launch" && !openFour ? "Launch on Flap" : null;
   const waiting = stepInfo?.nextAction === "wait-deadline";
   const abortClose = stepInfo?.canAbortStalledClose === true;
   const abortLaunch = stepInfo?.canAbortLaunch === true;
@@ -26,16 +30,16 @@ export function RaiseActions({ state, stepInfo, busy, connected, onRefund, onClo
   return (
     <div className="raise-actions" data-testid="raise-actions">
       {refund && (
-        <button type="button" className="btn btn--primary" disabled={busy || !connected} onClick={onRefund}>
+        <button type="button" className="btn btn--primary" disabled={busy || !connected || refunded} onClick={onRefund}>
           <RotateCcw size={14} aria-hidden="true" />
-          <span>Claim refund</span>
+          <span>{refunded ? "Refund claimed" : "Claim refund"}</span>
         </button>
       )}
       {waiting && <p className="meta-txt">Closing opens after the deadline.</p>}
-      {step && (
-        <button type="button" className="btn btn--primary" disabled={busy || !connected || waiting} onClick={onCloseAndLaunch}>
+      {label && (
+        <button type="button" className="btn btn--primary" disabled={busy || !connected} onClick={onStep}>
           <Play size={14} aria-hidden="true" />
-          <span>{busy ? "Running" : "Close and launch"}</span>
+          <span>{label}</span>
         </button>
       )}
       {abortClose && (

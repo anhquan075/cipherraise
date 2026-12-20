@@ -89,12 +89,25 @@ export async function connect(page: Page) {
   await expect(page.getByRole("button", { name: "Connect testnet wallet" })).toHaveCount(0, { timeout: 20_000 });
 }
 
+export async function wrap(page: Page, amount: string) {
+  await page.locator("#wrap-amt").fill(amount);
+  await page.getByRole("button", { name: "Check balance and allowance" }).click();
+  const action = page.getByRole("button", { name: /^(Deposit BNB|Approve wrapper|Wrap to c)/ });
+  for (const label of ["Deposit BNB", "Approve wrapper"]) {
+    await expect(action).toBeEnabled({ timeout: 120_000 });
+    if (await action.innerText() === label) {
+      await action.click();
+      await expect(action).not.toHaveText(label, { timeout: 120_000 });
+    }
+  }
+  await page.getByRole("button", { name: /^Wrap to c/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Wrap confirmed" })).toBeVisible({ timeout: 240_000 });
+}
+
 export async function contribute(page: Page, amount: string) {
   await page.getByRole("button", { name: "Mint 2,000 test USD" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Minted 2,000 test USD cleanly" })).toBeVisible({ timeout: 90_000 });
-  await page.locator("#wrap-amt").fill("1500");
-  await page.getByRole("button", { name: /^Wrap to c/ }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Wrapped cleanly" })).toBeVisible({ timeout: 180_000 });
+  await expect(page.getByRole("status").filter({ hasText: "Minted 2,000 test USD" })).toBeVisible({ timeout: 90_000 });
+  await wrap(page, "1500");
   await page.locator("#contrib-amt").fill(amount);
   await page.getByRole("button", { name: "Encrypt and contribute" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Encrypted contribution mined" })).toBeVisible({ timeout: 300_000 });
@@ -113,4 +126,3 @@ export async function decryptMine(page: Page) {
   await expect(page.getByTestId("my-amount").getByRole("button", { name: "Decrypt mine" })).toBeEnabled({ timeout: 180_000 });
   return page.getByTestId("my-amount").innerText();
 }
-

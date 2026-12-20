@@ -8,7 +8,7 @@ import { bscTestnet } from "wagmi/chains";
 import { BSC_TESTNET_CHAIN_ID, VAULT_ABI, addressUrl, shortHex, txUrl } from "../lib/contracts";
 import { formatUnits6 } from "../lib/zama";
 import { describeError } from "../lib/friendly-error";
-import { waitForSuccess } from "../lib/wait-for-success";
+import { waitForRaiseTx } from "../lib/raise-receipts";
 import { claimTypedData } from "../lib/claim-typed-data";
 import { LEGACY_SIGNED_CLAIM_NOTE, VAULT_BOUND_RELAYER_MAJOR, majorVersion } from "../lib/contract-version";
 
@@ -95,8 +95,7 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
         chain: bscTestnet,
         gas: 3_000_000n,
       });
-      setLastHash(hash);
-      await waitForSuccess(publicClient, hash);
+      setLastHash(await waitForRaiseTx(publicClient, raise.address, address, "sync", hash));
       await refreshVault();
       setStatus("Synced vault revenue cleanly.");
     } catch (err) {
@@ -125,13 +124,14 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
         chain: bscTestnet,
         gas: 3_500_000n,
       });
-      setLastHash(hash);
-      await waitForSuccess(publicClient, hash);
+      setLastHash(null);
+      const confirmed = await waitForRaiseTx(publicClient, raise.address, address, "dividend", hash);
+      setLastHash(confirmed);
       await refreshVault();
-      setClaimHash(hash);
+      setClaimHash(confirmed);
       setStatus(`Dividend claim confirmed for ${dest}. The receipt does not show the amount.`);
     } catch (err) {
-      setStatus(describeError(err, "Vault claim reverted"));
+      setStatus(describeError(err, "Could not confirm the dividend claim"));
     } finally {
       setBusy(false);
     }
@@ -210,13 +210,14 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
         chain: bscTestnet,
         gas: 4_000_000n,
       });
-      setLastHash(hash);
-      await waitForSuccess(publicClient, hash);
+      setLastHash(null);
+      const confirmed = await waitForRaiseTx(publicClient, raise.address, address, "relayDividend", hash);
+      setLastHash(confirmed);
       await refreshVault();
-      setClaimHash(hash);
+      setClaimHash(confirmed);
       setStatus("Relayed dividend claim confirmed. Share this transaction hash with the contributor.");
     } catch (err) {
-      setStatus(describeError(err, "Relayed vault claim reverted"));
+      setStatus(describeError(err, "Could not confirm the relayed dividend claim"));
     } finally {
       setBusy(false);
     }
