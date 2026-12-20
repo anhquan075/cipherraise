@@ -3,6 +3,7 @@ import { ExternalLink, Pause, Play, RotateCcw } from "lucide-react";
 import { SandboxIntro } from "../components/SandboxIntro";
 import { TechnicalProofs } from "../components/TechnicalProofs";
 import { ContractFlowDemo } from "../components/ContractFlowDemo";
+import { CapComparison } from "../components/CapComparison";
 import { MotionSwap } from "../components/MotionSwap";
 import { FLOW_STEPS } from "../lib/sandbox-contract-flow";
 import { EVIDENCE_DEPLOYMENT, VERIFIED_E2E_RUN1, txUrl } from "../lib/contracts";
@@ -19,8 +20,8 @@ const SIM_STEPS: SimStep[] = [
   {
     short: "Contribute",
     title: "1. Contribute privately",
-    outcome: "Nobody can tell what was sent.",
-    liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_aliceOverCap500,
+    outcome: "The address is public. The contribution amount is encrypted.",
+    liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_aliceContribute1250,
   },
   {
     short: "Close and reveal",
@@ -196,6 +197,7 @@ export function Sandbox() {
           )}
         </div>
 
+        <CapComparison />
         <TechnicalProofs />
       </div>
     </div>

@@ -176,7 +176,7 @@ export function CreateOpenFour() {
                     <GitBranch size={15} className="visual-strip__icon" aria-hidden="true" />
                     <span>Testnet fork</span>
                   </span>
-                  <span className="meta-txt">Runs on our BSC Testnet OpenFour fork (deployer Core signature finalizes).</span>
+                  <span className="meta-txt">Runs on our own fork of OpenFour on BSC Testnet, not on OpenFour itself. The deployer signs for Core.</span>
                 </li>
                 <li className="visual-strip__card">
                   <span className="visual-strip__head">
@@ -344,7 +344,7 @@ export function CreateOpenFour() {
         <div className="wb-bar__text">
           <strong className="wb-bar__name">{form.symbol.trim() || "New raise"}</strong>
           <span className="meta-txt num wb-bar__cap">
-            {form.minRaise || "—"}–{form.hardCap || "—"} WBNB
+            {form.minRaise || "?"} to {form.hardCap || "?"} WBNB
           </span>
           {status && (
             <span className="wb-bar__status" role="status">

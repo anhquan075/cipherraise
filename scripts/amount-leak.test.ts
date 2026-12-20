@@ -1,10 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ambiguousAmounts, classifyDecrypt, parseAmounts, scanForAmounts } from "./amount-leak.ts";
+import { ambiguousAmounts, classifyDecrypt, flattenAmounts, parseAmounts, scanForAmounts } from "./amount-leak.ts";
 
 const pad = (n: bigint) => n.toString(16).padStart(64, "0");
 const AMOUNT = 250_500_000n;
 const selector = "a9059cbb";
+
+test("the same wallet's contribution, share and dividend are three separate scan inputs", () => {
+  const inputs = flattenAmounts({
+    contributions: { a: "100000000" }, shares: { a: "987654321" }, dividends: { a: "12345678" },
+  });
+  assert.equal(Object.keys(inputs).length, 3);
+  assert.deepEqual(scanForAmounts([{ where: "receipt", hex: pad(12345678n) }], inputs),
+    [{ where: "receipt", label: "dividend:a" }]);
+  assert.throws(() => parseAmounts(flattenAmounts({ dividends: { a: "1" } })), /too small/);
+});
 
 test("finds a known amount in a transaction input, so the check can fail", () => {
   const input = `0x${selector}${pad(0xdeadbeefn)}${pad(AMOUNT)}`;

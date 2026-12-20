@@ -10,7 +10,7 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
 
-    const heading = page.getByRole("heading", { name: "Raise in private. Launch on Flap." });
+    const heading = page.getByRole("heading", { name: "Raise in private. Launch on Flap & Four.meme." });
     await expect(heading).toBeVisible();
     await expect(page.getByRole("link", { name: "Open 30s sandbox" })).toBeVisible();
 

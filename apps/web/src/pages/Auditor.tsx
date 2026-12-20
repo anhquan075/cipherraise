@@ -61,7 +61,7 @@ function LauncherPicker() {
               <ShieldCheck size={15} className="visual-strip__icon" aria-hidden="true" />
               <span>Never moves funds</span>
             </span>
-            <span className="meta-txt">Strictly read-only — cannot withdraw, claim, or alter launch terms.</span>
+            <span className="meta-txt">Auditor access cannot withdraw, claim or change launch terms.</span>
           </li>
         </ul>
 
@@ -220,7 +220,7 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
         <div className="well stack-sm" data-testid="auditor-scope">
           <h2>Auditor scope</h2>
           <p className="meta-txt">
-            Reads each contributor&apos;s credited amount only — never shares, dividends, or outside balances. Shown to contributors before they deposit.
+            Reads credited contributions, not outside balances. The auditor can infer shares and dividends from public totals.
           </p>
           {raise && (
             <p className="meta-txt" data-testid="auditor-named">
