@@ -40,7 +40,7 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 - Phase 5: follow the [five-wallet recording checklist](docs/submission/hosted-run.md). Verify receipts and private balance changes separately. Repeat the privacy checks and named-auditor demo on that run. Do not count OpenFour runs as Flap evidence.
 - Record a failed launch, abort and restored balances. Raise A was deliberately left unlaunched; its refund transaction alone does not prove the balance.
 - Confirm the [draft decision](docs/decisions/2026-12-20-go-no-go.md). F5 confirms testnet funds, not organiser approval.
-- [ ] Repeat the [same-build public decryption timings](spike/f2-zama-round-trip/NOTES.md#same-build-public-replays) at three distinct hours. The first hourly sample matched both public values. Replays do not measure a fresh launch.
+- [x] Repeat the [same-build public decryption timings](spike/f2-zama-round-trip/NOTES.md#same-build-public-replays) at three distinct hours. All three samples matched both public values. Replays do not measure a fresh launch.
 - Phase 1 step 6: the Zama workshop is confirmed for Tuesday 22 Dec 2026 at 10:00 UTC (11:00 CET), per the HackQuest page and Zama's Luma page. Register if it is wanted.
 
 ## Dates
