@@ -5,6 +5,7 @@ import { walletAmount } from "../src/lib/wallet-amount.ts";
 test("wallet actions use the same decimal value for both mobile keyboards", () => {
   for (const text of ["0.02", "0,02", ",02"]) assert.equal(walletAmount(text), "0.02");
   assert.equal(walletAmount("0,005"), "0.005");
+  assert.equal(walletAmount("1,1250"), "1.1250");
   assert.equal(walletAmount("2,000.50"), "2000.50");
   assert.equal(walletAmount("1,000,000"), "1000000");
   assert.equal(walletAmount("2.000"), "2.000");

@@ -311,7 +311,11 @@ export function Wallet() {
                     aria-invalid={amount === null}
                     aria-describedby={amount === null ? "wallet-format" : undefined}
                   />
-                  {amount === null && <span className="meta-txt" id="wallet-format">Use 2000 for two thousand or 2.000 for two. Enter up to 6 decimals.</span>}
+                  {amount === null && (
+                    <span className="meta-txt" id="wallet-format">
+                      Skip thousands separators (2000). For three decimal places after a comma, add a zero: 1,1250 equals 1.125.
+                    </span>
+                  )}
                   <div className="chip-row" role="group" aria-label="Quick amount presets">
                     {(assetMode === "cwbnb" ? ["0.005", "0.01", "0.05", "0.1"] : ["10", "100", "500", "1000"]).map((amt) => (
                       <button
