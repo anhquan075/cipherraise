@@ -163,17 +163,21 @@ export function Home() {
         <div className="container hero-console">
           <div className="hero-copy settle">
             <h1>
-              Raise in private. Launch on{" "}
-              <span className="hero-flap">
-                <FlapMark className="hero-flap__mark" />
-                Flap
+              <span>
+                Raise in <span className="hero-private">private.</span>
               </span>{" "}
-              &amp;{" "}
-              <span className="hero-four">
-                <FourMemeMark className="hero-four__mark" />
-                Four.meme
+              <span className="hero-launch">Launch on</span>{" "}
+              <span className="hero-partners">
+                <span className="hero-flap">
+                  <FlapMark className="hero-flap__mark" />
+                  Flap
+                </span>{" "}
+                <span className="hero-amp">&amp;</span>{" "}
+                <span className="hero-four">
+                  <FourMemeMark className="hero-four__mark" />
+                  Four.meme.
+                </span>
               </span>
-              .
             </h1>
             <p className="lead">
               BSC Testnet: encrypted deposits, public addresses.
