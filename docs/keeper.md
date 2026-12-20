@@ -69,7 +69,7 @@ The image runs as a non-root user and contains no key. Its health check calls `/
 
 Verified:
 
-- Decision tests: `./node_modules/.bin/tsx --test scripts/keeper-decision.test.ts`.
+- Run `node --test scripts/keeper-decision.test.ts scripts/keeper-step.test.ts` on Node 22.23.5. The offline step tests exercise simulation, receipt handling and both abort calls with mocked clients. They need no key or network and do not prove hosted recovery.
 - `abortStalledClose` still behaves as the keeper expects: `forge test --root contracts --match-test abortStalledClose` passes.
 - A real pass against BSC Testnet with an unfunded throwaway key: it found the watched launcher, read it as Refunding, and left it alone. In `--watch` mode `/healthz` returned 200 with the launcher counted, any other path returned 404, and `SIGTERM` stopped it cleanly.
 - The filtered install the Dockerfile uses (`pnpm install --frozen-lockfile --filter ciperraise`) works with exactly the files the Dockerfile copies, and the keeper runs from that tree.

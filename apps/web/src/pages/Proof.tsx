@@ -7,21 +7,13 @@ import { ReceiptTrail } from "../components/ReceiptTrail";
 import { usePageMeta } from "../lib/use-page-meta";
 import deployment from "../data/bsc-testnet.json";
 import { addressUrl, shortHex, txUrl } from "../lib/contracts";
-import { buildProofRows, proofHashes, verifiedSources, type ProofRow, type ProofStatus } from "../lib/proof-ledger";
+import { buildProofRows, proofHashes, unmatchedSources, verifiedSources, type ProofRow, type ProofStatus } from "../lib/proof-ledger";
 
 const ROWS = buildProofRows(
   proofHashes(deployment),
   undefined,
   verifiedSources(deployment),
 );
-
-const unmatchedSources = [
-  ["Flap launcher beacon", deployment.cipherraise.launcherBeacon],
-  ["Flap vault beacon", deployment.cipherraise.vaultBeacon],
-  ["OpenFour Core", deployment.openfour.core],
-  ["OpenFour Registry", deployment.openfour.registry],
-  ["OpenFour WBNB adapter", deployment.openfour.wbnbQuoteAdapter],
-];
 
 const SECTIONS: { status: ProofStatus; title: string; lead: string }[] = [
   {
@@ -70,7 +62,7 @@ function Evidence({ row }: { row: ProofRow }) {
           <>
             <strong>No Sourcify record on 20 Dec 2026</strong>
             <ul className="proof-hashes" aria-label="Unmatched addresses on BscScan">
-              {unmatchedSources.map(([name, address]) => (
+              {unmatchedSources(deployment).map(([name, address]) => (
                 <li key={address}>
                   <a href={addressUrl(address)} target="_blank" rel="noreferrer" className="accent-link">
                     {name} <span className="num">{shortHex(address)}</span>
