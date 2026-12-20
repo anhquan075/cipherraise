@@ -1,0 +1,4 @@
+the buy sold the curve out and handed back leftover quote: yes
+wallet1: cWBNB balance equals wrapped - contributed + floor(contribution x leftover units / total): yes
+wallet2: cWBNB balance equals wrapped - contributed + floor(contribution x leftover units / total): yes
+wallet3: cWBNB balance equals wrapped - contributed + floor(contribution x leftover units / total): yes

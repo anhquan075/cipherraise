@@ -30,6 +30,13 @@ export const OPENFOUR_LAUNCHER_ABI = parseAbi([
   "function launch(bytes createArgs, bytes signature)",
   "function openFourCore() view returns (address)",
   "function reservedTokens() view returns (uint256)",
+  "function leftoverUnits() view returns (uint64)",
+  "function leftoverWei() view returns (uint256)",
+  "function leftoverClaimed(address) view returns (bool)",
+  "function claimLeftoverTo(address recipient)",
+  "event LeftoverClaimed(address indexed contributor, address indexed recipient)",
+  "error CurveNotSoldOut(uint256 bought, uint256 saleAmount)",
+  "error NoLeftover()",
 ]);
 
 /** Gas for `launch`: it creates the token and buys on the curve in one call. */

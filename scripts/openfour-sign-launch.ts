@@ -105,7 +105,10 @@ const [quoteAsset, rate] = await Promise.all([
   client.readContract({ address: adapter, abi: ADAPTER_ABI, functionName: "underlyingToken" }),
   client.readContract({ address: adapter, abi: ADAPTER_ABI, functionName: "rate" }),
 ]);
-const raiseAmount = BigInt(total) * rate;
+// The launcher accepts a raiseAmount between 90% and 99% of the total, and only a buy whose budget covers the curve after
+// Core's fee sells it out. On the fork Core 98.9% and 99.0% sold out and 99.05% did not, so sign 98.9%: the rest of the
+// budget comes back to the launcher and is returned to contributors through claimLeftoverTo.
+const raiseAmount = (BigInt(total) * rate * 9890n) / 10000n;
 
 const args = {
   ...template,

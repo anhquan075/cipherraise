@@ -183,7 +183,7 @@ export function CreateOpenFour() {
                     <TrendingUp size={15} className="visual-strip__icon" aria-hidden="true" />
                     <span>Bonding curve</span>
                   </span>
-                  <span className="meta-txt">Buys directly on the curve — no tax vault or DEX pool at launch (~1% fee).</span>
+                  <span className="meta-txt">Buys the whole sale amount on the curve so it sells out. No tax vault. Core's ~1% comes back as encrypted quote you claim.</span>
                 </li>
                 <li className="visual-strip__card">
                   <span className="visual-strip__head">

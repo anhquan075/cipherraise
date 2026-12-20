@@ -138,9 +138,20 @@ contract OpenFourLauncherTest is BaseUnitTest {
         return abi.encodePacked(r, s, v);
     }
 
+    /// @dev Largest raiseAmount the launcher accepts for `total`: the budget then covers the curve after the fee.
+    function _raise(uint64 total) internal pure returns (uint256) {
+        return (uint256(total) * RATE * 9_900) / 10_000;
+    }
+
     function _goodLaunch(OpenFourCrowdLauncher launcher, uint64 total) internal {
-        bytes memory a = _args("Cipher Token", "CIPH", address(usd), uint256(total) * RATE, 0);
+        bytes memory a = _args("Cipher Token", "CIPH", address(usd), _raise(total), 0);
         launcher.launch(a, _sign(CORE_SIGNER_PK, address(launcher), a));
+    }
+
+    function _claimLeftover(OpenFourCrowdLauncher launcher, address who, address to) internal {
+        vm.prank(who);
+        launcher.claimLeftoverTo(to);
+        acl.cleanTransientStorage();
     }
 
     function _share(OpenFourCrowdLauncher launcher, address holder) internal view returns (uint256) {
@@ -162,12 +173,16 @@ contract OpenFourLauncherTest is BaseUnitTest {
 
         assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Launched));
         address token = launcher.launchedToken();
-        (address tokenCreator,,) = core.infos(token);
+        (address tokenCreator,,,,,,) = core.infos(token);
         assertEq(tokenCreator, address(launcher), "the launcher is the token's creator on Core");
-        // 1000e18 quote in, 1% fee, 1000 tokens per quote: 990_000e18 tokens bought
-        assertEq(launcher.reservedTokens(), 990_000 ether);
-        assertEq(IERC20(address(usd)).balanceOf(address(launcher)), 0, "the whole total was spent");
-        assertEq(IERC20(address(usd)).balanceOf(address(core)), 1000 ether);
+        (,,,,,, bool migrated) = core.infos(token);
+        assertTrue(migrated, "the buy sold the curve out");
+        assertEq(launcher.reservedTokens(), SALE_AMOUNT, "the launcher holds the whole sale amount");
+        assertEq(IERC20(address(usd)).balanceOf(address(core)), 990 ether, "Core kept exactly the raise amount");
+        assertEq(launcher.leftoverWei(), 10 ether, "the budget minus the raise came back");
+        assertEq(launcher.leftoverUnits(), 10e6);
+        assertEq(IERC20(address(usd)).balanceOf(address(launcher)), 0, "the leftover is wrapped, no plain quote left");
+        assertEq(_clearBalanceOf(address(launcher)), 10e6, "the launcher holds the leftover as cQuote");
 
         vm.prank(alice);
         launcher.claim();
@@ -206,7 +221,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
     function test_launchRevertsBeforeTheQuoteIsUnwrappedAndBeforeFinalize() public {
         OpenFourCrowdLauncher launcher = _create(_config(300e6, 2000e6, 1000e6, 0, 0));
         _contribute(alice, launcher, 500e6);
-        bytes memory a = _args("Cipher Token", "CIPH", address(usd), 500e6 * RATE, 0);
+        bytes memory a = _args("Cipher Token", "CIPH", address(usd), _raise(500e6), 0);
         bytes memory sig = _sign(CORE_SIGNER_PK, address(launcher), a);
 
         vm.expectRevert(OpenFourCrowdLauncher.InvalidState.selector);
@@ -224,7 +239,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
         OpenFourCrowdLauncher launcher = _create(_config(300e6, 2000e6, 1000e6, 0, 0));
         _contribute(alice, launcher, 500e6);
         _finalize(launcher, 500e6);
-        bytes memory a = _args("Cipher Token", "CIPH", address(usd), 500e6 * RATE, 0);
+        bytes memory a = _args("Cipher Token", "CIPH", address(usd), _raise(500e6), 0);
 
         vm.expectRevert(MockOpenFourCore.BadSignature.selector);
         launcher.launch(a, _sign(0xBAD, address(launcher), a));
@@ -239,7 +254,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
         OpenFourCrowdLauncher launcher = _create(_config(300e6, 2000e6, 1000e6, 0, 0));
         _contribute(alice, launcher, 500e6);
         _finalize(launcher, 500e6);
-        uint256 total = 500e6 * RATE;
+        uint256 total = _raise(500e6);
 
         bytes memory a = _args("Other Name", "CIPH", address(usd), total, 0);
         vm.expectRevert(abi.encodeWithSelector(OpenFourCrowdLauncher.InvalidCreateArgs.selector, "name"));
@@ -253,7 +268,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
         vm.expectRevert(abi.encodeWithSelector(OpenFourCrowdLauncher.InvalidCreateArgs.selector, "quoteAsset"));
         launcher.launch(a, _sign(CORE_SIGNER_PK, address(launcher), a));
 
-        a = _args("Cipher Token", "CIPH", address(usd), total - 1, 0);
+        a = _args("Cipher Token", "CIPH", address(usd), total + 1, 0);
         vm.expectRevert(abi.encodeWithSelector(OpenFourCrowdLauncher.InvalidCreateArgs.selector, "raiseAmount"));
         launcher.launch(a, _sign(CORE_SIGNER_PK, address(launcher), a));
 
@@ -262,19 +277,48 @@ contract OpenFourLauncherTest is BaseUnitTest {
         launcher.launch(a, _sign(CORE_SIGNER_PK, address(launcher), a));
     }
 
-    function test_buyThatLeavesTooMuchQuoteUnspentReverts() public {
-        OpenFourCrowdLauncher launcher = _create(_config(300e6, 2000e6, 1000e6, 0, 0));
-        _contribute(alice, launcher, 500e6);
-        _finalize(launcher, 500e6);
+    function test_buyThatDoesNotSellTheCurveOutReverts() public {
+        OpenFourCrowdLauncher launcher = _readyLauncher(500e6);
         core.setBuyCapOverride(100 ether); // the venue takes only 100 of 500
+        uint256 expectedBought = (99 ether * SALE_AMOUNT) / _raise(500e6);
 
-        bytes memory a = _args("Cipher Token", "CIPH", address(usd), 500e6 * RATE, 0);
+        bytes memory a = _args("Cipher Token", "CIPH", address(usd), _raise(500e6), 0);
         bytes memory sig = _sign(CORE_SIGNER_PK, address(launcher), a);
         vm.expectRevert(
-            abi.encodeWithSelector(OpenFourCrowdLauncher.TooMuchQuoteUnspent.selector, 400 ether, 0.5 ether)
+            abi.encodeWithSelector(OpenFourCrowdLauncher.CurveNotSoldOut.selector, expectedBought, SALE_AMOUNT)
         );
         launcher.launch(a, sig);
         assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Unwrapping));
+    }
+
+    function test_tokensReachingTheLauncherBeforeTheBuyCannotFakeASellOut() public {
+        OpenFourCrowdLauncher launcher = _readyLauncher(500e6);
+        core.setMintOnCreate(SALE_AMOUNT); // a full sale amount lands before the buy
+        core.setBuyCapOverride(100 ether); // and the buy itself is partial
+        uint256 expectedBought = (99 ether * SALE_AMOUNT) / _raise(500e6);
+
+        bytes memory a = _args("Cipher Token", "CIPH", address(usd), _raise(500e6), 0);
+        bytes memory sig = _sign(CORE_SIGNER_PK, address(launcher), a);
+        vm.expectRevert(
+            abi.encodeWithSelector(OpenFourCrowdLauncher.CurveNotSoldOut.selector, expectedBought, SALE_AMOUNT)
+        );
+        launcher.launch(a, sig);
+    }
+
+    function test_raiseAmountMustCoverTheCurveAndNotBeTooThin() public {
+        OpenFourCrowdLauncher launcher = _readyLauncher(500e6);
+        uint256 quoteWei = 500e6 * RATE;
+        uint256 lowest = (quoteWei * 9_000) / 10_000;
+
+        _expectRejected(launcher, _base("Cipher Token", "CIPH", address(usd), _raise(500e6) + 1, 0), "raiseAmount");
+        _expectRejected(launcher, _base("Cipher Token", "CIPH", address(usd), lowest - 1, 0), "raiseAmount");
+
+        // The lowest accepted raise still sells out; the other 10% comes back as leftover.
+        bytes memory a = _args("Cipher Token", "CIPH", address(usd), lowest, 0);
+        launcher.launch(a, _sign(CORE_SIGNER_PK, address(launcher), a));
+        assertEq(launcher.reservedTokens(), SALE_AMOUNT);
+        assertEq(launcher.leftoverWei(), quoteWei - lowest);
+        assertEq(launcher.leftoverUnits(), 50e6);
     }
 
     function test_abortLaunchOpensRefundsAfterTheDelay() public {
@@ -330,71 +374,140 @@ contract OpenFourLauncherTest is BaseUnitTest {
         assertEq(launcher.revealedTotal(), 0, "nothing is public before close");
     }
 
-    function test_quoteSentToTheLauncherCannotBlockTheLaunch() public {
+    function test_quoteSentToTheLauncherNeitherBlocksTheLaunchNorChangesTheLeftover() public {
         OpenFourCrowdLauncher launcher = _readyLauncher(500e6);
         usd.mint(address(this), 100 ether);
-        IERC20(address(usd)).transfer(address(launcher), 100 ether); // far above the 0.1% bound
+        IERC20(address(usd)).transfer(address(launcher), 100 ether);
         _goodLaunch(launcher, 500e6);
         assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Launched));
+        assertEq(launcher.leftoverWei(), 500e6 * RATE - _raise(500e6), "only Core's refund counts as leftover");
+        assertEq(launcher.leftoverUnits(), 5e6);
         assertEq(IERC20(address(usd)).balanceOf(address(launcher)), 100 ether, "the donation just sits there");
     }
 
-    function test_unspentExactlyAtTheBoundPassesAndOneWeiMoreReverts() public {
-        OpenFourCrowdLauncher launcher = _readyLauncher(500e6);
-        uint256 quoteWei = 500e6 * RATE; // 500e18
-        uint256 allowed = (quoteWei * 10) / 10_000;
-        core.setBuyCapOverride(quoteWei - allowed - 1); // leaves allowed + 1 unspent
-        bytes memory a = _args("Cipher Token", "CIPH", address(usd), quoteWei, 0);
-        bytes memory sig = _sign(CORE_SIGNER_PK, address(launcher), a);
-        vm.expectRevert(
-            abi.encodeWithSelector(OpenFourCrowdLauncher.TooMuchQuoteUnspent.selector, allowed + 1, allowed)
-        );
-        launcher.launch(a, sig);
+    function test_leftoverClaimsAreProRataFlooredAndNeverExceedTheReserve() public {
+        OpenFourCrowdLauncher launcher = _create(_config(300e6, 2000e6, 1000e6, 0, 0));
+        uint64 aIn = 333_000_001;
+        uint64 bIn = 333_000_001;
+        uint64 cIn = 333_999_998;
+        _contribute(alice, launcher, aIn);
+        _contribute(bob, launcher, bIn);
+        _contribute(carol, launcher, cIn);
+        _finalize(launcher, 1000e6);
+        _goodLaunch(launcher, 1000e6);
 
-        core.setBuyCapOverride(quoteWei - allowed);
-        a = _args("Cipher Token", "CIPH", address(usd), quoteWei, 0);
-        launcher.launch(a, _sign(CORE_SIGNER_PK, address(launcher), a));
-        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Launched));
+        uint256 units = launcher.leftoverUnits();
+        assertEq(units, 10e6);
+        address fresh = address(0xF00D02);
+        _claimLeftover(launcher, alice, alice);
+        _claimLeftover(launcher, bob, bob);
+        _claimLeftover(launcher, carol, fresh);
+
+        uint256 aGot = _clearBalanceOf(alice);
+        uint256 bGot = _clearBalanceOf(bob);
+        uint256 cGot = _clearBalanceOf(fresh);
+        assertEq(aGot, (uint256(aIn) * units) / 1000e6);
+        assertEq(bGot, (uint256(bIn) * units) / 1000e6);
+        assertEq(cGot, (uint256(cIn) * units) / 1000e6);
+        assertLe(aGot + bGot + cGot, units, "claims never exceed the reserve");
+        assertEq(_clearBalanceOf(address(launcher)), units - aGot - bGot - cGot, "only floor dust remains");
+
+        vm.prank(alice);
+        vm.expectRevert(OpenFourCrowdLauncher.AlreadyClaimed.selector);
+        launcher.claimLeftoverTo(alice);
+    }
+
+    function test_leftoverGoesOnlyToContributorsAndStaysPrivate() public {
+        OpenFourCrowdLauncher launcher = _create(_config(300e6, 2000e6, 1000e6, 0, 0));
+        _contribute(alice, launcher, 600e6);
+        _contribute(bob, launcher, 400e6);
+        _finalize(launcher, 1000e6);
+
+        vm.prank(alice);
+        vm.expectRevert(OpenFourCrowdLauncher.InvalidState.selector);
+        launcher.claimLeftoverTo(alice);
+
+        _goodLaunch(launcher, 1000e6);
+
+        vm.prank(alice);
+        vm.expectRevert(OpenFourCrowdLauncher.ZeroAddress.selector);
+        launcher.claimLeftoverTo(address(0));
+
+        address stranger = address(0x5742);
+        _claimLeftover(launcher, stranger, stranger);
+        assertEq(_clearBalanceOf(stranger), 0, "a non-contributor gets nothing");
+
+        _claimLeftover(launcher, alice, alice);
+        assertEq(_clearBalanceOf(alice), 6e6);
+        bytes32 aliceHandle = euint64.unwrap(cQuote.confidentialBalanceOf(alice));
+        assertTrue(acl.isAllowed(aliceHandle, alice), "the contributor can decrypt her leftover");
+        assertFalse(acl.isAllowed(aliceHandle, bob), "another contributor cannot");
+        assertFalse(acl.isAllowed(aliceHandle, stranger), "a stranger cannot");
+
+        // The token share claim is separate and still works after the leftover claim.
+        vm.prank(alice);
+        launcher.claim();
+        acl.cleanTransientStorage();
+        assertEq(_share(launcher, alice), (uint256(launcher.reservedUnits()) * 6) / 10);
+    }
+
+    function test_leftoverBelowOneUnitStaysAsDustAndCannotBeClaimed() public {
+        OpenFourCrowdLauncher launcher = _create(_config(50, 2000e6, 1000e6, 0, 0));
+        _contribute(alice, launcher, 50); // 50 units: the 1% leftover is half a unit
+        _finalize(launcher, 50);
+        _goodLaunch(launcher, 50);
+
+        assertEq(launcher.leftoverWei(), 50 * RATE - _raise(50));
+        assertEq(launcher.leftoverUnits(), 0);
+        assertEq(IERC20(address(usd)).balanceOf(address(launcher)), launcher.leftoverWei(), "sub-unit dust stays");
+        vm.prank(alice);
+        vm.expectRevert(OpenFourCrowdLauncher.NoLeftover.selector);
+        launcher.claimLeftoverTo(alice);
     }
 
     function test_signedArgumentsCannotChangeWhatTheTokenIs() public {
         OpenFourCrowdLauncher launcher = _readyLauncher(500e6);
         uint256 quoteWei = 500e6 * RATE;
+        uint256 raise = _raise(500e6);
 
-        OpenFourCreateArgs memory a = _base("Cipher Token", "CIPH", address(usd), quoteWei, 0);
+        OpenFourCreateArgs memory a = _base("Cipher Token", "CIPH", address(usd), raise, 0);
         a.presetId = PRESET_ID + 1;
         _expectRejected(launcher, a, "presetId");
 
-        a = _base("Cipher Token", "CIPH", address(usd), quoteWei, 0);
+        a = _base("Cipher Token", "CIPH", address(usd), raise, 0);
         a.initParams.maxSupply = MAX_SUPPLY * 2;
         _expectRejected(launcher, a, "maxSupply");
 
-        a = _base("Cipher Token", "CIPH", address(usd), quoteWei, 0);
+        a = _base("Cipher Token", "CIPH", address(usd), raise, 0);
         a.initParams.saleAmount = SALE_AMOUNT / 2;
         _expectRejected(launcher, a, "saleAmount");
 
-        a = _base("Cipher Token", "CIPH", address(usd), quoteWei, 0);
+        a = _base("Cipher Token", "CIPH", address(usd), raise, 0);
         a.initParams.tokenUri = "ipfs://other";
         _expectRejected(launcher, a, "tokenUri");
 
         a = _base("Cipher Token", "CIPH", address(usd), quoteWei * 100, 0);
         _expectRejected(launcher, a, "raiseAmount");
-        a = _base("Cipher Token", "CIPH", address(usd), quoteWei * 2 + 1, 0);
+        a = _base("Cipher Token", "CIPH", address(usd), quoteWei, 0); // the whole budget: no room for the fee
+        _expectRejected(launcher, a, "raiseAmount");
+        a = _base("Cipher Token", "CIPH", address(usd), raise + 1, 0);
+        _expectRejected(launcher, a, "raiseAmount");
+        a = _base("Cipher Token", "CIPH", address(usd), (quoteWei * 9_000) / 10_000 - 1, 0);
         _expectRejected(launcher, a, "raiseAmount");
 
-        a = _base("Cipher Token", "CIPH", address(usd), quoteWei, 0);
+        a = _base("Cipher Token", "CIPH", address(usd), raise, 0);
         a.partner = address(0xFEE);
         _expectRejected(launcher, a, "partner");
 
-        a = _base("Cipher Token", "CIPH", address(usd), quoteWei, 0);
+        a = _base("Cipher Token", "CIPH", address(usd), raise, 0);
         a.antiSniperEnabled = true;
         _expectRejected(launcher, a, "antiSniper");
 
-        a = _base("Cipher Token", "CIPH", address(usd), quoteWei, 0);
+        a = _base("Cipher Token", "CIPH", address(usd), raise, 0);
         a.presaleQuote = 1;
         _expectRejected(launcher, a, "presaleQuote");
 
-        a = _base("Cipher Token", "CIPH", address(usd), quoteWei, 0);
+        a = _base("Cipher Token", "CIPH", address(usd), raise, 0);
         a.validTimestamp = block.timestamp - 1;
         _expectRejected(launcher, a, "validTimestamp");
 
@@ -408,10 +521,10 @@ contract OpenFourLauncherTest is BaseUnitTest {
         _contribute(alice, launcher, 500e6);
         _finalize(launcher, 500e6);
 
-        OpenFourCreateArgs memory a = _base("Cipher Token", "CIPH", address(usd), 500e6 * RATE, 0);
+        OpenFourCreateArgs memory a = _base("Cipher Token", "CIPH", address(usd), _raise(500e6), 0);
         _expectRejected(launcher, a, "params"); // blobs are empty, not the committed ones
 
-        a = _base("Cipher Token", "CIPH", address(usd), 500e6 * RATE, 0);
+        a = _base("Cipher Token", "CIPH", address(usd), _raise(500e6), 0);
         a.initParams.tokenParams = "t";
         bytes memory enc = abi.encode(a);
         launcher.launch(enc, _sign(CORE_SIGNER_PK, address(launcher), enc));
@@ -420,12 +533,12 @@ contract OpenFourLauncherTest is BaseUnitTest {
 
     function test_anyoneCanLaunchOnceButOnlyOnce() public {
         OpenFourCrowdLauncher launcher = _readyLauncher(500e6);
-        bytes memory a = _args("Cipher Token", "CIPH", address(usd), 500e6 * RATE, 0);
+        bytes memory a = _args("Cipher Token", "CIPH", address(usd), _raise(500e6), 0);
         bytes memory sig = _sign(CORE_SIGNER_PK, address(launcher), a);
         vm.prank(address(0x574A9));
         launcher.launch(a, sig);
 
-        bytes memory again = _args("Cipher Token", "CIPH", address(usd), 500e6 * RATE, 0);
+        bytes memory again = _args("Cipher Token", "CIPH", address(usd), _raise(500e6), 0);
         vm.expectRevert(OpenFourCrowdLauncher.InvalidState.selector);
         launcher.launch(again, _sign(CORE_SIGNER_PK, address(launcher), again));
 
@@ -448,7 +561,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
         OpenFourCrowdLauncher launcher = _readyLauncher(500e6);
         vm.warp(block.timestamp + 24 hours);
         launcher.abortLaunch();
-        bytes memory a = _args("Cipher Token", "CIPH", address(usd), 500e6 * RATE, 0);
+        bytes memory a = _args("Cipher Token", "CIPH", address(usd), _raise(500e6), 0);
         bytes memory sig = _sign(CORE_SIGNER_PK, address(launcher), a);
         vm.expectRevert(OpenFourCrowdLauncher.InvalidState.selector);
         launcher.launch(a, sig);
