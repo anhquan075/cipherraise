@@ -1,9 +1,10 @@
 // pnpm exec tsx apps/web/scripts/check-demo-targets.ts
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createPublicClient, http, parseAbi, parseUnits, zeroAddress, type Address } from "viem";
+import { createPublicClient, http, parseAbi, parseEther, parseUnits, zeroAddress, type Address } from "viem";
 import { bscTestnet } from "viem/chains";
 import { mineTaxTokenSalt } from "../../../scripts/mine-salt.ts";
+import snapshot from "../src/data/preset-checks.json" with { type: "json" };
 import {
   ADAPTER_ABI, CUSD_ADDRESS, CWBNB_ADDRESS, DEPLOYMENTS, LAUNCHER_ABI, LAUNCHER_FACTORY_ADDRESS,
   PORTAL_ABI, PORTAL_ADDRESS, QUOTE_USD_ADDRESS, TOKEN_IMPL_ADDRESS, VAULT_FACTORY_ADDRESS, WBNB_ADDRESS,
@@ -22,7 +23,8 @@ const client = createPublicClient({
   transport: http(process.env.BSC_TESTNET_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com"),
 });
 assert.equal(await client.getChainId(), bscTestnet.id);
-const blockNumber = await client.getBlockNumber();
+const replay = process.argv.includes("--snapshot");
+const blockNumber = replay ? BigInt(snapshot.block) : await client.getBlockNumber();
 const portal = { address: PORTAL_ADDRESS, abi: PORTAL_ABI, blockNumber } as const;
 const run1 = DEPLOYMENTS.cipherraise.livePhase3E2E.run1.launcher as Address;
 const factory = {
@@ -40,6 +42,11 @@ const [account, fee, [enabled, bps], core, implementation, flapImplementation] =
     functionName: "beaconImplementation", blockNumber,
   }),
 ]);
+if (replay) {
+  assert.equal(fee, parseEther(snapshot.saltFeeBNB));
+  assert.equal(LAUNCHER_FACTORY_ADDRESS, snapshot.flap.factory);
+  assert.equal(OPENFOUR_FACTORY_ADDRESS, snapshot.openfour.factory);
+}
 assert.equal(core.toLowerCase(), OPENFOUR_CORE_ADDRESS.toLowerCase());
 assert.equal(implementation.toLowerCase(), DEPLOYMENTS.openfour.launcherImplementation.toLowerCase());
 assert.notEqual(await client.readContract({

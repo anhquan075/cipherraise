@@ -1,5 +1,33 @@
 import { expect, test } from "@playwright/test";
 
+for (const width of [320, 1440]) {
+  test(`preset simulations and separate launch receipts at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/create");
+    const link = page.getByRole("link", { name: "Preset checks" });
+    await expect(link).toHaveAttribute("href", "/proof?view=presets");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await page.goto("/proof");
+    await page.getByRole("link", { name: "Preset checks" }).click();
+    const checks = page.getByRole("region", { name: "Preset checks" });
+    await expect(checks).toContainText("No transactions were sent");
+    await expect(checks.locator('a[href*="/block/"]')).toHaveCount(1);
+    await expect(checks.locator('a[href*="/tx/"]')).toHaveCount(0);
+    await expect(checks.getByRole("rowheader")).toHaveText(["cUSD", "cWBNB", "Micro", "Standard", "Large"]);
+    await expect(checks.getByLabel("Passed")).toHaveCount(10);
+    await checks.getByText("Reproduce the checks").click();
+    await expect(checks).toContainText("mock encryption");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    for (const run of [4, 7]) {
+      await checks.getByRole("link", { name: `Run ${run} testnet receipts` }).click();
+      await expect(page).toHaveURL(run === 4 ? "/proof?step=launch" : "/proof?run=7&step=launch");
+      await expect(page.getByRole("group", { name: "Recorded milestones" }).getByRole("button", { pressed: true })).toContainText("Launch");
+      await expect(page.locator('.receipt-trail a[href*="/tx/"]')).toHaveCount(run === 4 ? 4 : 1);
+      await page.goBack();
+    }
+  });
+}
+
 for (const width of [360, 1440]) {
   test(`OpenFour deep links and unavailable checks stay separate from Flap at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
