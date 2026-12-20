@@ -37,8 +37,7 @@ export function checkMinimumRaise(minRaiseMicro: bigint, multiplierBps: number):
   return {
     ok: false,
     message:
-      `Flap needs a pool of about ${formatQuote(MEASURED_FLOOR_MICRO)} at launch. ` +
-      `This app asks for a minimum raise of at least ${formatQuote(required)} (that floor plus 30%), so the launch cannot fail after people have contributed. ` +
-      "The check is the app's own; the contract does not enforce it.",
+      `Set the minimum raise to at least ${formatQuote(required)} cUSD. ` +
+      "This app adds 30% to the estimated Flap floor. The floor can change before launch.",
   };
 }
