@@ -1,5 +1,20 @@
 import { expect, test } from "@playwright/test";
 
+test("recorded launch figures fit their columns without scrolling", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const figures = page.locator(".home-figure dd");
+  await expect(figures.first()).toContainText("2,000 cUSD");
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 390, 768, 833, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => figures.evaluateAll((items) =>
+      items.filter((item) => item.getBoundingClientRect().right > item.parentElement!.getBoundingClientRect().right + 1 ||
+        item.scrollWidth > item.clientWidth + 1).map((item) => item.textContent)
+    )).toEqual([]);
+  }
+});
+
 test.describe("landing page: scroll-tilt comparator", () => {
   test("the panel lies back below the fold and is flat once scrolled to", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -23,6 +38,20 @@ test.describe("landing page: scroll-tilt comparator", () => {
     await page.goto("/");
     const transform = await page.locator(".scroll-stage__card").evaluate((el) => getComputedStyle(el).transform);
     expect(transform).toBe("none");
+    await expect(page.locator(".hero-motion canvas")).toHaveCount(0);
+    await expect(page.locator(".hero-motion-toggle")).toHaveCount(0);
+  });
+
+  test("the desktop backdrop can be paused and is released on narrow screens", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    await expect(page.locator(".hero-motion canvas")).toHaveCount(1);
+    await page.getByRole("button", { name: "Pause motion" }).click();
+    await expect(page.getByRole("button", { name: "Play motion" })).toHaveAttribute("aria-pressed", "true");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator(".hero-motion canvas")).toHaveCount(0);
+    await page.getByRole("button", { name: "Play motion" }).click();
+    await expect(page.getByRole("button", { name: "Pause motion" })).toHaveAttribute("aria-pressed", "false");
   });
 
   test("tabs switch the stage, the arrow keys move between them, and the call is highlighted", async ({ page }) => {
