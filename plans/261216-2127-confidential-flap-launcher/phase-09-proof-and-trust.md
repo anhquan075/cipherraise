@@ -49,9 +49,9 @@ Findings that shaped this phase, each checked on 18 Dec:
 
 - 18 to 24 Dec: step 1 on the current deployment, step 5 first README, step 6 spike and decision on 24 Dec, step 2 first draft.
 - 25 Dec to 2 Jan: step 4 page with the rows known so far. Red-team disclosures (requirement 7) finished by 2 Jan.
-- 18 Dec: the owner decided the contract changes (Validation Session 4). They are built in Phase 10 and redeployed on 3 Jan.
-- 3 to 4 Jan: redeploy on 3 Jan; re-verify (step 1) and retake the gas table (step 3) on the new contracts; contracts frozen on 4 Jan.
-- 5 Jan: ledger final. Phase 5 evidence links to this phase's outputs; its runs start on 4 Jan, on the new deployment.
+- 20 Dec UTC: the owner retained Flap v3.0.0 with the Phase 10 changes.
+- 4 Jan: recheck source coverage at the contract freeze.
+- 5 Jan: review ledger links against the recorded runs.
 - A redeploy after 4 Jan would invalidate recorded evidence runs, so there is no later window.
 
 ## Implementation steps
@@ -82,9 +82,9 @@ Findings that shaped this phase, each checked on 18 Dec:
 - [x] Gas script and `docs/gas-table.md` at 1, 10, 50 and 100 wallets, environment stated per row
 - [x] `/proof` page with a test that no row says proven without a hash or test name
 - [x] Vesting recorded as no-go on 18 Dec (later overruled; the build is tracked in Phase 10)
-- [ ] Contracts frozen (4 Jan); links and gas table re-taken if redeployed
+- [ ] Confirm the 4 Jan freeze and recheck source links.
 - [x] Owner confirms or overrules the vesting no-go: overruled on 18 Dec (Validation Session 4). Vesting is built in Phase 10
-- [ ] Contract links, gas table, `/proof` rows and the README retaken on the contracts redeployed on 3 Jan
+- No 3 Jan redeploy. Retain the v3.0.0 links, gas table and proof rows.
 - [x] README and Visibility page: replace "the creator takes no free allocation" with the creator tranche (up to 20%, vested, public, funded by contributors)  (19 Dec: README already states the creator tranche; the Visibility page and trust table say so)
 - [x] Reword "encrypted per-wallet cap" wherever it appears (`Visible.tsx:61`, README, `architecture.md`): the limit values are public (`ConfidentialCrowdLauncher.sol:112-114`); what is encrypted is the amount and the check  (19 Dec: `Visible.tsx` and `architecture.md` reworded; the README no longer uses the phrase)
 - [x] State the hard-cap oracle in `docs/limits.md`, linked from the Visibility page and the README: a contributor can decrypt whether its own contribution was accepted (`:328-336`), so within one wallet limit of the hard cap, repeated probes reveal the running total. Add a unit test that shows it; that test is the only demonstration (no live script)  (19 Dec: `docs/limits.md`, linked from the README and `/visible`; demonstration test `CapTest.test_hardCapIsAnOracle_refusedProbesRevealTheRunningTotal`)
@@ -104,7 +104,7 @@ Findings that shaped this phase, each checked on 18 Dec:
 ## Risks
 
 - The two deployment-record copies drift apart after a redeploy or a link edit.
-- Vesting changes `contracts/src/` and is part of the 3 Jan redeploy (Phase 10). Everything this phase produced on the 18 Dec deployment (verification links, gas table, proof rows) is retaken on the new one.
+- Vesting is already included in v3.0.0 (Phase 10).
 - The gas table can read as production cost. Label the FHE test setup as such.
 - The proof page can overstate. Labels come from evidence, never from intent.
 - Flap may not allow a vesting strategy to receive the creator tranche. The spike exists to find out.

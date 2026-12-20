@@ -4,6 +4,15 @@
 
 ## Before signing
 
+**Verified release, 20 Dec 2026 at 17:31 UTC:** [production](https://cipherraise.vercel.app) serves [cdb91d3](https://github.com/anhquan075/cipherraise/commit/cdb91d317e0d435df77a7c86ed45213bd9f48334), Vercel deployment `dpl_BLyZzLVq5hNTWAzVGCvhKPFB8axb`. All nine routes and 65 assets matched the build. The active factories in `index-4H0NB4uo.js` match the [BSC Testnet record](../../contracts/deployments/bsc-testnet.json):
+
+| Path | Factory |
+|---|---|
+| Flap v3.0.0 | `0x0E1265A330C048B074a93E33Ee24273F33f01342` |
+| CipherRaise OpenFour fork v1.1.0 | `0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962` |
+
+The bundle also lists the retired OpenFour factory under `previousFactories` for earlier runs. Check the active field, not just whether an address occurs in the file.
+
 From the approved checkout, build once with `pnpm --filter @cipherraise/web build`. Publish that exact static output. From the same checkout run `node scripts/check-hosted-build.ts` (defaults to `https://cipherraise.vercel.app`). The check compares the HTML returned for every route and each local asset byte for byte. Redirects, sign-in pages and stale assets fail. If it fails, stop before signing. It does not confirm wallet behavior, RPC availability or the absence of extra files on the host.
 
 - [ ] Record the deployed commit, URL, browser, extension version, UTC start and block. Confirm HTTPS and the expected [factory and adapters](../../apps/web/src/data/bsc-testnet.json). The host serves the code handling decryption. Use a fresh test profile without mainnet funds. Never export a key or record signatures, wallet prompts, private inputs, decrypted values or browser storage.

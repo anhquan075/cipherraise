@@ -1,15 +1,17 @@
 ---
 phase: 10
 title: "Contract changes and redeploy"
-status: pending
+status: done
 priority: P1
-effort: "19 Dec-3 Jan: tests and build by 1 Jan, agent review of the diff on 2 Jan, redeploy and verification on 3 Jan. Not estimated in person-days"
+effort: "18-19 Dec: Flap v3.0.0 deployment and review"
 dependencies: [3]
 ---
 
 # Phase 10: Contract changes and redeploy
 
-## Overview
+**Release decision, 20 Dec UTC:** retain the existing Flap v3.0.0 deployment. The four changes shipped early. The [completed checklist](#todo) records the review timing and source coverage limits. The schedule and fallback below describe the original plan, not instructions to deploy again.
+
+## Original scope
 
 On 18 Dec the owner decided, in Validation Session 4, to change the contracts and redeploy once before the 4 Jan freeze. Four changes go into that one redeploy: the relayer tip is removed and the submitter is bound in the signed claim, the auditor is fixed at `initialize`, two on-chain descriptions are corrected, and creator vesting is built. Vesting was recorded as no-go earlier the same day; the owner reopened it and chose to build it with no decision gate.
 
@@ -50,7 +52,7 @@ Consumers found by search on 18 Dec. The list is what must change together; none
 - Records: `contracts/deployments/bsc-testnet.json` and `apps/web/src/data/bsc-testnet.json`, kept identical
 - Docs: `docs/audit-phase2.md` and `docs/audit-phase4.md` (both name `setAuditor`), `docs/audit-phase3.md`, `docs/gas-table.md`, `README.md`
 
-## Schedule (Vietnam time)
+## Original schedule (superseded, Vietnam time)
 
 - 19 to 24 Dec: tests first. Relayed claim without a tip and with a bound submitter, in the launcher and the vault: a submitter other than the named one reverts, the zero address reverts, replay and tamper still revert. Auditor cannot be changed after `initialize`. Vesting: the split conserves the reserve, nothing is released early, claims are unchanged, and the sum of claims never exceeds `reservedUnits`.
 - By 26 Dec: the checklist review of the current contracts (Phase 5 step 1). Any finding that needs code goes into this redeploy.
@@ -104,6 +106,6 @@ Consumers found by search on 18 Dec. The list is what must change together; none
 
 ## Unresolved questions
 
-- If the redeploy is not verified by 3 Jan, does the 18 Dec deployment become the submission deployment, or does the freeze move?
+- Resolved: submit on Flap v3.0.0. The 4 Jan freeze stays in place.
 - Does Flap's Portal accept the launch unchanged when part of the reserve leaves the launcher as plain tokens before wrapping? The feasibility probe compiled; it did not run a launch.
 - Does a vested creator tranche affect how Flap's tax applies when the creator later sells? Not checked.
