@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Rocket } from "lucide-react";
+import { ChevronDown, GitBranch, Lock, Rocket, TrendingUp } from "lucide-react";
+import { MotionSwap } from "./MotionSwap";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { decodeEventLog, isAddress, zeroAddress } from "viem";
 import { bscTestnet } from "wagmi/chains";
@@ -18,17 +19,34 @@ import { formatDuration, validateRaiseForm, walletLimitWarning } from "../lib/ra
 import { ConnectPrompt } from "./ConnectPrompt";
 import { waitForSuccess } from "../lib/wait-for-success";
 
-const FIELDS: { name: string; label: string; wide?: boolean }[] = [
+const CORE_FIELDS: { name: string; label: string; wide?: boolean }[] = [
   { name: "name", label: "Token name" },
   { name: "symbol", label: "Token symbol" },
   { name: "minRaise", label: "Minimum to launch (WBNB)" },
   { name: "hardCap", label: "Maximum raise (WBNB)" },
   { name: "walletCap", label: "Per-wallet limit (WBNB)" },
   { name: "saleDuration", label: "Open for (seconds)" },
+];
+
+const ADV_FIELDS: { name: string; label: string; wide?: boolean }[] = [
   { name: "auditor", label: "Auditor address (optional)", wide: true },
   { name: "creatorBps", label: "Creator share (basis points, 0 for none)" },
   { name: "vestingDuration", label: "Creator share vesting (seconds, 0 for none)" },
 ];
+
+const FIELDS = [...CORE_FIELDS, ...ADV_FIELDS];
+
+const OF_PRESETS = [
+  { label: "Micro demo (0.01 BNB)", minRaise: "0.002", hardCap: "0.01", walletCap: "0.004" },
+  { label: "Standard (0.05 BNB)", minRaise: "0.01", hardCap: "0.05", walletCap: "0.02" },
+  { label: "Large (0.2 BNB)", minRaise: "0.05", hardCap: "0.2", walletCap: "0.08" },
+] as const;
+
+const OF_DURATIONS = [
+  { label: "5m", value: "300" },
+  { label: "15m", value: "900" },
+  { label: "1h", value: "3600" },
+] as const;
 
 /**
  * The create form for the Four.meme target. It builds an OpenFour raise through our own factory on the OpenFour fork:
@@ -55,6 +73,7 @@ export function CreateOpenFour() {
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   // The shared validator also checks fields this form does not have; give those a valid stand-in.
   const errors = validateRaiseForm({
@@ -144,18 +163,57 @@ export function CreateOpenFour() {
               <h2 id="create-of-note" className="wb-section__title">
                 Four.meme (OpenFour) target
               </h2>
-              <p className="meta-txt" data-testid="openfour-note">
-                This raises on the same confidential contract code, then launches a token on <strong>our own fork of OpenFour</strong> on
-                BSC Testnet, not on OpenFour&apos;s production deployment. The launch needs a signature from the fork&apos;s Core signer, which is
-                the CipherRaise deployer, so only that key&apos;s holder can finish the raise. There is no tax vault and no pool at launch: the raise buys tokens
-                on the fork&apos;s bonding curve, and a pool could only appear later if others buy the rest of the curve (the Core takes about 1% as a fee, and up to 0.1% of the total may stay unspent in the launcher).
-                Contribution amounts are encrypted; wallet addresses, timing and the revealed total are public. Contributors put in WBNB: the
-                page deposits your BNB into WBNB for you in step 1.
-              </p>
+              <ul className="visual-strip" data-testid="openfour-note">
+                <li className="visual-strip__card">
+                  <span className="visual-strip__head">
+                    <GitBranch size={15} className="visual-strip__icon" aria-hidden="true" />
+                    <span>Testnet fork</span>
+                  </span>
+                  <span className="meta-txt">Runs on our BSC Testnet OpenFour fork (deployer Core signature finalizes).</span>
+                </li>
+                <li className="visual-strip__card">
+                  <span className="visual-strip__head">
+                    <TrendingUp size={15} className="visual-strip__icon" aria-hidden="true" />
+                    <span>Bonding curve</span>
+                  </span>
+                  <span className="meta-txt">Buys directly on the curve — no tax vault or DEX pool at launch (~1% fee).</span>
+                </li>
+                <li className="visual-strip__card">
+                  <span className="visual-strip__head">
+                    <Lock size={15} className="visual-strip__icon" aria-hidden="true" />
+                    <span>Privacy</span>
+                  </span>
+                  <span className="meta-txt">WBNB amounts stay encrypted (auto-wraps BNB); addresses and total are public.</span>
+                </li>
+              </ul>
             </div>
           </header>
+          <div className="stack-xs">
+            <span className="label-txt">Quick raise preset</span>
+            <div className="chip-row" role="group" aria-label="OpenFour raise presets">
+              {OF_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  className="quick-chip num"
+                  aria-pressed={form.hardCap === preset.hardCap && form.minRaise === preset.minRaise}
+                  onClick={() =>
+                    setForm((p) => ({
+                      ...p,
+                      minRaise: preset.minRaise,
+                      hardCap: preset.hardCap,
+                      walletCap: preset.walletCap,
+                    }))
+                  }
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="wb-fields">
-            {FIELDS.map((f) => {
+            {CORE_FIELDS.map((f) => {
               const error = touched[f.name] || submitted ? errors[f.name] : undefined;
               const hint =
                 f.name === "saleDuration" && !errors.saleDuration
@@ -179,10 +237,65 @@ export function CreateOpenFour() {
                     autoComplete="off"
                     spellCheck={false}
                   />
+                  {f.name === "saleDuration" && (
+                    <div className="chip-row" role="group" aria-label="Quick duration presets">
+                      {OF_DURATIONS.map((d) => (
+                        <button
+                          key={d.value}
+                          type="button"
+                          className="quick-chip num"
+                          aria-pressed={form.saleDuration.trim() === d.value}
+                          onClick={() => setForm((p) => ({ ...p, saleDuration: d.value }))}
+                        >
+                          {d.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {(error || hint) && <p className={`meta-txt${error ? " err-txt" : ""}`}>{error ?? hint}</p>}
                 </div>
               );
             })}
+          </div>
+
+          <div className="stack-sm">
+            <button
+              type="button"
+              className="adv-toggle"
+              aria-expanded={showAdvanced}
+              onClick={() => setShowAdvanced((v) => !v)}
+            >
+              <span>Advanced options (Auditor &amp; Creator share)</span>
+              <ChevronDown size={16} className="adv-toggle__chev" aria-hidden="true" />
+            </button>
+            {showAdvanced && (
+              <MotionSwap swapKey="openfour-advanced">
+                <div className="wb-fields">
+                  {ADV_FIELDS.map((f) => {
+                    const error = touched[f.name] || submitted ? errors[f.name] : undefined;
+                    return (
+                      <div key={f.name} className={`field-group${f.wide ? " wb-field--wide" : ""}`}>
+                        <label htmlFor={`create-of-${f.name}`} className="label-txt">
+                          {f.label}
+                        </label>
+                        <input
+                          id={`create-of-${f.name}`}
+                          type="text"
+                          className="input num"
+                          value={form[f.name] ?? ""}
+                          onChange={(e) => setForm((p) => ({ ...p, [f.name]: e.target.value }))}
+                          onBlur={() => setTouched((t) => ({ ...t, [f.name]: true }))}
+                          aria-invalid={error ? true : undefined}
+                          autoComplete="off"
+                          spellCheck={false}
+                        />
+                        {error && <p className="meta-txt err-txt">{error}</p>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </MotionSwap>
+            )}
           </div>
           <p className="meta-txt">
             Fixed by this form and committed into the raise when it is created: preset {OPENFOUR_TEMPLATE.presetId.toString()}, the quote asset WBNB, the supply, the sale amount and the hash of the preset blobs, all taken from the

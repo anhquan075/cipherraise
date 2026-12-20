@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Play } from "lucide-react";
 import { Odometer } from "../components/Odometer";
+import { MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
 import { VERIFIED_E2E_RUN1 } from "../lib/contracts";
 import { TrustAssumptions } from "../components/TrustAssumptions";
@@ -9,98 +11,94 @@ import { TrustAssumptions } from "../components/TrustAssumptions";
 const REVEALED_POOL_TOTAL = Number(VERIFIED_E2E_RUN1.revealedTotal) / 1_000_000;
 const VAULT_REVENUE_SYNCED = Number(VERIFIED_E2E_RUN1.vaultTotalRevenueSynced) / 1_000_000;
 
+type VisibleTab = "limits" | "risks" | "trust";
+
 const VISIBLE_ITEMS = [
   {
-    title: "Wallet addresses and timestamps",
+    title: "Wallet addresses & timestamps",
     kind: "public",
     tag: "Always public",
     detail:
-      "Who wrapped, who contributed, and who claims to whom stay public on BSC Testnet. Even with claimTo(recipient) or EIP-712 gasless relay, contributor and recipient addresses appear in calldata while transfer amounts stay encrypted. Zama FHE hides amounts, never wallet anonymity.",
+      "Every wrap, contribution, and claim address is public on BSC Testnet. Zama FHE hides amounts, never wallet anonymity.",
   },
   {
-    title: "Quote wrap transactions",
+    title: "Quote wrap amounts",
     kind: "public",
-    tag: "Wrapped amount is public",
+    tag: "Public on wrap",
     detail:
-      "Wrapping public USD or BNB into cQUOTE exposes the wrapped amount on-chain. Wrap earlier, in round numbers, or more than you intend to contribute so a public wrap does not narrow your deposit size.",
+      "Wrapping public USD or BNB into cQUOTE exposes the wrapped amount. Wrap earlier or in round numbers to avoid narrowing your deposit.",
   },
   {
-    title: "Aggregate total raised and DEX launch",
+    title: "Final pool total at close",
     kind: "public",
-    tag: "Public once, at close",
+    tag: "Public once",
     detail:
-      "After saleDeadline, close() and finalize() reveal totalRaised once so Flap Portal can seed the PancakeSwap V2 liquidity pool with exact transparent quote reserves.",
+      "After the deadline, close() reveals totalRaised once so Flap or OpenFour can seed launch liquidity.",
   },
   {
-    title: "Few honest contributors subtraction limit",
+    title: "Small-crowd subtraction",
     kind: "inference",
-    tag: "Can be worked out",
+    tag: "Inferable",
     detail:
-      "When only a small set of wallets participates, anyone controlling all the other wallets can subtract their own contributions from totalRaised to deduce the remaining wallet's amount.",
+      "With very few wallets, anyone controlling the other wallets can subtract their own deposits from totalRaised.",
   },
   {
-    title: "A failed raise still reveals its total",
+    title: "Failed or aborted raises",
     kind: "size",
-    tag: "Reveals the total",
+    tag: "Reveals total",
     detail:
-      "close() publishes the total whether or not the raise reached its minimum, and a stalled raise that is aborted leaves it public too. With one contributor, the total is that wallet's amount.",
+      "Closing or aborting still publishes totalRaised. With a single contributor, that total equals their deposit.",
   },
   {
-    title: "The hard cap lets a contributor probe the running total",
+    title: "Hard-cap probing",
     kind: "inference",
-    tag: "Can be worked out",
+    tag: "Inferable",
     detail:
-      "A contributor can decrypt whether its own contribution was accepted, and a refused one costs gas only. Within one wallet limit of the hard cap, a few refused tries narrow the room left, and with the public cap that gives the running total before the close.",
+      "Rejected deposits near the hard cap cost only gas and can narrow the remaining room before close.",
   },
   {
-    title: "Converting a dividend or a refund back to plain tokens",
+    title: "Unwrapping shares, dividends, or refunds",
     kind: "size",
-    tag: "Reveals your size",
+    tag: "Reveals size",
     detail:
-      "Unwrapping a dividend or a refund shows its size, and from it your contribution. Unwrapping from a fresh recipient address hides which wallet it was, not how much.",
+      "Unwrapping back to plain ERC-20 exposes the unwrapped size — and a full cTOKEN unwrap reveals your original deposit. Unwrap in stages or hold cTOKEN.",
   },
   {
-    title: "The auditor can calculate shares and dividends",
+    title: "Optional read-only auditor",
     kind: "inference",
-    tag: "Can be worked out",
+    tag: "If named",
     detail:
-      "A named auditor decrypts each wallet's contribution. It is granted nothing on shares or dividends, but both follow from the contribution and public figures. The grant is permanent and the creator may name its own wallet.",
+      "A named auditor can permanently decrypt each wallet's contribution (and derive shares/dividends from public figures). Shown before you contribute.",
   },
   {
-    title: "Full cTOKEN unwrap back to plain tokens",
-    kind: "size",
-    tag: "Reveals your size",
-    detail:
-      "Unwrapping your entire encrypted share into plain ERC-20 tokens discloses your share size, and with it your original contribution (share * total / reserved). Unwrap only in stages or hold as cTOKEN.",
-  },
-  {
-    title: "Key holder and Guardian trust boundaries",
+    title: "KMS & Guardian boundaries",
     kind: "trust",
-    tag: "Trust assumption",
+    tag: "Trust boundary",
     detail:
-      "Zama KMS key holders can decrypt collectively via threshold signatures (this is an operational trust assumption, mitigated during Closing via a 7-day abortStalledClose timeout). Factory Beacon upgrades are gated exclusively to Flap's Guardian address.",
+      "Zama KMS handles threshold decryption (mitigated by a 7-day abortStalledClose timeout); Flap's Guardian controls factory Beacon upgrades.",
   },
 ];
 
 const MISUSE_RISKS = [
   {
-    risk: "Insiders quietly capturing the entire raise",
+    risk: "Insiders quietly capturing the raise",
     mitigation:
-      "A per-wallet limit and a hard cap checked under encryption on every transfer (the two limits are public numbers; what is encrypted is each amount and the check). The creator's share, if any, is public and vests. An optional read-only auditor is named when the raise is created. None of this stops one party using many wallets.",
+      "Per-wallet cap and hard cap are enforced under encryption on every deposit; creator share is public and vests. (Does not prevent Sybil wallets.)",
   },
   {
-    risk: "Creator stalling after raise close",
+    risk: "Creator stalling after close",
     mitigation:
-      "Every post-deadline action (close, finalize, finalizeUnwrap, launch, abortLaunch after 24h, abortStalledClose after 7d, refund) is completely permissionless.",
+      "Every post-deadline action (close, finalize, launch, abort after 24h/7d, refund) is completely permissionless.",
   },
   {
-    risk: "Misrepresenting FHE as anonymous mixing",
+    risk: "Claiming FHE provides wallet anonymity",
     mitigation:
-      "CipherRaise is scoped solely to raise and tax distribution confidentiality; wallet addresses and public wraps remain transparent on-chain.",
+      "CipherRaise hides contribution, share, and dividend amounts only — wallet addresses and public wraps stay transparent on-chain.",
   },
 ];
 
 export function Visible() {
+  const [tab, setTab] = useState<VisibleTab>("limits");
   usePageMeta(
     "What stays visible",
     "What a CipherRaise observer can and cannot learn: wallet addresses and the final pool total are public; each wallet's amount, token share and dividend stay encrypted.",
@@ -111,10 +109,10 @@ export function Visible() {
         <div className="stack-xs">
           <h1>What stays visible</h1>
           <p className="lead">
-            Exact cryptographic boundaries documented from CipherRaise&apos;s architecture and threat model.
+            Amounts stay encrypted. Wallet addresses, wraps, and the final pool total stay public.
           </p>
           <p className="meta-txt">
-            Every limit, with the code behind it, is in{" "}
+            Full technical threat model in{" "}
             <a href="https://github.com/anhquan075/cipherraise/blob/main/docs/limits.md" target="_blank" rel="noreferrer" className="accent-link">
               docs/limits.md
             </a>
@@ -141,65 +139,84 @@ export function Visible() {
             </div>
           </div>
           <p className="meta-txt">
-            These are aggregate totals, not per-wallet amounts. Each wallet&apos;s contribution and share stayed encrypted, and
-            every wallet address stayed visible.{" "}
+            Aggregate totals only — per-wallet deposits and shares stayed encrypted.{" "}
             <Link to={`/raise/${VERIFIED_E2E_RUN1.launcher}`} className="accent-link">
-              See this run on the Raise page
+              Inspect this run
             </Link>
             .
           </p>
         </section>
 
-        <section className="stack-md" aria-labelledby="visible-list-title">
-          <h2 id="visible-list-title" className="wb-section__title">What an observer can still learn</h2>
-          <div className="vis-grid" data-testid="visible-list">
-            {VISIBLE_ITEMS.map((item, i) => (
-              <article key={item.title} className="vis-card" data-lead={i === 0 ? "" : undefined}>
-                <span className="vis-tag" data-kind={item.kind}>
-                  {item.tag}
-                </span>
-                <h3 className="vis-card__title">{item.title}</h3>
-                <p className="meta-txt">{item.detail}</p>
-              </article>
-            ))}
+        <div className="stack-md">
+          <div className="seg-group" role="tablist" aria-label="Visibility sections">
+            <button type="button" role="tab" className="seg-btn" aria-selected={tab === "limits"} onClick={() => setTab("limits")}>
+              Observer limits ({VISIBLE_ITEMS.length})
+            </button>
+            <button type="button" role="tab" className="seg-btn" aria-selected={tab === "risks"} onClick={() => setTab("risks")}>
+              Misuse risks ({MISUSE_RISKS.length})
+            </button>
+            <button type="button" role="tab" className="seg-btn" aria-selected={tab === "trust"} onClick={() => setTab("trust")}>
+              Who can do what
+            </button>
           </div>
-        </section>
 
-        <section className="wb-section" aria-labelledby="visible-risks-title">
-          <h2 id="visible-risks-title" className="wb-section__title">Documented misuse risks and mitigations</h2>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Risk scenario</th>
-                <th>Protocol mitigation</th>
-              </tr>
-            </thead>
-            <tbody>
-              {MISUSE_RISKS.map((r) => (
-                <tr key={r.risk}>
-                  <td>{r.risk}</td>
-                  <td>{r.mitigation}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+          <MotionSwap swapKey={tab}>
+            {tab === "limits" && (
+              <section className="stack-md" aria-labelledby="visible-list-title">
+                <h2 id="visible-list-title" className="wb-section__title">What an observer can still learn</h2>
+                <div className="vis-grid" data-testid="visible-list">
+                  {VISIBLE_ITEMS.map((item, i) => (
+                    <article key={item.title} className="vis-card" data-lead={i === 0 ? "" : undefined}>
+                      <span className="vis-tag" data-kind={item.kind}>
+                        {item.tag}
+                      </span>
+                      <h3 className="vis-card__title">{item.title}</h3>
+                      <p className="meta-txt">{item.detail}</p>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
 
-        <TrustAssumptions />
+            {tab === "risks" && (
+              <section className="wb-section" aria-labelledby="visible-risks-title">
+                <h2 id="visible-risks-title" className="wb-section__title">Misuse risks &amp; mitigations</h2>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Risk scenario</th>
+                      <th>Protocol mitigation</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {MISUSE_RISKS.map((r) => (
+                      <tr key={r.risk}>
+                        <td>{r.risk}</td>
+                        <td>{r.mitigation}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
+
+            {tab === "trust" && <TrustAssumptions />}
+          </MotionSwap>
+        </div>
 
         <section className="wb-section vis-next" aria-labelledby="visible-next-title">
           <div className="stack-xs">
             <h2 id="visible-next-title" className="wb-section__title">See it on a real raise</h2>
-            <p className="meta-txt">The Raise page marks every figure as locked or public, using the verified run.</p>
+            <p className="meta-txt">Every figure on the Raise page is tagged locked or public.</p>
           </div>
           <div className="row-wrap">
             <Link to={`/raise/${VERIFIED_E2E_RUN1.launcher}`} className="btn btn--primary">
-              <span>Open the verified raise</span>
+              <span>Open verified raise</span>
               <ArrowRight size={14} aria-hidden="true" />
             </Link>
             <Link to="/sandbox" className="btn btn--secondary">
               <Play size={14} aria-hidden="true" />
-              <span>Try the 30-second sandbox</span>
+              <span>30s sandbox</span>
             </Link>
           </div>
         </section>
