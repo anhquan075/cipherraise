@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, Circle, Cpu, Rocket } from "lucide-react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { ChevronDown, Circle, Cpu, ExternalLink, Rocket } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { decodeEventLog, formatEther, zeroAddress, type Hex } from "viem";
 import { bscTestnet } from "wagmi/chains";
@@ -337,7 +337,12 @@ export function Create() {
   return (
     <div className="section-pad-tight">
       <div className="container stack-lg create-page">
-        <h1>Create a raise</h1>
+        <div className="row-between">
+          <h1>Create a raise</h1>
+          <Link className="btn btn--ghost btn--sm" to="/proof?view=presets" target="_blank" rel="noreferrer">
+            Preset checks <ExternalLink size={15} aria-hidden="true" />
+          </Link>
+        </div>
 
         <div className="stack-xs launch-target" data-testid="launch-target-switch">
           <span className="label-txt">Launch on</span>

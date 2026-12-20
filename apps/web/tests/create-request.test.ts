@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { decodeAbiParameters, encodeAbiParameters, keccak256, parseAbiParameters, type Hex } from "viem";
 import {
-  LAUNCHER_FACTORY_ADDRESS, PORTAL_ADDRESS, TOKEN_IMPL_ADDRESS, VAULT_FACTORY_ADDRESS, VERIFIED_E2E_RUN1, WBNB_ADDRESS,
+  DEPLOYMENTS, LAUNCHER_FACTORY_ADDRESS, PORTAL_ADDRESS, TOKEN_IMPL_ADDRESS, VAULT_FACTORY_ADDRESS, VERIFIED_E2E_RUN1, WBNB_ADDRESS,
 } from "../src/lib/contracts.ts";
+import snapshot from "../src/data/preset-checks.json" with { type: "json" };
 import { FLAP_DEFAULTS, FLAP_PRESETS, OF_DEFAULTS, OF_PRESETS, flapRequest, openFourRequest } from "../src/lib/create-request.ts";
 import { tokenPredictor } from "../src/lib/flap-token.ts";
 import { OPENFOUR_FACTORY_ADDRESS, OPENFOUR_QUOTE_ADAPTER_ADDRESS } from "../src/lib/openfour.ts";
@@ -12,6 +13,19 @@ import { validateRaiseForm } from "../src/lib/raise-form-validation.ts";
 
 const account = "0x1111111111111111111111111111111111111111";
 const salt = VERIFIED_E2E_RUN1.salt as Hex;
+
+test("the recorded preset checks cover the active factories and minimums", () => {
+  for (const [record, deployment] of [
+    [snapshot.flap, DEPLOYMENTS.cipherraise], [snapshot.openfour, DEPLOYMENTS.openfour],
+  ] as const) {
+    assert.equal(record.factory, deployment.launcherFactory);
+    assert.equal(record.version, deployment.version);
+  }
+  assert.deepEqual(snapshot.flap.minimums, Object.fromEntries(
+    Object.entries(FLAP_PRESETS).map(([label, preset]) => [label, preset.minRaise]),
+  ));
+  assert.deepEqual(snapshot.openfour.minimums, Object.fromEntries(OF_PRESETS.map(p => [p.label, p.minRaise])));
+});
 
 test("the Flap predictor reproduces Run 1, not an arbitrary 32-byte salt", () => {
   const predict = tokenPredictor(PORTAL_ADDRESS, TOKEN_IMPL_ADDRESS);
