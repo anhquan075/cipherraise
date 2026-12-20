@@ -37,6 +37,15 @@ export interface ProofRow {
 
 const HASH = /^0x[0-9a-fA-F]{64}$/;
 
+export function proofHashes(record: typeof import("../data/bsc-testnet.json")): Record<string, string> {
+  const { livePhase3E2E, evidence } = record.cipherraise;
+  const hashes: Record<string, string> = { ...livePhase3E2E.txHashes, ...evidence.txHashes };
+  for (const [step, hash] of Object.entries(record.openfour.run.txHashes)) {
+    hashes[`openfour.${step}`] = hash;
+  }
+  return hashes;
+}
+
 /** The claims, in the order the page shows them. Keys name transactions in the deployment record. */
 export const PROOF_SPECS: ProofSpec[] = [
   {
@@ -60,7 +69,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: { kind: "tx", keys: ["run1_launch"] },
   },
   {
-    claim: "The deployed contracts, and the launcher and vault implementations behind the beacons, match their published source on Sourcify.",
+    claim: "The listed Flap contracts and implementations match their published source on Sourcify.",
     status: "testnet",
     evidence: {
       kind: "verification",
@@ -68,7 +77,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
-    claim: "The launch's liquidity is burned: all of the pool's LP supply sits at the dead address.",
+    claim: "The launch's LP supply is burned across the dead and zero addresses.",
     status: "testnet",
     evidence: {
       kind: "tx",
@@ -160,7 +169,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: {
       kind: "tx",
       keys: ["keeper_close", "keeper_finalize", "keeper_finalizeUnwrap", "keeper_launch"],
-      note: "The keeper ran in its Docker image on 19 Dec 2026 with the creator's own key, so the hashes cannot tell its transactions from the creator's; that no one else sent them rests on the keeper's logs and watched the factory with no launcher configured. The same run left two problems fixed in the code: zero-fee transactions, and a Dockerfile that cannot build behind a TLS-intercepting proxy.",
+      note: "A local Docker run on 19 Dec 2026, not a hosted service. The keeper used the creator's wallet, so only its logs distinguish it from the creator.",
     },
   },
   {
@@ -170,6 +179,24 @@ export const PROOF_SPECS: ProofSpec[] = [
       kind: "tx",
       keys: ["lp_vaultClaimToWithSig", "lp_unwrapShare", "lp_finalizeUnwrapShare"],
       note: "scripts/live-path-checks.ts quick, 19 Dec 2026. Converting a share back publishes its size.",
+    },
+  },
+  {
+    claim: "After the 24-hour delay, abortLaunch enabled a refund and the contributor claimed it.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      keys: ["abortLaunch", "abortLaunchRefund"],
+      note: "20 Dec 2026 · Flap raise A. The raise was left unlaunched on purpose. This was not a keeper recovery.",
+    },
+  },
+  {
+    claim: "On our OpenFour fork, the curve sold out and three wallets claimed the unspent quote.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      keys: ["openfour.launch", "openfour.wallet1.claimLeftoverTo", "openfour.wallet2.claimLeftoverTo", "openfour.wallet3.claimLeftoverTo"],
+      note: "Run 7 · 20 Dec 2026. Scripted with our own signer on BSC Testnet, not Four.meme production. Pool migration was not verified.",
     },
   },
   {
@@ -201,12 +228,12 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
-    claim: "A raise that reveals its total but cannot launch aborts after 24 hours and refunds.",
+    claim: "A stalled close is cancelled with abortStalledClose and the contributor gets a refund.",
     status: "open",
-    evidence: { kind: "none", reason: "Not recorded on testnet yet. A raise that cannot launch was set up on 19 Dec 2026 and abortLaunch opens on 20 Dec; abortStalledClose opens on 26 Dec." },
+    evidence: { kind: "none", reason: "Raise B's seven-day timeout ends on 26 Dec 2026. No live abort or refund recorded for this path yet." },
   },
   {
-    claim: "A named auditor decrypts a wallet's contribution on testnet.",
+    claim: "A named auditor decrypts a contribution through the Auditor page.",
     status: "open",
     evidence: { kind: "none", reason: "Through the SDK on 19 Dec 2026 the auditor wallet decrypted both contributions and they added up to the public total, and a stranger was refused. Not yet driven through the /auditor page, and no output file is committed." },
   },
