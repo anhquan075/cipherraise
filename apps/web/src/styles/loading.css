@@ -1,0 +1,45 @@
+html { background: var(--color-paper, #090806); }
+
+.page-loader {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  min-height: 100svh;
+  color: var(--color-accent, #ffcf4b);
+  font: 500 12px/1.5 var(--font-flap, monospace);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+#root > .page-loader {
+  position: fixed;
+  inset: 0;
+  background: var(--color-paper, #090806);
+}
+
+.app-main:not(.app-main--hero) > .page-loader {
+  min-height: calc(100svh - var(--nav-h));
+}
+
+.page-loader::before {
+  content: "";
+  width: clamp(120px, 50vmin, 256px);
+  aspect-ratio: 1;
+  background: center / 32% no-repeat url("/favicon.svg");
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-loader {
+    animation: loader-in 160ms ease-out 100ms backwards;
+  }
+
+  .page-loader::before {
+    background-image: url("../../brand/loading.svg?inline");
+    background-size: contain;
+  }
+}
+
+@keyframes loader-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
