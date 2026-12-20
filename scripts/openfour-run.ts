@@ -58,10 +58,14 @@ const LAUNCHER_ABI = parseAbi([
   "function reservedUnits() view returns (uint64)",
   "function reservedTokens() view returns (uint256)",
   "function claimed(address) view returns (bool)",
+  "function leftoverUnits() view returns (uint64)",
+  "function leftoverWei() view returns (uint256)",
+  "function leftoverClaimed(address) view returns (bool)",
   "function close()",
   "function finalize(uint64 plainTotal, bytes decryptionProof)",
   "function launch(bytes createArgs, bytes signature)",
   "function claimTo(address recipient)",
+  "function claimLeftoverTo(address recipient)",
 ]);
 const WBNB_ABI = parseAbi(["function deposit() payable", "function approve(address spender, uint256 amount) returns (bool)"]);
 const WRAPPER_ABI = parseAbi([
@@ -366,7 +370,7 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
     ...template,
     requestId: BigInt(`0x${keccak256(encodePacked(["address", "uint256"], [L, BigInt(Date.now())])).slice(2, 18)}`),
     validTimestamp: BigInt(Math.floor(Date.now() / 1000) + 3600),
-    initParams: { ...ip, name: "CipherRaise OpenFour", symbol: "CROF", raiseAmount: quoteWei, quoteAsset: wbnb },
+    initParams: { ...ip, name: "CipherRaise OpenFour", symbol: "CROF", raiseAmount: (quoteWei * 9890n) / 10000n, quoteAsset: wbnb },
   };
   const createArgs = encodeAbiParameters(CREATE_ARGS_TYPE, [args]);
   const digest = keccak256(encodePacked(["string", "uint256", "address", "bytes32"], ["createOpenFourToken", 97n, L, keccak256(createArgs)]));
@@ -400,6 +404,31 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
   }
   writeFileSync(run.file("shares-checked.txt"), `${lines.join("\n")}\n`);
   console.log(lines.join("\n"));
+
+  // 6. The buy sold the curve out, so Core handed part of the budget back. Each wallet claims its share of that quote
+  // (as cWBNB) and checks it: the wallet's cWBNB balance must equal what it wrapped, less what it contributed, plus
+  // floor(contribution x leftover units / total). Only yes or no is printed.
+  const leftoverUnits = (await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "leftoverUnits" })) as bigint;
+  const leftoverWei = (await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "leftoverWei" })) as bigint;
+  const leftoverLines: string[] = [`the buy sold the curve out and handed back leftover quote: ${leftoverWei > 0n ? "yes" : "NO"}`];
+  if (leftoverWei === 0n) process.exitCode = 1;
+  for (let i = 0; i < n && leftoverUnits > 0n; i++) {
+    const addr = wallets[i].account!.address;
+    await run.tx(`${names[i]}.claimLeftoverTo`, names[i], call(wallets[i], { address: L, abi: LAUNCHER_ABI, functionName: "claimLeftoverTo", args: [addr], gas: 3_000_000n }));
+    if (!(await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "leftoverClaimed", args: [addr] }))) {
+      throw new Error(`${names[i]} claimLeftoverTo succeeded but leftoverClaimed() is false`);
+    }
+    const handle = (await publicClient.readContract({ address: cWbnb, abi: WRAPPER_ABI, functionName: "confidentialBalanceOf", args: [addr] })) as Hex;
+    const clear = await sdks[i].decryption.decryptValues([{ encryptedValue: handle, contractAddress: cWbnb }]);
+    const balance = BigInt(clear[handle] as bigint);
+    const contributed = BigInt(amounts.contributions[names[i]]);
+    const expected = BigInt(amounts.wraps[names[i]]) - contributed + (contributed * leftoverUnits) / plainTotal;
+    const ok = balance === expected;
+    leftoverLines.push(`${names[i]}: cWBNB balance equals wrapped - contributed + floor(contribution x leftover units / total): ${ok ? "yes" : "NO"}`);
+    if (!ok) process.exitCode = 1;
+  }
+  writeFileSync(run.file("leftover-checked.txt"), `${leftoverLines.join("\n")}\n`);
+  console.log(leftoverLines.join("\n"));
   console.log(`[proven] token ${token} created and bought on the OpenFour fork by the launcher; ${n} wallets claimed shares; the buy returned a positive token amount: ${reservedTokens > 0n ? "yes" : "NO"}`);
 
   run.markdown();
