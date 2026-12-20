@@ -658,6 +658,26 @@
       "checkedOn": "2026-12-20",
       "launcherImplementation": "match (runtime bytecode matches the repository source)",
       "launcherFactory": "match (creation and runtime bytecode match the repository source)"
+    },
+    "run": {
+      "folder": "evidence/testnet-run-7-openfour",
+      "version": "openfour-v1.1.0",
+      "launcher": "0x5358B50B6cC1448A979932B2472091Bc3AF5f26C",
+      "token": "0x65c2dBf446Ecf2893Aa795cD339D8eC04c3FF5Ff",
+      "shareToken": "0xF126e763D47B2f488B8161Dd840bE7569692d422",
+      "txHashes": {
+        "create": "0x661866dd4b60d1efdf96830071049373fd5ffe3a218b605a8b5ad7312c535566",
+        "close": "0x6c51dd1097ec0584ff2b48a17b9a546dc0e7c2f7b11e0552e9f077dd4224fa7a",
+        "finalize": "0x243b24948b3185051e28863d8563a2730a227f06d0e1474e71e262d1b09997ae",
+        "finalizeUnwrap": "0x03ecff5a80ac9d09c01cd4593c5d4e0a5e8191b9d66ccc0e0c69556d012f0f85",
+        "launch": "0xc10fa11b0179f71107140c325631ee6d2ca7b035acf68f3a8d01e3bb14ae126e",
+        "wallet1.claimTo": "0x3d811ca3da8c218551c780f7573a07a35ab1c5009c3f7d18349ef6a33cac4739",
+        "wallet2.claimTo": "0x1d1a4df1ff73b8f9644d41d33a50235a29330444101d4abe64ec972f482312e4",
+        "wallet3.claimTo": "0xa92882e28c4461cdaf1db7eb6df45ebec587fa37c1da68df5d51c92380a47671",
+        "wallet1.claimLeftoverTo": "0x0543d2fd2c1d13cf3de91392233c2ccdaef3023f6fbf3a88bcf1537a4dc4c9e1",
+        "wallet2.claimLeftoverTo": "0xd00afc8eb1108bcbf8e076cbb7c49c9987a9cbb2a48985a7201894aca8a2e883",
+        "wallet3.claimLeftoverTo": "0x3d460f0e494633ac1ab9e7b1085e1de911e3571eadace6c7e4fe739ba9a0545d"
+      }
     }
   }
 }
