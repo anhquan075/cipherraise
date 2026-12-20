@@ -8,7 +8,8 @@ import { Wallet as WalletIcon, AlertTriangle, Menu, X } from "lucide-react";
 import { BrandMark, Wordmark } from "./BrandMark";
 import { HeaderSearch } from "./HeaderSearch";
 import { SiteFooter } from "./SiteFooter";
-import { useAccount, useChainId, useConnect, useDisconnect, useSwitchChain } from "wagmi";
+import { useAccount, useDisconnect, useSwitchChain } from "wagmi";
+import { ConnectButton, WalletConnection } from "./WalletConnection";
 import { bscTestnet } from "wagmi/chains";
 import { shortHex } from "../lib/contracts";
 import { PAGES } from "../lib/navigation";
@@ -18,11 +19,9 @@ gsap.registerPlugin(ScrollTrigger);
 
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  const { address, isConnected } = useAccount();
-  const chainId = useChainId();
-  const { connect, connectors, isPending } = useConnect();
+  const { address, chainId, isConnected } = useAccount();
   const { disconnect } = useDisconnect();
-  const { switchChain } = useSwitchChain();
+  const { switchChain, error: switchError, isPending: switching } = useSwitchChain();
   usePageTransition();
   // Phones only: the page links sit behind a menu button; wider screens always show them.
   const [menuOpen, setMenuOpen] = useState(false);
@@ -66,6 +65,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <MotionConfig reducedMotion="user">
+      <WalletConnection onOpen={closeMenu}>
       <div className="app-shell">
         <header className="nav-bar">
           <div className="container nav-bar__rail">
@@ -124,10 +124,11 @@ export function Layout({ children }: { children: ReactNode }) {
                   type="button"
                   className="btn btn--primary btn--sm"
                   aria-label="Switch to BSC Testnet"
+                  disabled={switching}
                   onClick={() => switchChain({ chainId: bscTestnet.id })}
                 >
                   <AlertTriangle size={14} aria-hidden="true" />
-                  <span>Switch to BSC Testnet</span>
+                  <span>Switch<span className="nav-connect__more"> to testnet</span></span>
                 </button>
               ) : isConnected && address ? (
                 <button
@@ -141,16 +142,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   <span>{shortHex(address, 4, 4)}</span>
                 </button>
               ) : (
-                <button
-                  type="button"
-                  className="btn btn--primary btn--sm"
-                  aria-label={isPending ? "Connecting" : "Connect testnet"}
-                  disabled={isPending || connectors.length === 0}
-                  onClick={() => connect({ connector: connectors[0], chainId: bscTestnet.id })}
-                >
-                  <WalletIcon size={14} aria-hidden="true" />
-                  <span>{isPending ? "Connecting" : <>Connect<span className="nav-connect__more"> testnet</span></>}</span>
-                </button>
+                <ConnectButton header />
               )}
             </div>
           </div>
@@ -158,13 +150,15 @@ export function Layout({ children }: { children: ReactNode }) {
           {wrongChain && (
             <div className="notice-band notice-band--warn" role="alert">
               <div className="row-between">
-                <span>Wrong network selected. CipherRaise operates strictly on BSC Testnet (chain 97).</span>
+                <span>{switching ? "Approve the network switch in your wallet."
+                  : switchError ? "Network switch failed. Select BSC Testnet (chain 97) in your wallet or retry."
+                  : "Wrong network. Switch to BSC Testnet (chain 97)."}</span>
                 <button
                   type="button"
-                  className="btn btn--primary btn--sm"
-                  onClick={() => switchChain({ chainId: bscTestnet.id })}
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => disconnect()}
                 >
-                  Switch to chain 97
+                  Disconnect
                 </button>
               </div>
             </div>
@@ -176,6 +170,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
         <SiteFooter />
       </div>
+      </WalletConnection>
     </MotionConfig>
   );
 }
