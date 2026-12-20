@@ -144,6 +144,27 @@ test("stale Close refreshes to Finalize without a wallet write", async ({ page }
   expect(await page.evaluate(() => sessionStorage.getItem("writes"))).toBeNull();
 });
 
+test("wrap and contribution reject ambiguous amounts before requesting a transaction", async ({ page }) => {
+  await mockRaise(page, true);
+  for (const [id, name] of [["wrap-amt", "Check balance and allowance"], ["contrib-amt", "Encrypt and contribute"]]) {
+    const input = page.locator(`#${id}`);
+    const button = page.getByRole("button", { name, exact: true });
+    await expect(button).toBeEnabled();
+    for (const value of ["1,500", "0", "0,0000001"]) {
+      await input.fill(value);
+      await expect(button).toBeDisabled();
+      await expect(button).toHaveAccessibleDescription(/1500.*1\.5/);
+    }
+    await input.fill("0,02");
+    await expect(button).toBeEnabled();
+    if (id === "wrap-amt") {
+      await button.click();
+      await expect(page.getByText(/Deposit 0\.02 BNB/)).toBeVisible();
+    }
+  }
+  expect(await page.evaluate(() => sessionStorage.getItem("writes"))).toBeNull();
+});
+
 test("funding resumes from WBNB balance and allowance without repeating a deposit", async ({ page }) => {
   await mockRaise(page, true);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
