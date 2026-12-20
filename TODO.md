@@ -42,7 +42,6 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 - Confirm the [draft decision](docs/decisions/2026-12-20-go-no-go.md). F5 confirms testnet funds, not organiser approval.
 - Repeat the [decryption timings](spike/f2-zama-round-trip/NOTES.md#20-dec-receipt-cross-check) at three distinct hours on the same build. The recorded samples span multiple versions.
 - Phase 1 step 6: the Zama workshop is confirmed for Tuesday 22 Dec 2026 at 10:00 UTC (11:00 CET), per the HackQuest page and Zama's Luma page. Register if it is wanted.
-- **[FogLaunch](https://www.hackquest.io/projects/FogLaunch-aGn4Ec)** is listed and has a [successful Portal launch](https://testnet.bscscan.com/tx/0x657d8d8d9aebe90dffae2713a16617c8b7044c2ff296a660be49b274b4a48ce8). No exclusivity claims. Re-check on 5 Jan.
 
 ## Dates
 
@@ -53,7 +52,7 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 | 26 Dec | `abortStalledClose` run |
 | 28 Dec | Latest sensible date for a Flap redeploy's stalled-close raise (7 days, before the 4 Jan freeze) |
 | 4 Jan | Contract freeze |
-| 5 Jan | Four.meme go/no-go; re-check FogLaunch |
+| 5 Jan | Four.meme go/no-go |
 | 11 Jan | Re-read every track page |
 | 12 Jan | HackQuest draft entry; app and docs freeze; repository public |
 | 13 Jan | Video, X thread, link check |
@@ -62,7 +61,7 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 
 ## Done recently (so it is not redone)
 
-Phase 4 reload box (live, with a reload in Unwrapping); Phase 7 OpenFour variant, deploy and runs 5 and 6; OpenFour `openfour-v1.1.0` (sell-out buy, `claimLeftoverTo`, factory deployed and Sourcify-verified, run 7 live, web claim panel; 20 Dec); Phase 9 FHE cost count; rival re-read; the Flap / Four.meme switch in the app (`/create?target=fourmeme`); owner pack and write-ups; the FE demo artifact is current with `main`.
+Phase 4 reload box (live, with a reload in Unwrapping); Phase 7 OpenFour variant, deploy and runs 5 and 6; OpenFour `openfour-v1.1.0` (sell-out buy, `claimLeftoverTo`, factory deployed and Sourcify-verified, run 7 live, web claim panel; 20 Dec); Phase 9 FHE cost count; the Flap / Four.meme switch in the app (`/create?target=fourmeme`); owner pack and write-ups; the FE demo artifact is current with `main`.
 
 ## Limits to keep in every text
 

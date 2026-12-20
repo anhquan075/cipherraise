@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# Builds plan.pdf from plan.md, architecture.md, the phase files and the track research report.
+# Builds a local plan.pdf from plan.md, architecture.md and the phase files.
 # Usage: bash assets/build-plan-pdf.sh   (run from anywhere)
 # Needs: pandoc, weasyprint.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
-RESEARCH="$DIR/reports/researcher-261216-2105-fourmeme-flap-tracks.md"
-COMPETITORS="$DIR/reports/researcher-261217-competitors-shadowflap-sealedflap-velumi.md"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 cd "$DIR"
@@ -19,20 +17,14 @@ strip_frontmatter() {
 {
   # Plan index: drop file links (dead in a PDF) and the slug comment.
   strip_frontmatter plan.md \
-    | sed -E 's/\[(Phase [0-9]: [^]]+)\]\(\.\/phase-[^)]*\)/\1/' \
-    | sed -E 's/\[([^]]+)\]\(\.\/reports\/researcher-261216-2105[^)]*\)/\1 (Appendix A)/' \
-    | sed -E 's/\[([^]]+)\]\(\.\/reports\/researcher-261217[^)]*\)/\1 (Appendix B)/' \
+    | sed -E 's/\[(Phase [0-9]+: [^]]+)\]\(\.\/phase-[^)]*\)/\1/' \
     | sed '/<!-- slug/d'
   echo
   cat architecture.md
-  for f in phase-0*.md; do
+  for f in phase-[0-9][0-9]-*.md; do
     echo
     strip_frontmatter "$f"
   done
-  echo
-  sed -E '1s/^# Research Report:/# Appendix A:/' "$RESEARCH"
-  echo
-  sed -E '1s/^# Competitive Deep Research:/# Appendix B:/' "$COMPETITORS"
 } > "$TMP/plan-combined.md"
 
 # task_lists is switched off so "- [ ]" prints as literal brackets:

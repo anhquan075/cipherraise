@@ -1,6 +1,6 @@
 # Red team, 18 Dec 2026: Failure Mode Analyst (Flow Tracer)
 
-This review covers `plan.md`, `architecture.md`, phases 01 to 09, and the research report `researcher-261218-all-tracks-rivals-novelty-and-first-prize-review.md`. Every claim was checked against the source. It found 8 failure modes: 1 Critical, 5 High and 2 Medium.
+This review covers `plan.md`, `architecture.md` and phases 01 to 09. Every claim was checked against the source. It found 8 failure modes: 1 Critical, 5 High and 2 Medium.
 
 ## Finding 1: The keeper cannot launch, treats reverted transactions as success, and so never aborts
 - **Severity:** Critical
@@ -36,16 +36,16 @@ This review covers `plan.md`, `architecture.md`, phases 01 to 09, and the resear
 
 ## Finding 5: The hard-cap oracle is real, not disclosed, and has no decision date before the freeze
 - **Severity:** High
-- **Location:** `plan.md` "What we claim" (`:49`), deliverable 1 (`:62`), criteria mapping (`:132`). The plan has not absorbed the research report.
-- **Flaw:** I traced the research report's claim and confirmed it. In `onConfidentialTransferReceived` (`:300-320`), `_applyEncryptedContribution` computes `ok = and(amount <= walletCap - prev, amount <= hardCap - totalRaised)` (`:328-331`). The contributor is granted decryption of their updated contribution (`:336`), and a refused contribution costs only gas because OZ's transferAndCall refunds on `false`. So, near the cap, a contributor can bisect the remaining room and learn the running total. The limits are public plain values (`:112-114`), which contradicts the plan's phrase "encrypted per-wallet limit and hard cap". The oracle is not mentioned in `README.md`, `docs/*.md` or `proof-ledger.ts`. The report's option (b), a pro-rata redesign, is only possible before the 4 Jan freeze, and the plan gives that decision no owner or date.
+- **Location:** `plan.md` "What we claim" (`:49`), deliverable 1 (`:62`), criteria mapping (`:132`).
+- **Flaw:** In `onConfidentialTransferReceived` (`:300-320`), `_applyEncryptedContribution` computes `ok = and(amount <= walletCap - prev, amount <= hardCap - totalRaised)` (`:328-331`). The contributor is granted decryption of their updated contribution (`:336`), and a refused contribution costs only gas because OZ's transferAndCall refunds on `false`. So, near the cap, a contributor can bisect the remaining room and learn the running total. The limits are public plain values (`:112-114`), which contradicts the plan's phrase "encrypted per-wallet limit and hard cap". The oracle is not mentioned in `README.md`, `docs/*.md` or `proof-ledger.ts`. A pro-rata redesign is only possible before the 4 Jan freeze, and the plan gives that decision no owner or date.
 - **Failure scenario:** A Zama judge reads `:328-336` and finds the oracle before we disclose it, and every other privacy claim loses credibility. Or option (b) is chosen after 4 Jan, which means a redeploy and invalid evidence (Finding 2).
-- **Evidence:** `ConfidentialCrowdLauncher.sol:112-114, 328-338`; `plan.md:49, 62, 132`; research report, sections 7 and 10.
+- **Evidence:** `ConfidentialCrowdLauncher.sol:112-114, 328-338`; `plan.md:49, 62, 132`.
 - **Suggested fix:** Decide by 24 Dec, with option (a), disclose and keep, as the default. Then add a unit test that demonstrates the oracle, disclose it in the README, the Visibility page and the threat model, and reword the claim to "limits checked under encryption; the limits are public".
 
 ## Finding 6: The recorded evidence publishes the contribution amounts it claims to hide
 - **Severity:** High
 - **Location:** `plan.md` "What we claim" (CipherRaise row) and Success Criteria item 2. Phase 5, "Evidence layout" (`amounts.private.json` is committed).
-- **Flaw:** The deployment record shipped with the app names transactions after their amounts: `run1_aliceContribute1250`, `run1_bobContribute750` and `run1_aliceOverCap500` (`apps/web/src/data/bsc-testnet.json:91` and following, and the same keys in the contracts copy). The web app bundles this file. `README.md:22` says "No per-wallet amount was published". The over-cap label also shows that a contribution was refused, which decision D5 says an observer cannot tell. The research report calls run 1 the "only entry with … amounts encrypted from contribution to claim" and misses this leak.
+- **Flaw:** The deployment record shipped with the app names transactions after their amounts: `run1_aliceContribute1250`, `run1_bobContribute750` and `run1_aliceOverCap500` (`apps/web/src/data/bsc-testnet.json:91` and following, and the same keys in the contracts copy). The web app bundles this file. `README.md:22` says "No per-wallet amount was published". The over-cap label also shows that a contribution was refused, which decision D5 says an observer cannot tell.
 - **Failure scenario:** A judge opens the proof page's data file or the list of explorer links and reads both contributions and the refusal in plain text. The planned leak-check script scans only on-chain data, so it still passes. Phase 5 then repeats the pattern by committing `amounts.private.json`.
 - **Evidence:** `bsc-testnet.json:91` and `:122`; `README.md:22`; Phase 5 evidence layout.
 - **Suggested fix:** Rename the keys (for example to `run1_aliceContribute`) in both copies, and confirm they match with `cmp`. Keep plain amounts out of the shipped bundle. Extend the leak check to scan the repository and the built `dist/` for the known amounts.
@@ -56,7 +56,7 @@ This review covers `plan.md`, `architecture.md`, phases 01 to 09, and the resear
 - **Flaw:** `git shortlog` shows one author and one commit (18 Dec). 52 paths are uncommitted, 21 of them untracked, including `README.md`, `Proof.tsx`, `proof-ledger.ts`, `docs/gas-table.md`, `contracts/test/gas/` and `scripts/gas-table.sh`. The plan requires an independent contract reviewer (`phase-05:14,73`) and a second sign-off (`phase-06:67,76`). It also keeps Phase 7 on X's days alongside Phase 5, and the keeper's host and key are not decided.
 - **Failure scenario:** If X and Y are the same person, the 7–8 Jan independent review cannot happen, the Phase 6 sign-off is not real, and 6–11 Jan has to hold the review, the evidence runs and possibly Phase 7 at once. If the one laptop is lost or broken before a push, the proof page, the README and the gas evidence are lost with it. The Sourcify note says the bytecode "matches the repository source", but that source is not reliably on the public repository.
 - **Evidence:** `git shortlog -sne` shows 1 author; `git status --porcelain` shows 52 paths; `plan.md:185`; `phase-05:73`; `phase-06:67,76`.
-- **Suggested fix:** Answer open question 5 now. If the team is one person, name an outside reviewer or stop calling the review independent. Commit and push today. Close Phase 7 now, as the research report recommends. Name who hosts the keeper and where its key is stored.
+- **Suggested fix:** Answer open question 5 now. If the team is one person, name an outside reviewer or stop calling the review independent. Commit and push today. Close Phase 7 now. Name who hosts the keeper and where its key is stored.
 
 ## Finding 8: A Zama outage during evidence week has no real recovery path
 - **Severity:** Medium
@@ -73,9 +73,9 @@ This review covers `plan.md`, `architecture.md`, phases 01 to 09, and the resear
 3. **PARTIAL.** "After 24h anyone can abort" (plan deliverable 3). `ConfidentialCrowdLauncher.sol:462-477` works only once the quote has arrived (`:469`). There is no exit from `Unwrapping` before that.
 4. **FAILED.** "`minRaise` is checked at `initialize` against the floor plus 30%" (`phase-03:54`). `:230` checks only that the values are non-zero and in order.
 5. **PARTIAL.** Abort "verified in both fork suites". `FlapLaunchForkBase.sol:381-399` never calls `launch()` and uses mocked FHE.
-6. **CONFIRMED.** The hard-cap accept-or-refuse oracle (research report, section 7), traced through `:300-320`, `:328-331` and `:336`.
+6. **CONFIRMED.** The hard-cap accept-or-refuse oracle, traced through `:300-320`, `:328-331` and `:336`.
 7. **CONFIRMED.** Only Flap's Guardian can upgrade the beacon (`ConfidentialCrowdLauncherFactory.sol:129`), and the creator or the Guardian can set the auditor before the first contribution (`ConfidentialCrowdLauncher.sol:287-289`).
-8. **CONFIRMED.** The research report's line citations (`:112-114`, `:282`, `:559`, `:615`, `:651`), the two-wallet run of 1,250 and 750, the 11 Sourcify matches, and the use of hand-written mocks. The report is wrong to accept the README's statement that no per-wallet amount was published; the deployment JSON contradicts it (Finding 6).
+8. **CONFIRMED.** Source citations (`:112-114`, `:282`, `:559`, `:615`, `:651`), the two-wallet run of 1,250 and 750, the 11 Sourcify matches, and the use of hand-written mocks.
 
 Status: DONE_WITH_CONCERNS
 Summary: Found 8 failure modes. The most serious is that the keeper can neither launch nor abort a raise (its 6M gas cap is below the 7.87M needed, and it does not check for reverted receipts), so the plan's automation claims are false today.

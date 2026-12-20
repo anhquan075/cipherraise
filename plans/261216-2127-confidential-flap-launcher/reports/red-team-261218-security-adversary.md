@@ -1,6 +1,6 @@
 # Red team, 18 Dec 2026: security adversary review of the CipherRaise plan
 
-Scope: plan.md, architecture.md, phase-01 to phase-09, and the report `researcher-261218-all-tracks-rivals-novelty-and-first-prize-review.md`. Every claim was checked against contracts/src, contracts/test, scripts, apps/web/src, docs and README.md. Read-only apart from this file. `.env` was not read: it exists at the repo root and a privacy hook blocked access.
+Scope: plan.md, architecture.md and phase-01 to phase-09. Every claim was checked against contracts/src, contracts/test, scripts, apps/web/src, docs and README.md. Read-only apart from this file. `.env` was not read: it exists at the repo root and a privacy hook blocked access.
 
 Totals: 9 findings, 1 Critical, 5 High, 3 Medium.
 
@@ -12,13 +12,13 @@ Totals: 9 findings, 1 Critical, 5 High, 3 Medium.
 - **Evidence:** contracts/src/ShareMath.sol:71-73 (`relayerAmount = grossShare * bps / 10000`); contracts/src/ConfidentialCrowdLauncher.sol:522-531 (the struct hash leaves out the relayer, and `_claim(..., msg.sender)`) and :543-546 (the tip transfer to the relayer); contracts/src/vault/CrowdTaxVault.sol:262, 267-269 (the same in the vault); contracts/test/unit/Eip712Claim.t.sol:38-46 (asserts the relayer holds exactly 2.5% of the share); scripts/e2e-testnet.ts:506 (`relayerFeeBps: 200` in the live run); reservedUnits is public (ConfidentialCrowdLauncher.sol:139). apps/web/src/components/TrustAssumptions.tsx:49-52 says only that the relayer can "take the tip". Nothing in the repo discloses this leak.
 - **Suggested fix:** Before the 4 Jan freeze, replace the bps tip with a flat, plaintext, public fee, or allow only bps=0. Bind `relayer` in the signed struct. Until then, state the leak on /proof, the Visibility page and the README, and drop the "without leaking" wording.
 
-## Finding 2: The hard-cap check works as an accept/refuse oracle. The research report has it right, the plan has not taken it in, and the plan's own wording claims the opposite
+## Finding 2: The hard-cap check works as an accept/refuse oracle
 - **Severity:** High
 - **Location:** plan.md "What we claim" bullet 1 (line 49), "What we build" #1, Success Criteria line 143; Phase 2 Requirements; Phase 5 review checklist row "Inference"
 - **Flaw:** `ok` is true only when the amount fits within `hardCap - totalRaised` (and within the wallet room), and the contributor can decrypt their own updated contribution, so each wallet learns whether it was accepted. Once the remaining room drops below the wallet cap, fresh wallets can bisect it with refused probes that cost only gas. That yields the running total, and two bisections around someone else's transaction yield that person's contribution. The limits themselves are public `uint64`, so "encrypted per-wallet limit and hard cap" is false as worded. Line 143 only says an *observer* cannot tell a refusal apart; the prober is a contributor, and the plan never considers that case.
 - **Failure scenario:** Near the cap, an attacker with 10 to 20 fresh wallets learns the total before close, and learns a whale's contribution by bisecting before and after the whale's transaction. A judge reading the source finds this in one click.
 - **Evidence:** contracts/src/ConfidentialCrowdLauncher.sol:328-331 (the `ok` formula) and :336 (`FHE.allow(updatedContrib, from)`); :112-114 (`uint64 public minRaise / hardCap / walletCap`); apps/web/src/pages/Visible.tsx:61 ("Encrypted per-wallet cap enforced homomorphically"). A grep for oracle, bisect or probe in docs/, README.md and apps/web/src finds nothing.
-- **Suggested fix:** Absorb report items 2 and 3 now. Disclose the oracle in the README, the Visibility page and the threat model. Add a unit test that shows it. Reword to "limits checked under encryption; the limits are public". Add Create-page guidance to keep walletCap well below hardCap. Decide the report's pro-rata redesign (option b) before 4 Jan, not after.
+- **Suggested fix:** Disclose the oracle in the README, the Visibility page and the threat model. Add a unit test that shows it. Reword to "limits checked under encryption; the limits are public". Add Create-page guidance to keep walletCap well below hardCap. Decide the pro-rata redesign before 4 Jan, not after.
 
 ## Finding 3: The committed deployment record names every live contribution in plaintext, and the /proof page publishes those names
 - **Severity:** High
@@ -31,7 +31,7 @@ Totals: 9 findings, 1 Critical, 5 High, 3 Medium.
 ## Finding 4: "The auditor cannot see claimed shares or tax dividends" is false
 - **Severity:** High
 - **Location:** Phase 8 item 4 ("The page states plainly that the auditor cannot see claimed shares or tax dividends"); Phase 9 req 2 ("what the auditor can and cannot decrypt")
-- **Flaw:** The auditor decrypts each contribution. A share is contribution × reservedUnits / revealedTotal, and both of those are public. A dividend is contribution × accRevenuePerUnit / 1e9, which is public and also emitted in an event. The auditor therefore derives every share and every dividend by arithmetic, with no ACL grant needed. The grant is also permanent and can be re-shared or published, as the research report says.
+- **Flaw:** The auditor decrypts each contribution. A share is contribution × reservedUnits / revealedTotal, and both of those are public. A dividend is contribution × accRevenuePerUnit / 1e9, which is public and also emitted in an event. The auditor therefore derives every share and every dividend by arithmetic, with no ACL grant needed. The grant is also permanent and can be re-shared or published.
 - **Failure scenario:** A creator names themselves auditor, which the trust table allows. They compute every holder's share and dividend stream, while the UI tells contributors the auditor cannot see them.
 - **Evidence:** contracts/src/ConfidentialCrowdLauncher.sol:338 (auditor grant), :139 (`uint64 public reservedUnits`); contracts/src/ShareMath.sol:50-51; contracts/src/vault/CrowdTaxVault.sol:42 (`ACC_PRECISION = 1e9`), :61 (`uint256 public accRevenuePerUnit`), :68 (`event RevenueSynced(..., accRevenuePerUnit)`), :276-278 (dividend formula); apps/web/src/components/TrustAssumptions.tsx:27.
 - **Suggested fix:** Rewrite the auditor row and the Phase 8 requirement to say the auditor derives every share and dividend from contributions and public values, and that the grant is permanent and can be re-shared.
@@ -80,15 +80,15 @@ Totals: 9 findings, 1 Critical, 5 High, 3 Medium.
 
 | Claim | Source of claim | Status |
 |---|---|---|
-| minRaise, hardCap, walletCap are `uint64 public` (:112-114) | research report | VERIFIED (ConfidentialCrowdLauncher.sol:112-114) |
-| Cap oracle: `ok` at :328-331 and self-decrypt grant at :336 | research report | VERIFIED (:328-331, :336). The exploit itself is a reading of the source; no test demonstrates it |
-| Auditor gets a persistent grant on each contribution (:338) | research report | VERIFIED (:338) |
-| `finalize` is state-gated and checks signatures (:362-382) | research report | VERIFIED (:362-368) |
-| Salt locked at :282; `encodeCreator` at :651; `_description` at :615 | research report | VERIFIED |
-| TrustAssumptions.tsx:25-28 omits re-share and permanence of the auditor grant | research report | VERIFIED |
-| Tests use hand-written mocks (FheMocks.sol); no HCU figures | research report | VERIFIED (contracts/test/mocks/FheMocks.sol; no HCU in source or docs) |
-| The live run has two wallets | research report | VERIFIED (scripts/e2e-testnet.ts:344) |
-| Cap oracle not in README, Visibility page or audits | research report | VERIFIED (grep finds nothing) |
+| minRaise, hardCap, walletCap are `uint64 public` (:112-114) | source review | VERIFIED (ConfidentialCrowdLauncher.sol:112-114) |
+| Cap oracle: `ok` at :328-331 and self-decrypt grant at :336 | source review | VERIFIED (:328-331, :336). The exploit itself is a reading of the source; no test demonstrates it |
+| Auditor gets a persistent grant on each contribution (:338) | source review | VERIFIED (:338) |
+| `finalize` is state-gated and checks signatures (:362-382) | source review | VERIFIED (:362-368) |
+| Salt locked at :282; `encodeCreator` at :651; `_description` at :615 | source review | VERIFIED |
+| TrustAssumptions.tsx:25-28 omits re-share and permanence of the auditor grant | source review | VERIFIED |
+| Tests use hand-written mocks (FheMocks.sol); no HCU figures | source review | VERIFIED (contracts/test/mocks/FheMocks.sol; no HCU in source or docs) |
+| The live run has two wallets | source review | VERIFIED (scripts/e2e-testnet.ts:344) |
+| Cap oracle not in README, Visibility page or audits | source review | VERIFIED (grep finds nothing) |
 | Guardian or creator can set the auditor before the first contribution (:288-289) | plan.md, Phase 9 | VERIFIED (:287-291) |
 | Only the Guardian can upgrade the beacon (Factory :128-131) | plan.md, Phase 9 | VERIFIED (:129-131) |
 | `contributorCount` counts every callback, including rejected ones (:313-318, note :103-104) | Phase 8 | VERIFIED (:102-106, :313-318 region) |

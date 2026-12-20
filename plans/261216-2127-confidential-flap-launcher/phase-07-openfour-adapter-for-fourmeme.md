@@ -13,7 +13,7 @@ dependencies: [3]
 
 Reuse the same confidential raise in front of OpenFour, Four.meme's launch protocol: after the total is revealed, the raise creates a token on a forked OpenFour on BSC testnet and buys with the whole total, then pays shares the same way as in the Flap path. This phase exists to enter the Four.meme track at low extra cost. It runs only if the 5 Jan checkpoint says go.
 
-Honest odds: seven entries were public on day 2 for two prizes, and one of them already has a working proof-based gate on its own hub. Our angle would be the only encrypted-amount raise, shared with a real Flap launch. Worth five days only if everything else is on schedule.
+Reserve five days for this adapter only if the evidence runs are on schedule.
 
 ## Requirements
 
