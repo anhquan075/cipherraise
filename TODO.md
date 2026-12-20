@@ -1,22 +1,22 @@
-# TODO (status on 19 Dec 2026)
+# TODO (status on 20 Dec 2026)
 
-What is left, who does it and when. Everything else in the plan is done, has had an agent review (a subagent with a fresh context) and is on `main`. Details: [`plans/261216-2127-confidential-flap-launcher/`](plans/261216-2127-confidential-flap-launcher/), drafts for the owner items in [`docs/submission/owner-pack.md`](docs/submission/owner-pack.md), status table in [`docs/submission/checklist.md`](docs/submission/checklist.md).
+What is left, who does it and when. The owner items and time-gated runs are listed first. Other open plan boxes are under "Plan boxes to reconcile" below. Agent reviews (a subagent with a fresh context) are not a third-party audit. Details: [`plans/261216-2127-confidential-flap-launcher/`](plans/261216-2127-confidential-flap-launcher/), drafts for the owner items in [`docs/submission/owner-pack.md`](docs/submission/owner-pack.md), status table in [`docs/submission/checklist.md`](docs/submission/checklist.md).
 
 Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 
 ## Time-gated (the contracts enforce the delay)
 
 - [ ] **20 Dec, from 08:54 UTC: `abortLaunch` live run** on raise A `0xdf5C2977cAf65366305aA579b67B533418c1A641`. A reminder is set for 09:05 UTC.
-  `PRIVATE_KEY=0x... ./node_modules/.bin/tsx scripts/live-path-checks.ts abort-launch docs/evidence/live-path-checks-state.json` (prints `NOT YET` and exits if run early). Then record the hashes in the Phase 5 plan under "Live path checks", and commit.
-- [ ] **26 Dec, from 08:54 UTC: `abortStalledClose` live run** on raise B `0xC48b130D11f284FF9964A63F238cc8E69f71D446`. Reminder at 09:05 UTC. Same command with `abort-stalled`. Record the hashes the same way.
-- Never run a keeper against raises A or B. Keep enough tBNB on the deployer for these two transactions (about 0.29 tBNB on 19 Dec). Sweep test-wallet gas back to the deployer after any live run.
+  `PRIVATE_KEY=<the key used for timed-setup, i.e. the wallet that funded the raises> ./node_modules/.bin/tsx scripts/live-path-checks.ts abort-launch docs/evidence/live-path-checks-state.json` (runs `abortLaunch`, then that wallet's refund; prints `NOT YET` and exits 3 if run early). Then record the hashes in the Phase 5 plan under "Live path checks", and commit.
+- [ ] **26 Dec, from 08:54 UTC: `abortStalledClose` live run** on raise B `0xC48b130D11f284FF9964A63F238cc8E69f71D446`. Reminder at 09:05 UTC. Same command with `abort-stalled` (runs `abortStalledClose`, then a refund). Record the hashes the same way.
+- Never run a keeper against raises A or B. Keep enough tBNB on the deployer for these two runs (four transactions: two aborts, two refunds; gas limits 1.5M and 3M each; the deployer held about 0.29 tBNB on 19 Dec). Sweep test-wallet gas back to the deployer after any live run.
 
 ## Owner only (a person, an account or a decision is needed)
 
 - [ ] **Answer the open launcher question.** Should the OpenFour launcher's buy sell the curve out? That is a contract change, a factory redeploy and a new live run after the 4 Jan freeze. Recommendation: leave it as is.
-- [ ] **Decide whether a 3 Jan redeploy still happens.** `plan.md` and Phase 10 mention one, and evidence recorded before it would not count. The repository runs v3.0.0, deployed 18 Dec. If yes, every address and run cited in the write-ups changes. If no, update `plan.md` lines 143-145 and Phase 10.
-- [ ] **Post the questions to the organisers by 22 Dec** (BNB Hack Telegram): may one project enter several tracks, does Flap need to enable our factory, do HackQuest votes count, is Zama's real-person video rule still in force. First confirm whether the tracks question was already asked on 17 Dec (`plan.md` says yes, `checklist.md` says no). Draft: owner-pack section 2.
-- [ ] **Name a host for the app** and deploy the static build (`apps/web/dist`, SPA rewrite to `index.html`). Put the link into `README.md` and the three write-ups. Draft: owner-pack section 1. Also decide whether the keeper (Phase 8) is hosted or dropped from the entry.
+- [ ] **Decide whether a 3 Jan redeploy still happens.** `plan.md` and Phase 10 mention one, and evidence recorded before it would not count. The repository runs v3.0.0, deployed 18 Dec. If yes, every address and run cited in the write-ups changes. If no, update `plan.md` lines 136-145 and 739-744, Phase 5 steps 3-4, Phase 9 lines 85 and 87, and Phase 10 (its status says pending while every box is ticked, and it says the redeploy was done 19 Dec while the deployment record says 18 Dec). Also confirm or change the proposed fallback if the redeploy is late.
+- [ ] **Post the questions to the organisers by 22 Dec** (BNB Hack Telegram): may one project enter several tracks, does Flap need to enable our factory, do HackQuest votes count, is Zama's real-person video rule still in force (`checklist.md` lists only three of these four; add the fourth there). First confirm whether the tracks question was already asked on 17 Dec (`plan.md` says yes, `checklist.md` says no). Draft: owner-pack section 2.
+- [ ] **Name a host for the app** and deploy the static build (`apps/web/dist`, SPA rewrite to `index.html`). Put the link into `README.md` and the three write-ups. Draft: owner-pack section 1. Also decide whether the keeper (Phase 8) is hosted or dropped from the entry, and name the keeper's host and key.
 - [ ] **Make the repository public before 12 Jan.**
 - [ ] **Try Flap's own creation form** (`/create/launcher?chain=bnb-testnet&factory=<our factory>`) and add screenshots to `docs/submission/flap-track.md`. Draft: owner-pack section 5.
 - [ ] **Record the video** (three minutes at most, a real person and voice; never show a contribution amount). Script: `docs/submission/video-script.md`. Record a fresh raise through the app for the contribution shots.
@@ -29,9 +29,19 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 ## Phase 5 boxes that still need a person or a later date
 
 - [ ] Review checklist box (a person signs it).
-- [ ] Contracts-verified box (verification on the block explorer).
+- [ ] Contracts-verified box (Sourcify done 18 Dec; BscScan needs an explorer API key from the owner, or a decision to skip it).
 - [ ] Fresh-clone check (a clean machine builds and tests from a new clone).
-- [ ] A Phase 5 success box stays unticked until the two abort runs above have succeeded.
+- [ ] Two Phase 5 boxes (the four live paths, and run 3 abort path) stay unticked until both abort runs above have succeeded.
+
+## Plan boxes to reconcile (agent work, not yet done)
+
+Found by the review of this file; each needs a look at the plan and its evidence before ticking.
+
+- Phase 5: fork suite box (`evidence/fork-suite.txt` shows 14/14 on 19 Dec, so it may be tickable); leak and decrypt-denied box (files exist in `evidence/testnet-run-1/`, inline note is stale); run 1 box (lacks `claimTo`/EIP-712 relay, swap tax, vault claim, five wallets); `docs/limits.md` figures against the 18 Dec runs; run tool has no abort mode (the abort runs use `live-path-checks.ts`).
+- Phase 9: on-paper FHE cost count in `docs/gas-table.md`. Phase 6: each write-up maps every track criterion to evidence and a limit.
+- `plan.md`: re-read the six unverified rival repos before the video or write-ups use the comparison table (line 532); `factorySpecVersion` / FHE limit check (line 451); open boxes at lines 624-625 (questions answered in Validation Session 4, pushed); top-level success criteria at lines 167-185 are all unticked, and line 172 depends on the 20 Dec run.
+- Phase 1: all six success boxes (lines 81-86) are unticked and `docs/decisions/2026-12-20-go-no-go.md` does not exist; reconcile against `spike/` notes or record them as superseded.
+- Phase 1 step 6 names a Zama workshop on 22 Dec at 10:00 UTC; check whether it still applies.
 
 ## Dates
 
