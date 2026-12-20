@@ -60,7 +60,7 @@ The grant cannot be withdrawn, and the creator may name its own wallet. Leave th
 
 ### A signed vault claim cannot be withdrawn before its deadline
 
-A contributor who signs a relayed claim on the tax vault (`CrowdTaxVault.sol:154-179`) and then claims directly with `claim()` leaves the signature valid: the vault's nonce only moves inside `claimToWithSig`. Until the deadline, the named relayer can still submit it, and every dividend accrued since goes to the recipient the contributor named. If that recipient is no longer theirs, the contributor cannot stop it. The launcher does not have this problem: `claimed[contributor]` makes any second claim fail. The web app signs with a one-hour deadline (`ClaimPanel.tsx:86`), which bounds the exposure; a signature made by other tooling with a long deadline has no such bound. Found by the agent review of 19 Dec; the deployed `v3.0.0` vault is not changed for it.
+A direct `claim()` does not cancel a signed dividend voucher. The [tax vault](../contracts/src/vault/CrowdTaxVault.sol) advances the nonce only in `claimToWithSig`. Until the deadline, the named relayer can submit the voucher and send newly accrued dividends to the original recipient. The contributor cannot revoke it if they lose access to that address. The [web app](../apps/web/src/components/ClaimPanel.tsx) sets a one-hour deadline. Other tools can set a longer one. This limitation applies to the deployed `v3.0.0` vault, not the launcher's one-time share claim.
 
 ### The vault still reports `v2.0.0`
 
