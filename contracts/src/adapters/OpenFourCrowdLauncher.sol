@@ -80,8 +80,10 @@ struct OpenFourRaiseConfig {
 /// @title OpenFourCrowdLauncher
 /// @notice The same encrypted raise as `ConfidentialCrowdLauncher` (contribute, close, reveal, claim, refund), with
 ///         one change: after the total is revealed it creates a token on OpenFour's `Core` and buys with the whole
-///         total, instead of calling the Flap Portal. The shares are whatever that buy returns. It is a separate
-///         contract because the deployed launcher is frozen and its `launch()` is Flap-specific.
+///         total, instead of calling the Flap Portal. The buy must sell the bonding curve out; a sold-out curve is
+///         what lets OpenFour migrate the token. The shares are the whole sale amount; the quote `Core` hands back
+///         is returned to contributors pro rata and encrypted (`claimLeftoverTo`). It is a separate contract because
+///         the deployed launcher is frozen and its `launch()` is Flap-specific.
 /// @dev Venue differences: no Flap salt, no pool, no tax vault (the bonding preset has none). The token and its
 ///      bonding curve are OpenFour's; `createToken` needs a signature from OpenFour's `Core.signer` over this
 ///      launcher's address and the exact `createArgs`. On our own testnet fork that signer is the deployer; on
@@ -105,12 +107,15 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     uint32 public constant MIN_VESTING_DURATION = 30 days;
     uint32 public constant MAX_VESTING_DURATION = 4 * 365 days;
     uint256 private constant BPS_DENOMINATOR = 10_000;
-    /// @notice Most quote the buy may leave unspent, in basis points of the revealed total. Anything more reverts.
-    ///         What is left stays in the launcher: there is no sweep, so the bound is kept to rounding dust.
-    uint256 public constant MAX_UNSPENT_BPS = 10;
-    /// @notice The signed `raiseAmount` may not exceed this multiple of the revealed total. A far larger one would
-    ///         make the launcher buy a thin slice at the bottom of the curve.
-    uint256 public constant MAX_RAISE_MULTIPLE = 2;
+    /// @notice Largest signed `raiseAmount`, in basis points of the revealed total. `Core` keeps about 1% of a buy
+    ///         budget as fee, so the budget covers the curve only when `raiseAmount` is at most about 99% of it. On
+    ///         OpenFour's BSC-testnet fork `Core` (budgets 0.0013 to 0.04 WBNB), 99.00% sold the curve out in the buy
+    ///         and 99.05% did not, so this bound has almost no margin; a signer may pick a lower value in the band.
+    uint256 public constant MAX_RAISE_BPS = 9_900;
+    /// @notice Smallest signed `raiseAmount`, in basis points of the revealed total. A lower one would still sell out
+    ///         and only hand more quote back to contributors, but a very thin raise makes a token with little
+    ///         liquidity behind it, so the signature holder may not choose one.
+    uint256 public constant MIN_RAISE_BPS = 9_000;
     /// @notice Largest committed `maxSupply` (1e13 tokens of 18 decimals). Keeps every share inside the uint64
     ///         units the confidential wrapper holds (rate 1e12).
     uint256 public constant MAX_COMMITTED_SUPPLY = 10_000_000_000_000 ether;
@@ -169,6 +174,13 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     uint16 public creatorBps;
     uint32 public vestingDuration;
 
+    /// @notice Quote (underlying wei) the buy did not spend: what `Core` handed back after the curve sold out.
+    uint256 public leftoverWei;
+    /// @notice The whole cQuote units of `leftoverWei`, wrapped and held for contributors. The part below one
+    ///         unit (under `rate` wei) stays in the launcher as plain dust.
+    uint64 public leftoverUnits;
+    mapping(address contributor => bool done) public leftoverClaimed;
+
     event Contributed(address indexed contributor);
     event RaiseClosed(bytes32 indexed totalHandle);
     event UnwrapInitiated(bytes32 indexed unwrapRequestId, uint64 plainTotal);
@@ -177,6 +189,7 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     event TokenLaunched(address indexed token, address indexed shareToken, uint256 quoteSpent, uint256 tokensBought);
     event LaunchAborted(address indexed caller, uint256 quoteWeiRewrapped);
     event Claimed(address indexed contributor, address indexed recipient);
+    event LeftoverClaimed(address indexed contributor, address indexed recipient);
     event Refunded(address indexed contributor);
     event AuditorSet(address indexed auditor);
     event CreatorTrancheVested(address indexed wallet, uint256 amount, uint64 start, uint32 duration);
@@ -203,8 +216,8 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     error UnauthorizedRelayer();
     error InvalidVesting();
     error InvalidCreateArgs(string reason);
-    error NothingBought();
-    error TooMuchQuoteUnspent(uint256 unspent, uint256 allowed);
+    error CurveNotSoldOut(uint256 bought, uint256 saleAmount);
+    error NoLeftover();
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -394,7 +407,9 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     }
 
     /// @notice Create the token on OpenFour and buy with the whole revealed total, once the unwrapped quote has
-    ///         arrived. Then wrap everything bought (less the creator tranche) into the `cTOKEN` share token.
+    ///         arrived. The buy must sell the curve out (so OpenFour can migrate the token); anything less reverts.
+    ///         Then wrap everything bought (less the creator tranche) into the `cTOKEN` share token, and wrap the
+    ///         quote `Core` handed back into cQuote for `claimLeftoverTo`.
     /// @dev Permissionless, like `launch()` on the Flap path. The caller supplies `createArgs` and `signature`
     ///      from OpenFour's `Core.signer`, signed for this launcher as the caller. The arguments are checked here so
     ///      a caller cannot change what is launched: name, symbol and quote must match this raise, no fee, no
@@ -412,25 +427,14 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
 
         _checkCreateArgs(createArgs, underlying, quoteWei);
 
-        address core = openFourCore;
-        address token_ = IOpenFourCore(core).createToken(createArgs, signature);
-
-        // Spend is measured as a change in balance, so quote sent to this contract from outside cannot count as
-        // "unspent" and block the launch.
-        uint256 before_ = IERC20(underlying).balanceOf(address(this));
-        SafeTransferLib.safeApproveWithRetry(underlying, core, quoteWei);
-        IOpenFourCore(core).buyByBudget(token_, quoteWei, 0, 0, "");
-        SafeTransferLib.safeApprove(underlying, core, 0);
-
-        uint256 spent = before_ - IERC20(underlying).balanceOf(address(this));
-        uint256 unspent = quoteWei > spent ? quoteWei - spent : 0;
-        uint256 allowed = (quoteWei * MAX_UNSPENT_BPS) / BPS_DENOMINATOR;
-        if (unspent > allowed) revert TooMuchQuoteUnspent(unspent, allowed);
-
-        uint256 bought = IERC20(token_).balanceOf(address(this));
-        if (bought == 0) revert NothingBought();
+        address token_ = IOpenFourCore(openFourCore).createToken(createArgs, signature);
+        (uint256 spent, uint256 bought) = _buy(token_, underlying, quoteWei);
+        // A partial buy would leave the token on the curve; only a sold-out curve can migrate.
+        if (bought < saleAmount) revert CurveNotSoldOut(bought, saleAmount);
         reservedTokens = bought;
 
+        // `Core` can pull at most the approved `quoteWei`, so this cannot underflow.
+        _wrapLeftover(underlying, adapter.rate(), quoteWei - spent);
         address wrappedShare = _deployAndWrapShareToken(token_);
 
         launchedToken = token_;
@@ -438,6 +442,35 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         state = RaiseState.Launched;
 
         emit TokenLaunched(token_, wrappedShare, spent, bought);
+    }
+
+    /// @dev Both amounts are balance changes of this launcher, so quote or tokens sent in from outside count neither
+    ///      as spent nor as bought, and cannot block a launch or fake a sell-out.
+    function _buy(address token_, address underlying, uint256 quoteWei)
+        private
+        returns (uint256 spent, uint256 bought)
+    {
+        address core = openFourCore;
+        uint256 quoteBefore = IERC20(underlying).balanceOf(address(this));
+        uint256 tokenBefore = IERC20(token_).balanceOf(address(this));
+        SafeTransferLib.safeApproveWithRetry(underlying, core, quoteWei);
+        IOpenFourCore(core).buyByBudget(token_, quoteWei, 0, 0, "");
+        SafeTransferLib.safeApprove(underlying, core, 0);
+        spent = quoteBefore - IERC20(underlying).balanceOf(address(this));
+        bought = IERC20(token_).balanceOf(address(this)) - tokenBefore;
+    }
+
+    /// @dev Wraps the whole cQuote units of the unspent quote, held by this launcher until contributors claim it.
+    ///      `units <= revealedTotal` because `leftover <= quoteWei`, so it fits in uint64.
+    function _wrapLeftover(address underlying, uint256 rate, uint256 leftover) private {
+        leftoverWei = leftover;
+        uint64 units = uint64(leftover / rate);
+        if (units == 0) return;
+        leftoverUnits = units;
+        address _cQuote = cQuote;
+        uint256 wrapWei = uint256(units) * rate;
+        SafeTransferLib.safeApproveWithRetry(underlying, _cQuote, wrapWei);
+        IConfidentialWrapper(_cQuote).wrap(address(this), wrapWei);
     }
 
     function _checkCreateArgs(bytes calldata createArgs, address underlying, uint256 quoteWei) private view {
@@ -468,9 +501,13 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
                         )
                     ) != committed
         ) revert InvalidCreateArgs("params");
-        // The curve must be able to take the whole budget, so the raise cannot sell out before the budget is spent,
-        // and must not be so large that the budget only buys a thin slice at the start.
-        if (a.initParams.raiseAmount < quoteWei || a.initParams.raiseAmount > quoteWei * MAX_RAISE_MULTIPLE) {
+        // The budget must cover the whole curve (after `Core`'s fee) so the buy sells it out, and the raise must
+        // not be so small that the token is thin. What the budget does not need comes back as leftover quote.
+        uint256 raiseAmount = a.initParams.raiseAmount;
+        if (
+            raiseAmount > (quoteWei * MAX_RAISE_BPS) / BPS_DENOMINATOR
+                || raiseAmount < (quoteWei * MIN_RAISE_BPS) / BPS_DENOMINATOR
+        ) {
             revert InvalidCreateArgs("raiseAmount");
         }
         if (a.validTimestamp < block.timestamp) revert InvalidCreateArgs("validTimestamp");
@@ -596,6 +633,27 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         emit Claimed(contributor, recipient);
     }
 
+    /// @notice Send the caller's share of the quote the buy did not spend to `recipient`, encrypted:
+    ///         `floor(contribution * leftoverUnits / revealedTotal)` cQuote units, so the claims never exceed what
+    ///         the launcher holds. Separate from `claim` so each transaction keeps its FHE work small.
+    /// @param recipient Destination address receiving the encrypted cQuote.
+    function claimLeftoverTo(address recipient) external nonReentrant {
+        if (state != RaiseState.Launched) revert InvalidState();
+        if (recipient == address(0)) revert ZeroAddress();
+        uint64 units = leftoverUnits;
+        if (units == 0) revert NoLeftover();
+        if (leftoverClaimed[msg.sender]) revert AlreadyClaimed();
+
+        leftoverClaimed[msg.sender] = true;
+
+        euint64 amount = ShareMath.computeShare(contributions[msg.sender], units, revealedTotal);
+
+        address _cQuote = cQuote;
+        FHE.allowTransient(amount, _cQuote);
+        IERC7984(_cQuote).confidentialTransfer(recipient, amount);
+
+        emit LeftoverClaimed(msg.sender, recipient);
+    }
 
     /// @notice Safety escape hatch if Zama KMS decryption never finalizes within `CLOSE_TIMEOUT`.
     function abortStalledClose() external {
@@ -631,6 +689,6 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     /// @notice Semantic implementation version.
     /// @return Semantic version string of this launcher implementation.
     function version() external pure returns (string memory) {
-        return "openfour-v1.0.0";
+        return "openfour-v1.1.0";
     }
 }
