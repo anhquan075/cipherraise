@@ -15,6 +15,7 @@ import { ClaimPanel } from "../components/ClaimPanel";
 import { VaultPanel } from "../components/VaultPanel";
 import { FlapLauncher } from "../components/FlapLauncher";
 import { OpenFourLaunchPanel } from "../components/OpenFourLaunchPanel";
+import { OpenFourLeftoverPanel } from "../components/OpenFourLeftoverPanel";
 import { launcherKindFromVersion } from "../lib/launcher-kind";
 import { classifyError, describeError } from "../lib/friendly-error";
 import { LAUNCHER_BOUND_RELAYER_MAJOR, majorVersion } from "../lib/contract-version";
@@ -349,6 +350,11 @@ export function Raise() {
                       <RaiseBlock title="Your share" privacy="locked">
                         <ClaimPanel raise={raise} onClaimed={() => void loadRaise()} />
                       </RaiseBlock>
+                      {raise.launcherKind === "openfour" && (
+                        <RaiseBlock title="Returned quote" privacy="locked">
+                          <OpenFourLeftoverPanel launcher={raise.address} quoteSymbol={raise.quoteSymbol} />
+                        </RaiseBlock>
+                      )}
                       {raise.launcherKind === "flap" && (
                         <RaiseBlock title="Tax dividends">
                           <VaultPanel taxVault={raise.taxVault} quoteSymbol={raise.quoteSymbol} />
