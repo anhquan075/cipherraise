@@ -14,7 +14,7 @@ import {
   OPENFOUR_TEMPLATE,
 } from "../lib/openfour";
 import { addressUrl } from "../lib/contracts";
-import { parseUnits6 } from "../lib/zama";
+import { OF_DEFAULTS, OF_PRESETS, openFourRequest } from "../lib/create-request";
 import { describeError } from "../lib/friendly-error";
 import { formatDuration, validateRaiseForm, walletLimitWarning } from "../lib/raise-form-validation";
 import { ConnectPrompt } from "./ConnectPrompt";
@@ -38,12 +38,6 @@ const ADV_FIELDS: { name: string; label: string; wide?: boolean }[] = [
 
 const FIELDS = [...CORE_FIELDS, ...ADV_FIELDS];
 
-const OF_PRESETS = [
-  { label: "Micro", minRaise: "0.002", hardCap: "0.01", walletCap: "0.004" },
-  { label: "Standard", minRaise: "0.01", hardCap: "0.05", walletCap: "0.02" },
-  { label: "Large", minRaise: "0.05", hardCap: "0.2", walletCap: "0.08" },
-] as const;
-
 const OF_DURATIONS = [
   { label: "5m", value: "300" },
   { label: "15m", value: "900" },
@@ -60,17 +54,7 @@ export function CreateOpenFour() {
   const { address } = useAccount();
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
-  const [form, setForm] = useState<Record<string, string>>({
-    name: "CipherRaise OpenFour",
-    symbol: "CROF",
-    minRaise: "0.002",
-    hardCap: "0.01",
-    walletCap: "0.004",
-    saleDuration: "300",
-    auditor: zeroAddress,
-    creatorBps: "0",
-    vestingDuration: "0",
-  });
+  const [form, setForm] = useState<Record<string, string>>(OF_DEFAULTS);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -110,34 +94,12 @@ export function CreateOpenFour() {
     }
     setBusy(true);
     try {
-      setStatus("Submitting create() on the OpenFour launcher factory...");
-      const hash = await walletClient.writeContract({
-        address: OPENFOUR_FACTORY_ADDRESS,
-        abi: OPENFOUR_FACTORY_ABI,
-        functionName: "create",
-        args: [
-          {
-            name: form.name.trim(),
-            symbol: form.symbol.trim(),
-            meta: OPENFOUR_TEMPLATE.tokenUri,
-            minRaise: parseUnits6(form.minRaise),
-            hardCap: parseUnits6(form.hardCap),
-            walletCap: parseUnits6(form.walletCap),
-            saleDuration: Number(form.saleDuration),
-            quoteAdapter: OPENFOUR_QUOTE_ADAPTER_ADDRESS,
-            auditor: (form.auditor.trim() || zeroAddress) as `0x${string}`,
-            creatorBps: Number(form.creatorBps.trim() || "0"),
-            vestingDuration: Number(form.vestingDuration.trim() || "0"),
-            presetId: OPENFOUR_TEMPLATE.presetId,
-            maxSupply: OPENFOUR_TEMPLATE.maxSupply,
-            saleAmount: OPENFOUR_TEMPLATE.saleAmount,
-            paramsHash: OPENFOUR_TEMPLATE.paramsHash,
-          },
-        ],
-        account: address,
-        chain: bscTestnet,
-        gas: 3_000_000n,
-      });
+      setStatus("Checking OpenFour fork creation on BSC Testnet...");
+      const request = openFourRequest(form, address);
+      const { result } = await publicClient.simulateContract(request);
+      if (result === zeroAddress) throw new Error("The fork returned no launcher address.");
+      setStatus("Review the OpenFour raise in your wallet.");
+      const hash = await walletClient.writeContract({ ...request, chain: bscTestnet });
       const receipt = await waitForSuccess(publicClient, hash);
       let created: string | undefined;
       for (const log of receipt.logs) {
@@ -168,8 +130,8 @@ export function CreateOpenFour() {
         <section className="wb-section" aria-labelledby="create-of-note">
           <header className="stack-xs" data-testid="openfour-note">
             <h2 id="create-of-note" className="wb-section__title">OpenFour on BSC Testnet</h2>
-            <p className="meta-txt">This launches on our own fork of OpenFour, not on OpenFour. The deployer signs for Core.</p>
-            <p className="meta-txt">The raise buys the full curve. You can claim Core’s ~1% return as encrypted WBNB. No tax vault.</p>
+            <p className="meta-txt">This creates a raise on our own fork of OpenFour, not on OpenFour production. Token launch requires the Core signer’s approval.</p>
+            <p className="meta-txt">The sale must sell out. Claim unused funds as cWBNB. No tax vault.</p>
             <p className="meta-txt">Deposits are encrypted. Wrap amounts, addresses and the final total are public.</p>
           </header>
           <div className="stack-xs">
