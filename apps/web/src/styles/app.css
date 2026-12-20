@@ -1,13 +1,7 @@
-/* Hallmark · shape: app screen · genre: atmospheric · theme: Vantage structure, deep-cyber obsidian + sovereign gold (by request) · redesign: full · job: try
- * hero: Stage (home only) · nav: floating liquid-glass pill · footer: colophon · imagery: product · signature: a chain of hairline blocks whose confirmation pulse lights each block in turn, the live head block in gold, ahead of the sealed-vault prism
- * states: loading, empty, error and full on the screens that fetch · vantage: object, cyber-obsidian-gold
- * axes: dark/grotesk-sans/chromatic-yellow · posture: restrained · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: E, the chain must stay behind the headline mask so the lede keeps contrast; the radial paper mask and a still frame under reduced motion answer it */
 /* Hallmark · waive 39b · .flow-node is a diagram box that holds the contract's stored values, and it is a button only so it can be selected; its height is the content, and the hit target is far above 44px · the diagram boxes are not marketing controls */
 /* Hallmark · dismissed 49 · the long action labels are real button names and wrap inside a 44px-minimum button at 320px without clipping */
 /* Hallmark · dismissed 73 · the technical-proofs panes are fixed-height scrollers (so switching tabs never moves the page); the lines it reports are scrolled out of view inside the pane and clipped by overflow, so nothing is painted under the footer */
 /* Hallmark · dismissed 70 · Create.tsx prints its confirmation only after the on-chain transaction receipt comes back, a request does sit behind it */
-/* Hallmark · dropped live block heights 148,958,697, 139,829,455, 148,958,707 and 139,829,464 · the telemetry panel reads them from the RPC on every load, so the captured values go stale within seconds */
 @import url("./tokens.css");
 @import url("./base.css");
 @import url("./fonts.css");
@@ -417,32 +411,6 @@ p.meta-txt {
   font-size: var(--text-hero);
   line-height: var(--lh-hero);
   letter-spacing: -0.045em;
-}
-
-/* The word "Flap" is set in Flap's own brand typeface so the name reads as theirs */
-/* "private" is cloaked: dimmed into the background, and briefly decloaks to full ink twice after load, then rests */
-.hero-stealth {
-  color: color-mix(in oklab, var(--color-accent) 42%, var(--color-muted));
-  animation: stealth-decloak 4.6s ease-in-out 1.4s 2;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-stealth {
-    animation: none;
-  }
-}
-
-@keyframes stealth-decloak {
-  0%,
-  45% {
-    color: color-mix(in oklab, var(--color-accent) 42%, var(--color-muted));
-  }
-  70% {
-    color: var(--color-ink);
-  }
-  100% {
-    color: color-mix(in oklab, var(--color-accent) 42%, var(--color-muted));
-  }
 }
 
 .hero-flap,
@@ -1318,31 +1286,6 @@ textarea.input {
   .footer-link:hover {
     color: var(--color-ink);
   }
-}
-
-/* Facts strip: hairline cells on a rule-coloured gap. */
-.footer-facts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--rule-hair);
-  margin: 0;
-  border: var(--rule-hair) solid var(--color-rule);
-  background: var(--color-rule);
-  color: var(--color-ink);
-}
-
-.footer-fact {
-  display: grid;
-  gap: var(--space-2xs);
-  padding: var(--space-md) var(--space-lg);
-  background: var(--color-paper);
-  color: var(--color-ink);
-}
-
-.footer-fact dd {
-  margin: 0;
-  font-size: var(--text-lead);
-  font-variant-numeric: tabular-nums;
 }
 
 .footer-legal {
@@ -3134,9 +3077,6 @@ button.status-row {
   .footer-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .footer-facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .footer-brand {
     grid-column: 1 / -1;
   }
@@ -3160,8 +3100,7 @@ button.status-row {
   .hero-stage {
     min-height: 100svh;
   }
-  .footer-grid,
-  .footer-facts {
+  .footer-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .well,

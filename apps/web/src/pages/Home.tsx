@@ -25,7 +25,7 @@ import { BSC_TESTNET_RPC } from "../lib/wagmi";
 import { formatUnits6 } from "../lib/zama";
 import { FlapMark } from "../components/FlapMark";
 import { FourMemeMark } from "../components/FourMemeMark";
-import { HomeClose, HomeHowItWorks, HomeProof, HomeVisibility } from "../components/HomeSections";
+import { HomeHowItWorks, HomeProof, HomeVisibility } from "../components/HomeSections";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -163,7 +163,7 @@ export function Home() {
         <div className="container hero-console">
           <div className="hero-copy settle">
             <h1>
-              Raise in <span className="hero-stealth">private</span>. Launch on{" "}
+              Raise in private. Launch on{" "}
               <span className="hero-flap">
                 <FlapMark className="hero-flap__mark" />
                 Flap
@@ -176,7 +176,7 @@ export function Home() {
               .
             </h1>
             <p className="lead">
-              Encrypted amounts. Public addresses. BSC Testnet.
+              BSC Testnet: encrypted deposits, public addresses.
             </p>
             <div className="hero-actions">
               <Link to="/sandbox" className="btn btn--primary">
@@ -189,7 +189,7 @@ export function Home() {
               </Link>
             </div>
           </div>
-          <SignalCore hero />
+          <SignalCore />
         </div>
         <HeroReadout />
         <button type="button" className="scroll-cue" onClick={scrollToBody} aria-label="Scroll to how it works">
@@ -221,9 +221,7 @@ export function Home() {
                 <div className="row-wrap num">
                   <span className="meta-txt">Min {formatUnits6(item.minRaise)}</span>
                   <span className="meta-txt">Wallets {item.contributorCount.toString()}</span>
-                  <span className="seg-btn" aria-pressed="true">
-                    {RAISE_STATE_LABELS[item.state] ?? "Active"}
-                  </span>
+                  <span>{RAISE_STATE_LABELS[item.state] ?? "Unknown"}</span>
                 </div>
               </div>
             ))}
@@ -233,7 +231,7 @@ export function Home() {
 
       <section className="section-pad">
         <div className="container stack-lg">
-          <h2>Compare the designs</h2>
+          <h2>What can an observer see?</h2>
           <ContainerScroll>
             <LeakComparator />
           </ContainerScroll>
@@ -243,11 +241,8 @@ export function Home() {
       <section className="band-2" data-reveal>
         <div className="container stack-lg">
           <div className="chain-head">
-            <h2 className="chain-head__title">
-              Check the <mark className="chain-head__mark">chain</mark>
-            </h2>
+            <h2 className="chain-head__title">Flap Portal status</h2>
             <p className="chain-head__on">
-              <span>Building on</span>
               <img
                 src="/partners/bnb-chain-logo-yellow.svg"
                 alt="BNB Chain"
@@ -260,8 +255,6 @@ export function Home() {
           <PortalTelemetry />
         </div>
       </section>
-
-      <HomeClose />
     </div>
   );
 }

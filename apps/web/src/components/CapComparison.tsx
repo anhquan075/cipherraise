@@ -14,7 +14,7 @@ export function CapComparison() {
           <button type="button" className="seg-btn" aria-pressed={holder} onClick={() => setHolder(true)}>Holder view</button>
         </div>
       </div>
-      <p className="meta-txt">Simulation · Same wallet, same starting balance, 500 cUSD cap.</p>
+      <p className="meta-txt">Simulation: each transfer starts with the same balance and a 500 cUSD cap.</p>
       <div aria-live="polite">
         <MotionSwap swapKey={Number(holder)} className="cap-examples">
           {[300, 350].map((amount, index) => {
@@ -47,8 +47,8 @@ export function CapComparison() {
         </MotionSwap>
       </div>
       <p>{holder
-        ? "The second transfer exceeded the cap and returned automatically."
-        : "Both confirmed. Switch to Holder view to see which counted."}</p>
+        ? "Only 300 cUSD of room remained. The contract returned all 350 cUSD."
+        : "Both transactions succeeded. Switch to Holder view to see which deposit counted."}</p>
     </section>
   );
 }
