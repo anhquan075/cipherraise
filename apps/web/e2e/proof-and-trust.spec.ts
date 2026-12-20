@@ -4,10 +4,33 @@ test("Run 4 checks live BSC Testnet receipts without a wallet", async ({ page })
   await page.goto("/proof");
   const trail = page.getByRole("region", { name: "From raise to dividend" });
   await trail.getByRole("button", { name: "Check Run 4 on chain" }).click();
-  await expect(trail.getByRole("status").filter({ hasText: "8 receipts matched" })).toBeVisible({ timeout: 20_000 });
+  await expect(trail.getByRole("status").filter({ hasText: "10 receipts matched" })).toBeVisible({ timeout: 20_000 });
+  await expect(trail.getByRole("link", { name: /pool 0x/ })).toHaveAttribute("href", /208c9e67b54824fe11ce30f06fb02338346c644e/i);
   await expect(trail.getByRole("button", { name: /Run 4 matched/ })).toBeVisible();
   await trail.getByRole("button", { name: "Check decryption permissions" }).click();
   await expect(trail.locator(".access-sample strong")).toHaveText(["Off", "Allowed", "Off", "Off"], { timeout: 15_000 });
+});
+
+test("Run 7 reconciles the recorded budget and separates rounding from claim amounts", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/proof?run=7&step=returns");
+  await page.getByRole("button", { name: "Check Run 7 on chain" }).click();
+  await expect(page.locator("dl.access-sample dd")).toHaveText([
+    "1,875,000,000,000,000", "1,854,374,999,999,998", "20,000,000,000,000", "625,000,000,002",
+  ], { timeout: 20_000 });
+  await expect(page.getByText(/fictional 25%/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test("small pool inference is fictional and the privacy notes download with the site", async ({ page }) => {
+  await page.goto("/visible");
+  await expect(page.getByText(/The other wallet contributed/)).toBeVisible();
+  await page.getByRole("button", { name: "3 wallets" }).click();
+  await expect(page.getByText(/500 \+ 700/)).toBeVisible();
+  const url = await page.getByRole("link", { name: "Download limits" }).getAttribute("href");
+  const response = await page.request.get(url!);
+  expect(response.ok()).toBeTruthy();
+  expect(await response.text()).toContain("Unwrapping an encrypted balance");
 });
 
 test("Run 4 indicates progress, fails over and lets a phone retry without a false match", async ({ page }) => {
@@ -22,7 +45,7 @@ test("Run 4 indicates progress, fails over and lets a phone retry without a fals
   await page.route(backup, route => route.abort());
   await page.goto("/proof");
   await page.getByRole("button", { name: "Check Run 4 on chain" }).click();
-  await expect(page.getByRole("button", { name: "Checking 0 of 8" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Checking 0 of 10" })).toBeDisabled();
   release();
   await expect(page.getByText(/Could not read all records/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Check decryption permissions" })).toHaveCount(0);
