@@ -16,6 +16,7 @@ import {
 import { decryptPublicHandleWithRetry, decryptUserHandle, formatUnits6, parseUnits6 } from "../lib/zama";
 import { describeError } from "../lib/friendly-error";
 import { ConnectPrompt } from "../components/ConnectPrompt";
+import { MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
 import { waitForSuccess } from "../lib/wait-for-success";
 
@@ -226,6 +227,30 @@ export function Wallet() {
           <p className="lead">Wrap public tokens into cQUOTE, decrypt your ERC-7984 balance, or unwrap cTOKEN shares.</p>
         </div>
 
+        <ul className="visual-strip" aria-label="Wallet lifecycle">
+          <li className="visual-strip__card">
+            <span className="visual-strip__head">
+              <Shield size={15} className="visual-strip__icon" aria-hidden="true" />
+              <span>1. Wrap to cQUOTE</span>
+            </span>
+            <span className="meta-txt">Public ERC-20 → encrypted ERC-7984 balance.</span>
+          </li>
+          <li className="visual-strip__card">
+            <span className="visual-strip__head">
+              <Eye size={15} className="visual-strip__icon" aria-hidden="true" />
+              <span>2. Decrypt locally</span>
+            </span>
+            <span className="meta-txt">Sign a Zama permit to view your balance in-browser.</span>
+          </li>
+          <li className="visual-strip__card">
+            <span className="visual-strip__head">
+              <Unlock size={15} className="visual-strip__icon" aria-hidden="true" />
+              <span>3. Two-step unwrap</span>
+            </span>
+            <span className="meta-txt">Convert cTOKEN back to plain ERC-20 in stages.</span>
+          </li>
+        </ul>
+
         <div className="wb-layout" data-rail-first data-testid="wallet-workbench">
           <div className="wb-main">
             <section className="wb-section" aria-labelledby="wallet-sec-asset">
@@ -248,19 +273,21 @@ export function Wallet() {
                 </button>
               </div>
               {assetMode === "custom" && (
-                <div className="field-group">
-                  <label htmlFor="wallet-custom-token" className="meta-txt">
-                    Share wrapper address (cTOKEN from a launched raise)
-                  </label>
-                  <input
-                    id="wallet-custom-token"
-                    type="text"
-                    className="input num"
-                    placeholder="0x..."
-                    value={customToken}
-                    onChange={(e) => setCustomToken(e.target.value)}
-                  />
-                </div>
+                <MotionSwap swapKey="custom-input">
+                  <div className="field-group">
+                    <label htmlFor="wallet-custom-token" className="meta-txt">
+                      cTOKEN address from a launched raise
+                    </label>
+                    <input
+                      id="wallet-custom-token"
+                      type="text"
+                      className="input num"
+                      placeholder="0x..."
+                      value={customToken}
+                      onChange={(e) => setCustomToken(e.target.value)}
+                    />
+                  </div>
+                </MotionSwap>
               )}
             </section>
 
@@ -275,7 +302,7 @@ export function Wallet() {
               <div className="wb-balance">
                 <div className="field-group">
                   <label htmlFor="wallet-amount" className="meta-txt">
-                    Amount, as a plain number such as 100 (up to 6 decimals)
+                    Amount (e.g. 100, up to 6 decimals)
                   </label>
                   <input
                     id="wallet-amount"
@@ -284,6 +311,19 @@ export function Wallet() {
                     value={amountInput}
                     onChange={(e) => setAmountInput(e.target.value)}
                   />
+                  <div className="chip-row" role="group" aria-label="Quick amount presets">
+                    {(assetMode === "cwbnb" ? ["0.005", "0.01", "0.05", "0.1"] : ["10", "100", "500", "1000"]).map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        className="quick-chip num"
+                        aria-pressed={amountInput.trim() === amt}
+                        onClick={() => setAmountInput(amt)}
+                      >
+                        {amt} {assetMode === "cwbnb" ? "BNB" : "USD"}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div className="stack-xs">
                   <span className="label-txt">
@@ -308,6 +348,7 @@ export function Wallet() {
                   </p>
                 </div>
               </header>
+              <MotionSwap swapKey={assetMode}>
               <div className="wb-actions">
                 {assetMode === "cusd" && (
                   <div className="wb-action">
@@ -315,7 +356,7 @@ export function Wallet() {
                       <Coins size={16} aria-hidden="true" />
                       Get test USD
                     </h3>
-                    <p className="meta-txt">Free testnet USD from the faucet, so you have something to wrap.</p>
+                    <p className="meta-txt">Mint free testnet USD to wrap.</p>
                     <button type="button" className="btn btn--secondary btn--sm" disabled={busy || !address} onClick={handleMintUsd}>
                       Mint 2,000 test USD
                     </button>
@@ -326,7 +367,7 @@ export function Wallet() {
                     <Shield size={16} aria-hidden="true" />
                     Wrap
                   </h3>
-                  <p className="meta-txt">Turns the amount above into an encrypted balance. The wrapped amount itself is public on chain.</p>
+                  <p className="meta-txt">Convert into encrypted cQUOTE (wrap amount is public on-chain).</p>
                   <button type="button" className="btn btn--primary btn--sm" disabled={cannotAct} onClick={handleWrap}>
                     <Shield size={14} aria-hidden="true" />
                     <span>Wrap to confidential</span>
@@ -337,7 +378,7 @@ export function Wallet() {
                     <Eye size={16} aria-hidden="true" />
                     Decrypt
                   </h3>
-                  <p className="meta-txt">Reads your own encrypted balance and shows it here. Nobody else sees it.</p>
+                  <p className="meta-txt">Reveal your balance locally — nobody else sees it.</p>
                   <button type="button" className="btn btn--secondary btn--sm" disabled={cannotAct} onClick={handleDecryptBalance}>
                     <Eye size={14} aria-hidden="true" />
                     <span>Decrypt my balance</span>
@@ -348,13 +389,14 @@ export function Wallet() {
                     <Unlock size={16} aria-hidden="true" />
                     Unwrap
                   </h3>
-                  <p className="meta-txt">Turns encrypted tokens back into plain ones, in two transactions.</p>
+                  <p className="meta-txt">Convert back to plain ERC-20 in two transactions.</p>
                   <button type="button" className="btn btn--secondary btn--sm" disabled={cannotAct} onClick={handleUnwrapTwoStep}>
                     <Unlock size={14} aria-hidden="true" />
                     <span>Two-step unwrap</span>
                   </button>
                 </div>
               </div>
+              </MotionSwap>
             </section>
           </div>
 
@@ -364,8 +406,7 @@ export function Wallet() {
             <div className="notice-band notice-band--warn row-wrap">
               <AlertTriangle size={16} aria-hidden="true" />
               <p className="meta-txt">
-                Privacy note: converting your entire cTOKEN share back to plain tokens in one transaction shows its size,
-                and with it your original raise contribution. Partial unwraps reveal only a lower bound.
+                Unwrapping your full cTOKEN share at once reveals its size (and your original deposit). Unwrap in stages to keep it private.
               </p>
             </div>
 
