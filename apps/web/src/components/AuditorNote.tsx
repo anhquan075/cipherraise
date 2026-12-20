@@ -20,7 +20,7 @@ export function AuditorNote({ auditor, launcher }: { auditor: `0x${string}`; lau
               {auditor}
             </a>{" "}
             can decrypt what every wallet contributes, including yours. It is not granted your token share or your tax
-            dividends, but it can calculate both from your contribution and the public total.
+            dividends, but it can calculate both from your contribution and public figures (the revealed total and the vault's revenue).
           </p>
           <p className="meta-txt">
             <Link to={`/auditor/${launcher}`} className="accent-link">
