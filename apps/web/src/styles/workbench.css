@@ -467,8 +467,15 @@
     display: grid;
     gap: var(--space-3xs);
     min-width: 0;
+    flex: 1 1 auto;
     margin: 0;
     font-size: var(--text-label);
+  }
+
+  .wb-bar__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .wb-bar__status {
