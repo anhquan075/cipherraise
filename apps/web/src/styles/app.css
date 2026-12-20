@@ -17,6 +17,7 @@
 @import url("./proofs.css");
 @import url("./compare.css");
 @import url("./workbench.css");
+@import url("./signal.css");
 
 /* ---------- Shell ---------- */
 .app-shell {
@@ -1697,13 +1698,6 @@ textarea.input {
   min-width: 0;
 }
 
-.sandbox-intro__lead {
-  max-width: 44ch;
-  color: var(--color-ink-2);
-  font-size: var(--text-lead);
-  line-height: 1.45;
-}
-
 .sandbox-intro__facts {
   display: flex;
   flex-wrap: wrap;
@@ -1729,80 +1723,8 @@ textarea.input {
   color: var(--color-accent);
 }
 
-.sandbox-intro__facts b {
-  color: var(--color-ink);
-  font-weight: 500;
-}
-
 .sandbox-intro__link {
   flex: none;
-}
-
-/* Three concise action cues separated by crisp vertical hairlines so the FHE flow diagram stays above the fold. */
-.sandbox-intro__how {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
-  margin: 0;
-  padding-top: var(--space-sm);
-  border-top: var(--rule-hair) solid var(--color-rule);
-  list-style: none;
-  counter-reset: how;
-}
-
-.sandbox-intro__how li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-width: 0;
-  padding: var(--space-xs) var(--space-md);
-  border-inline-start: var(--rule-hair) solid var(--color-rule);
-  color: var(--color-ink-2);
-  font-size: var(--text-sm);
-  counter-increment: how;
-}
-
-.sandbox-intro__how li:first-child {
-  border-inline-start: 0;
-  padding-inline-start: 0;
-}
-
-.sandbox-intro__icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  background: var(--accent-tint);
-  border: var(--rule-hair) solid var(--accent-border);
-  border-radius: var(--radius-card);
-  color: var(--color-accent);
-}
-
-.sandbox-intro__how b {
-  color: var(--color-ink);
-  font-weight: 500;
-}
-
-/* The button's name, set as a key cap so it is easy to find on the page. */
-.sandbox-intro__key {
-  padding: 1px var(--space-xs);
-  background: var(--color-paper-3);
-  border: var(--rule-hair) solid var(--accent-border);
-  border-radius: var(--space-2xs);
-  color: var(--color-accent);
-}
-
-@media (max-width: 48rem) {
-  .sandbox-intro__how {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-xs);
-  }
-
-  .sandbox-intro__how li {
-    border-inline-start: 0;
-    padding: var(--space-2xs) 0;
-  }
 }
 
 /* ---------- Rolling counter (Odometer) ---------- */

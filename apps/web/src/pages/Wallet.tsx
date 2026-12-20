@@ -16,6 +16,7 @@ import {
 import { decryptPublicHandleWithRetry, decryptUserHandle, formatUnits6, parseUnits6 } from "../lib/zama";
 import { describeError } from "../lib/friendly-error";
 import { ConnectPrompt } from "../components/ConnectPrompt";
+import { SignalCore } from "../components/SignalCore";
 import { MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
 import { waitForSuccess } from "../lib/wait-for-success";
@@ -231,11 +232,11 @@ export function Wallet() {
   const cannotAct = busy || !address || !activeConfidentialToken;
   // Says why the buttons are off, in words next to them, because a disabled button cannot explain itself.
   const actionHint = !address
-    ? "Connect a wallet to turn these on."
+    ? "Wallet connection required."
     : !activeConfidentialToken
-      ? "Paste a valid cTOKEN address above to turn these on."
+      ? "Enter a valid cTOKEN address."
       : busy
-        ? "Working on it. The buttons come back when the transaction settles."
+        ? "Waiting for confirmation."
         : null;
 
   return (
@@ -243,32 +244,8 @@ export function Wallet() {
       <div className="container stack-lg">
         <div className="stack-xs">
           <h1>Confidential token wallet</h1>
-          <p className="lead">Wrap public tokens into cQUOTE, decrypt your ERC-7984 balance, or unwrap cTOKEN shares.</p>
         </div>
 
-        <ul className="visual-strip" aria-label="Wallet lifecycle">
-          <li className="visual-strip__card">
-            <span className="visual-strip__head">
-              <Shield size={15} className="visual-strip__icon" aria-hidden="true" />
-              <span>1. Wrap to cQUOTE</span>
-            </span>
-            <span className="meta-txt">Public ERC-20 → encrypted ERC-7984 balance.</span>
-          </li>
-          <li className="visual-strip__card">
-            <span className="visual-strip__head">
-              <Eye size={15} className="visual-strip__icon" aria-hidden="true" />
-              <span>2. Decrypt locally</span>
-            </span>
-            <span className="meta-txt">Sign a Zama permit to view your balance in-browser.</span>
-          </li>
-          <li className="visual-strip__card">
-            <span className="visual-strip__head">
-              <Unlock size={15} className="visual-strip__icon" aria-hidden="true" />
-              <span>3. Two-step unwrap</span>
-            </span>
-            <span className="meta-txt">Convert cTOKEN back to plain ERC-20 in stages.</span>
-          </li>
-        </ul>
 
         <div className="wb-layout" data-rail-first data-testid="wallet-workbench">
           <div className="wb-main">
@@ -277,7 +254,6 @@ export function Wallet() {
                 <span className="wb-section__num num" aria-hidden="true">1</span>
                 <div>
                   <h2 id="wallet-sec-asset" className="wb-section__title">Choose an asset</h2>
-                  <p className="meta-txt">Everything below acts on this confidential token.</p>
                 </div>
               </header>
               <div className="seg-group" role="group" aria-label="Confidential asset">
@@ -315,7 +291,6 @@ export function Wallet() {
                 <span className="wb-section__num num" aria-hidden="true">2</span>
                 <div>
                   <h2 id="wallet-sec-balance" className="wb-section__title">Amount and balance</h2>
-                  <p className="meta-txt">Your balance is encrypted. Only your wallet can read it.</p>
                 </div>
               </header>
               <div className="wb-balance">
@@ -346,23 +321,19 @@ export function Wallet() {
                 </div>
                 <div className="vault-readout">
                   <span className="label-txt">
-                    My confidential balance{" "}
+                    My balance{" "}
                     <span className="privacy-chip" data-access="locked">
-                      <Lock size={12} aria-hidden="true" />
+                      {activeDecrypted ? <Unlock size={12} aria-hidden="true" /> : <Lock size={12} aria-hidden="true" />}
                       {activeDecrypted ? "Decrypted" : "Locked"}
                     </span>
                   </span>
                   <p className="fig wb-balance__num num" aria-live="polite">{activeDecrypted?.display ?? (address ? "Encrypted" : "Not connected")}</p>
-                  <div className="vault-readout__cipher num" aria-hidden="true">
-                    <span>ERC-7984 handle</span>
-                    <span>
-                      {activeDecrypted
-                        ? `${activeDecrypted.handle.slice(0, 6)}…${activeDecrypted.handle.slice(-4)} · unlocked locally`
-                        : address
-                          ? "euint64 · decrypt to read"
-                          : "Connect wallet to read"}
-                    </span>
-                  </div>
+                  {activeDecrypted && (
+                    <div className="vault-readout__cipher num">
+                      <span>ERC-7984 handle</span>
+                      <span>{activeDecrypted.handle.slice(0, 6)}…{activeDecrypted.handle.slice(-4)}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             </section>
@@ -371,7 +342,7 @@ export function Wallet() {
               <header className="wb-section__head">
                 <span className="wb-section__num num" aria-hidden="true">3</span>
                 <div>
-                  <h2 id="wallet-sec-actions" className="wb-section__title">What do you want to do?</h2>
+                  <h2 id="wallet-sec-actions" className="wb-section__title">Wallet actions</h2>
                   <p className="meta-txt" id="wallet-action-hint" aria-live="polite">
                     {actionHint ?? "Each action says what it does before you press it."}
                   </p>
@@ -396,7 +367,7 @@ export function Wallet() {
                     <Shield size={16} aria-hidden="true" />
                     Wrap
                   </h3>
-                  <p className="meta-txt">Convert into encrypted cQUOTE (wrap amount is public on-chain).</p>
+                  <p className="meta-txt">Public wrap, encrypted balance.</p>
                   <button type="button" className="btn btn--primary btn--sm" disabled={cannotAct} onClick={handleWrap}>
                     <Shield size={14} aria-hidden="true" />
                     <span>Wrap to confidential</span>
@@ -407,7 +378,7 @@ export function Wallet() {
                     <Eye size={16} aria-hidden="true" />
                     Decrypt
                   </h3>
-                  <p className="meta-txt">Reveal your balance on this screen only.</p>
+                  <p className="meta-txt">Sign to view locally.</p>
                   <button type="button" className="btn btn--secondary btn--sm" disabled={cannotAct} onClick={handleDecryptBalance}>
                     <Eye size={14} aria-hidden="true" />
                     <span>Decrypt my balance</span>
@@ -418,7 +389,7 @@ export function Wallet() {
                     <Unlock size={16} aria-hidden="true" />
                     Unwrap
                   </h3>
-                  <p className="meta-txt">Convert back to plain ERC-20 in two transactions.</p>
+                  <p className="meta-txt">Return to public tokens in two transactions.</p>
                   <button type="button" className="btn btn--secondary btn--sm" disabled={cannotAct} onClick={handleUnwrapTwoStep}>
                     <Unlock size={14} aria-hidden="true" />
                     <span>Two-step unwrap</span>
@@ -430,12 +401,15 @@ export function Wallet() {
           </div>
 
           <aside className="wb-rail" aria-label="Connection, privacy note and result">
-            <ConnectPrompt>Connect a BSC Testnet wallet to mint, wrap, decrypt or unwrap. You can look around without one.</ConnectPrompt>
+            <MotionSwap swapKey={`${assetMode}-${!!activeDecrypted}`} className="wallet-core">
+              <SignalCore>{activeDecrypted ? <Unlock size={56} /> : <Lock size={56} />}</SignalCore>
+            </MotionSwap>
+            <ConnectPrompt>Use a BSC Testnet wallet.</ConnectPrompt>
 
             <div className="notice-band notice-band--warn row-wrap">
               <AlertTriangle size={16} aria-hidden="true" />
               <p className="meta-txt">
-                Unwrapping your full cTOKEN share at once reveals its size (and your original deposit). Unwrap in stages to keep it private.
+                Unwrap amounts are public. A full unwrap can reveal your original deposit.
               </p>
             </div>
 

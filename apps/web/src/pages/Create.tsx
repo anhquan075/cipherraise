@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Check, ChevronDown, Circle, Cpu, Lock, LockOpen, Rocket } from "lucide-react";
+import { ChevronDown, Circle, Cpu, Lock, LockOpen, Rocket } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { decodeEventLog, encodeAbiParameters, isAddress, parseAbiParameters, zeroAddress } from "viem";
 import { bscTestnet } from "wagmi/chains";
@@ -50,19 +50,16 @@ const GROUPS = [
   {
     key: "token",
     title: "Token",
-    hint: "Name and ticker contributors receive after launch.",
     names: ["name", "symbol"],
   },
   {
     key: "terms",
     title: "Raise terms",
-    hint: "Pick a preset or fine-tune caps and sale length.",
     names: ["minRaise", "hardCap", "walletCap", "saleDuration"],
   },
   {
     key: "launch",
-    title: "Vanity salt",
-    hint: "Mine a 0x7777 token address locally in one click.",
+    title: "Token address",
     names: ["salt"],
   },
 ] as const;
@@ -86,9 +83,6 @@ export function Create() {
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
 
-  const [schemaDesc, setSchemaDesc] = useState(
-    "Confidential crowd raise: contribution amounts stay encrypted via Zama FHE; only the total is revealed to launch on Flap."
-  );
   const [fields, setFields] = useState<LauncherFieldSchema[]>(FALLBACK_LAUNCHER_SCHEMA);
 
   const [form, setForm] = useState<Record<string, string>>({
@@ -144,7 +138,6 @@ export function Create() {
         functionName: "launcherDataSchema",
       })
       .then((res) => {
-        if (res.description) setSchemaDesc(res.description);
         if (res.fields.length > 0) {
           setFields(
             res.fields.map((f) => ({
@@ -291,7 +284,7 @@ export function Create() {
   const checks = [
     { label: "Token name and symbol", ok: !errors.name && !errors.symbol },
     { label: "Raise terms", ok: termsOk },
-    { label: "0x7777 salt mined", ok: !errors.salt },
+    { label: "0x7777 salt", ok: !errors.salt },
     { label: "Contract addresses", ok: !errors.quoteAdapter && !errors.vaultFactory && !errors.auditor },
     { label: "Creator share", ok: !errors.creatorBps && !errors.vestingDuration },
   ];
@@ -310,7 +303,7 @@ export function Create() {
           : field.name === "vestingDuration" && !errors.vestingDuration && vestingSeconds > 0
             ? `That is ${formatDuration(vestingSeconds)}, released a little at a time from the launch.`
             : field.name === "salt" && !form.salt
-          ? "Required before deploying. Press “Mine 0x7777 salt” to create one."
+          ? "Mine the required salt in your browser."
           : null;
     const warning = field.name === "walletCap" && !error ? walletLimitWarning(form) : null;
     const helpId = `create-${field.name}-help`;
@@ -383,11 +376,6 @@ export function Create() {
       <div className="container stack-lg">
         <div className="stack-xs">
           <h1>Create a confidential raise</h1>
-          <p className="lead">
-            {target === "flap"
-              ? schemaDesc
-              : "Confidential raise launching on CipherRaise's BSC Testnet OpenFour (Four.meme) fork."}
-          </p>
         </div>
 
         <div className="row-wrap" data-testid="launch-target-switch">
@@ -420,7 +408,6 @@ export function Create() {
                     <h2 id={`create-sec-${group.key}`} className="wb-section__title">
                       {group.title}
                     </h2>
-                    <p className="meta-txt">{group.hint}</p>
                   </div>
                 </header>
 
@@ -451,7 +438,6 @@ export function Create() {
                       </button>
                     </div>
                   </div>
-                  <p className="meta-txt">You can edit every preset value.</p>
                   </div>
                 )}
 
@@ -466,7 +452,7 @@ export function Create() {
                 aria-expanded={showAdvanced}
                 onClick={() => setShowAdvanced((v) => !v)}
               >
-                <span>Advanced options (Metadata, Contracts, Auditor &amp; Creator share)</span>
+                <span>Advanced options</span>
                 <ChevronDown size={16} className="adv-toggle__chev" aria-hidden="true" />
               </button>
               <MotionCollapse open={showAdvanced}>
@@ -516,10 +502,6 @@ export function Create() {
                 />
                 <dl className="wb-facts">
                   <div className="wb-facts__row">
-                    <dt>Raised in</dt>
-                    <dd>{quoteSymbol}</dd>
-                  </div>
-                  <div className="wb-facts__row">
                     <dt>Minimum to launch</dt>
                     <dd className="num">{errors.minRaise ? "Needs a number" : `${form.minRaise.trim()} ${quoteSymbol}`}</dd>
                   </div>
@@ -536,18 +518,18 @@ export function Create() {
                     <dd>{errors.saleDuration ? "Needs a duration" : formatDuration(duration)}</dd>
                   </div>
                 </dl>
-                <ul className="wb-checks" aria-label="Before you deploy">
-                  {checks.map((c) => (
-                    <li key={c.label} data-ok={c.ok}>
-                      {c.ok ? <Check size={14} aria-hidden="true" /> : <Circle size={14} aria-hidden="true" />}
-                      <span>
-                        {c.label}
-                        <span className="visually-hidden">{c.ok ? ", done" : ", still to do"}</span>
-                      </span>
-                    </li>
+                <div className="readiness stack-xs">
+                  <div aria-hidden="true">
+                    {checks.map(c => <span key={c.label} data-ok={c.ok} />)}
+                  </div>
+                  <span className="meta-txt" aria-live="polite">{readyCount} of {checks.length} checks passed</span>
+                  {checks.filter(c => !c.ok).map(c => (
+                    <span key={c.label} className="row-wrap meta-txt">
+                      <Circle size={14} aria-hidden="true" />{c.label} required
+                    </span>
                   ))}
-                </ul>
-                <ConnectPrompt>Connect a BSC Testnet wallet to deploy. You can fill in the form first.</ConnectPrompt>
+                </div>
+                <ConnectPrompt>Deploy with a BSC Testnet wallet.</ConnectPrompt>
                 <button type="submit" className="btn btn--primary" disabled={busy || !address}>
                   <Rocket size={14} aria-hidden="true" />
                   <span>{busy ? "Creating launcher" : "Deploy via Flap Portal"}</span>
@@ -557,7 +539,6 @@ export function Create() {
                     {status}
                   </p>
                 )}
-                <p className="meta-txt">Salt mining runs locally in your browser.</p>
               </div>
             </section>
 
@@ -566,15 +547,15 @@ export function Create() {
               <ul className="wb-checks raise-card__body">
                 <li data-ok="true">
                   <Lock size={14} aria-hidden="true" />
-                  <span>Each wallet&apos;s amount stays encrypted</span>
+                  <span>Encrypted contributions</span>
                 </li>
                 <li data-ok="true">
                   <LockOpen size={14} aria-hidden="true" />
-                  <span>Wallet addresses stay public</span>
+                  <span>Public wallet addresses</span>
                 </li>
                 <li data-ok="true">
                   <LockOpen size={14} aria-hidden="true" />
-                  <span>The pool total is revealed once, at close</span>
+                  <span>Public total after close</span>
                 </li>
               </ul>
             </section>

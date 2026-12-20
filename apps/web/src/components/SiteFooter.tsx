@@ -69,26 +69,26 @@ export function SiteFooter() {
               <span>CipherRaise</span>
             </span>
             <p className="meta-txt">
-              A confidential crowd launcher and tax vault built with Zama FHE and Flap Pool Launch.
+              Encrypted raises and tax dividends.
             </p>
           </div>
 
           <nav className="footer-col stack-xs" aria-label="Explore">
             <span className="label-txt">Explore</span>
             <Link to="/sandbox" className="footer-link">
-              30-second judge sandbox
+              Sandbox
             </Link>
             <Link to={`/raise/${VERIFIED_E2E_RUN1.launcher}`} className="footer-link">
-              Raise page, verified live run
+              Verified raise
             </Link>
             <Link to="/create" className="footer-link">
-              Create a confidential raise
+              Create a raise
             </Link>
             <Link to="/visible" className="footer-link">
               What stays visible
             </Link>
             <Link to="/proof" className="footer-link">
-              Proof: shown and not shown
+              Proof ledger
             </Link>
           </nav>
 

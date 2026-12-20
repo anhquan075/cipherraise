@@ -7,6 +7,7 @@ import { createPublicClient, http, parseAbiItem, type Address } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import { ChainBackdrop } from "../components/ChainBackdrop";
 import { HeroGrid } from "../components/HeroGrid";
+import { SignalCore } from "../components/SignalCore";
 import { HeroReadout } from "../components/HeroReadout";
 import { PortalTelemetry } from "../components/PortalTelemetry";
 import { ContainerScroll } from "../components/ContainerScroll";
@@ -159,7 +160,7 @@ export function Home() {
       <section className="hero-stage">
         <ChainBackdrop />
         <HeroGrid />
-        <div className="container">
+        <div className="container hero-console">
           <div className="hero-copy settle">
             <h1>
               Raise in <span className="hero-stealth">private</span>. Launch on{" "}
@@ -175,7 +176,7 @@ export function Home() {
               .
             </h1>
             <p className="lead">
-              Encrypted contributions on BSC Testnet, revealing only the aggregate pool total.
+              Encrypted amounts. Public addresses. BSC Testnet.
             </p>
             <div className="hero-actions">
               <Link to="/sandbox" className="btn btn--primary">
@@ -188,6 +189,7 @@ export function Home() {
               </Link>
             </div>
           </div>
+          <SignalCore hero />
         </div>
         <HeroReadout />
         <button type="button" className="scroll-cue" onClick={scrollToBody} aria-label="Scroll to how it works">

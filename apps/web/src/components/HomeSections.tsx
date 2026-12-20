@@ -15,17 +15,17 @@ const STEPS: Step[] = [
   {
     icon: <Lock size={20} aria-hidden="true" />,
     title: "Send a sealed amount",
-    body: "Each wallet sends an encrypted contribution. The caps are checked on the ciphertext, so nobody reads an amount.",
+    body: "The contract checks caps without reading your amount.",
   },
   {
     icon: <Eye size={20} aria-hidden="true" />,
     title: "Reveal only the total",
-    body: "When the raise closes, one number is decrypted: the pool total. Individual amounts never are.",
+    body: "At close, the pool total becomes public.",
   },
   {
     icon: <Rocket size={20} aria-hidden="true" />,
     title: "Launch on Flap",
-    body: "The pooled quote starts a Flap token. Each contributor's share is pro-rata, claimable to any wallet.",
+    body: "Claim your proportional share to any wallet.",
   },
 ];
 
@@ -110,11 +110,7 @@ export function HomeProof() {
     <section className="band-2" data-reveal>
       <div className="container stack-lg">
         <div className="stack-sm">
-          <h2>A real raise, already run on BSC Testnet</h2>
-          <p className="meta-txt">
-            One reveal seeded real PancakeSwap V2 liquidity for the 0xca4E…7777 token. Every figure below can be
-            checked on chain.
-          </p>
+          <h2>Flap launch on BSC Testnet</h2>
         </div>
         <dl className="home-figures">
           {figures.map((f) => (
@@ -159,8 +155,7 @@ export function HomeVisibility() {
           <div className="stack-sm">
             <h2>Amounts are hidden. Addresses are not.</h2>
             <p className="meta-txt">
-              Encryption hides what each wallet put in, not who it is. With only one or two contributors the public
-              total gives their amounts away.
+              In a small pool, the public total can give away deposits.
             </p>
           </div>
           <HomeLens />
@@ -209,8 +204,7 @@ export function HomeClose() {
       <div className="container">
         <div className="home-close well--raised">
           <div className="stack-xs">
-            <h2>Read the whole raise before you trust it</h2>
-            <p className="meta-txt">Step through it in the sandbox, then open the token on BscScan.</p>
+            <h2>Inspect the launch</h2>
           </div>
           <div className="row-wrap">
             <Link to="/sandbox" className="btn btn--secondary btn--sm">

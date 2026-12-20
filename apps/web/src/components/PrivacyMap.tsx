@@ -10,7 +10,7 @@ interface Cell {
   label: string;
   /** The real value when it is public; locked cells show a mask. */
   value?: string;
-  why: string;
+  why?: string;
 }
 
 const ZERO = "0x0000000000000000000000000000000000000000";
@@ -21,42 +21,40 @@ const ZERO = "0x0000000000000000000000000000000000000000";
  */
 export function PrivacyMap({ data }: { data: RaiseSnapshot }) {
   const revealed = data.totalFinalized;
-  const claimable = data.state === 4 && data.shareToken !== ZERO;
+  const hasVault = data.state === 4 && data.taxVault !== ZERO;
   const hasAuditor = data.auditor.toLowerCase() !== ZERO;
 
-  // Public cells come first and locked cells second, so the two rows read as "anyone can see" and "nobody can see".
   const cells: Cell[] = [
     {
       key: "total",
       access: data.state === 0 ? "locked" : "public",
       label: "Pool total",
       value: revealed ? `${formatUnits6(data.revealedTotal)} ${data.quoteSymbol}` : "Not finalized",
-      why: data.state === 0 ? "Sealed until the raise closes." : "Close authorizes public decryption, even if finalization stalls.",
+      why: data.state === 0 ? "Sealed until close." : revealed ? undefined : "Publicly decryptable after close.",
     },
     {
       key: "wallets",
       access: "public",
       label: "Wallets that tried",
       value: data.contributorCount.toString(),
-      why: "Addresses are visible on chain.",
+      why: "Addresses are public.",
     },
-    ...(claimable
-      ? ([{ key: "revenue", access: "public", label: "Total tax revenue", value: "Visible", why: "Synced to the vault in the open." }] satisfies Cell[])
+    ...(hasVault
+      ? ([{ key: "revenue", access: "public", label: "Total tax revenue", value: "Visible" }] satisfies Cell[])
       : []),
     {
       key: "amount",
       access: "locked",
-      label: "Each wallet's amount",
-      why: hasAuditor ? "Only that wallet and the auditor can read it." : "Only that wallet can read it.",
+      label: "Deposit",
+      why: hasAuditor ? "Wallet and named auditor" : "Wallet only",
     },
     {
       key: "share",
       access: "locked",
-      label: "Each wallet's token share",
-      why: "Held as an encrypted balance.",
+      label: "Token share",
     },
-    ...(claimable
-      ? ([{ key: "dividend", access: "locked", label: "Each wallet's dividend", why: "Paid as an encrypted amount." }] satisfies Cell[])
+    ...(hasVault
+      ? ([{ key: "dividend", access: "locked", label: "Dividend" }] satisfies Cell[])
       : []),
   ];
 
@@ -66,16 +64,6 @@ export function PrivacyMap({ data }: { data: RaiseSnapshot }) {
         <h2 id="privacy-map-title" className="privacy-map__title">
           Who can see what
         </h2>
-        <ul className="privacy-legend">
-          <li>
-            <Lock size={14} aria-hidden="true" />
-            <span>Locked</span>
-          </li>
-          <li>
-            <LockOpen size={14} aria-hidden="true" />
-            <span>Public</span>
-          </li>
-        </ul>
       </header>
 
       <ul className="privacy-cells" data-count={cells.length}>
@@ -88,13 +76,13 @@ export function PrivacyMap({ data }: { data: RaiseSnapshot }) {
             <span className="privacy-cell__label">{cell.label}</span>
             {cell.access === "locked" ? (
               <span className="privacy-cell__value privacy-cell__value--mask num">
-                <span aria-hidden="true">••••••</span>
+                <span className="cipher-mask" aria-hidden="true" />
                 <span className="visually-hidden">hidden</span>
               </span>
             ) : (
               <span className="privacy-cell__value num">{cell.value}</span>
             )}
-            <span className="privacy-cell__why">{cell.why}</span>
+            {cell.why && <span className="privacy-cell__why">{cell.why}</span>}
           </li>
         ))}
       </ul>
