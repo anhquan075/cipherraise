@@ -14,9 +14,13 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#090806" />
+    <link rel="stylesheet" href="/src/styles/loading.css" />
+    <noscript><style>#root { display: none; }</style></noscript>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="page-loader" role="status">Loading CipherRaise</div>
+    </div>
     <noscript>
       <p style="font-family: system-ui, sans-serif; padding: 2rem; max-width: 40rem">
         CipherRaise runs in the browser and needs JavaScript to read the chain and encrypt amounts. It is a confidential
