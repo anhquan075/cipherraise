@@ -236,6 +236,12 @@
 .search-panel__item svg { color: var(--color-accent); }
 .search-panel__item:focus-visible { outline-offset: -2px; }
 
+.wallet-dialog[open] { width: min(26rem, 94vw); overflow-wrap: anywhere; }
+.wallet-dialog .label-txt { color: var(--color-accent); }
+.wallet-dialog .btn { white-space: normal; text-align: center; }
+.wallet-dialog .row-between:first-child { flex-wrap: nowrap; }
+.wallet-dialog [role="alert"] { color: var(--color-error); }
+
 @media (max-width: 24rem) {
   .search-panel__item > span:first-child { font-size: var(--text-sm); }
 }

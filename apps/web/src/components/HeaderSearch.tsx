@@ -47,6 +47,7 @@ export function HeaderSearch({ onOpen }: { onOpen: () => void }) {
 
   useEffect(() => {
     const onKeyDown = (ev: globalThis.KeyboardEvent) => {
+      if (!panelRef.current?.open && document.querySelector("dialog[open]")) return;
       const mod = ev.metaKey || ev.ctrlKey;
       if (mod && ev.key.toLowerCase() === "k") {
         ev.preventDefault();
