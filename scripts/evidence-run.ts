@@ -1,12 +1,13 @@
 // A recorded run on BSC Testnet (chain 97) with N funded wallets, for the evidence folder.
 //
-//   PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund> <run-dir> [wallets=3] [saleSeconds=300]
+//   PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund|abort> <run-dir> [wallets=3] [saleSeconds=300]
 //
 //   launch : N wallets contribute different amounts (total between the minimum and the hard cap), then close, finalize,
 //            finalizeUnwrap, launch, and each wallet claims its share to its own address.
 //   refund : N wallets contribute a total under the minimum, then close, finalize (the raise moves to Refunding) and each
 //            wallet takes its refund.
-//   (The abort run is `scripts/live-path-checks.ts timed-setup`, then `abort-launch`: it needs a 24 h wait.)
+//   abort  : target a below-floor launch, confirm a revert by simulation, then rerun after the 24 h delay for refunds.
+//            This creates a NEW raise. For the existing timed raises use live-path-checks.ts instead.
 //
 // Every transaction hash is written to <run-dir>/transactions.json the moment it is sent, and the run resumes where it
 // stopped when started again with the same <run-dir>: a step already recorded as done is skipped, one recorded as sent
@@ -43,7 +44,8 @@ import {
   type Hex,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { gasPriceWithFloor, LAUNCH_GAS_LIMIT } from "./keeper-decision.ts";
+import { gasPriceWithFloor, LAUNCH_GAS_LIMIT, RaiseState as State } from "./keeper-decision.ts";
+import { abortBudget, prepareAbort } from "./evidence-abort.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const deployments = JSON.parse(readFileSync(resolve(here, "../contracts/deployments/bsc-testnet.json"), "utf8"));
@@ -56,6 +58,7 @@ const vaultFactory = deployments.cipherraise.crowdTaxVaultFactory as Address;
 const factory = deployments.cipherraise.launcherFactory as Address;
 
 const PORTAL_ABI = parseAbi([
+  "function launcherFactoryMultiplier(address factory) view returns (bool enabled, uint16 multiplierBps)",
   "function SALT_LOCK_FEE() view returns (uint256)",
   "function newLauncher(address launcherFactory, bytes data) payable returns (address launcher)",
 ]);
@@ -63,6 +66,9 @@ const FACTORY_ABI = parseAbi([
   "event ConfidentialLauncherCreated(address indexed factory, address indexed launcher, address indexed creator, bytes32 launchSalt)",
 ]);
 const LAUNCHER_ABI = parseAbi([
+  "function finalizedAt() view returns (uint64)",
+  "function ABORT_LAUNCH_DELAY() view returns (uint64)",
+  "function abortLaunch()",
   "function saleDeadline() view returns (uint64)",
   "function state() view returns (uint8)",
   "function totalRaised() view returns (bytes32)",
@@ -88,7 +94,6 @@ const WRAPPER_ABI = parseAbi([
   "function confidentialTransferAndCall(address to, bytes32 encryptedAmount, bytes inputProof, bytes data) returns (bytes32)",
   "function finalizeUnwrap(bytes32 unwrapRequestId, uint64 unwrapAmountCleartext, bytes decryptionProof)",
 ]);
-const State = { Open: 0, Closing: 1, Refunding: 2, Unwrapping: 3, Launched: 4 } as const;
 const WALLET_CAP = 3_000_000_000n; // 3,000 tokens at 6 decimals, the wallet limit and the hard cap of these raises
 const RATE = 1_000_000_000_000n; // the quote token has 18 decimals, the confidential one 6
 
@@ -135,7 +140,7 @@ class Run {
     return existsSync(this.file(name)) ? (JSON.parse(readFileSync(this.file(name), "utf8")) as T) : fallback;
   }
   writeJson(name: string, value: unknown) {
-    writeFileSync(this.file(name), `${JSON.stringify(value, null, 2)}\n`);
+    writeFileSync(this.file(name), `${JSON.stringify(value, null, 2)}\n`, { mode: name.endsWith(".private.json") ? 0o600 : 0o644 });
   }
 
   /**
@@ -151,10 +156,16 @@ class Run {
     }
     if (known?.status === "sent") {
       console.log(`[resume] ${step} was sent as ${known.hash}`);
-      const receipt = await publicClient.getTransactionReceipt({ hash: known.hash }).catch(() => undefined);
+      const receipt = await publicClient.getTransactionReceipt({ hash: known.hash }).catch((err) => {
+        if (err.name !== "TransactionReceiptNotFoundError") throw err;
+        return undefined;
+      });
       if (receipt) return this.settle(known, receipt);
       // No receipt: the transaction is either still pending or gone. Only a transaction the node no longer knows is sent again.
-      const pending = await publicClient.getTransaction({ hash: known.hash }).catch(() => undefined);
+      const pending = await publicClient.getTransaction({ hash: known.hash }).catch((err) => {
+        if (err.name !== "TransactionNotFoundError") throw err;
+        return undefined;
+      });
       if (pending) return this.settle(known, await publicClient.waitForTransactionReceipt({ hash: known.hash }));
       known.status = "failed";
       this.save();
@@ -250,8 +261,10 @@ const call = (wallet: Wallet, params: Record<string, unknown>) => (gasPrice: big
 
 // ---- the run -----------------------------------------------------------------------------------------------------
 
-async function main(mode: "launch" | "refund", dir: string, n: number, saleSeconds: number, pk: Hex) {
-  if (n < 2) throw new Error("use at least 2 wallets");
+async function main(mode: "launch" | "refund" | "abort", dir: string, n: number, saleSeconds: number, pk: Hex) {
+  if (!Number.isSafeInteger(n) || n < 2) throw new Error("use at least 2 wallets");
+  if (!Number.isSafeInteger(saleSeconds) || saleSeconds <= 0) throw new Error("invalid sale length");
+  if (await publicClient.getChainId() !== chain.id) throw new Error("expected BSC testnet (97)");
   const run = new Run(resolve(dir));
   const creator = walletFor(pk);
   const creatorAddr = creator.account!.address;
@@ -265,8 +278,24 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
   }
   run.writeJson("run.json", meta);
 
+  let minRaise = 2_000_000_000n;
+  let [low, high] = mode === "launch" ? [2_100, 2_900] : [500, 900];
+  if (mode === "abort") {
+    const saved = run.readJson<{ factory: Address; enabled: boolean; multiplierBps: number } | undefined>("floor.json", undefined);
+    if (saved && saved.factory !== factory) throw new Error("factory changed since setup; check the original deployment");
+    const [enabled, multiplierBps] = saved
+      ? [saved.enabled, saved.multiplierBps] as const
+      : await publicClient.readContract({ address: portal, abi: PORTAL_ABI, functionName: "launcherFactoryMultiplier", args: [factory] });
+    ({ low, high } = abortBudget(enabled, multiplierBps, n));
+    minRaise = BigInt(low) * 1_000_000n;
+    if (!saved) run.writeJson("floor.json", { factory, enabled, multiplierBps });
+  }
+
   // Wallets and amounts are made once and kept, so a resumed run uses the same ones.
   const stored = run.readJson<{ keys: Hex[] }>("wallets.private.json", { keys: [] });
+  if (run.steps.length && (stored.keys.length !== n || !existsSync(run.file("amounts.private.json")))) {
+    throw new Error("restore the original private wallet and amount files before resuming");
+  }
   while (stored.keys.length < n) stored.keys.push(generatePrivateKey());
   run.writeJson("wallets.private.json", stored);
   const wallets = stored.keys.slice(0, n).map(walletFor);
@@ -275,7 +304,7 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
   type Amounts = { contributions: Record<string, string>; wraps: Record<string, string>; shares?: Record<string, string> };
   let amounts = run.readJson<Amounts>("amounts.private.json", { contributions: {}, wraps: {} });
   if (Object.keys(amounts.contributions).length !== n) {
-    const [low, high] = mode === "launch" ? [2_100, 2_900] : [500, 900]; // the minimum is 2,000 and the hard cap 3,000
+    if (run.steps.length) throw new Error("cannot replace amounts after starting a run");
     const picks = randomAmounts(n, low, high);
     amounts = { contributions: {}, wraps: {} };
     names.forEach((name, i) => {
@@ -299,10 +328,10 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
       [
         {
           name: `CipherRaise ${mode}`,
-          symbol: mode === "launch" ? "EVLCH" : "EVRFD",
+          symbol: mode === "launch" ? "EVLCH" : mode === "abort" ? "EVABT" : "EVRFD",
           meta: "ipfs://cipherraise-evidence-run",
           salt: mineTaxTokenSalt(),
-          minRaise: 2_000_000_000n,
+          minRaise,
           hardCap: WALLET_CAP,
           walletCap: WALLET_CAP,
           saleDuration: saleSeconds,
@@ -356,12 +385,9 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
     await run.tx(`${name}.approve`, name, call(w, { address: quoteUsd, abi: ERC20_ABI, functionName: "approve", args: [cUsd, wrapAmount * RATE], gas: 100_000n }));
     await run.tx(`${name}.wrap`, name, call(w, { address: cUsd, abi: WRAPPER_ABI, functionName: "wrap", args: [addr, wrapAmount * RATE], gas: 1_500_000n }));
     // A contribution after the deadline reverts with SaleClosed, and so would every restart. Stop with a clear message.
-    const contributed = run.steps.some((x) => x.step === `${name}.contribute` && x.status === "ok");
-    if (!contributed && (await pastDeadline())) {
-      throw new Error(`the sale deadline passed before ${name} contributed: start a new folder`);
-    }
     // The encryption happens inside the send function, so a resumed run that already sent this step does not redo it.
     await run.tx(`${name}.contribute`, name, async (gasPrice) => {
+      if (await pastDeadline()) throw new Error(`the sale deadline passed before ${name} contributed: start a new folder`);
       const enc = await sdks[i].encrypt({ values: [{ value: BigInt(amounts.contributions[name]), type: "euint64" }], contractAddress: cUsd, userAddress: addr });
       return call(w, {
         address: cUsd,
@@ -376,24 +402,64 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
   // 3. Close, finalize with the public total, and then either unwrap and launch or refund.
   await waitUntil(await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "saleDeadline" }), "sale deadline");
   await run.tx("close", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "close", gas: 1_500_000n }));
-  const totalHandle = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "totalRaised" });
-  const dec = await decryptPublic(creatorSdk, totalHandle, "total");
-  const plainTotal = clearOf(dec, totalHandle, "total");
-  // The revealed total must equal the sum of what the wallets sent. Neither side is printed.
-  const expectedTotal = Object.values(amounts.contributions).reduce((acc, v) => acc + BigInt(v), 0n);
-  if (plainTotal !== expectedTotal) {
-    throw new Error("the revealed total does not equal the sum of the contributions: a contribution moved nothing or was refused");
-  }
-  await run.tx("finalize", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "finalize", args: [plainTotal, dec.decryptionProof], gas: 2_000_000n }));
+  await run.tx("finalize", "creator", async (gasPrice) => {
+    const totalHandle = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "totalRaised" });
+    const dec = await decryptPublic(creatorSdk, totalHandle, "total");
+    const plainTotal = clearOf(dec, totalHandle, "total");
+    const expectedTotal = Object.values(amounts.contributions).reduce((acc, v) => acc + BigInt(v), 0n);
+    if (plainTotal !== expectedTotal) throw new Error("the revealed total does not equal the sum of the contributions");
+    return call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "finalize", args: [plainTotal, dec.decryptionProof], gas: 2_000_000n })(gasPrice);
+  });
 
   const writeAddresses = (extra: Record<string, unknown>) => {
     addrs = { ...addrs, ...extra };
     run.writeJson("addresses.json", addrs);
   };
 
-  if (mode === "refund") {
+  if (mode !== "refund") {
     const state = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "state" });
-    if (state !== State.Refunding) throw new Error(`state after finalize is ${state}, expected Refunding: the total must be under the minimum`);
+    const expected = mode === "abort" ? State.Refunding : State.Launched;
+    if (state !== State.Unwrapping && state !== expected) throw new Error(`unexpected state ${state} for ${mode}`);
+    await run.tx("finalizeUnwrap", "creator", async (gasPrice) => {
+      const reqId = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "unwrapRequestId" });
+      const dec2 = await decryptPublic(creatorSdk, reqId, "unwrap");
+      return call(creator, {
+        address: cUsd,
+        abi: WRAPPER_ABI,
+        functionName: "finalizeUnwrap",
+        args: [reqId, clearOf(dec2, reqId, "unwrap"), dec2.decryptionProof],
+        gas: 1_500_000n,
+      })(gasPrice);
+    });
+    if (mode === "abort") {
+      const launcher = { address: L, abi: LAUNCHER_ABI } as const;
+      const [finalizedAt, delay, block] = await Promise.all([
+        publicClient.readContract({ ...launcher, functionName: "finalizedAt" }),
+        publicClient.readContract({ ...launcher, functionName: "ABORT_LAUNCH_DELAY" }),
+        publicClient.getBlock({ blockTag: "latest" }),
+      ]);
+      const recorded = run.steps.find((s) => s.step === "abortLaunch");
+      const next = await prepareAbort(state, recorded?.status, { finalizedAt, delay, now: block.timestamp },
+        () => publicClient.simulateContract({
+          ...launcher, functionName: "launch", account: creator.account, gas: LAUNCH_GAS_LIMIT, blockNumber: block.number,
+        }));
+      if (next.action !== "resume") {
+        run.writeJson("abort.json", { simulation: "reverted", block: block.number.toString(), abortableAt: next.opens.toString() });
+      }
+      if (next.action === "wait") {
+        run.markdown();
+        console.log(`NOT YET: repeat the same command at chain time ${next.opens} or later`);
+        [...sdks, creatorSdk].forEach((sdk) => sdk.terminate());
+        process.exitCode = 3;
+        return;
+      }
+      await run.tx("abortLaunch", "creator", call(creator, { ...launcher, functionName: "abortLaunch", gas: 1_500_000n }));
+    }
+  }
+
+  if (mode !== "launch") {
+    const state = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "state" });
+    if (state !== State.Refunding) throw new Error(`state is ${state}, expected Refunding`);
     for (let i = 0; i < n; i++) {
       await run.tx(`${names[i]}.refund`, names[i], call(wallets[i], { address: L, abi: LAUNCHER_ABI, functionName: "refund", gas: 3_000_000n }));
       const done = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "refunded", args: [wallets[i].account!.address] });
@@ -417,21 +483,9 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
     writeFileSync(run.file("balances-restored.txt"), `${lines.join("\n")}\n`);
     console.log(lines.join("\n"));
     writeAddresses({});
-    console.log("[proven] the raise ended in Refunding and every wallet took its refund");
+    if (process.exitCode) throw new Error("refund balance check failed; see balances-restored.txt");
+    console.log("[proven] the raise ended in Refunding and every wallet's balance was restored");
   } else {
-    const stateAfter = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "state" });
-    if (stateAfter !== State.Unwrapping && stateAfter !== State.Launched) {
-      throw new Error(`state after finalize is ${stateAfter}, expected Unwrapping: the total must reach the minimum`);
-    }
-    const reqId = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "unwrapRequestId" });
-    const dec2 = await decryptPublic(creatorSdk, reqId, "unwrap");
-    await run.tx("finalizeUnwrap", "creator", call(creator, {
-      address: cUsd,
-      abi: WRAPPER_ABI,
-      functionName: "finalizeUnwrap",
-      args: [reqId, clearOf(dec2, reqId, "unwrap"), dec2.decryptionProof],
-      gas: 1_500_000n,
-    }));
     await run.tx("launch", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "launch", gas: LAUNCH_GAS_LIMIT }));
     const [token, shareToken, taxVault] = await Promise.all([
       publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "launchedToken" }),
@@ -472,12 +526,12 @@ async function main(mode: "launch" | "refund", dir: string, n: number, saleSecon
 
 const [mode, dir, wallets = "3", seconds = "300"] = process.argv.slice(2);
 const key = process.env.PRIVATE_KEY as Hex | undefined;
-if (!key || !dir || (mode !== "launch" && mode !== "refund")) {
-  console.error("usage: PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund> <run-dir> [wallets=3] [saleSeconds=300]");
+if (!key || !dir || (mode !== "launch" && mode !== "refund" && mode !== "abort")) {
+  console.error("usage: PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund|abort> <run-dir> [wallets=3] [saleSeconds=300]");
   process.exit(2);
 }
 main(mode, dir, Number(wallets), Number(seconds), key as Hex)
-  .then(() => process.exit(0))
+  .then(() => process.exit(process.exitCode ?? 0))
   .catch((err) => {
     // viem puts the call arguments in `message`, and an argument here can be a wrap amount: print the short form only.
     const short = (err as { shortMessage?: string }).shortMessage;
