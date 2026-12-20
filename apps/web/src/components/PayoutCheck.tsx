@@ -1,3 +1,4 @@
+import { HintButton } from "./HintButton";
 import { useState } from "react";
 import { isHash } from "viem";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
@@ -26,6 +27,10 @@ function CheckForm({ raise, kind, lastHash, owner }: Props & { owner: `0x${strin
   const [hash, setHash] = useState(lastHash ?? "");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const checkHint = busy ? "Wait for the receipt and private balance checks to finish."
+    : !walletClient ? "Connect the contributor wallet on BSC Testnet."
+    : !publicClient ? "Wait for the BSC Testnet connection."
+    : !isHash(hash) && `Paste the ${label} transaction hash: 0x followed by 64 hex digits.`;
 
   async function check() {
     if (!publicClient || !walletClient || !isHash(hash)) return;
@@ -60,8 +65,8 @@ function CheckForm({ raise, kind, lastHash, owner }: Props & { owner: `0x${strin
             onChange={(e) => { setHash(e.target.value.trim()); setStatus(""); }} />
         </label>
         {hash && !isHash(hash) && <p className="meta-txt">Use 0x followed by 64 hexadecimal characters.</p>}
-        <button className="btn btn--secondary btn--sm" type="button" onClick={check}
-          disabled={!walletClient || !publicClient || !isHash(hash) || busy}>Check balance change</button>
+        <HintButton className="btn btn--secondary btn--sm" type="button" onClick={check}
+          reason={checkHint}>Check balance change</HintButton>
         <div role="status"><MotionSwap swapKey={status}><p className="meta-txt">{status}</p></MotionSwap></div>
       </div>
     </details>

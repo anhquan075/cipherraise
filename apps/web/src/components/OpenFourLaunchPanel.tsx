@@ -1,3 +1,4 @@
+import { HintButton, walletHint } from "./HintButton";
 import { useState } from "react";
 import type { Hex } from "viem";
 import { isHexBytes } from "../lib/launcher-kind";
@@ -56,14 +57,14 @@ export function OpenFourLaunchPanel({
         autoComplete="off"
       />
       {(createArgs || signature) && !valid && <p className="meta-txt err-txt">Both values are 0x followed by whole bytes of hex.</p>}
-      <button
+      <HintButton
         type="button"
         className="btn btn--primary"
-        disabled={busy || !connected || !valid}
+        reason={walletHint(busy, connected) || (!valid && "Paste the OpenFour Core signer's createArgs and signature as 0x hex values.")}
         onClick={() => onLaunch({ createArgs: createArgs.trim() as Hex, signature: signature.trim() as Hex })}
       >
         {busy ? "Launching" : "Launch on OpenFour"}
-      </button>
+      </HintButton>
     </div>
   );
 }

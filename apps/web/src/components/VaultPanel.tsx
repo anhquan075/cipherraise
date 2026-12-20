@@ -1,3 +1,4 @@
+import { HintButton, walletHint } from "./HintButton";
 import { useCallback, useEffect, useState } from "react";
 import { PayoutCheck } from "./PayoutCheck";
 import type { RaiseSnapshot } from "./RaiseStatus";
@@ -8,7 +9,7 @@ import { bscTestnet } from "wagmi/chains";
 import { BSC_TESTNET_CHAIN_ID, VAULT_ABI, addressUrl, shortHex, txUrl } from "../lib/contracts";
 import { formatUnits6 } from "../lib/zama";
 import { describeError } from "../lib/friendly-error";
-import { waitForSuccess } from "../lib/wait-for-success";
+import { waitForRaiseTx } from "../lib/raise-receipts";
 import { claimTypedData } from "../lib/claim-typed-data";
 import { LEGACY_SIGNED_CLAIM_NOTE, VAULT_BOUND_RELAYER_MAJOR, majorVersion } from "../lib/contract-version";
 
@@ -95,8 +96,7 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
         chain: bscTestnet,
         gas: 3_000_000n,
       });
-      setLastHash(hash);
-      await waitForSuccess(publicClient, hash);
+      setLastHash(await waitForRaiseTx(publicClient, raise.address, address, "sync", hash));
       await refreshVault();
       setStatus("Synced vault revenue cleanly.");
     } catch (err) {
@@ -125,13 +125,14 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
         chain: bscTestnet,
         gas: 3_500_000n,
       });
-      setLastHash(hash);
-      await waitForSuccess(publicClient, hash);
+      setLastHash(null);
+      const confirmed = await waitForRaiseTx(publicClient, raise.address, address, "dividend", hash);
+      setLastHash(confirmed);
       await refreshVault();
-      setClaimHash(hash);
+      setClaimHash(confirmed);
       setStatus(`Dividend claim confirmed for ${dest}. The receipt does not show the amount.`);
     } catch (err) {
-      setStatus(describeError(err, "Vault claim reverted"));
+      setStatus(describeError(err, "Could not confirm the dividend claim"));
     } finally {
       setBusy(false);
     }
@@ -210,13 +211,14 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
         chain: bscTestnet,
         gas: 4_000_000n,
       });
-      setLastHash(hash);
-      await waitForSuccess(publicClient, hash);
+      setLastHash(null);
+      const confirmed = await waitForRaiseTx(publicClient, raise.address, address, "relayDividend", hash);
+      setLastHash(confirmed);
       await refreshVault();
-      setClaimHash(hash);
+      setClaimHash(confirmed);
       setStatus("Relayed dividend claim confirmed. Share this transaction hash with the contributor.");
     } catch (err) {
-      setStatus(describeError(err, "Relayed vault claim reverted"));
+      setStatus(describeError(err, "Could not confirm the relayed dividend claim"));
     } finally {
       setBusy(false);
     }
@@ -230,9 +232,9 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
             <>
               <div className="row-wrap">
                 <span className="label-txt">Synced c{quoteSymbol}</span>
-                <button type="button" className="btn btn--ghost btn--sm" onClick={refreshVault} aria-label="Refresh vault">
+                <HintButton reason={null} type="button" className="btn btn--ghost btn--sm" onClick={refreshVault} aria-label="Refresh vault">
                   <RefreshCw size={14} aria-hidden="true" />
-                </button>
+                </HintButton>
               </div>
               <span className="vault-figure__num num">{formatUnits6(vaultState.totalRevenueSynced)}</span>
             </>
@@ -243,13 +245,13 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
           </a>
         </div>
         <div className="row-wrap vault-actions">
-          <button type="button" className="btn btn--primary" disabled={busy || !address} onClick={handleClaimTax}>
+          <HintButton type="button" className="btn btn--primary" reason={walletHint(busy, address)} onClick={handleClaimTax}>
             <Send size={14} aria-hidden="true" />
             <span>Claim dividends</span>
-          </button>
-          <button type="button" className="btn btn--secondary" disabled={busy || !address} onClick={handleSync}>
+          </HintButton>
+          <HintButton type="button" className="btn btn--secondary" reason={walletHint(busy, address)} onClick={handleSync}>
             Sync revenue
-          </button>
+          </HintButton>
         </div>
       </div>
 
@@ -313,15 +315,15 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
           {canSignClaims && (
           <>
           <div className="row-wrap">
-            <button
+            <HintButton
               type="button"
               className="btn btn--secondary btn--sm"
-              disabled={busy || !address}
+              reason={walletHint(busy, address)}
               onClick={handleSignTaxVoucher}
             >
               <FileSignature size={14} aria-hidden="true" />
               <span>Sign EIP-712 vault claim</span>
-            </button>
+            </HintButton>
           </div>
 
           <div className="field-group">
@@ -334,14 +336,14 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
               aria-label="Vault EIP-712 claim voucher JSON"
             />
             <div>
-              <button
+              <HintButton
                 type="button"
                 className="btn btn--secondary btn--sm"
-                disabled={busy || !address || !voucherJson.trim()}
+                reason={walletHint(busy, address) || (!voucherJson.trim() && "Sign or paste a dividend voucher before relaying it.")}
                 onClick={handleRelayTaxVoucher}
               >
                 Relay vault claimToWithSig
-              </button>
+              </HintButton>
             </div>
           </div>
           </>

@@ -22,10 +22,12 @@ From the approved checkout, build once with `pnpm --filter @cipherraise/web buil
 
 ## Record one launcher throughout
 
+In Raise, choose **Check balance and allowance** before wrapping. Confirm each requested deposit, approval and wrap separately. The **Raise workflow** shows a BscScan link per transaction for this launcher and wallet in this tab. Save links before closing the tab. If a transaction is unverified, check its receipt before trying again. Recorded run links are historical, not your transactions.
+
 | Step | What to save |
 |---|---|
 | Create and contribute | Launcher, creation and five deposit hashes. Check each credit privately with its contributor, not just the receipt. Verify the named auditor on Auditor, off camera. |
-| Close and launch | Close, finalize, unwrap completion and launch hashes. Record any reload, confirmation times, Portal token, share, vault and vesting addresses. If launch fails, stop and follow the recovery state shown on Raise. |
+| Settle one step at a time | Confirm **Close raise**, **Finalize total**, **Complete unwrap**, then **Launch on Flap**. Save each BscScan link before moving on. Record any reload, confirmation times, Portal token, share, vault and vesting addresses. If launch fails, stop and follow the recovery state shown on Raise. |
 | Share claims | Use self recipients so balances can be compared. Include direct `claim` and B's signed claim relayed by A. Check all five before converting shares. The app uses `claimTo` for a different recipient, as recorded in Run 4. Test that separately, not at the expense of one of the five self-payment checks. |
 | Trade and sync | Make a taxed testnet pool trade and verify positive vault revenue. Label trades made outside CipherRaise. Save trade and sync hashes and the public revenue change. |
 | Dividends | Claim to each contributor, including a signed relay. Save all five hashes. Check each credit privately before further transfers. |
@@ -62,7 +64,7 @@ Raise A was left unlaunched deliberately. It does not establish recovery from a 
 
 ## Timed raise B
 
-Use the approved app on chain 97. Open [raise B](https://testnet.bscscan.com/address/0xC48b130D11f284FF9964A63F238cc8E69f71D446) by its exact address in the app. Do not choose **Close and launch** or run a keeper.
+Use the approved app on chain 97. Open [raise B](https://testnet.bscscan.com/address/0xC48b130D11f284FF9964A63F238cc8E69f71D446) by its exact address in the app. Do not choose **Finalize total** or run a keeper.
 
 1. Confirm the chain timestamp is at least `closedAt + CLOSE_TIMEOUT` and the state is still Closing. Choose **Abort close**. Anyone can do this. Wait for the receipt and confirm `CloseAborted` and Refunding. If already Refunding, locate the event and check why before continuing. If another path won, do not report a stalled-close abort.
 2. Connect the original contributor. Check whether a refund was already claimed before choosing **Claim refund**. Save the successful refund receipt and confirm the contributor's `refunded` flag. Do not repeat a successful abort if the second step is interrupted.

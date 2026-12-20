@@ -3,7 +3,7 @@ import { ADAPTER_ABI, CQUOTE_ABI, ERC20_ABI, LAUNCHER_ABI } from "./contracts";
 import type { LauncherKind } from "./launcher-kind";
 import { OPENFOUR_LAUNCHER_ABI, OPENFOUR_LAUNCH_GAS } from "./openfour";
 import { decryptPublicHandleWithRetry } from "./zama";
-import { waitForSuccess } from "./wait-for-success";
+import { waitForRaiseTx } from "./raise-receipts";
 import { recoveryWindow } from "./recovery";
 
 export type PostDeadlineActionKind =
@@ -12,8 +12,6 @@ export type PostDeadlineActionKind =
   | "finalize"
   | "finalize-unwrap"
   | "launch"
-  | "abort-launch"
-  | "abort-close"
   | "done";
 
 export interface PostDeadlineInspection {
@@ -135,28 +133,39 @@ export interface OpenFourLaunchInput {
   signature?: Hex;
 }
 
-export async function runAllPostDeadlineSteps(params: {
+export async function runPostDeadlineStep(params: {
   publicClient: PublicClient;
   walletClient: WalletClient;
   launcher: Address;
-  onStatus: (msg: string, hash?: Hex) => void;
+  expected: PostDeadlineActionKind;
+  onStatus: (msg: string) => void;
   /** Which launcher this is. Flap by default; OpenFour changes only the launch step. */
   target?: LauncherKind;
   openFour?: OpenFourLaunchInput;
 }) {
   const { publicClient, walletClient, launcher, onStatus, target = "flap", openFour } = params;
   const acct = walletClient.account;
-  if (!acct) throw new Error("Connect BSC Testnet wallet first");
-
-  for (let pass = 0; pass < 6; pass++) {
+  if (!acct || await walletClient.getChainId() !== 97) throw new Error("Connect BSC Testnet wallet first");
+  const checkStep = async () => {
     const info = await inspectLauncherStep(publicClient, launcher, target);
-    onStatus(info.detail);
-
-    if (info.nextAction === "done" || info.nextAction === "wait-deadline") {
-      return info;
+    if (info.nextAction !== params.expected) {
+      throw new Error("The raise advanced. Refresh the step before signing.");
     }
+    return info;
+  };
+  const info = await checkStep();
+  onStatus(info.detail);
 
-    if (info.nextAction === "close") {
+  if (info.nextAction === "wait-deadline" || info.nextAction === "done") throw new Error("No step available.");
+  const action = info.nextAction;
+  const confirm = (hash: Hex) => {
+    onStatus("Submitted. Waiting for a BSC Testnet receipt...");
+    return waitForRaiseTx(publicClient, launcher, acct.address, action, hash);
+  };
+
+  switch (action) {
+    case "close": {
+      onStatus("Review closing the raise in your wallet.");
       const hash = await walletClient.writeContract({
         address: launcher,
         abi: LAUNCHER_ABI,
@@ -165,12 +174,10 @@ export async function runAllPostDeadlineSteps(params: {
         chain: walletClient.chain,
         gas: 1_200_000n,
       });
-      onStatus("Submitted close(); waiting for confirmation...", hash);
-      await waitForSuccess(publicClient, hash);
-      continue;
+      return confirm(hash);
     }
 
-    if (info.nextAction === "finalize") {
+    case "finalize": {
       const totalHandle = await publicClient.readContract({
         address: launcher,
         abi: LAUNCHER_ABI,
@@ -188,6 +195,8 @@ export async function runAllPostDeadlineSteps(params: {
               : `Requesting Zama KMS public decryption for totalRaised (${a}/${max})...`
           ),
       });
+      await checkStep();
+      onStatus("Review the public total in your wallet.");
       const hash = await walletClient.writeContract({
         address: launcher,
         abi: LAUNCHER_ABI,
@@ -197,12 +206,10 @@ export async function runAllPostDeadlineSteps(params: {
         chain: walletClient.chain,
         gas: 2_200_000n,
       });
-      onStatus(`Submitted finalize(${clearValue}); waiting for confirmation...`, hash);
-      await waitForSuccess(publicClient, hash);
-      continue;
+      return confirm(hash);
     }
 
-    if (info.nextAction === "finalize-unwrap") {
+    case "finalize-unwrap": {
       const [cQuote, reqId] = await Promise.all([
         publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "cQuote" }),
         publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "unwrapRequestId" }),
@@ -219,6 +226,8 @@ export async function runAllPostDeadlineSteps(params: {
               : `Requesting Zama KMS unwrap proof (${a}/${max})...`
           ),
       });
+      await checkStep();
+      onStatus("Review the quote unwrap in your wallet.");
       const hash = await walletClient.writeContract({
         address: cQuote,
         abi: CQUOTE_ABI,
@@ -228,18 +237,27 @@ export async function runAllPostDeadlineSteps(params: {
         chain: walletClient.chain,
         gas: 1_500_000n,
       });
-      onStatus("Submitted finalizeUnwrap(); waiting for quote arrival...", hash);
-      await waitForSuccess(publicClient, hash);
-      continue;
+      return confirm(hash);
     }
 
-    if (info.nextAction === "launch" && target === "openfour") {
+    case "launch": {
+      if (target === "flap") {
+        onStatus("Checking the Flap launch with the final pool total...");
+        const request = {
+          address: launcher,
+          abi: LAUNCHER_ABI,
+          functionName: "launch",
+          account: acct,
+          chain: walletClient.chain,
+          gas: 12_000_000n,
+        } as const;
+        await publicClient.simulateContract(request);
+        onStatus("Review the Flap launch in your wallet.");
+        return confirm(await walletClient.writeContract(request));
+      }
       // OpenFour's Core only creates a token for a call its signer signed, so the page cannot launch without the signature.
       if (!openFour?.createArgs || !openFour.signature) {
-        return {
-          ...info,
-          detail: "The quote is in the launcher. Launching needs the createToken arguments and the Core signer's signature: paste them below.",
-        };
+        throw new Error("Enter the creation arguments and the Core signature first.");
       }
       onStatus("Checking the Core signature and full sale on the OpenFour fork...");
       const request = {
@@ -254,28 +272,7 @@ export async function runAllPostDeadlineSteps(params: {
       await publicClient.simulateContract(request);
       onStatus("Review the OpenFour fork launch in your wallet.");
       const hash = await walletClient.writeContract(request);
-      onStatus("Launching: creating the token on the OpenFour fork and buying with the whole total...", hash);
-      await waitForSuccess(publicClient, hash);
-      return inspectLauncherStep(publicClient, launcher, target);
-    }
-
-    if (info.nextAction === "launch") {
-      onStatus("Checking the Flap launch with the final pool total...");
-      const request = {
-        address: launcher,
-        abi: LAUNCHER_ABI,
-        functionName: "launch",
-        account: acct,
-        chain: walletClient.chain,
-        gas: 12_000_000n,
-      } as const;
-      await publicClient.simulateContract(request);
-      onStatus("Review the Flap launch in your wallet.");
-      const hash = await walletClient.writeContract(request);
-      onStatus("Launching 0x7777 token + PancakeSwap V2 pool + CrowdTaxVault...", hash);
-      await waitForSuccess(publicClient, hash);
-      return inspectLauncherStep(publicClient, launcher, target);
+      return confirm(hash);
     }
   }
-  return inspectLauncherStep(publicClient, launcher, target);
 }
