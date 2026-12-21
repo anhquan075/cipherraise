@@ -22,8 +22,21 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
         expect(a.right).toBeLessThan(b.x);
       }, `Partner alignment at ${width}px`).toPass({ timeout: 3000 });
       await expect(page.getByRole("link", { name: "Try without a wallet" })).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(".hero-actions").getByRole("link", { name: "View proof" })).toBeInViewport({ ratio: 1 });
     }
   });
+
+  for (const width of [320, 1440]) {
+    test(`View proof opens the full Flap run at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      const proof = page.locator(".hero-actions").getByRole("link", { name: "View proof" });
+      await expect(proof).toBeInViewport({ ratio: 1 });
+      await proof.click();
+      await expect(page).toHaveURL("/proof?run=10");
+      await expect(page.locator(".receipt-trail")).toContainText("Step 1/6 · 6 of 23 receipts");
+    });
+  }
 
   for (const width of [360, 390]) {
     test(`mobile hero and sandbox call controls fit at ${width}px`, async ({ page }) => {
