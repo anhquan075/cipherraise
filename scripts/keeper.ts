@@ -148,10 +148,28 @@ function clearBigInt(values: Record<Hex, string | number | bigint | boolean | un
 type PublicClient = ReturnType<typeof createPublicClient>;
 type WalletClient = ReturnType<typeof createWalletClient>;
 
+/** Launcher values that never change once set: constants, `saleDeadline` (set at init) and `taxVault` (set at launch). */
+interface LauncherImmutables {
+  saleDeadline: bigint;
+  closeTimeout: bigint;
+  abortLaunchDelay: bigint;
+  taxVault?: Address;
+}
+
 interface Ctx {
   publicClient: PublicClient;
   walletClient: WalletClient;
   sdk: ZamaSDK;
+  immutables: Map<Address, LauncherImmutables>;
+  /** Latest block timestamp, read once per pass and cleared after each transaction or failed step. */
+  chainNow?: bigint;
+}
+
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+
+async function chainNow(ctx: Ctx): Promise<bigint> {
+  ctx.chainNow ??= (await ctx.publicClient.getBlock({ blockTag: "latest" })).timestamp;
+  return ctx.chainNow;
 }
 
 /** Outcome of one pass over one launcher. */
@@ -166,32 +184,53 @@ async function send(ctx: Ctx, label: string, request: Parameters<WalletClient["w
   const gasPrice = gasPriceWithFloor(await ctx.publicClient.getGasPrice());
   const hash = await ctx.walletClient.writeContract({ ...request, gasPrice } as never);
   const receipt = await ctx.publicClient.waitForTransactionReceipt({ hash });
+  ctx.chainNow = undefined;
   assertReceiptSucceeded(receipt, label, hash);
   log(`${label} tx=${hash}`);
 }
 
+function readLauncher<T extends (typeof LAUNCHER_ABI)[number]["name"]>(ctx: Ctx, launcher: Address, functionName: T) {
+  return ctx.publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName } as never) as Promise<never>;
+}
+
+async function launcherImmutables(ctx: Ctx, launcher: Address): Promise<LauncherImmutables> {
+  const cached = ctx.immutables.get(launcher);
+  if (cached) return cached;
+  const [saleDeadline, closeTimeout, abortLaunchDelay] = await Promise.all([
+    readLauncher(ctx, launcher, "saleDeadline"),
+    readLauncher(ctx, launcher, "CLOSE_TIMEOUT"),
+    readLauncher(ctx, launcher, "ABORT_LAUNCH_DELAY"),
+  ]);
+  const values = {
+    saleDeadline: BigInt(saleDeadline),
+    closeTimeout: BigInt(closeTimeout),
+    abortLaunchDelay: BigInt(abortLaunchDelay),
+  };
+  // saleDeadline is zero only before initialize(); never cache that.
+  if (values.saleDeadline !== 0n) ctx.immutables.set(launcher, values);
+  return values;
+}
+
 async function readSnapshot(ctx: Ctx, launcher: Address): Promise<LauncherSnapshot> {
   const read = <T extends (typeof LAUNCHER_ABI)[number]["name"]>(functionName: T) =>
-    ctx.publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName } as never) as Promise<never>;
+    readLauncher(ctx, launcher, functionName);
 
-  const [state, saleDeadline, closedAt, closeTimeout, finalizedAt, abortLaunchDelay, block] = await Promise.all([
+  const [now, state, closedAt, finalizedAt, immutables] = await Promise.all([
+    chainNow(ctx),
     read("state"),
-    read("saleDeadline"),
     read("closedAt"),
-    read("CLOSE_TIMEOUT"),
     read("finalizedAt"),
-    read("ABORT_LAUNCH_DELAY"),
-    ctx.publicClient.getBlock({ blockTag: "latest" }),
+    launcherImmutables(ctx, launcher),
   ]);
 
   const snapshot: LauncherSnapshot = {
     state: Number(state),
-    now: block.timestamp,
-    saleDeadline: BigInt(saleDeadline),
+    now,
+    saleDeadline: immutables.saleDeadline,
     closedAt: BigInt(closedAt),
-    closeTimeout: BigInt(closeTimeout),
+    closeTimeout: immutables.closeTimeout,
     finalizedAt: BigInt(finalizedAt),
-    abortLaunchDelay: BigInt(abortLaunchDelay),
+    abortLaunchDelay: immutables.abortLaunchDelay,
     unwrapArrived: false,
   };
 
@@ -318,12 +357,10 @@ async function stepLauncher(ctx: Ctx, launcher: Address): Promise<StepResult> {
     }
 
     case "syncVault": {
-      const vault = (await ctx.publicClient.readContract({
-        address: launcher,
-        abi: LAUNCHER_ABI,
-        functionName: "taxVault",
-      })) as Address;
-      if (vault === "0x0000000000000000000000000000000000000000") return { kind: "idle" };
+      const immutables = ctx.immutables.get(launcher);
+      const vault = immutables?.taxVault ?? ((await readLauncher(ctx, launcher, "taxVault")) as Address);
+      if (vault === ZERO_ADDRESS) return { kind: "idle" };
+      if (immutables) immutables.taxVault = vault;
 
       // Simulate first: only pay gas when the vault would actually wrap new tax revenue.
       const { result } = await ctx.publicClient.simulateContract({
@@ -453,9 +490,11 @@ async function main() {
     name: "BNB Smart Chain Testnet",
     nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 },
     rpcUrls: { default: { http: [rpc] } },
+    contracts: { multicall3: { address: "0xcA11bde05977b3631167028862bE2a173976CA11", blockCreated: 17_422_483 } },
   } as const;
 
-  const publicClient = createPublicClient({ chain, transport: http(rpc) });
+  // Multicall3 lets concurrent eth_calls in one tick share a single request to the rate-limited public RPC.
+  const publicClient = createPublicClient({ chain, transport: http(rpc), batch: { multicall: true } });
   const walletClient = createWalletClient({ account, chain, transport: http(rpc) });
   const sdk = new ZamaSDK(
     createConfig({
@@ -465,7 +504,7 @@ async function main() {
       relayers: { [bscTestnet.id]: node() },
     }),
   );
-  const ctx: Ctx = { publicClient, walletClient, sdk };
+  const ctx: Ctx = { publicClient, walletClient, sdk, immutables: new Map() };
 
   // Where to start looking for launchers: an explicit block, else the saved cursor, else a recent window.
   let fromBlock = await initialFromBlock(publicClient, stateFile);
@@ -539,6 +578,7 @@ async function main() {
         log(`WARNING: keeper balance is low (${balance} wei); fund ${account.address}`);
       }
 
+      ctx.chainNow = undefined;
       for (const [launcher, t] of tracked) {
         if (stopping) break;
         if (t.finished || Date.now() < t.nextAttemptAt) continue;
@@ -554,6 +594,7 @@ async function main() {
             break;
           }
         } catch (err) {
+          ctx.chainNow = undefined;
           t.failures += 1;
           health.lastError = errorText(err);
           t.nextAttemptAt = Date.now() + Math.min(MAX_BACKOFF_MS, pollMs * 2 ** Math.min(t.failures, 6));
