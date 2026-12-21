@@ -1,4 +1,4 @@
-import { isAddressEqual, parseAbiItem, type Address, type Hex, type PublicClient, type TransactionReceipt, type WalletClient } from "viem";
+import { decodeFunctionData, isAddressEqual, parseAbiItem, type Address, type Hex, type PublicClient, type TransactionReceipt, type WalletClient } from "viem";
 import type { RaiseSnapshot } from "../components/RaiseStatus";
 import { CQUOTE_ABI, LAUNCHER_ABI, VAULT_ABI, ZERO_HANDLE } from "./contracts";
 import { dividendRecord, payoutMatches, type PayoutKind } from "./payout-check";
@@ -84,10 +84,14 @@ export async function verifyPayout(
     return payoutMatches(contribution, start, end, { kind: "leftover", unused: evidence.unused, total: raise.revealedTotal });
   }
   if (dividend) {
+    const tx = await publicClient.getTransaction({ hash });
+    if (tx.blockHash !== receipt.blockHash || tx.hash !== receipt.transactionHash) return "ambiguous";
+    const { functionName } = decodeFunctionData({ abi: VAULT_ABI, data: tx.input });
+    if (functionName !== "claim" && functionName !== "claimTo" && functionName !== "claimToWithSig") return "wrong-claim";
     const [oldPaid, newPaid, accumulator] = dividend;
     const [paidBefore, paidAfter] = await read(payer, oldPaid, newPaid);
     const matched = payoutMatches(contribution, start, end, { kind: "dividend", accumulator, paidBefore, paidAfter });
-    return dividendRecord(hash, isAddressEqual(receipt.from, owner), matched);
+    return dividendRecord(hash, functionName !== "claimToWithSig", matched);
   }
   return payoutMatches(contribution, start, end, kind === "refund"
     ? { kind, remaining }
