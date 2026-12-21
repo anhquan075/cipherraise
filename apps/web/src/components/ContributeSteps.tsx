@@ -44,12 +44,13 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   const [lastHash, setLastHash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
-  const [wrapped, setWrapped] = useState(false);
+  const [wrappedUnits, setWrappedUnits] = useState<bigint>();
   const [contributed, setContributed] = useState(false);
 
   const isOpen = raise.state === 0;
   const wrapAmount = positiveAmount(wrapInput);
   const contribution = positiveAmount(contribInput);
+  const sameAsWrap = !!contribution && parseUnits6(contribution) === wrappedUnits;
 
   async function checkOpen() {
     if (!publicClient) throw new Error("BSC Testnet unavailable.");
@@ -161,7 +162,7 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
       setLastHash(await waitForRaiseTx(publicClient, raise.address, address, "wrap", wrapHash));
       setStatus(`Wrap confirmed. You can now contribute ${wrappedSymbol}.`);
       setNext("check");
-      setWrapped(true);
+      setWrappedUnits(parseUnits6(wrapAmount));
       setCurrentStep(2);
       onSuccess();
     } catch (err) {
@@ -220,7 +221,7 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
       </div>
 
       <Stepper value={currentStep} onValueChange={setCurrentStep} label="Contribution steps" followScroll>
-        <StepperItem step={1} completed={wrapped}>
+        <StepperItem step={1} completed={wrappedUnits !== undefined}>
           <StepperTrigger>Step 1: wrap quote tokens</StepperTrigger>
           <StepperContent>
             <div className="stack-sm">
@@ -274,13 +275,16 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
                   type="text"
                   inputMode="decimal"
                   aria-invalid={!contribution}
-                  aria-describedby={!contribution ? "contrib-format" : undefined}
+                  aria-describedby={!contribution ? "contrib-format" : sameAsWrap ? "wrap-warning" : undefined}
                   className="input num"
                   value={contribInput}
                   onChange={(e) => setContribInput(e.target.value)}
                   disabled={busy || !isOpen}
                 />
                 {!contribution && <p id="contrib-format" className="meta-txt">{amountHint}</p>}
+                {sameAsWrap && <p id="wrap-warning" className="meta-txt" role="status">
+                  This matches the public wrap amount. Someone watching both transactions could guess your contribution.
+                </p>}
               </div>
               <div className="row-wrap">
                 <HintButton

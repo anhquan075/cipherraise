@@ -1,5 +1,15 @@
 export type PayoutKind = "share" | "dividend" | "refund" | "leftover";
 
+export function dividendRecord(receipt: string, direct: boolean, matched: boolean) {
+  return {
+    chainId: 97,
+    receipt,
+    claim: direct ? "direct" : "relayed",
+    localCheck: matched ? "pass" : "fail",
+    rule: "Positive balance increase = floor(credited units x cumulative revenue index / 1e9) - previously claimed units",
+  };
+}
+
 type Terms =
   | { kind: "share"; reserved: bigint; total: bigint }
   | { kind: "leftover"; unused: bigint; total: bigint }

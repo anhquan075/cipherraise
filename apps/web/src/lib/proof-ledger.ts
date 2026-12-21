@@ -7,6 +7,8 @@
  *  - "open": not shown yet. Needs the reason and the owner of the next step.
  */
 
+import eight from "../data/openfour-run-8.json" with { type: "json" };
+
 export type ProofStatus = "testnet" | "tests" | "open";
 
 /** What a row points at, before transaction keys are resolved to hashes. */
@@ -43,7 +45,7 @@ type RunStep = {
   title: "Raise" | "Launch" | "Shares" | "Trade" | "Vault" | "Dividends" | "Close" | "Unwrap" | "Returns";
   summary: string;
   receipts: [string, keyof typeof import("../data/bsc-testnet.json").cipherraise.evidence.txHashes
-    | `openfour.${keyof typeof import("../data/bsc-testnet.json").openfour.run.txHashes}`][];
+    | `${"openfour" | "run8"}.${keyof typeof import("../data/bsc-testnet.json").openfour.run.txHashes}`][];
 };
 
 export const RUN_FOUR: RunStep[] = [
@@ -85,47 +87,54 @@ export const RUN_FOUR: RunStep[] = [
   },
 ];
 
-export const RUN_SEVEN: RunStep[] = [
+function forkTrail(prefix: "openfour" | "run8", total: string, unused: string): RunStep[] {
+  return [
   {
     title: "Raise",
     route: ["Three wallets", "OpenFour launcher"],
-    summary: "Three wallets contributed encrypted cWBNB. This scripted run used our own Core fork and signer.",
+    summary: prefix === "run8"
+      ? "The factory recorded the launcher and its WBNB adapter. The launcher required the preset hash committed at creation."
+      : "Three wallets contributed encrypted cWBNB. This scripted run used our own Core fork and signer.",
     receipts: [
-      ["Create", "openfour.create"], ["Wallet 1", "openfour.wallet1.contribute"],
-      ["Wallet 2", "openfour.wallet2.contribute"], ["Wallet 3", "openfour.wallet3.contribute"],
+      ["Create", `${prefix}.create`], ["Wallet 1", `${prefix}.wallet1.contribute`],
+      ["Wallet 2", `${prefix}.wallet2.contribute`], ["Wallet 3", `${prefix}.wallet3.contribute`],
     ],
   },
   {
     title: "Close",
     route: ["Encrypted pool", "Public total"],
-    summary: "The raise closed with 1,875 cWBNB base units. Individual deposits stayed encrypted.",
-    receipts: [["Close", "openfour.close"], ["Finalize", "openfour.finalize"]],
+    summary: `The raise closed with ${total} cWBNB base units. Individual deposits stayed encrypted.`,
+    receipts: [["Close", `${prefix}.close`], ["Finalize", `${prefix}.finalize`]],
   },
   {
     title: "Unwrap",
     route: ["cWBNB", "WBNB"],
     summary: "The launcher converted the pooled balance to public WBNB for the purchase.",
-    receipts: [["Unwrap", "openfour.finalizeUnwrap"]],
+    receipts: [["Unwrap", `${prefix}.finalizeUnwrap`]],
   },
   {
     title: "Launch",
     route: ["Launcher", "Sold-out curve"],
     summary: "The launcher bought the full sale allocation. The fork returned unused WBNB. Pool migration was not checked.",
-    receipts: [["Launch", "openfour.launch"]],
+    receipts: [["Launch", `${prefix}.launch`]],
   },
   {
     title: "Shares",
     route: ["Reserved tokens", "Three wallets"],
     summary: "Each wallet privately checked its proportional share, rounded down. Only pass or fail was recorded.",
-    receipts: [["Wallet 1", "openfour.wallet1.claimTo"], ["Wallet 2", "openfour.wallet2.claimTo"], ["Wallet 3", "openfour.wallet3.claimTo"]],
+    receipts: [["Wallet 1", `${prefix}.wallet1.claimTo`], ["Wallet 2", `${prefix}.wallet2.claimTo`], ["Wallet 3", `${prefix}.wallet3.claimTo`]],
   },
   {
     title: "Returns",
     route: ["Unused quote", "Three wallets"],
-    summary: "20 of 1,875 cWBNB base units remained. Each wallet checked its returned share locally, rounded down.",
-    receipts: [["Wallet 1", "openfour.wallet1.claimLeftoverTo"], ["Wallet 2", "openfour.wallet2.claimLeftoverTo"], ["Wallet 3", "openfour.wallet3.claimLeftoverTo"]],
+    summary: `${unused} of ${total} cWBNB base units remained. Each wallet checked its returned share locally, rounded down.`,
+    receipts: [["Wallet 1", `${prefix}.wallet1.claimLeftoverTo`], ["Wallet 2", `${prefix}.wallet2.claimLeftoverTo`], ["Wallet 3", `${prefix}.wallet3.claimLeftoverTo`]],
   },
-];
+  ];
+}
+
+export const RUN_SEVEN = forkTrail("openfour", "1,875", "20");
+export const RUN_EIGHT = forkTrail("run8", BigInt(eight.total).toLocaleString("en-US"), String(BigInt(eight.leftoverWei) / 10n ** 12n));
 
 export function proofHashes(record: typeof import("../data/bsc-testnet.json")): Record<string, string> {
   const { livePhase3E2E, evidence } = record.cipherraise;
@@ -133,6 +142,7 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
   for (const [step, hash] of Object.entries(record.openfour.run.txHashes)) {
     hashes[`openfour.${step}`] = hash;
   }
+  for (const [step, hash] of Object.entries(eight.txHashes)) hashes[`run8.${step}`] = hash;
   return hashes;
 }
 
@@ -307,6 +317,16 @@ export const PROOF_SPECS: ProofSpec[] = [
       kind: "tx",
       keys: ["abortLaunch", "abortLaunchRefund"],
       note: "20 Dec 2026 · Flap raise A. The raise was left unlaunched on purpose. This was not a keeper recovery. The refund receipt alone does not prove balance restoration.",
+    },
+  },
+  {
+    title: "Committed preset sold out",
+    claim: "OpenFour v1.3 launched with the committed settings. Three wallets claimed shares and unused quote.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      keys: ["run8.create", "run8.launch", "run8.wallet1.claimLeftoverTo", "run8.wallet2.claimLeftoverTo", "run8.wallet3.claimLeftoverTo"],
+      note: "Run 8 · 21 Dec 2026. Our scripted testnet fork, not Four.meme production. Wallets checked both payouts locally. Receipts alone cannot prove amounts.",
     },
   },
   {

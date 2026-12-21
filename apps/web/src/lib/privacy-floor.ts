@@ -61,7 +61,7 @@ export function readPrivacyFloor({ state, contributorCount }: FloorInput): Floor
       filled: 0,
       label: "Not started",
       headline: "No wallet has sent anything yet.",
-      inference: `The first wallets set the floor. With one or two wallets, ${total} gives their amounts away.`,
+      inference: `If only one deposit counts, ${total} reveals that amount. With two, each wallet can infer the other amount.`,
     };
   }
 
@@ -90,6 +90,6 @@ export function readPrivacyFloor({ state, contributorCount }: FloorInput): Floor
     filled: 3,
     label: "Wider",
     headline: `${n} wallets have tried.`,
-    inference: `${total[0].toUpperCase()}${total.slice(1)} is spread over more wallets, so taking it apart is harder. The count includes refused attempts, so the real crowd can be smaller than this.`,
+    inference: `The count includes refused attempts and several wallets may belong to one person. Anyone who knows all but one deposit can infer the last from ${revealed ? "the published pool total" : "the final total"}.`,
   };
 }

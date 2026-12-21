@@ -55,6 +55,45 @@ contract TaxVaultTest is BaseUnitTest {
         sig = abi.encodePacked(r, s, v);
     }
 
+    function test_fiveWalletNetDividendsWithDirectAndRelayedClaims() public {
+        ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(5102)), 300e6, 2000e6, 1000e6, 1 days);
+        address[5] memory holders = [alice, bob, carol, address(0xD01), address(0xD02)];
+        uint64[5] memory credits = [uint64(131e6), 157e6, 179e6, 233e6, 300e6];
+        for (uint256 i; i < holders.length; ++i) {
+            _wrapAndContribute(holders[i], launcher, credits[i]);
+            _wrap(holders[i], 73e6);
+        }
+        _finalizeAndUnwrap(launcher, 1000e6);
+        launcher.launch();
+        CrowdTaxVault vault = CrowdTaxVault(payable(launcher.taxVault()));
+        address relay = address(0x5E1A7);
+        uint256 deadline = block.timestamp + 1 hours;
+        uint256 revenue = 115_095_023;
+        usd.mint(address(vault), revenue * RATE);
+        vault.syncRevenue();
+        uint256 paid;
+        for (uint256 i; i < holders.length; ++i) {
+            address holder = holders[i];
+            uint256 start = _clearBalanceOf(holder);
+            if (holder == bob) {
+                bytes memory sig = _signVaultClaim(vault, BOB_PK, bob, bob, relay, 0, deadline);
+                vm.prank(relay);
+                vault.claimToWithSig(bob, bob, relay, deadline, sig);
+            } else {
+                vm.prank(holder);
+                vault.claim();
+            }
+            acl.cleanTransientStorage();
+            uint256 expected = credits[i] * revenue / 1000e6;
+            assertEq(_clearBalanceOf(holder) - start, expected);
+            assertEq(_clearClaimedTax(vault, holder), expected);
+            paid += expected;
+        }
+        assertEq(_clearBalanceOf(relay), 0);
+        assertLt(revenue - paid, holders.length);
+        assertEq(_clearBalanceOf(address(vault)), revenue - paid);
+    }
+
     function test_twoWaveTaxRevenueProRataClaimToAndEip712Relay() public {
         ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(5001)), 300e6, 2000e6, 1000e6, 1 days);
         _wrapAndContribute(alice, launcher, 750e6);

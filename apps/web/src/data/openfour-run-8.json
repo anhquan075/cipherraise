@@ -1,0 +1,31 @@
+{
+  "version": "openfour-v1.3.0",
+  "factory": "0x024bE2441972a9F3fAf2ae22B535F3bC800bD388",
+  "core": "0x4C4ED54F3c9277d7284b115F42E02C4427B02999",
+  "launcher": "0x60743EA12Cf4DA12667d7CB40341d995aF069c7e",
+  "wallets": [
+    "0x1aB857d8f8050E17f2296F79235c375e0D553f57",
+    "0xFDFa22F0f979A04c76Aa11a026A6E630B1E268a3",
+    "0x1D3C607a2A9E8A3Fa225C569a35Ab1dE7B337606"
+  ],
+  "token": "0xb60aeE133719A201fE7a5C4e30520Db34c4A31a5",
+  "shareToken": "0x2c5cdd9ac94cB1860F15486417620d78E5258a90",
+  "total": "1614",
+  "leftoverWei": "17754000000004",
+  "txHashes": {
+    "create": "0x5fd8d0669098faac2116b4b0a9cc543f80fd3d92f9528622390e5b77791206fd",
+    "wallet1.contribute": "0x8cae12e925afb10b9e6d419cd6721d1307baf82e79f432699e047c1f294f5385",
+    "wallet2.contribute": "0x3abfbf7f2d6b2bab8a203a3987cd872ac4a1e70de4688b5081d4f3434283a1b7",
+    "wallet3.contribute": "0x817fc2cefd83e36b32cdad9da8814830f932f2b3db5a0c0bbdd65cfda81fe932",
+    "close": "0xa386010f062fc19d613571100baa263c333da90edb2a7bfd998b9ed25283a866",
+    "finalize": "0x6da131dfa8484f0015569c8c2011b228162f7c5510754b80238a178af3b5a655",
+    "finalizeUnwrap": "0xf3416592fae42180502c78c6a834c0e80ba64bbff7fbd83ac45d6cbc4dde6618",
+    "launch": "0x4bee9cedc85480b51ea03b58d9d1c2cb176edc9cab4f2bd4bbfe71137ad06267",
+    "wallet1.claimTo": "0xb707a3166c3bde923b4e3536b26ae258d7a8626c7227f0cf7a032df39e38af74",
+    "wallet2.claimTo": "0x58a1820cb3b51d57c8d631c6dbc312275ffcc89dd1032227b2e6231722dc9b9a",
+    "wallet3.claimTo": "0x3403bda87e153148279d2eb3def899ebaeb440214482f102354ea3277ed88190",
+    "wallet1.claimLeftoverTo": "0xd0e9ffbe6d161e74c808f630be4b03565874908808f09236cff6701121b82051",
+    "wallet2.claimLeftoverTo": "0xe5aa2c5d7e9a06a84e074d816608f75150e56ca77fe7cdf47e0c99c40d8a3475",
+    "wallet3.claimLeftoverTo": "0xd7597254258bb93a38a4671936dfa7cbf6c0ec5a4e2cafcfed0269044f13e9fe"
+  }
+}

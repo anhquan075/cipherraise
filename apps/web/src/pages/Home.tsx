@@ -194,7 +194,7 @@ export function Home() {
               BSC Testnet: encrypted deposits, public addresses.
             </p>
             <div className="hero-actions">
-              <Link to="/sandbox" className="btn btn--primary">
+              <Link to="/sandbox?tour=1" className="btn btn--primary">
                 <Play size={14} aria-hidden="true" />
                 <span>Open 30s sandbox</span>
               </Link>
