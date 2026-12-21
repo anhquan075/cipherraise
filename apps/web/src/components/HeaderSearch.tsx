@@ -1,7 +1,8 @@
 import { HintButton } from "./HintButton";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type SubmitEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, Search, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ArrowRight, Rocket, RotateCcw, Search, X } from "lucide-react";
 import { shortHex, VERIFIED_E2E_RUN1, VERIFIED_E2E_RUN2 } from "../lib/contracts";
 import { checkLauncherInput } from "../lib/launcher-address";
 import { flapDemo } from "../lib/flap-demo";
@@ -88,7 +89,7 @@ export function HeaderSearch({ onOpen }: { onOpen: () => void }) {
   };
 
   const typedEnough = value.trim().length >= 42;
-  let message = "Paste a launcher link, type CRFIVE or choose a raise below.";
+  let message = "";
   let tone: "hint" | "ok" | "error" = "hint";
   if (result.status === "valid") {
     message = `Open ${match?.name ?? shortHex(result.address)} on BSC Testnet.`;
@@ -120,7 +121,7 @@ export function HeaderSearch({ onOpen }: { onOpen: () => void }) {
         </kbd>
       </button>
 
-      <dialog
+      {createPortal(<dialog
         id={panelId}
         ref={panelRef}
         className="search-panel"
@@ -142,7 +143,7 @@ export function HeaderSearch({ onOpen }: { onOpen: () => void }) {
           </button>
         </div>
         <form role="search" onSubmit={handleSubmit} noValidate>
-          <label htmlFor={inputId} className="search-panel__label">
+          <label htmlFor={inputId} className="visually-hidden">
             Launcher address
           </label>
           <div className="search-panel__row">
@@ -151,7 +152,7 @@ export function HeaderSearch({ onOpen }: { onOpen: () => void }) {
               ref={inputRef}
               type="text"
               className="input num"
-              placeholder="0x… or a BscScan link"
+              placeholder="Address, link or CRFIVE"
               value={value}
               onChange={(e) => {
                 setValue(e.target.value);
@@ -185,14 +186,17 @@ export function HeaderSearch({ onOpen }: { onOpen: () => void }) {
               <li key={raise.address}>
                 <Link to={`/raise/${raise.address}`} className="search-panel__item" onClick={() => panelRef.current?.close()}>
                   <span>{raise.name}<span className="num meta-txt">{shortHex(raise.address)}</span></span>
-                  <span className="meta-txt">{raise.outcome}</span>
+                  <span className="search-result-state">
+                    {raise.outcome === "Launched" ? <Rocket size={14} aria-hidden="true" /> : <RotateCcw size={14} aria-hidden="true" />}
+                    {raise.outcome}
+                  </span>
                   <ArrowRight size={16} aria-hidden="true" />
                 </Link>
               </li>
             ))}
           </ul>
         </div>
-      </dialog>
+      </dialog>, document.body)}
     </div>
   );
 }

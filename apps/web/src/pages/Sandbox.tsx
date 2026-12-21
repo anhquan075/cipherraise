@@ -147,7 +147,7 @@ export function Sandbox() {
         {tour && <>
           <header className="stack-xs">
             <h1>Two transfers. One deposit.</h1>
-            <p>Switch to <strong>Holder view</strong> to see why one deposit came back. Then follow a real Flap launch.</p>
+            <span className="meta-txt">Wallet-free simulation</span>
           </header>
           <CapComparison />
         </>}

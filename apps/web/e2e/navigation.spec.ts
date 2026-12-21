@@ -162,6 +162,30 @@ for (const width of [320, 390, 768, 1153, 1281, 1361, 1440]) {
   });
 }
 
+test("Find a raise stays centered with reachable actions on Proof", async ({ page }, testInfo) => {
+  await page.goto("/proof");
+  const trigger = page.getByRole("button", { name: "Find a raise" });
+  const dialog = page.getByRole("dialog", { name: "Find a raise" });
+  for (const [width, height] of [[1586, 1000], [1024, 768], [390, 844], [320, 568], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await trigger.click();
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+    const box = (await dialog.boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(2);
+    const close = dialog.getByRole("button", { name: "Close search" });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    await dialog.getByRole("textbox").fill("CRFIVE");
+    await expect(dialog.getByRole("button", { name: "Open", exact: true })).toBeInViewport({ ratio: 1 });
+    expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    if (width === 390 || width === 1586) {
+      await page.screenshot({ path: testInfo.outputPath(`search-${width}.png`), animations: "disabled" });
+    }
+    await close.click();
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+});
+
 test("search validates an address and supports keyboard selection of a verified refund", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/wallet");

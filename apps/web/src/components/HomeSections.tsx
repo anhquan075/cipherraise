@@ -1,33 +1,15 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, ExternalLink, Eye, Lock, Rocket } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowRight, ExternalLink, Eye, Lock, Rocket, Receipt, Wallet } from "lucide-react";
+import { FactStrip } from "./FactStrip";
 import { HomeLens } from "./HomeLens";
-import { addressUrl, txUrl } from "../lib/contracts";
+import { txUrl, VERIFIED_E2E_RUN2 } from "../lib/contracts";
 import { dividendDemo, flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
 
-interface Step {
-  icon: ReactNode;
-  title: string;
-  body: string;
-}
-
-const STEPS: Step[] = [
-  {
-    icon: <Lock size={20} aria-hidden="true" />,
-    title: "Contribute",
-    body: "If your deposit exceeds a cap, the contract sends it back.",
-  },
-  {
-    icon: <Eye size={20} aria-hidden="true" />,
-    title: "Close the pool",
-    body: "Only the total is revealed. Below the minimum, contributors can claim refunds.",
-  },
-  {
-    icon: <Rocket size={20} aria-hidden="true" />,
-    title: "Claim your share",
-    body: "After launch, send your share to a wallet you choose.",
-  },
-];
+const STEPS = [
+  [Lock, "Contribute", "Over cap", "Full return", "/sandbox?tour=1"],
+  [Eye, "Reveal total", "Below minimum", "Claim refund", `/raise/${VERIFIED_E2E_RUN2.launcher}`],
+  [Rocket, "Launch", "Contributors", "Claim shares", "/proof?run=10&step=shares"],
+] as const;
 
 export function HomeHowItWorks() {
   return (
@@ -35,13 +17,15 @@ export function HomeHowItWorks() {
       <div className="container stack-lg">
         <h2>How a raise works</h2>
         <ol className="home-steps">
-          {STEPS.map((step) => (
-            <li key={step.title} className="home-step">
+          {STEPS.map(([Icon, title, condition, result, href]) => (
+            <li key={title} className="home-step">
               <h3 className="home-step__title">
-                <span className="home-step__icon">{step.icon}</span>
-                {step.title}
+                <span className="home-step__icon"><Icon size={20} aria-hidden="true" /></span>
+                {title}
               </h3>
-              <p className="meta-txt">{step.body}</p>
+              <Link to={href} className="home-step__branch">
+                {condition} <ArrowRight size={14} aria-hidden="true" /> <span>{result}</span>
+              </Link>
             </li>
           ))}
         </ol>
@@ -62,7 +46,10 @@ export function HomeProof() {
       <div className="container stack-lg">
         <div className="stack-sm">
           <h2>CRFIVE on BSC Testnet</h2>
-          <p>After a buy and a sell, each scripted wallet checked its dividend. Public receipts show the claims, not the amounts.</p>
+          <FactStrip label="Dividend evidence" items={[
+            [Receipt, "Public claims, not amounts"],
+            [Wallet, "Scripted wallet checks"],
+          ]} />
         </div>
         <dl className="home-figures">
           {figures.map((f) => (
@@ -92,9 +79,6 @@ export function HomeProof() {
             <span>Launch transaction</span>
             <ExternalLink size={12} aria-hidden="true" />
           </a>
-          <a href={addressUrl(flapDemo.token)} target="_blank" rel="noreferrer" className="accent-link row-wrap">
-            Token on BscScan <ExternalLink size={12} aria-hidden="true" />
-          </a>
         </div>
       </div>
     </section>
@@ -108,10 +92,8 @@ export function HomeVisibility() {
         <div className="home-lens-row">
           <div className="stack-sm">
             <h2>What stays private?</h2>
-            <p>Switch to the wallet view to see its deposit and share. The address stays public.</p>
-            <p className="meta-txt">
-              In a small pool, the public total can give away deposits.
-            </p>
+            <FactStrip label="Wallet visibility" items={[[Lock, "Deposit and share"], [Eye, "Public address"]]} />
+            <p className="meta-txt">Small pools can reveal deposits through the public total.</p>
             <Link to="/visible" className="accent-link row-wrap">Check privacy limits <ArrowRight size={14} aria-hidden="true" /></Link>
           </div>
           <HomeLens />

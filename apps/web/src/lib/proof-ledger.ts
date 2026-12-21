@@ -44,7 +44,7 @@ const HASH = /^0x[0-9a-fA-F]{64}$/;
 type RunStep = {
   route: [string, string];
   title: "Raise" | "Launch" | "Shares" | "Trade" | "Vault" | "Dividends" | "Close" | "Unwrap" | "Returns";
-  summary: string;
+  summary?: string;
   receipts: [string, keyof typeof import("../data/bsc-testnet.json").cipherraise.evidence.txHashes
     | `run10.${keyof typeof flapDemo.txHashes}`
     | `${"openfour" | "run8"}.${keyof typeof import("../data/bsc-testnet.json").openfour.run.txHashes}`][];
@@ -53,33 +53,32 @@ type RunStep = {
 export const RUN_TEN: RunStep[] = [
   {
     title: "Raise", route: ["Five wallets", "One pool"],
-    summary: "Five test wallets pooled cUSD to launch CipherRaise Five. Zama FHE hides deposit amounts, not addresses or timing.",
+    summary: "Encrypted cUSD deposits. Public addresses and timing.",
     receipts: [["Create", "run10.create"], ...demoHolders.map(({ label, contribution }): RunStep["receipts"][number] =>
       [`Wallet ${label}`, `run10.${contribution}`])],
   },
   {
     title: "Launch", route: ["Flap Portal", "CRFIVE"],
-    summary: "The raise met its minimum. The launcher revealed the total, unwrapped the pool and launched CRFIVE on Flap.",
+    summary: "Minimum met. Pool total public at close.",
     receipts: [["Close", "run10.close"], ["Reveal", "run10.finalize"], ["Unwrap", "run10.finalizeUnwrap"], ["Launch", "run10.launch"]],
   },
   {
     title: "Shares", route: ["CRFIVE", "Five holders"],
-    summary: "Each wallet claimed its tokens and checked its encrypted balance against its share of the pool, rounded down.",
+    summary: "Each wallet checked its share locally, rounded down.",
     receipts: demoHolders.map(({ label, share }) => [`Wallet ${label}`, `run10.${share}`]),
   },
   {
     title: "Trade", route: ["Buy", "Sell"],
-    summary: "Wallet D bought CRFIVE and sold part of it through the same pool. These scripted trades generated trading tax.",
+    summary: "Wallet D traded CRFIVE in one pool, generating tax.",
     receipts: [["Buy", "run10.swap.buy"], ["Sell", "run10.swap.sell"]],
   },
   {
     title: "Vault", route: ["Trading tax", "Dividend vault"],
-    summary: "The vault converted the collected revenue to cUSD and updated the dividend owed per unit contributed.",
+    summary: "The vault updated the cUSD dividend per unit contributed.",
     receipts: [["Sync revenue", "run10.vault.syncRevenue"]],
   },
   {
     title: "Dividends", route: ["Vault", "Five wallets"],
-    summary: "Four wallets claimed directly. B signed a claim and A paid the gas. B still received the dividend.",
     receipts: demoHolders.map(({ label, dividend, result }) => [`${label} · ${result.claim}`, `run10.${dividend}`]),
   },
 ];
