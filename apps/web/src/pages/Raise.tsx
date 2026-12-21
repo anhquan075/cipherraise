@@ -32,6 +32,7 @@ import { MotionSwap } from "../components/MotionSwap";
 import { formatDuration } from "../lib/raise-form-validation";
 import { actionLabels, getReceipts, receiptKey, subscribeReceipts, waitForRaiseTx, type RaiseReceipt } from "../lib/raise-receipts";
 import { usePageMeta } from "../lib/use-page-meta";
+import { UNKNOWN_FACTORY, findRaiseFactory, raiseProvenanceProblem } from "../lib/raise-provenance";
 
 function hasTaxDividends(raise: RaiseSnapshot) {
   return raise.launcherKind === "flap" && raise.taxVault !== zeroAddress;
@@ -106,8 +107,8 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
     setLoadStage(0);
     const addr = paramAddr as Address;
     try {
-      // Batch the fields shared by every launcher with the version lookup.
-      const [
+      // Batch the fields shared by every launcher with the version lookup and the factory check.
+      const [[
         launcherVersion,
         name,
         symbol,
@@ -126,7 +127,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         shareToken,
         reservedUnits,
         auditor,
-      ] = await Promise.all([
+      ], factory] = await Promise.all([Promise.all([
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "version" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "name" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "symbol" }),
@@ -145,7 +146,12 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "shareToken" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "reservedUnits" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "auditor" }),
-      ]);
+      ]), findRaiseFactory(publicClient, addr)]);
+      // Stop before the adapter reads, which a contract no factory made may not answer.
+      if (!factory) {
+        if (request === revision.current) setLoadError({ kind: "untrusted", message: UNKNOWN_FACTORY });
+        return;
+      }
 
       setLoadStage(1);
       const kind = launcherKindFromVersion(launcherVersion);
@@ -169,6 +175,13 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
           ? publicClient.readContract({ address: addr, abi: OPENFOUR_LAUNCHER_ABI, functionName: "paramsHash" }).catch(() => undefined)
           : undefined,
       ]);
+
+      // Every address the write panels send funds to comes from these reads, so only a known setup gets them.
+      const problem = raiseProvenanceProblem(factory, { kind, quoteAdapter, cQuote, underlyingToken, isNative: isNativeQuote });
+      if (problem) {
+        if (request === revision.current) setLoadError({ kind: "untrusted", message: problem });
+        return;
+      }
 
       const [quoteSymbol, alreadyRefunded] = await Promise.all([
         isNativeQuote ? "BNB" : publicClient.readContract({ address: underlyingToken, abi: ERC20_ABI, functionName: "symbol" }),
