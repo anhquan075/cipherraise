@@ -108,11 +108,13 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     RaiseState public state;
     uint64 public saleDeadline;
 
-    // Hot callback slot: auditor (20B) + contributorCount (8B) = 28B
+    // Hot callback slot: auditor (20B) + contributorCount (8B) + layout selector (1B).
     // NOTE: `contributorCount` counts unique callback callers (including rejected/0 attempts) to avoid
     // leaking encrypted cap outcomes. Never use `contributorCount` as a financial divisor.
     address public auditor;
     uint64 public contributorCount;
+    // Only new proxies opt in. Existing raises keep reading and writing their original mappings.
+    bool private _packedFlags;
 
     address public vaultFactory;
     bytes32 public launchSalt;
@@ -135,8 +137,10 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     euint64 private eHardCap;
     euint64 public totalRaised;
     mapping(address contributor => euint64 amount) public contributions;
-    // Per-contributor lifecycle bits share one slot, so claim/refund after contributing is a warm-slot update.
-    mapping(address contributor => uint8 flags) private _contributorFlags;
+    /// @custom:oz-renamed-from hasContributed
+    mapping(address contributor => bool seen) private _legacyContributed;
+    /// @custom:oz-renamed-from refunded
+    mapping(address contributor => bool done) private _legacyRefunded;
 
     // Phase 3 extensions
     address public shareTokenDeployer;
@@ -149,6 +153,8 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     uint256 public reservedTokens;
     bool private _launching;
     CoprocessorConfig private _fheConfig;
+    /// @custom:oz-renamed-from claimed
+    mapping(address contributor => bool done) private _legacyClaimed;
     mapping(address contributor => uint256 nonce) public claimNonces;
 
     // Creator tranche: wallet (20B) + creatorBps (2B) + vestingDuration (4B) = 26B
@@ -156,7 +162,10 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     uint16 public creatorBps;
     uint32 public vestingDuration;
 
-    uint256[29] private __gap;
+    uint256[27] private __gap;
+
+    // Appended beyond the original reserved range so independent beacon extensions keep their slots.
+    mapping(address contributor => uint8 flags) private _contributorFlags;
 
     event Contributed(address indexed contributor);
     event RaiseClosed(bytes32 indexed totalHandle);
@@ -277,6 +286,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         quoteAdapter = c.quoteAdapter;
         cQuote = resolvedQuote;
         state = RaiseState.Open;
+        _packedFlags = true;
         saleDeadline = uint64(block.timestamp + c.saleDuration);
 
         if (c.auditor != address(0)) {
@@ -326,9 +336,9 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         ok = _applyEncryptedContribution(from, amount);
         FHE.allowTransient(ok, msg.sender);
 
-        uint8 flags = _contributorFlags[from];
-        if (flags & FLAG_CONTRIBUTED == 0) {
-            _contributorFlags[from] = flags | FLAG_CONTRIBUTED;
+        if (!hasContributed(from)) {
+            if (_packedFlags) _contributorFlags[from] |= FLAG_CONTRIBUTED;
+            else _legacyContributed[from] = true;
             unchecked {
                 ++contributorCount;
             }
@@ -483,17 +493,20 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     }
 
     /// @notice Whether `contributor` has ever reached the contribution callback, including rejected attempts.
-    function hasContributed(address contributor) external view returns (bool seen) {
+    function hasContributed(address contributor) public view returns (bool seen) {
+        if (!_packedFlags) return _legacyContributed[contributor];
         return _contributorFlags[contributor] & FLAG_CONTRIBUTED != 0;
     }
 
     /// @notice Whether `contributor` has already taken their refund.
-    function refunded(address contributor) external view returns (bool done) {
+    function refunded(address contributor) public view returns (bool done) {
+        if (!_packedFlags) return _legacyRefunded[contributor];
         return _contributorFlags[contributor] & FLAG_REFUNDED != 0;
     }
 
     /// @notice Whether `contributor`'s share has already been claimed.
-    function claimed(address contributor) external view returns (bool done) {
+    function claimed(address contributor) public view returns (bool done) {
+        if (!_packedFlags) return _legacyClaimed[contributor];
         return _contributorFlags[contributor] & FLAG_CLAIMED != 0;
     }
 
@@ -585,10 +598,10 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     function _claim(address contributor, address recipient) private {
         if (state != RaiseState.Launched) revert InvalidState();
         if (recipient == address(0)) revert ZeroAddress();
-        uint8 flags = _contributorFlags[contributor];
-        if (flags & FLAG_CLAIMED != 0) revert AlreadyClaimed();
+        if (claimed(contributor)) revert AlreadyClaimed();
 
-        _contributorFlags[contributor] = flags | FLAG_CLAIMED;
+        if (_packedFlags) _contributorFlags[contributor] |= FLAG_CLAIMED;
+        else _legacyClaimed[contributor] = true;
 
         euint64 share = ShareMath.computeShare(contributions[contributor], reservedUnits, revealedTotal);
 
@@ -622,13 +635,13 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     /// @notice Pull-based confidential refund when the raise ended below `minRaise` (or stalled/aborted).
     function refund() external nonReentrant {
         if (state != RaiseState.Refunding) revert RefundUnavailable();
-        uint8 flags = _contributorFlags[msg.sender];
-        if (flags & FLAG_REFUNDED != 0) revert AlreadyRefunded();
+        if (refunded(msg.sender)) revert AlreadyRefunded();
 
         euint64 amt = contributions[msg.sender];
         if (!FHE.isInitialized(amt)) revert NothingToRefund();
 
-        _contributorFlags[msg.sender] = flags | FLAG_REFUNDED;
+        if (_packedFlags) _contributorFlags[msg.sender] |= FLAG_REFUNDED;
+        else _legacyRefunded[msg.sender] = true;
         euint64 zero = FHE.asEuint64(0);
         contributions[msg.sender] = zero;
         FHE.allowThis(zero);
@@ -645,7 +658,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     /// @notice Semantic implementation version for Beacon upgrade verification.
     /// @return Semantic version string of this launcher implementation.
     function version() external pure returns (string memory) {
-        return "v3.0.0";
+        return "v3.1.0";
     }
 
     /// @inheritdoc LauncherBase
