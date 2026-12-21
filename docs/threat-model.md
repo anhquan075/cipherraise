@@ -4,7 +4,7 @@ Who can see what, who can do what, and what we rely on. This page is the map. [`
 
 **What is protected: the amount of each contribution, each share and each dividend. What is not: addresses, timing and the total.** Zama FHE hides amounts. It does not make a wallet anonymous, and nothing here should be read that way.
 
-Status of this document: written by the author of the contracts and checked by an agent review (a subagent with a fresh context), not by an independent human audit. An external audit is still outstanding (see [mainnet readiness](./mainnet-readiness.md)).
+This is a self-assessment. An external audit is still outstanding (see [mainnet readiness](./mainnet-readiness.md)).
 
 ## Assets
 
@@ -57,6 +57,6 @@ Each row says what the party can do and which test or script shows it. Source li
 ## Not covered
 
 - Flap's own contracts (`contracts/src/flap/`) are taken as correct.
-- No Echidna run covers the `finalize` path or the tax vault's revenue accounting, and neither Slither nor Echidna runs against the real Zama stack ([audit-phase4](./audit-phase4.md)).
+- No Echidna run covers the `finalize` path or the tax vault's revenue accounting, and neither Slither nor Echidna runs against the real Zama stack.
 - Zama's decryption service, its key management and its testnet contracts.
 - The browser, the wallet and the machine of whoever uses the app.
