@@ -23,6 +23,20 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: foundry-rs/foundry-toolchain@v1
+      - name: Resolve each dependency once for the Foundry linter
+        working-directory: contracts
+        run: |
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import tomllib
+          from pathlib import Path
+
+          profile = tomllib.loads(Path("foundry.toml").read_text())["profile"]["default"]
+          print("FOUNDRY_REMAPPINGS<<EOF")
+          for remapping in profile["remappings"]:
+              prefix, path = remapping.split("=", 1)
+              print(f"{prefix}={Path(path).resolve(strict=True)}/")
+          print("EOF")
+          PY
       - run: forge build --root contracts
       # The fork suites need a live BSC RPC, so they run in their own job below.
       - run: forge test --root contracts --no-match-path "test/fork/*"
