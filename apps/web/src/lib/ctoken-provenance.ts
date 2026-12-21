@@ -11,7 +11,8 @@ import {
   WBNB_ADDRESS,
 } from "./contracts.ts";
 import { LAUNCHER_CREATED_EVENT, OPENFOUR_LAUNCHER_CREATED_EVENT, scanFactoryLaunchers } from "./launcher-events.ts";
-import { OPENFOUR_FACTORY_ADDRESS } from "./openfour.ts";
+import { SIGNABLE_FACTORIES } from "./openfour.ts";
+import { launcherLabel } from "./launcher-kind.ts";
 
 /** A confidential token the app may approve and wrap into, with the ERC-20 it must wrap. */
 export interface TrustedCToken {
@@ -54,12 +55,12 @@ export const DEPLOYED_PROVENANCE: ProvenanceSource = {
       fromBlock: BigInt(DEPLOYMENTS.cipherraise.blockNumber),
       event: LAUNCHER_CREATED_EVENT,
     },
-    {
-      name: "OpenFour",
-      address: OPENFOUR_FACTORY_ADDRESS,
-      fromBlock: BigInt(DEPLOYMENTS.openfour.blockNumber),
+    ...SIGNABLE_FACTORIES.map(record => ({
+      name: launcherLabel(record.version),
+      address: record.launcherFactory as Address,
+      fromBlock: BigInt(record.blockNumber),
       event: OPENFOUR_LAUNCHER_CREATED_EVENT,
-    },
+    })),
   ],
   quoteTokens: KNOWN_QUOTE_TOKENS,
 };

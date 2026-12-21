@@ -72,7 +72,10 @@ test("a launcher the Portal records against some other factory is rejected", asy
 test("OpenFour launchers are the factory's CREATE addresses after its implementation", async () => {
   assert.equal(getContractAddress({ from: openfour.launcherFactory as Address, nonce: 1n }), openfour.launcherImplementation);
   const factory = await findRaiseFactory(fakeClient({}), OPENFOUR_LAUNCHER);
-  assert.equal(factory, OPENFOUR_FACTORIES[0]);
+  assert.equal(factory?.factory, openfour.run.factory);
+  const currentLauncher = getContractAddress({ from: openfour.launcherFactory as Address, nonce: 2n });
+  assert.equal(await findRaiseFactory(fakeClient({}), currentLauncher), OPENFOUR_FACTORIES[0]);
+  assert.equal(await findRaiseFactory(fakeClient({}, 2), currentLauncher), null);
   const quote: RaiseQuote = {
     kind: "openfour",
     quoteAdapter: openfour.wbnbQuoteAdapter as Address,

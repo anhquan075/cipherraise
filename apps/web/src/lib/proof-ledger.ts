@@ -164,7 +164,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     title: "Source matches on Sourcify",
-    claim: "Sourcify matched nine Flap contracts and the OpenFour v1.2 factory and implementation for new raises.",
+    claim: "Sourcify matched nine Flap contracts and the OpenFour v1.3 factory and implementation for new raises.",
     status: "testnet",
     evidence: {
       kind: "verification",

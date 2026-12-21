@@ -41,7 +41,7 @@ function chain(opts: { code: string; created?: boolean; allowed?: boolean; under
 
 test("each supported clone uses its own factory and deployment block, never the retired v1.0 factory", async () => {
   const { openfour } = deployment;
-  for (const record of [openfour, openfour.previousFactories.openfour_v1_1_0]) {
+  for (const record of [openfour, openfour.previousFactories.openfour_v1_2_0, openfour.previousFactories.openfour_v1_1_0]) {
     const start = BigInt(record.blockNumber);
     const { client, calls } = chain({
       code: cloneRuntimeCode(record.launcherImplementation as Address),
