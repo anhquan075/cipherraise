@@ -36,7 +36,7 @@ A wallet limit equal to the hard cap is allowed, which makes the oracle as wide 
 Unwrapping an encrypted balance to the plain token publishes the amount that was unwrapped.
 
 - **A whole share.** The share reveals the contribution, by public arithmetic (`share x total / reserved`). The claim panel warns about this.
-- **A dividend.** Converting a dividend from the tax vault shows its size, and from it the contribution (`vault/CrowdTaxVault.sol:280` is where the payout is granted to the contributor; the amount follows from the contributor's share and the public revenue figures).
+- **A dividend.** Converting a dividend from the tax vault shows its size, and from it the contribution (`vault/CrowdTaxVault.sol:278` is where the payout is granted to the contributor; the amount follows from the contributor's share and the public revenue figures).
 - **A refund.** Converting a refund back shows the refund, which is the contribution.
 - **From a fresh address.** Converting from the recipient address of a `claimTo` shows the same amount. The claim links the recipient to the contributor publicly.
 
@@ -64,7 +64,7 @@ A direct `claim()` does not cancel a signed dividend voucher. The [tax vault](..
 
 ### The vault still reports `v2.0.0`
 
-The vault's `version()` returns `"v2.0.0"` and its EIP-712 domain version is `"2"` (`CrowdTaxVault.sol:188`, `:286`), although its signed struct changed in `v3.0.0`. A signature over the old struct is rejected (`test_vaultRejectsSignaturesOverThePreviousStructAndDomain`), so this is not exploitable, but a script or page that tells vault versions apart by that string cannot tell the old vault from the new one. The launcher reports `v3.0.0`; use its version, or the vault's address, to tell deployments apart.
+The vault's `version()` returns `"v2.0.0"` and its EIP-712 domain version is `"2"` (`CrowdTaxVault.sol:188`, `:284`), although its signed struct changed in `v3.0.0`. A signature over the old struct is rejected (`test_vaultRejectsSignaturesOverThePreviousStructAndDomain`), so this is not exploitable, but a script or page that tells vault versions apart by that string cannot tell the old vault from the new one. The launcher reports `v3.0.0`; use its version, or the vault's address, to tell deployments apart.
 
 ### Test amounts of the 18 Dec runs are public
 
