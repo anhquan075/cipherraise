@@ -10,7 +10,7 @@ const of = deploymentsJson.openfour;
 
 export const OPENFOUR_CORE_ADDRESS = of.core as Address;
 export const OPENFOUR_FACTORY_ADDRESS = of.launcherFactory as Address;
-export const SIGNABLE_FACTORIES = [of, of.previousFactories.openfour_v1_2_0, of.previousFactories.openfour_v1_1_0];
+const SIGNABLE_FACTORIES = [of, of.previousFactories.openfour_v1_2_0, of.previousFactories.openfour_v1_1_0];
 export const OPENFOUR_QUOTE_ADAPTER_ADDRESS = of.wbnbQuoteAdapter as Address;
 
 /** New raises pin the six preset blobs on chain. Older factories permitted a zero commitment. */

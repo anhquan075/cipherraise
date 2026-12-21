@@ -17,6 +17,7 @@ const OF_LAUNCHER = addr(0xb1);
 const OF_SHARE = addr(0x61);
 
 interface FakeOptions {
+  flapFactory?: Address;
   ofFactory?: Address;
   head?: bigint;
   launchers?: Map<bigint, Address>;
@@ -26,6 +27,7 @@ interface FakeOptions {
 }
 
 function fakeClient({
+  flapFactory = FACTORY,
   ofFactory = OF_FACTORY,
   head = 25_000n,
   launchers = new Map([[12_000n, LAUNCHER], [20_000n, UNLAUNCHED]]),
@@ -51,7 +53,7 @@ function fakeClient({
     getLogs: async ({ address, fromBlock, toBlock }: { address: Address; fromBlock: bigint; toBlock: bigint }) => {
       stats.getLogs++;
       if (failLogs === true || failLogs === address) throw new Error("history pruned");
-      const byFactory = address === FACTORY ? launchers : address === ofFactory ? ofLaunchers : new Map<bigint, Address>();
+      const byFactory = address === flapFactory ? launchers : address === ofFactory ? ofLaunchers : new Map<bigint, Address>();
       return [...byFactory]
         .filter(([block]) => block >= fromBlock && block <= toBlock)
         .map(([, launcher]) => ({ address, args: { launcher } }));
@@ -106,26 +108,39 @@ test("accepts the share token of a launcher the factory created", async () => {
   });
 });
 
-test("Run 7 shares still require creation evidence from the original OpenFour factory", async () => {
-  const { run, blockNumber } = DEPLOYMENTS.openfour;
-  const head = BigInt(blockNumber);
-  const options = {
-    head,
-    ofFactory: run.factory as Address,
-    contracts: {
-      [run.launcher]: { shareToken: run.shareToken, launchedToken: run.token },
-      [run.shareToken]: { underlying: run.token, name: "Test share", symbol: "cTEST" },
-      [run.token]: { symbol: "TEST" },
-    },
-  };
-  const { client } = fakeClient({ ...options, ofLaunchers: new Map([[head - 1n, run.launcher as Address]]) });
-  const result = await checkCToken(client, run.shareToken as Address);
-  assert.equal(result.status, "trusted");
-  assert.equal(result.token.source.kind, "share");
-  assert.equal(result.token.source.launcher, run.launcher);
-  const missing = fakeClient({ ...options, ofLaunchers: new Map() });
-  assert.equal((await checkCToken(missing.client, run.shareToken as Address)).status, "untrusted");
-});
+const flapV2 = DEPLOYMENTS.previousDeployments.v2_0_0;
+const { previousFactories, run: run7 } = DEPLOYMENTS.openfour;
+const run5Factory = previousFactories.openfour_v1_0_0;
+for (const [name, factory, run] of [
+  ["Flap v2", flapV2, flapV2.livePhase3E2E.run1],
+  ["Run 5", run5Factory, run5Factory.run],
+  ["Run 7", previousFactories.openfour_v1_1_0, run7],
+] as const) {
+  test(`${name} shares require original factory evidence and the matching underlying`, async () => {
+    const head = BigInt(DEPLOYMENTS.openfour.blockNumber);
+    const token = "launchedToken" in run ? run.launchedToken : run.token;
+    const options = {
+      head,
+      ...(factory === flapV2 ? { flapFactory: factory.launcherFactory as Address } : { ofFactory: factory.launcherFactory as Address }),
+      contracts: {
+        [run.launcher]: { shareToken: run.shareToken, launchedToken: token },
+        [run.shareToken]: { underlying: token, name: "Test share", symbol: "cTEST" },
+        [token]: { symbol: "TEST" },
+      },
+    };
+    const logs = new Map([[BigInt(factory.blockNumber) + 1n, run.launcher as Address]]);
+    const { client, state } = fakeClient({ ...options, ...(factory === flapV2 ? { launchers: logs } : { ofLaunchers: logs }) });
+    const share = run.shareToken as Address;
+    const result = await checkCToken(client, share);
+    assert.equal(result.status, "trusted");
+    assert.equal(result.token.source.kind, "share");
+    assert.equal(result.token.source.launcher, run.launcher);
+    const missing = fakeClient({ ...options, launchers: new Map(), ofLaunchers: new Map() });
+    assert.equal((await checkCToken(missing.client, share)).status, "untrusted");
+    state[share].underlying = WBNB_ADDRESS;
+    assert.equal((await checkCToken(client, share)).status, "untrusted");
+  });
+}
 
 test("accepts the share token of a launcher the OpenFour factory created", async () => {
   const { client } = fakeClient();

@@ -11,7 +11,6 @@ import {
   WBNB_ADDRESS,
 } from "./contracts.ts";
 import { LAUNCHER_CREATED_EVENT, OPENFOUR_LAUNCHER_CREATED_EVENT, scanFactoryLaunchers } from "./launcher-events.ts";
-import { SIGNABLE_FACTORIES } from "./openfour.ts";
 import { launcherLabel } from "./launcher-kind.ts";
 
 /** A confidential token the app may approve and wrap into, with the ERC-20 it must wrap. */
@@ -47,6 +46,8 @@ export interface ProvenanceSource {
   quoteTokens: ReadonlyArray<{ token: Address; underlying: Address }>;
 }
 
+const { openfour, previousDeployments: { v2_0_0: flapV2 } } = DEPLOYMENTS;
+
 export const DEPLOYED_PROVENANCE: ProvenanceSource = {
   factories: [
     {
@@ -55,7 +56,14 @@ export const DEPLOYED_PROVENANCE: ProvenanceSource = {
       fromBlock: BigInt(DEPLOYMENTS.cipherraise.blockNumber),
       event: LAUNCHER_CREATED_EVENT,
     },
-    ...SIGNABLE_FACTORIES.map(record => ({
+    {
+      name: launcherLabel(flapV2.version),
+      address: flapV2.launcherFactory as Address,
+      fromBlock: BigInt(flapV2.blockNumber),
+      event: LAUNCHER_CREATED_EVENT,
+    },
+    // Existing shares remain redeemable even when the signer no longer supports new launches.
+    ...[openfour, ...Object.values(openfour.previousFactories)].map(record => ({
       name: launcherLabel(record.version),
       address: record.launcherFactory as Address,
       fromBlock: BigInt(record.blockNumber),
