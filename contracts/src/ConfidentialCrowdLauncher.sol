@@ -88,6 +88,9 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     uint32 public constant MIN_VESTING_DURATION = 30 days;
     uint32 public constant MAX_VESTING_DURATION = 4 * 365 days;
     uint256 private constant BPS_DENOMINATOR = 10_000;
+    uint8 private constant FLAG_CONTRIBUTED = 1 << 0;
+    uint8 private constant FLAG_REFUNDED = 1 << 1;
+    uint8 private constant FLAG_CLAIMED = 1 << 2;
 
     bytes32 private constant EIP712_DOMAIN_TYPEHASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
@@ -105,11 +108,13 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     RaiseState public state;
     uint64 public saleDeadline;
 
-    // Hot callback slot: auditor (20B) + contributorCount (8B) = 28B
+    // Hot callback slot: auditor (20B) + contributorCount (8B) + layout selector (1B).
     // NOTE: `contributorCount` counts unique callback callers (including rejected/0 attempts) to avoid
     // leaking encrypted cap outcomes. Never use `contributorCount` as a financial divisor.
     address public auditor;
     uint64 public contributorCount;
+    // Only new proxies opt in. Existing raises keep reading and writing their original mappings.
+    bool private _packedFlags;
 
     address public vaultFactory;
     bytes32 public launchSalt;
@@ -132,8 +137,10 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     euint64 private eHardCap;
     euint64 public totalRaised;
     mapping(address contributor => euint64 amount) public contributions;
-    mapping(address contributor => bool seen) public hasContributed;
-    mapping(address contributor => bool done) public refunded;
+    /// @custom:oz-renamed-from hasContributed
+    mapping(address contributor => bool seen) private _legacyContributed;
+    /// @custom:oz-renamed-from refunded
+    mapping(address contributor => bool done) private _legacyRefunded;
 
     // Phase 3 extensions
     address public shareTokenDeployer;
@@ -146,7 +153,8 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     uint256 public reservedTokens;
     bool private _launching;
     CoprocessorConfig private _fheConfig;
-    mapping(address contributor => bool done) public claimed;
+    /// @custom:oz-renamed-from claimed
+    mapping(address contributor => bool done) private _legacyClaimed;
     mapping(address contributor => uint256 nonce) public claimNonces;
 
     // Creator tranche: wallet (20B) + creatorBps (2B) + vestingDuration (4B) = 26B
@@ -155,6 +163,9 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     uint32 public vestingDuration;
 
     uint256[27] private __gap;
+
+    // Appended beyond the original reserved range so independent beacon extensions keep their slots.
+    mapping(address contributor => uint8 flags) private _contributorFlags;
 
     event Contributed(address indexed contributor);
     event RaiseClosed(bytes32 indexed totalHandle);
@@ -275,6 +286,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         quoteAdapter = c.quoteAdapter;
         cQuote = resolvedQuote;
         state = RaiseState.Open;
+        _packedFlags = true;
         saleDeadline = uint64(block.timestamp + c.saleDuration);
 
         if (c.auditor != address(0)) {
@@ -324,8 +336,9 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         ok = _applyEncryptedContribution(from, amount);
         FHE.allowTransient(ok, msg.sender);
 
-        if (!hasContributed[from]) {
-            hasContributed[from] = true;
+        if (!hasContributed(from)) {
+            if (_packedFlags) _contributorFlags[from] |= FLAG_CONTRIBUTED;
+            else _legacyContributed[from] = true;
             unchecked {
                 ++contributorCount;
             }
@@ -479,6 +492,24 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         return (DISTRIBUTED_TOKEN * creatorBps) / BPS_DENOMINATOR;
     }
 
+    /// @notice Whether `contributor` has ever reached the contribution callback, including rejected attempts.
+    function hasContributed(address contributor) public view returns (bool seen) {
+        if (!_packedFlags) return _legacyContributed[contributor];
+        return _contributorFlags[contributor] & FLAG_CONTRIBUTED != 0;
+    }
+
+    /// @notice Whether `contributor` has already taken their refund.
+    function refunded(address contributor) public view returns (bool done) {
+        if (!_packedFlags) return _legacyRefunded[contributor];
+        return _contributorFlags[contributor] & FLAG_REFUNDED != 0;
+    }
+
+    /// @notice Whether `contributor`'s share has already been claimed.
+    function claimed(address contributor) public view returns (bool done) {
+        if (!_packedFlags) return _legacyClaimed[contributor];
+        return _contributorFlags[contributor] & FLAG_CLAIMED != 0;
+    }
+
     /// @inheritdoc IStrategy
     /// @notice Flap Portal callback transferring the `EXPLICIT` reserved token supply to this launcher.
     function initializeDistribution(address token_, uint256 amount, bytes calldata, bytes32) external override onlyHub {
@@ -567,9 +598,10 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     function _claim(address contributor, address recipient) private {
         if (state != RaiseState.Launched) revert InvalidState();
         if (recipient == address(0)) revert ZeroAddress();
-        if (claimed[contributor]) revert AlreadyClaimed();
+        if (claimed(contributor)) revert AlreadyClaimed();
 
-        claimed[contributor] = true;
+        if (_packedFlags) _contributorFlags[contributor] |= FLAG_CLAIMED;
+        else _legacyClaimed[contributor] = true;
 
         euint64 share = ShareMath.computeShare(contributions[contributor], reservedUnits, revealedTotal);
 
@@ -603,12 +635,13 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     /// @notice Pull-based confidential refund when the raise ended below `minRaise` (or stalled/aborted).
     function refund() external nonReentrant {
         if (state != RaiseState.Refunding) revert RefundUnavailable();
-        if (refunded[msg.sender]) revert AlreadyRefunded();
+        if (refunded(msg.sender)) revert AlreadyRefunded();
 
         euint64 amt = contributions[msg.sender];
         if (!FHE.isInitialized(amt)) revert NothingToRefund();
 
-        refunded[msg.sender] = true;
+        if (_packedFlags) _contributorFlags[msg.sender] |= FLAG_REFUNDED;
+        else _legacyRefunded[msg.sender] = true;
         euint64 zero = FHE.asEuint64(0);
         contributions[msg.sender] = zero;
         FHE.allowThis(zero);
@@ -625,7 +658,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     /// @notice Semantic implementation version for Beacon upgrade verification.
     /// @return Semantic version string of this launcher implementation.
     function version() external pure returns (string memory) {
-        return "v3.0.0";
+        return "v3.1.0";
     }
 
     /// @inheritdoc LauncherBase
