@@ -1,12 +1,12 @@
-import { VERIFIED_E2E_RUN1 } from "./contracts";
+import { flapDemo } from "./flap-demo";
 
 export const PAGES = [
   { label: "Home", path: "/" },
   { label: "Sandbox", path: "/sandbox" },
-  { label: "Raise", path: "/raise", to: `/raise/${VERIFIED_E2E_RUN1.launcher}` },
+  { label: "Proof", path: "/proof" },
+  { label: "Raise", path: "/raise", to: `/raise/${flapDemo.launcher}` },
   { label: "Create", path: "/create" },
   { label: "Wallet", path: "/wallet" },
   { label: "Visibility", path: "/visible" },
-  { label: "Proof", path: "/proof" },
   { label: "Auditor", path: "/auditor" },
 ];

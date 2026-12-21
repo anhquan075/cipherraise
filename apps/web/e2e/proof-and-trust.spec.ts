@@ -14,8 +14,41 @@ test("the wallet-free tour distinguishes the simulation, live fork and visibilit
   await expect(page).toHaveURL("/visible");
 });
 
+test("CRFIVE separates public receipts from local checks on Home, Proof and Raise", async ({ page }) => {
+  const token = "https://testnet.flap.sh/bnb-testnet/0xdf75fd4999bc35427ec2c78c5f263a5c05017777";
+  const flap = page.getByRole("link", { name: "CRFIVE on Flap" });
+  await page.goto("/");
+  await expect(flap).toHaveAttribute("href", token);
+  await page.getByRole("link", { name: /Flap payout checks/ }).click();
+  await expect(page).toHaveURL("/proof?run=10&step=dividends");
+  await expect(flap).toHaveAttribute("href", token);
+  const trail = page.locator(".receipt-trail");
+  await expect(trail).toContainText("5/5");
+  await expect(trail).toContainText("5 of 23 receipts");
+  await expect(trail.getByText("Local pass")).toHaveCount(5);
+  await expect(trail.getByRole("link", { name: /B · relayed/ })).toHaveAttribute("href", /5f4effd7/);
+  await trail.getByText("How the wallets checked their payouts").click();
+  for (const width of [320, 360, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await trail.getByRole("button", { name: "Check Run 10 on chain" }).click();
+  await expect(trail.getByRole("button", { name: /Run 10 matched/ })).toBeVisible({ timeout: 20_000 });
+  await trail.getByRole("button", { name: "Check decryption permissions" }).click();
+  await expect(trail.locator(".access-sample strong")).toHaveText(["Off", "Allowed", "Off", "Off", "Off", "Off"], { timeout: 15_000 });
+  await trail.getByRole("link", { name: "Open Run 10 raise" }).click();
+  await expect(page.getByTestId("raise-status")).toContainText("CipherRaise Five (CRFIVE)", { timeout: 15_000 });
+  await expect(flap).toHaveAttribute("href", token);
+  await expect(page.getByRole("link", { name: "See five payouts" })).toHaveAttribute("href", "/proof?run=10&step=dividends");
+  await page.getByTestId("raise-timeline").getByRole("button", { name: /Launch/ }).click();
+  await expect(page.getByRole("region", { name: "Launch evidence" }).getByRole("link", { name: /^Launch / })).toHaveAttribute("href", /2ed10ab69ecbe2b4/);
+  for (const address of ["df75fd4999bc3542", "b990694f6e6de365", "f1a5b6b646023d56"]) {
+    await expect(page.locator(`a[href*="testnet.bscscan.com/address/0x${address}" i]`).first()).toBeVisible();
+  }
+});
+
 test("Run 4 checks live BSC Testnet receipts without a wallet", async ({ page }) => {
-  await page.goto("/proof");
+  await page.goto("/proof?run=4");
   const trail = page.getByRole("region", { name: "From raise to dividend" });
   await trail.getByRole("button", { name: "Check Run 4 on chain" }).click();
   await expect(trail.getByRole("status").filter({ hasText: "10 receipts matched" })).toBeVisible({ timeout: 20_000 });
@@ -57,7 +90,7 @@ test("Run 4 indicates progress, fails over and lets a phone retry without a fals
   });
   const backup = "https://data-seed-prebsc-1-s1.bnbchain.org:8545/**";
   await page.route(backup, route => route.abort());
-  await page.goto("/proof");
+  await page.goto("/proof?run=4");
   await page.getByRole("button", { name: "Check Run 4 on chain" }).click();
   await expect(page.getByRole("button", { name: "Checking 0 of 10" })).toBeDisabled();
   release();
@@ -143,12 +176,12 @@ for (const width of [360, 1440]) {
     await trail.getByRole("button", { name: "Flap" }).click();
     await expect(page).toHaveURL("/proof");
     await expect(page.getByText("Wrong network", { exact: false })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Check Run 4 on chain" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Check Run 10 on chain" })).toBeVisible();
   });
 
   test(`wallet-free receipt trail and cap comparison at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto("/proof");
+    await page.goto("/proof?step=raise");
     const trail = page.getByRole("region", { name: "From raise to dividend" });
     const map = trail.getByRole("group", { name: "Recorded milestones" });
     const stages = map.getByRole("button");

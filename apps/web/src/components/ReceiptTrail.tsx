@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ArrowRight, ExternalLink, Receipt } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import { proofHashes, RUN_FOUR, RUN_SEVEN, RUN_EIGHT } from "../lib/proof-ledger";
+import { proofHashes, RUN_FOUR, RUN_SEVEN, RUN_EIGHT, RUN_TEN } from "../lib/proof-ledger";
+import { flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
 import eight from "../data/openfour-run-8.json";
 import { FlapMark } from "./FlapMark";
 import { FourMemeMark } from "./FourMemeMark";
@@ -82,14 +83,16 @@ export function ReceiptTrail() {
   const [params, setParams] = useSearchParams();
   const historical = params.get("run") === "7";
   const fork = historical || params.get("run") === "8";
-  const number = historical ? 7 : fork ? 8 : 4;
-  const trail = historical ? RUN_SEVEN : fork ? RUN_EIGHT : RUN_FOUR;
+  const legacy = params.get("run") === "4" || (!params.has("run") && params.has("step"));
+  const number = historical ? 7 : fork ? 8 : legacy ? 4 : 10;
+  const trail = historical ? RUN_SEVEN : fork ? RUN_EIGHT : legacy ? RUN_FOUR : RUN_TEN;
   const index = Math.max(0, trail.findIndex(({ title }) => title.toLowerCase() === params.get("step")));
-  const run = historical ? DEPLOYMENTS.openfour.run : fork ? eight : runs.ev4;
+  const run = historical ? DEPLOYMENTS.openfour.run : fork ? eight : legacy ? runs.ev4 : flapDemo;
   const total = trail.reduce((sum, stage) => sum + stage.receipts.length, 0);
   function select(nextFork: boolean, stage?: string) {
     const next = new URLSearchParams(params);
     if (nextFork) next.set("run", historical ? "7" : "8");
+    else if (stage || legacy) next.set("run", legacy ? "4" : "10");
     else next.delete("run");
     if (stage) next.set("step", stage.toLowerCase());
     else next.delete("step");
@@ -108,9 +111,24 @@ export function ReceiptTrail() {
             <FourMemeMark /> Four.meme fork
           </button>
         </div>
-        <Link to={`/raise/${run.launcher}`} className="accent-link num">Run {number}: {shortHex(run.launcher)}</Link>
+        <div className="row-wrap">
+          {number === 10 && <a href={flapTokenUrl(flapDemo.token)} className="accent-link row-wrap" target="_blank" rel="noreferrer">
+            CRFIVE on Flap <ExternalLink size={14} aria-hidden="true" />
+          </a>}
+          <Link to={`/raise/${run.launcher}`} className="accent-link">Open Run {number} raise</Link>
+        </div>
       </div>
-      <h2 className="wb-section__title" id="trail-title">{fork ? "From raise to returned quote" : "From raise to dividend"}</h2>
+      <div className="row-between">
+        <div className="stack-xs">
+          <h2 className="wb-section__title" id="trail-title">{fork ? "From raise to returned quote" : "From raise to dividend"}</h2>
+          <p className="meta-txt">{number === 10 ? "One operator, five scripted wallets. Select a step to inspect its transactions." :
+            fork ? "Our OpenFour testnet fork, not Four.meme production." : "Run 4 used injected test wallets. Dividend amounts were not checked."}</p>
+        </div>
+        {number === 10 && <button className="payout-score" type="button" onClick={() => select(false, last ? "Raise" : "Dividends")}>
+          <strong className="num">{matchedDividends}/5</strong>
+          <span>Local payout checks passed<small>{last ? "Start at the raise" : "See dividends"} <ArrowRight size={14} aria-hidden="true" /></small></span>
+        </button>}
+      </div>
       <div className="receipt-map" role="group" aria-label="Recorded milestones">
         {trail.map(({ title }, i) => (
           <button key={title} type="button" aria-pressed={i === index} aria-controls="milestone-receipts"
@@ -127,10 +145,16 @@ export function ReceiptTrail() {
             <MotionSwap swapKey={`${run.launcher}-${index}`} className="stack-xs">
               <span className="receipt-count row-wrap">
                 <Receipt size={16} aria-hidden="true" />
-                {step.receipts.length} of {total} receipts
+                Step {index + 1}/{trail.length} · {step.receipts.length} of {total} receipts
               </span>
               <h3 className="row-wrap">{step.route[0]} <ArrowRight aria-label="to" size={21} /> {step.route[1]}</h3>
               <p>{step.summary}</p>
+              {number === 10 && last && <details className="preset-method">
+                <summary>How the wallets checked their payouts</summary>
+                <p>Each wallet decrypted its own cUSD balance before and after the claim. The increase matched the formula below. Public receipts cannot prove amounts.</p>
+                <code>{flapDemo.rule}</code>
+                <p>At block {flapDemo.permissionBlock}, only the owner among the five could read each checked record. This was a scripted test, not a hosted extension session.</p>
+              </details>}
               {last && <Link className="accent-link" to="/visible">What can observers infer?</Link>}
             </MotionSwap>
             <button type="button" className={`btn btn--sm ${last ? "btn--ghost" : "btn--primary"}`}
@@ -140,10 +164,11 @@ export function ReceiptTrail() {
           </div>
           <MotionSwap swapKey={`${run.launcher}-${index}`}>
             <ol className="receipt-events" aria-label="BscScan transactions">
-              {step.receipts.map(([label, key]) => (
+              {step.receipts.map(([label, key], i) => (
                 <li key={key}>
                   <a href={txUrl(txHashes[key])} target="_blank" rel="noreferrer">
                     {label}
+                    {number === 10 && last && <span className="ok-txt">Local {flapDemo.results[i].localCheck}</span>}
                     <span className="num">{shortHex(txHashes[key])}</span>
                     <ExternalLink size={14} aria-hidden="true" />
                   </a>
@@ -161,7 +186,9 @@ export function ReceiptTrail() {
             {historical ? "View Run 8 (v1.3)" : "Compare Run 7 (v1.1)"}
           </Link>
         </p>
-          : !last && <p className="meta-txt">Run 4 confirms the claims, not the dividend amounts.</p>}
+          : <Link className="accent-link" to={`/proof?run=${legacy ? 10 : 4}&step=${step.title.toLowerCase()}`}>
+            {legacy ? "See five checked payouts in Run 10" : "Compare Run 4 (two claims)"}
+          </Link>}
         <Link className="accent-link meta-txt" to={fork ? "/create?target=fourmeme" : "/sandbox?tour=1"}>
           {fork ? "Explore fork settings" : "Try the simulation"}
         </Link>
@@ -183,7 +210,7 @@ function RecoveryPaths() {
       </div>
       <MotionCollapse open={showRecovery}>
         <section className="stack-sm" aria-label="Recovery paths">
-          <h3>Recovery paths outside Run 4</h3>
+          <h3>Recovery paths from other raises</h3>
           <dl className="recovery-paths">
             <div>
               <dt>Minimum missed</dt>

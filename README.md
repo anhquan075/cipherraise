@@ -16,8 +16,8 @@
 
 A public presale shows everyone how much a wallet put in. CipherRaise checks caps and adds contributions while the amounts are encrypted. A successful transfer can still credit **zero**. At close the contract reveals the pool total, even if the raise fails.
 
-1. Open the [Sandbox](https://cipherraise.vercel.app/sandbox) without a wallet. Find **Did both transfers count?** and switch from **Public view** to **Holder view**. These are simulated balances.
-2. Open [Proof](https://cipherraise.vercel.app/proof) and follow the Flap launch through the pool trade and dividend claims. Compare the receipts with the evidence below.
+1. Open the [Sandbox tour](https://cipherraise.vercel.app/sandbox?tour=1) without a wallet. Switch from **Public view** to **Holder view**. These are simulated balances.
+2. Open [Proof](https://cipherraise.vercel.app/proof?run=10) to follow the five-wallet launch. View [CRFIVE on Flap](https://testnet.flap.sh/bnb-testnet/0xdf75fd4999bc35427ec2c78c5f263a5c05017777) or check the public receipts against BSC Testnet.
 3. Read [what stays visible](https://cipherraise.vercel.app/visible). Addresses, timing, wraps, recipients and the final total are public. A small pool or a full unwrap can reveal an individual amount. A named auditor can decrypt contributions and infer payouts.
 
 > **Testnet only.** No independent audit. Do not use real funds. If the pooled unwrap never completes, neither launch nor abort can release the funds. See the [threat model](docs/threat-model.md) and [mainnet blockers](docs/mainnet-readiness.md).
@@ -26,6 +26,7 @@ A public presale shows everyone how much a wallet put in. CipherRaise checks cap
 
 | Path | Inspect on BscScan | What was checked |
 | :--- | :--- | :--- |
+| [Flap · Run 10](apps/web/src/data/flap-run-10.json) | [Pool launch](https://testnet.bscscan.com/tx/0x2ed10ab69ecbe2b4d5130711271135ab1efd106339a154d98eea501600d6f7d1) · [Direct dividend](https://testnet.bscscan.com/tx/0x754eac1e8bf728620ae4d41bfd8523176ca7a296a3aa2457156fe8842508bf51) · [Relayed dividend](https://testnet.bscscan.com/tx/0x5f4effd748365aa31244185968dd221bc6ec0e80f0cb1c549b7759ad64d300ed) | One operator, five scripted wallets. All five privately checked shares and positive cUSD increases against the revenue index. Not an extension test. Public receipts cannot verify private amounts. |
 | [Flap · Run 4](evidence/testnet-run-4-full-flow/) | [Pool launch](https://testnet.bscscan.com/tx/0x20760a5f993be1a9da013403081c839ecdd42c098effcac644a4b2f1ff46681f) · [Direct dividend](https://testnet.bscscan.com/tx/0x26dd8ce6dbb4e482ae3a10c0bb17087dc2fd8569a1384f9015412ab1b2edd107) · [Relayed dividend](https://testnet.bscscan.com/tx/0x76ce9c1fea123da29c9c8ab500475fb2502692fccfc9278e473d661272230f5e) | Browser test with injected wallets. Share ratios checked locally. Dividend events confirmed, amounts not verified. |
 | [OpenFour v1.3 · Run 8](apps/web/src/data/openfour-run-8.json) | [Sell-out](https://testnet.bscscan.com/tx/0x4bee9cedc85480b51ea03b58d9d1c2cb176edc9cab4f2bd4bbfe71137ad06267) · [Launcher](https://testnet.bscscan.com/address/0x60743EA12Cf4DA12667d7CB40341d995aF069c7e) | Committed preset on our fork. Three scripted wallets checked shares and unused quote locally. Of 17 rewrapped units, 16 were distributed and one remained after rounding. Pool migration not verified. |
 | [OpenFour v1.1 · Run 7](evidence/testnet-run-7-openfour/) | [Sell-out](https://testnet.bscscan.com/tx/0xc10fa11b0179f71107140c325631ee6d2ca7b035acf68f3a8d01e3bb14ae126e) · [Launcher](https://testnet.bscscan.com/address/0x5358B50B6cC1448A979932B2472091Bc3AF5f26C) | Three scripted wallets checked shares and returned quote locally. Pool migration not verified. |

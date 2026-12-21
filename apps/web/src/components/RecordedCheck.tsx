@@ -4,22 +4,25 @@ import { Check, ScanLine } from "lucide-react";
 import { addressUrl, shortHex } from "../lib/contracts";
 import { checkPermissions, checkRecordedRun, quoteRate, runFourPool, runSevenBudget, runEightBudget, type RecordedRun } from "../lib/recorded-check";
 import { MotionCollapse, MotionSwap } from "./MotionSwap";
+import { flapDemo } from "../lib/flap-demo";
 
 const outcomes = {
   2: "Three refund events matched encrypted transfers to the original wallets.",
   4: "10 receipts matched: contributions, launch, shares, both trades, vault sync and dividends.",
   7: "10 receipts matched: contributions, sell-out, shares and returned quote.",
   8: "11 receipts matched, including factory creation, sell-out and returns. The v1.3 settings hash matches the preset.",
+  10: "23 receipts matched from creation through all five dividend claims.",
 };
 
 export function RecordedCheck({ run, primary = false }: { run: RecordedRun; primary?: boolean }) {
   const [state, setState] = useState<"idle" | "pending" | "matched" | "mismatch" | "network" | "unavailable">("idle");
   const [progress, setProgress] = useState({ count: 0, backup: false });
-  const total = run === 2 ? 3 : run === 8 ? 11 : 10;
+  const total = run === 2 ? 3 : run === 8 ? 11 : run === 10 ? 23 : 10;
+  const pool = run === 10 ? flapDemo.pool : runFourPool;
   const messages = {
     idle: "Check public events without a wallet. Private amounts stay encrypted.",
     pending: progress.backup ? "Retrying on a second BSC Testnet node..." : "Reading BSC Testnet receipts...",
-    matched: `${outcomes[run]} Private amounts not verified.`,
+    matched: `${outcomes[run]} This public check cannot verify private amounts.`,
     mismatch: "The chain data did not match the recording. Inspect the receipts.",
     network: "Wrong network. This check requires BSC Testnet.",
     unavailable: "Could not read all records. Retry or open the receipts in BscScan.",
@@ -53,11 +56,11 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
         </div>
       </div>
       {run !== 2 && <MotionCollapse open={state === "matched"} className="stack-md">
-        {run === 4 ? (
+        {run === 4 || run === 10 ? (
           <p className="meta-txt">
-            The Portal logged the launched token. Wallet C bought and sold through{" "}
-            <a className="accent-link" href={addressUrl(runFourPool)} target="_blank" rel="noreferrer">
-              pool {shortHex(runFourPool)}
+            The Portal logged the launched token. Wallet {run === 10 ? "D" : "C"} bought and sold through{" "}
+            <a className="accent-link" href={addressUrl(pool)} target="_blank" rel="noreferrer">
+              pool {shortHex(pool)}
             </a>{" "}
             before the vault recorded new revenue. This sequence does not establish where every tax payment came from.
           </p>
@@ -92,9 +95,11 @@ function BudgetBreakdown({ run }: { run: 7 | 8 }) {
   );
 }
 
-function PermissionSample({ run }: { run: 4 | 7 | 8 }) {
+function PermissionSample({ run }: { run: Exclude<RecordedRun, 2> }) {
   const [result, setResult] = useState<Awaited<ReturnType<typeof checkPermissions>> | "loading" | "error" | null>(null);
-  const labels = run === 4 ? ["Relayer A", "Holder B", "Wallet C"] : ["Holder 1", "Wallet 2", "Wallet 3"];
+  const flap = run === 4 || run === 10;
+  const labels = flap ? ["Relayer A", "Holder B", "Wallet C"] : ["Holder 1", "Wallet 2", "Wallet 3"];
+  if (run === 10) labels.push("Wallet D", "Wallet E");
   async function read() {
     if (result === "loading") return;
     setResult("loading");
@@ -111,7 +116,7 @@ function PermissionSample({ run }: { run: 4 | 7 | 8 }) {
         <HintButton className="btn btn--primary btn--sm" type="button" reason={result === "loading" && "Wait for the testnet permission check to finish."} onClick={read}>
           Check decryption permissions
         </HintButton>
-        <span className="meta-txt">{run === 4 ? "B’s cumulative dividend" : "Wallet 1’s share balance"}</span>
+        <span className="meta-txt">{flap ? "B’s cumulative dividend" : "Wallet 1’s share balance"}</span>
       </div>
       <div role="status">
         {result === "loading" ? "Reading permissions…" : result === "error" ? "Permissions unavailable. Try again." : result && (
@@ -125,7 +130,7 @@ function PermissionSample({ run }: { run: 4 | 7 | 8 }) {
               {!result.expected && <strong>Unexpected permissions. </strong>}
               <a className="accent-link" href={`https://testnet.bscscan.com/block/${result.blockNumber}`} target="_blank" rel="noreferrer">
                 Block {result.blockNumber.toString()}
-              </a> · Three wallet permissions and the public flag only. No decryption requested.
+              </a> · {labels.length} wallet permissions and the public flag only. No decryption requested.
             </p>
           </MotionSwap>
         )}

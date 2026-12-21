@@ -50,8 +50,8 @@ export function CapComparison() {
       <div className="row-between">
         <p>{holder
           ? "Only 300 cUSD of room remained. The contract returned all 350 cUSD."
-          : "Both transactions succeeded. Switch to Holder view to see which deposit counted."}</p>
-        <Link className="accent-link" to="/proof?step=launch">Trace the Flap launch on testnet</Link>
+          : "Both transfers succeeded. The public receipts don’t show how much counted."}</p>
+        <Link className={holder ? "btn btn--primary btn--sm" : "accent-link"} to="/proof?run=10">Trace the Flap launch on testnet</Link>
       </div>
     </section>
   );

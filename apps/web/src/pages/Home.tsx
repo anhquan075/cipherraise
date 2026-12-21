@@ -4,6 +4,7 @@ import { useInView } from "motion/react";
 import { ArrowRight, Play } from "lucide-react";
 import { parseAbiItem, type Address } from "viem";
 import { useMediaQuery } from "../lib/use-media-query";
+import { dividendDemo, flapDemo, matchedDividends } from "../lib/flap-demo";
 import { HeroGrid } from "../components/HeroGrid";
 import { SignalCore } from "../components/SignalCore";
 import { HeroReadout } from "../components/HeroReadout";
@@ -61,6 +62,15 @@ interface RaiseListItem {
 }
 
 const FALLBACK_RAISES: RaiseListItem[] = [
+  {
+    address: flapDemo.launcher as Address,
+    name: "CipherRaise Five",
+    symbol: "CRFIVE",
+    state: 4,
+    minRaise: 2_000_000_000n,
+    contributorCount: 5n,
+    note: "Run 10 · Scripted payout checks",
+  },
   {
     address: VERIFIED_E2E_RUN1.launcher as Address,
     name: "CipherRaiseLive",
@@ -191,17 +201,23 @@ export function Home() {
               </span>
             </h1>
             <p className="lead">
-              BSC Testnet: encrypted deposits, public addresses.
+              Pool funds for a token launch. Deposit amounts stay encrypted. Wallet addresses stay public.
             </p>
             <div className="hero-actions">
               <Link to="/sandbox?tour=1" className="btn btn--primary">
                 <Play size={14} aria-hidden="true" />
-                <span>Open 30s sandbox</span>
+                <span>Try without a wallet</span>
               </Link>
               <Link to="/create" className="btn btn--secondary">
                 <span>Create a raise</span>
                 <ArrowRight size={14} aria-hidden="true" />
               </Link>
+            </div>
+            <div className="hero-evidence">
+              <Link to={dividendDemo} className="accent-link row-wrap">
+                <span className="num">{matchedDividends}/5</span> Flap payout checks <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+              <span>BSC Testnet · Four.meme demo uses our fork</span>
             </div>
           </div>
           <SignalCore />

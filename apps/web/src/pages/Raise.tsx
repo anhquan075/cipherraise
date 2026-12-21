@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
+import { dividendDemo, flapDemo, flapTokenUrl } from "../lib/flap-demo";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, zeroAddress, type Address } from "viem";
 import { bscTestnet } from "wagmi/chains";
@@ -400,6 +401,22 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
   return (
     <div className="section-pad-tight">
       <div className="container stack-lg">
+        {claimable && raise.launcherKind === "flap" && raise.launchedToken !== zeroAddress && (
+          <div className="row-between notice-band">
+            <div className="stack-xs">
+              <strong>{raise.symbol} launched on Flap</strong>
+              <span className="meta-txt">View the token without a wallet. Only contributors need to connect to claim.</span>
+            </div>
+            <div className="row-wrap">
+              {raise.address.toLowerCase() === flapDemo.launcher.toLowerCase() && (
+                <Link className="btn btn--primary btn--sm" to={dividendDemo}>See five payouts</Link>
+              )}
+              <a className="btn btn--secondary btn--sm" href={flapTokenUrl(raise.launchedToken)} target="_blank" rel="noreferrer">
+                {raise.symbol} on Flap
+              </a>
+            </div>
+          </div>
+        )}
         {raise.launcherKind === "openfour" && (
           <p className="meta-txt" data-testid="openfour-raise-note">
             <strong>Four.meme testnet fork.</strong> The Core signer authorizes launches on our own fork of OpenFour.
