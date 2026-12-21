@@ -120,6 +120,23 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     expect(errors).toEqual([]);
   });
 
+  test("Home recovers from an unavailable Portal reader after a release", async ({ page }) => {
+    const reader = /\/(?:assets\/public-reads-[^/]+\.js|src\/lib\/public-reads\.ts)$/;
+    await page.route(reader, route => route.abort());
+    await page.goto("/");
+    const portal = page.getByTestId("portal-telemetry");
+    await page.getByText("Flap Portal status").scrollIntoViewIfNeeded();
+    await expect(portal.getByRole("alert")).toContainText("Live data is unavailable");
+    await expect(portal).not.toContainText("loading");
+    await expect(portal.getByRole("link", { name: /Portal/ })).toHaveCount(2);
+    await page.unroute(reader);
+    await Promise.all([page.waitForEvent("load"), portal.getByRole("button", { name: "Reload page" }).click()]);
+    await page.getByText("Flap Portal status").scrollIntoViewIfNeeded();
+    await expect(portal.getByLabel("BSC Testnet Portal")).toContainText(/v\d+\.\d+\.\d+/, { timeout: 15_000 });
+    await expect(portal.getByLabel("BSC Mainnet Portal")).toContainText(/v\d+\.\d+\.\d+/);
+    await expect(portal.locator(".net__specs dd")).toHaveText([/\d/, /\d/]);
+  });
+
   test("sandbox walks through five steps and keeps the technical proofs behind one disclosure", async ({ page }) => {
     const errors: string[] = [];
     const startedAt = Date.now();

@@ -1,7 +1,6 @@
 import { createPublicClient, http } from "viem";
-import { bsc, bscTestnet } from "wagmi/chains";
-import { BSC_MAINNET_RPC } from "./contracts";
-import { BSC_TESTNET_RPC } from "./wagmi";
+import { bsc, bscTestnet } from "viem/chains";
+import { BSC_MAINNET_RPC, BSC_TESTNET_RPC } from "./contracts";
 
 // Imported on demand by read-only panels, never for the initial page shell.
 export const testnetClient = createPublicClient({
