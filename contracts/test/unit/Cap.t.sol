@@ -6,6 +6,23 @@ import {ConfidentialCrowdLauncher} from "src/ConfidentialCrowdLauncher.sol";
 import {BaseUnitTest} from "./BaseUnitTest.sol";
 
 contract CapTest is BaseUnitTest {
+    function test_upgradedRaiseAcceptsAndRejectsContributionsWithoutCachedZero() public {
+        ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(16)), 200e6, 1000e6, 500e6, 1 days);
+        _wrapAndContribute(alice, launcher, 300e6);
+        // Existing proxies never initialized the first reserved slot used for eZero.
+        bytes32 slot = bytes32(uint256(34));
+        assertNotEq(vm.load(address(launcher), slot), bytes32(0));
+        vm.store(address(launcher), slot, bytes32(0));
+        _wrapAndContribute(alice, launcher, 200e6 + 1);
+        _wrapAndContribute(bob, launcher, 500e6 + 1);
+        assertEq(_clearContribution(launcher, alice), 300e6);
+        assertEq(_clearContribution(launcher, bob), 0);
+        assertEq(_clearTotalRaised(launcher), 300e6);
+        _wrapAndContribute(alice, launcher, 200e6);
+        assertEq(_clearContribution(launcher, alice), 500e6);
+        assertEq(_clearTotalRaised(launcher), 500e6);
+    }
+
     function test_exactWalletCapAccepted_andOneUnitOverSilentlyRefunded() public {
         // minRaise = 200, hardCap = 1000, walletCap = 500
         ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(10)), 200e6, 1000e6, 500e6, 1 days);
