@@ -15,6 +15,11 @@ test("the OpenFour trail follows all recorded milestones and pairs shares with u
   const expected = receipts.filter(tx => tx.status === "ok" && Object.hasOwn(record.openfour.run.txHashes, tx.step));
   assert.equal(new Set(trail).size, 14);
   const addresses = JSON.parse(readFileSync(new URL("./addresses.json", source), "utf8"));
+  const original = record.openfour.previousFactories.openfour_v1_1_0;
+  assert.equal(record.openfour.run.version, original.version);
+  assert.equal(record.openfour.run.factory, addresses.factory);
+  assert.equal(original.launcherFactory, addresses.factory);
+  assert.notEqual(record.openfour.launcherFactory, original.launcherFactory);
   assert.deepEqual(record.openfour.run.wallets, addresses.wallets);
   assert.deepEqual(trail, expected.map(tx => tx.hash));
 });

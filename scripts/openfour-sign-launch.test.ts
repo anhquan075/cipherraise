@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cloneRuntimeCode, verifyFactoryLauncher, type LauncherOrigin } from "./openfour-sign-launch.ts";
+import deployment from "../contracts/deployments/bsc-testnet.json" with { type: "json" };
+import type { Address } from "viem";
 
 const origin: LauncherOrigin = {
   implementation: "0x66fD0d04812A0c05A12a8e60f44e0771fC571901",
@@ -12,11 +14,11 @@ const launcher = "0x5358B50B6cC1448A979932B2472091Bc3AF5f26C";
 const adapter = "0xD329064C18AaB4338d8e4D17Adb193e268fD60A6";
 const attacker = "0x000000000000000000000000000000000000dEaD";
 
-function chain(opts: { code: string; created?: boolean; allowed?: boolean; underlying?: string; launcherAdapter?: string; prunedBelow?: bigint; createdAt?: bigint }) {
+function chain(opts: { code: string; created?: boolean; allowed?: boolean; underlying?: string; launcherAdapter?: string; prunedBelow?: bigint; createdAt?: bigint; head?: bigint; implementation?: string }) {
   const calls: string[] = [];
   const client = {
     getCode: async () => opts.code,
-    getBlockNumber: async () => 25_099n,
+    getBlockNumber: async () => opts.head ?? 25_099n,
     getLogs: async ({ address, args, fromBlock, toBlock }: { address: string; args: { launcher: string }; fromBlock: bigint; toBlock: bigint }) => {
       calls.push(`logs ${fromBlock}-${toBlock}`);
       assert.ok(toBlock - fromBlock < 10_000n);
@@ -27,7 +29,7 @@ function chain(opts: { code: string; created?: boolean; allowed?: boolean; under
     },
     readContract: async ({ address, functionName }: { address: string; functionName: string }) => {
       calls.push(`${functionName}@${address}`);
-      if (functionName === "implementation") return origin.implementation;
+      if (functionName === "implementation") return opts.implementation ?? origin.implementation;
       if (functionName === "allowedQuoteAdapters") return opts.allowed ?? true;
       if (functionName === "quoteAdapter") return opts.launcherAdapter ?? adapter;
       if (functionName === "underlyingToken") return opts.underlying ?? origin.wbnb;
@@ -36,6 +38,26 @@ function chain(opts: { code: string; created?: boolean; allowed?: boolean; under
   };
   return { client: client as unknown as Parameters<typeof verifyFactoryLauncher>[0], calls };
 }
+
+test("each supported clone uses its own factory and deployment block, never the retired v1.0 factory", async () => {
+  const { openfour } = deployment;
+  for (const record of [openfour, openfour.previousFactories.openfour_v1_1_0]) {
+    const start = BigInt(record.blockNumber);
+    const { client, calls } = chain({
+      code: cloneRuntimeCode(record.launcherImplementation as Address),
+      implementation: record.launcherImplementation,
+      head: start + 100n, createdAt: start, created: true,
+    });
+    assert.equal(await verifyFactoryLauncher(client, launcher), adapter);
+    assert.equal(calls[0], `implementation@${record.launcherFactory}`);
+    assert.equal(calls[1], `logs ${start}-${start + 100n}`);
+    assert.ok(calls.includes(`allowedQuoteAdapters@${record.launcherFactory}`));
+  }
+  const old = openfour.previousFactories.openfour_v1_0_0;
+  const { client, calls } = chain({ code: cloneRuntimeCode(old.launcherImplementation as Address) });
+  await assert.rejects(verifyFactoryLauncher(client, launcher), /not a LibClone clone/);
+  assert.deepEqual(calls, []);
+});
 
 test("refuses a proxy to attacker code that carries the implementation bytes, before reading from it", async () => {
   const proxy = `0x363d3d373d3d3d363d73${attacker.slice(2)}5af43d82803e903d91602b57fd5bf3`;

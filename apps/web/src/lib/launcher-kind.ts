@@ -1,6 +1,6 @@
 /**
  * Which launcher a raise page is talking to, decided from the version text the contract reports. Kept free of imports so
- * a plain test can load it. The Flap launcher reports "v3.0.0"; the OpenFour variant reports "openfour-v1.1.0".
+ * a plain test can load it. OpenFour clones retain the version of their original implementation.
  */
 export type LauncherKind = "flap" | "openfour";
 

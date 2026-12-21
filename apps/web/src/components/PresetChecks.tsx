@@ -50,7 +50,7 @@ export function PresetChecks() {
               <p className="meta-txt">
                 {flap
                   ? `Both tests created a pool and tax vault. The Portal quoted ${snapshot.saltFeeBNB} tBNB to lock a salt.`
-                  : "All three tests sold out and left funds to return. A real launch needs the fork’s Core signer."}
+                  : "All three v1.2 tests sold out with quote left to return. Run 7 used v1.1. A live launch needs the fork’s Core signer."}
               </p>
               <Link className="btn btn--ghost btn--sm" to={flap ? "/proof?step=launch" : "/proof?run=7&step=launch"}>
                 Run {flap ? 4 : 7} testnet receipts <ArrowRight size={15} aria-hidden="true" />
@@ -61,7 +61,7 @@ export function PresetChecks() {
       </div>
       <details className="preset-method meta-txt">
         <summary>Reproduce the checks</summary>
-        <p>Run from the repository root. Creation needs a BSC Testnet RPC with historical state. Remove <code>--snapshot</code> for the latest block. Fork tests use fresh factories, mock encryption and a test signer. Runs 4 and 7 are separate recorded launches.</p>
+        <p>Run from the repository root. Creation needs a BSC Testnet RPC with historical state. Remove <code>--snapshot</code> for the latest block. Fork tests use mock encryption and a test signer. OpenFour also tests the deployed factory with a fresh wrapper. Runs 4 and 7 are separate recorded launches.</p>
         <code>pnpm exec tsx apps/web/scripts/check-demo-targets.ts --snapshot</code>
         <code>forge test --root contracts --match-test 'test_demo.*AtMinimum'</code>
       </details>
