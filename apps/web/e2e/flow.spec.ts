@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 const VERIFIED_RUN1_LAUNCHER = "0xA379fB1eD945acd2859D83678e77009dC05D7bFa";
 
 test.describe("CipherRaise Phase 4 web app verification", () => {
-  test("the hero keeps both launch partners on one line", async ({ page }) => {
+  test("the hero keeps both launch partners on one line", async ({ page }, testInfo) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     const heading = page.getByRole("heading", { name: "Raise in private. Launch on BSC Testnet Flap & Four.meme fork" });
@@ -11,8 +11,21 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     await page.evaluate(async () => { await document.fonts.ready; });
     const flap = heading.getByText("Flap", { exact: true });
     const four = heading.getByText("Four.meme fork", { exact: true });
-    for (const width of [320, 390, 768, 912, 913, 1280, 1440, 1920]) {
-      await page.setViewportSize({ width, height: 844 });
+    for (const width of [320, 360, 375, 390, 430, 768, 912, 913, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+      if (width <= 430) {
+        const title = heading.locator(":scope > span").first();
+        await expect(async () => {
+          const size = await title.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+          expect(size).toBeLessThanOrEqual(40);
+          expect((await title.boundingBox())!.height).toBeLessThanOrEqual(size * 1.2);
+        }, `Compact headline at ${width}px`).toPass({ timeout: 3000 });
+        for (const link of await page.locator(".hero-actions a").all()) {
+          await expect(link).toBeInViewport({ ratio: 1 });
+          expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        }
+        await page.screenshot({ path: testInfo.outputPath(`hero-${width}.png`), animations: "disabled" });
+      }
       await expect(flap).toBeInViewport({ ratio: 1 });
       await expect(four).toBeInViewport({ ratio: 1 });
       await expect(async () => {
@@ -121,21 +134,17 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     expect(errors).toEqual([]);
   });
 
-  test("Home recovers from an unavailable Portal reader after a release", async ({ page }) => {
+  test("Home reads both Portals even if the deferred reader disappeared after a release", async ({ page }) => {
     const reader = /\/(?:assets\/public-reads-[^/]+\.js|src\/lib\/public-reads\.ts)$/;
     await page.route(reader, route => route.abort());
     await page.goto("/");
     const portal = page.getByTestId("portal-telemetry");
     await page.getByText("Flap Portal status").scrollIntoViewIfNeeded();
-    await expect(portal.getByRole("alert")).toContainText("Live data is unavailable");
-    await expect(portal).not.toContainText("loading");
-    await expect(portal.getByRole("link", { name: /Portal/ })).toHaveCount(2);
-    await page.unroute(reader);
-    await Promise.all([page.waitForEvent("load"), portal.getByRole("button", { name: "Reload page" }).click()]);
-    await page.getByText("Flap Portal status").scrollIntoViewIfNeeded();
     await expect(portal.getByLabel("BSC Testnet Portal")).toContainText(/v\d+\.\d+\.\d+/, { timeout: 15_000 });
     await expect(portal.getByLabel("BSC Mainnet Portal")).toContainText(/v\d+\.\d+\.\d+/);
     await expect(portal.locator(".net__specs dd")).toHaveText([/\d/, /\d/]);
+    await expect(portal.getByRole("link", { name: /Portal/ })).toHaveCount(2);
+    await expect(portal.getByRole("alert")).toHaveCount(0);
   });
 
   test("sandbox walks through five steps and keeps the technical proofs behind one disclosure", async ({ page }) => {

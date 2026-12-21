@@ -1,7 +1,10 @@
 import { HintButton, walletHint } from "../components/HintButton";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Coins, Eye, Lock, Unlock, Shield } from "lucide-react";
+import { Coins, Eye, Lock, Unlock, Shield, Signature, ArrowLeftRight, ChevronDown } from "lucide-react";
+import { DetailRows } from "../components/DetailRows";
+import { AssetPath } from "../components/AssetPath";
+import { FactStrip } from "../components/FactStrip";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, parseEther, type Address } from "viem";
 import { bscTestnet } from "wagmi/chains";
@@ -273,7 +276,7 @@ export function Wallet() {
       <div className="container stack-lg">
         <header className="stack-xs">
           <h1>Token wallet</h1>
-          <p>Choose an asset to wrap funds or read your encrypted balance. <Link to="/visible" className="accent-link">Wrap and unwrap amounts are public.</Link></p>
+          <Link to="/visible" className="accent-link row-wrap"><Eye size={16} aria-hidden="true" />Wrap and unwrap amounts are public.</Link>
         </header>
 
         <div className="wb-layout" data-rail-first data-testid="wallet-workbench">
@@ -299,6 +302,12 @@ export function Wallet() {
                   <span>Custom <small>cTOKEN</small></span>
                 </button>
               </div>
+              {assetMode !== "custom" && <div aria-live="polite">
+                <AssetPath label="Wrap preview" stages={[
+                  [Eye, assetMode === "cusd" ? "Test USD" : "tBNB to WBNB", "Public amount"],
+                  [Lock, assetMode === "cusd" ? "cUSD" : "cWBNB", "Encrypted balance"],
+                ]} />
+              </div>}
               {assetMode === "custom" && (
                 <MotionSwap swapKey="custom-input">
                   <div className="field-group">
@@ -317,33 +326,27 @@ export function Wallet() {
                 </MotionSwap>
               )}
               {trustedToken && (
-                <div className="stack-xs" data-testid="wallet-ctoken-details" aria-live="polite">
-                  <p className="meta-txt">
-                    <strong>{trustedToken.name}</strong> ({trustedToken.symbol}){" "}
-                    <a href={addressUrl(trustedToken.token)} target="_blank" rel="noreferrer" className="accent-link num">
+                <details className="asset-contracts" key={trustedToken.token} open={assetMode === "custom"} data-testid="wallet-ctoken-details">
+                  <summary>
+                    <Shield size={16} aria-hidden="true" />
+                    <span>{trustedToken.name} ({trustedToken.symbol}) · Contracts</span>
+                    <ChevronDown size={16} aria-hidden="true" />
+                  </summary>
+                  <DetailRows rows={[
+                    [trustedToken.symbol, <a href={addressUrl(trustedToken.token)} target="_blank" rel="noreferrer" className="accent-link num">
                       {trustedToken.token}
-                    </a>
-                  </p>
-                  <p className="meta-txt">
-                    Wraps {trustedToken.underlyingSymbol}{" "}
-                    <a href={addressUrl(trustedToken.underlying)} target="_blank" rel="noreferrer" className="accent-link num">
+                    </a>],
+                    [`Wraps ${trustedToken.underlyingSymbol}`, <a href={addressUrl(trustedToken.underlying)} target="_blank" rel="noreferrer" className="accent-link num">
                       {trustedToken.underlying}
-                    </a>
-                  </p>
-                  <p className="meta-txt">
-                    {trustedToken.source.kind === "quote" ? (
-                      "Listed in the CipherRaise deployment file."
-                    ) : (
-                      <>
-                        Share token of raise{" "}
-                        <a href={addressUrl(trustedToken.source.launcher)} target="_blank" rel="noreferrer" className="accent-link num">
-                          {trustedToken.source.launcher}
-                        </a>
-                        , created by the {trustedToken.source.factory} launcher factory.
-                      </>
-                    )}
-                  </p>
-                </div>
+                    </a>],
+                    ["Source", trustedToken.source.kind === "quote" ? "CipherRaise deployment" : <>
+                      {trustedToken.source.factory} factory · Share token of raise
+                      <a href={addressUrl(trustedToken.source.launcher)} target="_blank" rel="noreferrer" className="accent-link num">
+                        {trustedToken.source.launcher}
+                      </a>
+                    </>],
+                  ]} />
+                </details>
               )}
               {assetMode === "custom" && candidateCheck?.status === "untrusted" && (
                 <p className="meta-txt" role="alert" data-testid="wallet-ctoken-refused">
@@ -433,21 +436,24 @@ export function Wallet() {
                   </div>
                 )}
                 <div className="wb-action">
-                  <p className="meta-txt">The wrap amount is public. Your new balance is encrypted.</p>
+                  <FactStrip label="Wrap" items={[[Eye, "Public amount"], [Lock, "Encrypted balance"]]} />
                   <HintButton type="button" className="btn btn--primary btn--sm" reason={amountHint} onClick={handleWrap}>
                     <Shield size={14} aria-hidden="true" />
                     <span>Wrap to confidential</span>
                   </HintButton>
                 </div>
                 <div className="wb-action">
-                  <p className="meta-txt">Sign a request to view your balance in this browser.</p>
+                  <FactStrip label="Decryption" items={[[Signature, "Sign to read in this browser"]]} />
                   <HintButton type="button" className="btn btn--secondary btn--sm" reason={actionHint} onClick={handleDecryptBalance}>
                     <Eye size={14} aria-hidden="true" />
                     <span>Decrypt my balance</span>
                   </HintButton>
                 </div>
                 <div className="wb-action">
-                  <p className="meta-txt">Unwrap in two transactions. <strong>The amount is public.</strong> A full unwrap can reveal your deposit.</p>
+                  <div className="stack-xs">
+                    <FactStrip label="Unwrap" items={[[ArrowLeftRight, "2 transactions"], [Eye, "Public amount"]]} />
+                    <p className="meta-txt">A full unwrap can reveal your deposit.</p>
+                  </div>
                   <HintButton type="button" className="btn btn--secondary btn--sm" reason={amountHint} onClick={handleUnwrapTwoStep}>
                     <Unlock size={14} aria-hidden="true" />
                     <span>Two-step unwrap</span>

@@ -117,6 +117,7 @@
 
 /* ---------- The total ---------- */
 .raise-total {
+  container-type: inline-size;
   display: grid;
   gap: var(--space-sm);
   min-width: 0;
@@ -124,7 +125,7 @@
 
 .raise-total__num {
   margin: 0;
-  font-size: var(--text-hero);
+  font-size: min(var(--text-hero), 12.5cqi);
   font-weight: 300;
   line-height: 0.95;
   letter-spacing: var(--tracking-display);

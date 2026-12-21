@@ -1,7 +1,9 @@
 import { HintButton } from "../components/HintButton";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowRight, Eye, Plus } from "lucide-react";
+import { ArrowRight, Ban, Calculator, Eye, Plus, Search, Signature } from "lucide-react";
+import { AccessPreview } from "../components/AccessPreview";
+import { FactStrip } from "../components/FactStrip";
 import { usePageMeta } from "../lib/use-page-meta";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, zeroAddress, type Address, type Hex } from "viem";
@@ -43,8 +45,11 @@ function LauncherPicker() {
       <div className="container auditor-lookup">
         <header className="stack-sm">
           <h1>Auditor view</h1>
-          <p>Paste a raise link to check who can read deposits. No wallet needed for lookup.</p>
-          <p className="meta-txt">Only the named auditor can decrypt other wallets’ deposits here. This role can’t move funds.</p>
+          <FactStrip label="Auditor permissions" items={[
+            [Search, "Wallet-free lookup"],
+            [Signature, "Named auditor signs to decrypt"],
+            [Ban, "Read only · Cannot move funds"],
+          ]} />
         </header>
         <form className="wb-section" onSubmit={submit} data-testid="auditor-picker">
           <label className="stack-xs">
@@ -61,7 +66,7 @@ function LauncherPicker() {
             />
           </label>
           <p id="launcher-help" className="meta-txt" role="status">
-            {input.status === "invalid" ? input.reason : "Use the launcher address, not a wallet or token."}
+            {input.status === "invalid" ? input.reason : valid ? shortHex(input.address) : "Raise link or launcher address only"}
           </p>
           <div className="row-wrap">
             <HintButton type="submit" className="btn btn--primary btn--sm" reason={!valid && "Enter the launcher address: 0x followed by 40 hex digits."}>
@@ -73,6 +78,7 @@ function LauncherPicker() {
             </Link>
           </div>
         </form>
+        <AccessPreview initialRole="Auditor" />
       </div>
     </div>
   );
@@ -212,9 +218,12 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
 
         <div className="well stack-sm" data-testid="auditor-scope">
           <h2>Auditor scope</h2>
-          <p className="meta-txt">
-            Reads credited contributions, not outside balances. The auditor can infer shares and dividends from public totals.
-          </p>
+          <FactStrip label="Named auditor access" items={[
+            [Eye, "Reads credited contributions, not outside balances"],
+            [Calculator, "The auditor can infer shares and dividends from public totals"],
+            [Ban, "Cannot move funds"],
+            [Signature, "Auditor signature required to decrypt"],
+          ]} />
           {raise && (
             <p className="meta-txt" data-testid="auditor-named">
               {noAuditor ? (

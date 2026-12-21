@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useParams } from "react-router-dom";
+import { ArrowDown, Eye, Lock, Signature, Wallet } from "lucide-react";
+import { FactStrip } from "../components/FactStrip";
 import { dividendDemo, flapDemo, flapTokenUrl } from "../lib/flap-demo";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, zeroAddress, type Address } from "viem";
@@ -30,7 +32,7 @@ import { RaiseBlock } from "../components/RaiseBlock";
 import { PrivacyFloor } from "../components/PrivacyFloor";
 import { AuditorNote } from "../components/AuditorNote";
 import { MotionSwap } from "../components/MotionSwap";
-import { formatDuration } from "../lib/raise-form-validation";
+import { TokenSplit } from "../components/TokenSplit";
 import { actionLabels, getReceipts, receiptKey, subscribeReceipts, waitForRaiseTx, type RaiseReceipt } from "../lib/raise-receipts";
 import { usePageMeta } from "../lib/use-page-meta";
 import { UNKNOWN_FACTORY, findRaiseFactory, raiseProvenanceProblem } from "../lib/raise-provenance";
@@ -49,21 +51,21 @@ function ClaimGuide({ raise }: { raise: RaiseSnapshot }) {
       <ol>
         <li aria-current={!address ? "step" : undefined}>
           <strong>{address ? `Connected: ${shortHex(address)}` : "Use your contributing wallet"}</strong>
-          <ConnectPrompt primary>Connect to check what you can claim.</ConnectPrompt>
+          <ConnectPrompt primary>BSC Testnet · Chain 97</ConnectPrompt>
         </li>
         <li aria-current={address && !checked ? "step" : undefined}>
           <strong>Check your contribution</strong>
           {address ? (
             <MyAmount raise={raise} onChecked={() => setChecked(true)} />
           ) : (
-            <p className="meta-txt">Sign to read your credited amount in this browser.</p>
+            <span className="row-wrap meta-txt"><Signature size={16} aria-hidden="true" />Sign to read in this browser</span>
           )}
         </li>
         <li aria-current={checked ? "step" : undefined}>
           <strong>{proceeds ? "Choose what to claim" : "Claim your share"}</strong>
           <div className="claim-guide__links">
-            <a className="accent-link" href="#claim-share">Token share</a>
-            {proceeds && <a className="accent-link" href="#claim-proceeds">{proceeds}</a>}
+            <a className="accent-link" href="#claim-share">Token share <ArrowDown size={14} aria-hidden="true" /></a>
+            {proceeds && <a className="accent-link" href="#claim-proceeds">{proceeds} <ArrowDown size={14} aria-hidden="true" /></a>}
           </div>
         </li>
       </ol>
@@ -405,7 +407,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
           <div className="row-between notice-band">
             <div className="stack-xs">
               <strong>{raise.symbol} launched on Flap</strong>
-              <span className="meta-txt">View the token without a wallet. Only contributors need to connect to claim.</span>
+              <FactStrip label="Flap access" items={[[Eye, "View without a wallet"], [Wallet, "Claim as contributor"]]} />
             </div>
             <div className="row-wrap">
               {raise.address.toLowerCase() === flapDemo.launcher.toLowerCase() && (
@@ -418,10 +420,14 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
           </div>
         )}
         {raise.launcherKind === "openfour" && (
-          <p className="meta-txt" data-testid="openfour-raise-note">
-            <strong>Four.meme testnet fork.</strong> The Core signer authorizes launches on our own fork of OpenFour.
-            No pool at launch or tax vault. Deposits are encrypted; addresses, timing and the final total are public.
-          </p>
+          <div className="stack-xs" data-testid="openfour-raise-note">
+            <strong>Four.meme testnet · our own fork of OpenFour</strong>
+            <FactStrip label="Fork terms" items={[
+              [Signature, "Core signer approval · No launch pool or tax vault"],
+              [Lock, "Encrypted deposits"],
+              [Eye, "Public addresses, timing and final total"],
+            ]} />
+          </div>
         )}
         <div className="seg-group raise-tabs" role="tablist" aria-label="Raise view switcher" hidden={raise.launcherKind === "openfour"}>
           <button
@@ -498,10 +504,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                     <RaiseBlock title="Contribute" privacy="locked" wide>
                       <AuditorNote auditor={raise.auditor} launcher={raise.address} fork={raise.launcherKind === "openfour"} />
                       {raise.creatorBps > 0 && (
-                        <p className="meta-txt" data-testid="tranche-notice">
-                          Creator share: {raise.creatorBps / 100}% of distributed supply (public, vests over{" "}
-                          {formatDuration(raise.vestingDuration)}).
-                        </p>
+                        <TokenSplit bps={raise.creatorBps} seconds={raise.vestingDuration} />
                       )}
                       {issue ? <p className="meta-txt">Contributions are unavailable until the template check passes.</p>
                         : <ContributeSteps key={`${raise.address}:${userAddr}`} raise={raise} onSuccess={() => void loadRaise()} />}

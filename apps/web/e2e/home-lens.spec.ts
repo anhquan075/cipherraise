@@ -1,5 +1,27 @@
 import { expect, test } from "@playwright/test";
 
+test("the raise outcome changes the path and destination together", async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const path = page.locator("#how-it-works");
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const [name, outcome, link] of [
+      ["Over cap", "Full return", "/sandbox?tour=1"],
+      ["Below goal", "Claim refund", "/raise/0x"],
+      ["Goal met", "Claim shares", "/proof?run=10&step=shares"],
+    ]) {
+      const button = path.getByRole("button", { name });
+      await button.press("Enter");
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      await expect(path.getByRole("list")).toContainText(outcome);
+      expect((await path.getByRole("link").getAttribute("href"))?.startsWith(link)).toBe(true);
+      expect(await path.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await path.screenshot({ path: testInfo.outputPath(`outcome-${width}.png`), animations: "disabled" });
+  }
+});
+
 test.describe("landing page: observer and wallet view", () => {
   test("amounts stay redacted until the example wallet decrypts, and the address is public throughout", async ({ page }) => {
     await page.goto("/");

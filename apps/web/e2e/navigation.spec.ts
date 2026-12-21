@@ -5,6 +5,26 @@ import run10 from "../src/data/flap-run-10.json" with { type: "json" };
 const { run2 } = deployments.cipherraise.livePhase3E2E;
 const paths = ["/", "/sandbox", "/proof", `/raise/${run10.launcher}`, "/create", "/wallet", "/visible", "/auditor"];
 
+test("Wallet expands verified custom contracts and clears them on token change", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 820 });
+  await page.goto("/wallet");
+  const details = page.getByTestId("wallet-ctoken-details");
+  const summary = details.locator("summary");
+  await expect(summary).toBeVisible({ timeout: 15_000 });
+  await expect(details.locator("dl")).toBeHidden();
+  await summary.press("Enter");
+  await expect(details.locator("dl")).toContainText("CipherRaise deployment");
+  await page.getByRole("button", { name: /Custom.*cTOKEN/ }).click();
+  const input = page.locator("#wallet-custom-token");
+  await input.fill(run10.shareToken);
+  await expect(details.locator("dl")).toBeVisible({ timeout: 15_000 });
+  await expect(details.getByRole("link")).toHaveText([run10.shareToken, run10.token, run10.launcher], { ignoreCase: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await details.screenshot({ path: testInfo.outputPath("contracts-320.png"), animations: "disabled" });
+  await input.clear();
+  await expect(details).toHaveCount(0);
+});
+
 test("the first action fits on each demo page without sideways scrolling", async ({ page }, testInfo) => {
   test.setTimeout(75_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -15,11 +35,20 @@ test("the first action fits on each demo page without sideways scrolling", async
     const first = page.locator(actions[index]).first();
     await expect(first).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => document.fonts.ready);
-    for (const width of [320, 360, 390, 1440]) {
+    for (const width of [320, 360, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       await expect(first, `${path} at ${width}`).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width);
-      if ((index === 0 || index === 2) && (width === 390 || width === 1440)) {
+      if (path.startsWith("/raise/")) {
+        const total = page.locator(".raise-total__num");
+        await expect(total).toContainText("2,517.649839");
+        expect(await total.evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el.firstChild!);
+          return range.getClientRects().length;
+        }), `Raise total lines at ${width}`).toBe(1);
+      }
+      if (width === 390 || width === 1440) {
         await page.screenshot({ path: testInfo.outputPath(`page-${index}-${width}.png`), animations: "disabled" });
       }
     }
@@ -161,6 +190,30 @@ for (const width of [320, 390, 768, 1153, 1281, 1361, 1440]) {
     await expect(logo).toHaveAttribute("aria-current", "page");
   });
 }
+
+test("Find a raise stays centered with reachable actions on Proof", async ({ page }, testInfo) => {
+  await page.goto("/proof");
+  const trigger = page.getByRole("button", { name: "Find a raise" });
+  const dialog = page.getByRole("dialog", { name: "Find a raise" });
+  for (const [width, height] of [[1586, 1000], [1024, 768], [390, 844], [320, 568], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await trigger.click();
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+    const box = (await dialog.boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(2);
+    const close = dialog.getByRole("button", { name: "Close search" });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    await dialog.getByRole("textbox").fill("CRFIVE");
+    await expect(dialog.getByRole("button", { name: "Open", exact: true })).toBeInViewport({ ratio: 1 });
+    expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    if (width === 390 || width === 1586) {
+      await page.screenshot({ path: testInfo.outputPath(`search-${width}.png`), animations: "disabled" });
+    }
+    await close.click();
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+});
 
 test("search validates an address and supports keyboard selection of a verified refund", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });

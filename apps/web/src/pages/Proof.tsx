@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronDown, FileCheck2, ListChecks, Receipt, ScanLine } from "lucide-react";
+import { ChevronDown, ExternalLink, FileCheck2, ListChecks, Receipt, ScanLine } from "lucide-react";
 import { DeploymentChecks } from "../components/DeploymentChecks";
 import { PresetChecks } from "../components/PresetChecks";
 import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
@@ -36,44 +36,42 @@ const SECTIONS: { status: ProofStatus; title: string; lead: string }[] = [
   },
 ];
 
+function EvidenceLinks({ title, items }: {
+  title: string;
+  items: { label: string; address: string; url: string }[];
+}) {
+  return (
+    <div>
+      <div className="label-txt">{title}</div>
+      <ul className="proof-hashes" aria-label={title}>
+        {items.map(({ url, label, address }) => (
+          <li key={url}>
+            <a href={url} target="_blank" rel="noreferrer">
+              <span>{label}</span>
+              <span className="num">{shortHex(address)}</span>
+              <ExternalLink size={14} aria-hidden="true" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Evidence({ row }: { row: ProofRow }) {
   if (row.status === "testnet") {
     return (
-      <div className="stack-xs">
-        <ul className="proof-hashes">
-          {row.hashes.map((h) => (
-            <li key={h}>
-              <a href={txUrl(h)} target="_blank" rel="noreferrer" className="accent-link">
-                <span className="num">{shortHex(h, 8, 6)}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-        {row.links?.length ? (
-          <ul className="proof-hashes" aria-label="Sourcify runtime matches">
-            {row.links.map((l) => (
-              <li key={l.url}>
-                <a href={l.url} target="_blank" rel="noreferrer" className="accent-link">
-                  <span className="num">{l.label.replace(/ (0x[0-9a-fA-F]{40})$/, (_, a) => ` ${shortHex(a)}`)}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {row.note ? <span className="meta-txt">{row.note}</span> : null}
-        {row.links && (
+      <div className="stack-sm">
+        {row.links ? (
           <>
+            <EvidenceLinks title="Sourcify runtime matches" items={row.links} />
             <strong>No Sourcify record on 21 Dec 2026</strong>
-            <ul className="proof-hashes" aria-label="Unmatched addresses on BscScan">
-              {unmatchedSources(deployment).map(([name, address]) => (
-                <li key={address}>
-                  <a href={addressUrl(address)} target="_blank" rel="noreferrer" className="accent-link">
-                    {name} <span className="num">{shortHex(address)}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <EvidenceLinks title="Unmatched addresses on BscScan"
+              items={unmatchedSources(deployment).map(([label, address]) => ({ label, address, url: addressUrl(address) }))} />
           </>
+        ) : (
+          <EvidenceLinks title="BscScan receipts"
+            items={row.receipts.map(({ label, hash }) => ({ label, address: hash, url: txUrl(hash) }))} />
         )}
       </div>
     );
@@ -92,7 +90,7 @@ function Evidence({ row }: { row: ProofRow }) {
 function EvidenceEntry({ row }: { row: ProofRow }) {
   const [expanded, setExpanded] = useState(false);
   const Icon = row.links ? FileCheck2 : Receipt;
-  const count = row.links?.length ?? row.hashes.length;
+  const count = row.links?.length ?? row.receipts.length;
   return (
     <li>
       <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
@@ -102,8 +100,14 @@ function EvidenceEntry({ row }: { row: ProofRow }) {
         <ChevronDown size={18} aria-hidden="true" />
       </button>
       <MotionCollapse open={expanded}>
-        <div className="ledger-entry stack-sm">
-          <p>{row.claim}</p>
+        <div className="ledger-entry evidence-detail">
+          <div className="stack-sm">
+            <p>{row.claim}</p>
+            {row.note && <div className="evidence-scope">
+              <span className="label-txt">Scope</span>
+              <p>{row.note}</p>
+            </div>}
+          </div>
           <Evidence row={row} />
         </div>
       </MotionCollapse>

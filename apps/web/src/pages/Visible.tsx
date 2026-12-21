@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ChevronDown, Eye, Lock, Play } from "lucide-react";
 import { Odometer } from "../components/Odometer";
+import { FactStrip } from "../components/FactStrip";
+import { AccessPreview } from "../components/AccessPreview";
 import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
 import { VERIFIED_E2E_RUN1 } from "../lib/contracts";
@@ -68,7 +70,7 @@ const VISIBLE_ITEMS = [
     kind: "inference",
     tag: "If named",
     detail:
-      "A named auditor can permanently decrypt each wallet's contribution (and derive shares/dividends from public figures). Shown before you contribute.",
+      "A named auditor can permanently decrypt each wallet’s credited contribution and refund, and infer shares and dividends from public figures. Check the auditor before contributing.",
   },
   {
     title: "KMS & Guardian boundaries",
@@ -128,10 +130,27 @@ function SmallPoolExample() {
           <button type="button" className="seg-btn" aria-pressed={!pair} onClick={() => setPair(false)}>3 wallets</button>
         </div>
       </div>
-      <p className="meta-txt">Fictional example: the public total is 2,000 cUSD. You know your wallet contributed 800.</p>
-      <p aria-live="polite">{pair
-        ? "The other wallet contributed 1,200 cUSD. You can subtract your deposit without decrypting theirs."
-        : "The other two wallets contributed 1,200 cUSD together. Both 500 + 700 and 400 + 800 fit. Public wraps or later withdrawals may narrow the possibilities."}</p>
+      <div className="row-between">
+        <span className="meta-txt">Fictional pool · Public total</span>
+        <strong className="num">2,000 cUSD</strong>
+      </div>
+      <div aria-live="polite" aria-atomic="true">
+        <MotionSwap swapKey={pair ? 2 : 3} className="stack-sm">
+          {(pair ? [[1200]] : [[500, 700], [400, 800]]).map(split => (
+            <div className="pool-split" key={split[0]}>
+              <div className="pool-split__bar" aria-hidden="true">
+                {[800, ...split].map((amount, i) => <span key={i} style={{ flex: amount }} />)}
+              </div>
+              <div className="row-between">
+                <span>You · 800</span>
+                <span>{pair ? "Other wallet" : "Possible split"} · {split.map(value => value.toLocaleString("en-US")).join(" + ")}</span>
+              </div>
+            </div>
+          ))}
+          <strong>{pair ? "The other wallet contributed 1,200 cUSD." : "1,200 cUSD combined. Individual deposits are uncertain."}</strong>
+        </MotionSwap>
+      </div>
+      <span className="meta-txt">Public wraps and withdrawals can reveal more.</span>
     </section>
   );
 }
@@ -148,7 +167,10 @@ export function Visible() {
         <div className="row-between">
           <div className="stack-xs">
             <h1>What stays visible</h1>
-            <p>FHE hides amounts, not addresses. Switch from two wallets to three to see what the public total gives away.</p>
+            <FactStrip label="Privacy boundary" items={[
+              [Lock, "FHE encrypts amounts"],
+              [Eye, "Addresses stay public"],
+            ]} />
           </div>
           <a href={new URL("../../../../docs/limits.md", import.meta.url).href} download="CipherRaise-limits.md" className="accent-link">
             Download limits (.md)
@@ -156,45 +178,7 @@ export function Visible() {
         </div>
 
         <SmallPoolExample />
-        <section className="privacy-split" aria-label="Encrypted versus public on-chain data">
-          <div className="privacy-split__col" data-kind="encrypted">
-            <div className="privacy-split__head">
-              <Lock size={15} aria-hidden="true" />
-              <span>Encrypted by Zama</span>
-            </div>
-            <ul className="privacy-split__list">
-              <li className="privacy-split__item">
-                <span>Deposit amounts</span>
-                <span className="cipher-mask" aria-hidden="true" />
-              </li>
-              <li className="privacy-split__item">
-                <span>Token shares</span>
-                <span className="cipher-mask" aria-hidden="true" />
-              </li>
-              <li className="privacy-split__item">
-                <span>Tax dividends</span>
-                <span className="cipher-mask" aria-hidden="true" />
-              </li>
-            </ul>
-          </div>
-          <div className="privacy-split__col" data-kind="public">
-            <div className="privacy-split__head">
-              <Eye size={15} aria-hidden="true" />
-              <span>Public on BSC</span>
-            </div>
-            <ul className="privacy-split__list">
-              <li className="privacy-split__item">
-                <span>Wallet addresses and timing</span>
-              </li>
-              <li className="privacy-split__item">
-                <span>Wrap and unwrap amounts</span>
-              </li>
-              <li className="privacy-split__item">
-                <span>Pool total after close</span>
-              </li>
-            </ul>
-          </div>
-        </section>
+        <AccessPreview />
 
         <section className="stack-md" data-testid="visible-figures" aria-labelledby="visible-figs-title">
           <div className="row-between">
@@ -219,9 +203,6 @@ export function Visible() {
               </span>
             </div>
           </div>
-          <p className="meta-txt">
-            Each wallet can subtract its deposit from the total to infer the other deposit.
-          </p>
         </section>
 
         <div className="stack-md">

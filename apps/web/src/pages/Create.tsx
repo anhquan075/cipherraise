@@ -1,7 +1,9 @@
 import { HintButton, walletHint } from "../components/HintButton";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, Circle, Cpu, ExternalLink, Rocket } from "lucide-react";
+import { ChevronDown, Circle, Coins, Cpu, ExternalLink, Lock, Rocket, Signature, Wallet } from "lucide-react";
+import { AssetPath } from "../components/AssetPath";
+import { FactStrip } from "../components/FactStrip";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { decodeEventLog, formatEther, zeroAddress, type Hex } from "viem";
 import { bscTestnet } from "wagmi/chains";
@@ -37,6 +39,7 @@ import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { RaiseVisualPreview } from "../components/RaiseVisualPreview";
 import { FlapMark } from "../components/FlapMark";
 import { FourMemeMark } from "../components/FourMemeMark";
+import { TokenSplit } from "../components/TokenSplit";
 
 const predictToken = tokenPredictor(PORTAL_ADDRESS, TOKEN_IMPL_ADDRESS);
 
@@ -261,6 +264,9 @@ export function Create() {
     hardCap: `Maximum raise (${quoteSymbol})`,
     walletCap: `Per-wallet limit (${quoteSymbol})`,
     saleDuration: "Duration (seconds)",
+    auditor: "Auditor address (optional)",
+    creatorBps: "Creator share (basis points, 0 to 2000)",
+    vestingDuration: "Vesting (seconds, 0 for none)",
     salt: "Address salt",
   };
 
@@ -268,13 +274,9 @@ export function Create() {
     const error = touched[field.name] || submitted ? errors[field.name] : undefined;
     const hint =
       field.name === "saleDuration" && !errors.saleDuration
-        ? `That is ${formatDuration(duration)}.`
-        : field.name === "creatorBps" && !errors.creatorBps && creatorShareBps > 0
-          ? `That is ${creatorShareBps / 100}% of the tokens distributed at launch.`
-          : field.name === "vestingDuration" && !errors.vestingDuration && vestingSeconds > 0
-            ? `That is ${formatDuration(vestingSeconds)}, released a little at a time from the launch.`
-            : field.name === "salt" && !form.salt
-          ? "Generate a salt here so the token address ends in 7777. No wallet needed."
+        ? formatDuration(duration)
+        : field.name === "salt" && !form.salt
+          ? "Wallet-free · Token address ends in 7777"
           : null;
     const warning = field.name === "walletCap" && !error ? walletLimitWarning(form) : null;
     const helpId = `create-${field.name}-help`;
@@ -348,7 +350,7 @@ export function Create() {
         <div className="row-between">
           <div className="stack-xs">
             <h1>Create a raise</h1>
-            <p>Choose where to launch, set your limits, then review before signing on BSC Testnet.</p>
+            <FactStrip label="Deployment" items={[[Signature, "Review before signing · BSC Testnet"]]} />
           </div>
           <Link className="btn btn--ghost btn--sm" to="/proof?view=presets" target="_blank" rel="noreferrer">
             Preset checks <ExternalLink size={15} aria-hidden="true" />
@@ -356,27 +358,32 @@ export function Create() {
         </div>
 
         <div className="stack-xs launch-target" data-testid="launch-target-switch">
-          <span className="label-txt">Launch on</span>
-          <div className="choice-grid" role="group" aria-label="Launch target">
-            <button type="button" className="quick-chip" aria-pressed={target === "flap"} onClick={() => setSearchParams({})}>
-              <FlapMark className="target-pill-mark" />
-              <span>Flap Portal</span>
-            </button>
-            <button type="button" className="quick-chip" aria-pressed={target === "fourmeme"} onClick={() => setSearchParams({ target: "fourmeme" })}>
-              <FourMemeMark className="target-pill-mark" />
-              <span>Four.meme <small>OpenFour fork</small></span>
-            </button>
+          <div className="stack-xs">
+            <div className="choice-grid" role="group" aria-label="Launch target">
+              <button type="button" className="quick-chip" aria-pressed={target === "flap"} onClick={() => setSearchParams({})}>
+                <FlapMark className="target-pill-mark" />
+                <span>Flap Portal</span>
+              </button>
+              <button type="button" className="quick-chip" aria-pressed={target === "fourmeme"} onClick={() => setSearchParams({ target: "fourmeme" })}>
+                <FourMemeMark className="target-pill-mark" />
+                <span>Four.meme <small>OpenFour fork</small></span>
+              </button>
+            </div>
+            <div className="row-between meta-txt">
+              <span>{launcherLabel(deployment.version)} · Factory{" "}
+                <a className="accent-link num" href={addressUrl(deployment.launcherFactory)} target="_blank" rel="noreferrer">
+                  {shortHex(deployment.launcherFactory)}
+                </a>
+              </span>
+              <Link className="accent-link" to="/proof?view=contracts" target="_blank" rel="noreferrer">Check contracts</Link>
+            </div>
           </div>
-          <p aria-live="polite">{target === "flap"
-            ? "Flap opens a trading pool. Contributors can claim tokens and trading tax dividends."
-            : "Our OpenFour fork buys from a sale. Contributors can claim tokens and unused funds. This is not Four.meme production."}</p>
-          <div className="row-between meta-txt">
-            <span>{launcherLabel(deployment.version)} · Factory{" "}
-              <a className="accent-link num" href={addressUrl(deployment.launcherFactory)} target="_blank" rel="noreferrer">
-                {shortHex(deployment.launcherFactory)}
-              </a>
-            </span>
-            <Link className="accent-link" to="/proof?view=contracts" target="_blank" rel="noreferrer">Check contracts</Link>
+          <div aria-live="polite">
+            <AssetPath label="Launch and claims" stages={[
+              [Lock, "Raise", "Encrypted deposits"],
+              [Rocket, "Launch", target === "flap" ? "Trading pool" : "Fork sale"],
+              [Coins, "Claim", target === "flap" ? "Tokens + tax dividends" : "Tokens + unused funds"],
+            ]} />
           </div>
         </div>
 
@@ -448,9 +455,11 @@ export function Create() {
                   <div className="wb-fields">
                     {fields.filter((f) => ADVANCED_FIELDS.has(f.name)).map(renderField)}
                   </div>
-                  <p className="meta-txt" data-testid="creator-share-disclosure">
-                    Creator share is public and paid in tokens to the deploying wallet on a fixed vesting schedule (leave both at 0 for none).
-                  </p>
+                  <FactStrip label="Auditor rights" items={[
+                    [Lock, "Auditor fixed at creation · Zero address for none"],
+                    [Wallet, "Reads all credits and refunds · Can infer shares and dividends"],
+                  ]} />
+                  {!errors.creatorBps && !errors.vestingDuration && <TokenSplit bps={creatorShareBps} seconds={vestingSeconds} />}
                 </section>
               </MotionCollapse>
             </div>
@@ -519,7 +528,7 @@ export function Create() {
                     </span>
                   ))}
                 </div>
-                <p className="meta-txt">Deposits are encrypted. Wallet addresses and the final pool total are public.</p>
+                <FactStrip label="Public information" items={[[Wallet, "Public: addresses and final total"]]} />
                 <ConnectPrompt primary>Deploy with a BSC Testnet wallet.</ConnectPrompt>
                 <HintButton type="submit" className="btn btn--primary" reason={busy ? "Wait for this raise to finish deploying." : walletHint(false, address)}>
                   <Rocket size={14} aria-hidden="true" />

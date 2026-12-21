@@ -1,9 +1,12 @@
 import { HintButton } from "./HintButton";
 import { useCallback, useEffect, useState } from "react";
-import { formatEther } from "viem";
+import { createClient, formatEther, http } from "viem";
+import { getBlockNumber, getChainId, readContract } from "viem/actions";
 import { RefreshCw, ExternalLink } from "lucide-react";
 import {
   addressUrl,
+  BSC_MAINNET_RPC,
+  BSC_TESTNET_RPC,
   LAUNCHER_FACTORY_ABI,
   LAUNCHER_FACTORY_ADDRESS,
   PORTAL_ABI,
@@ -21,82 +24,60 @@ interface ChainTelemetry {
   saltLockFee: string;
   featureFlags: string;
   blockNumber: string;
+  launcherSpec?: string;
+  vaultSpec?: string;
   error?: string;
+}
+
+async function fetchPortal(chainId: 56 | 97): Promise<ChainTelemetry> {
+  const testnet = chainId === 97;
+  const label = testnet ? "BSC Testnet" : "BSC Mainnet";
+  const client = createClient({
+    transport: http(testnet ? BSC_TESTNET_RPC : BSC_MAINNET_RPC, {
+      batch: true, retryCount: 0, timeout: 8000,
+    }),
+  });
+  const portal = { address: PORTAL_ADDRESS, abi: PORTAL_ABI };
+  try {
+    const [network, portalVersion, fee, flags, block, launcherSpec, vaultSpec] = await Promise.all([
+      getChainId(client),
+      readContract(client, { ...portal, functionName: "version" }),
+      readContract(client, { ...portal, functionName: "SALT_LOCK_FEE" }),
+      readContract(client, { ...portal, functionName: "featureFlags" }),
+      getBlockNumber(client),
+      testnet && readContract(client, {
+        address: LAUNCHER_FACTORY_ADDRESS, abi: LAUNCHER_FACTORY_ABI, functionName: "factorySpecVersion",
+      }).catch(() => "unavailable"),
+      testnet && readContract(client, {
+        address: VAULT_FACTORY_ADDRESS, abi: VAULT_FACTORY_ABI, functionName: "factorySpecVersion",
+      }).catch(() => "unavailable"),
+    ]);
+    if (network !== chainId) throw new Error(`Wrong network. Expected ${label}.`);
+    return {
+      chainId, label, portalVersion,
+      saltLockFee: `${formatEther(fee)} BNB`,
+      featureFlags: flags === 0n ? "0 (open)" : flags.toString(),
+      blockNumber: block.toLocaleString("en-US"),
+      launcherSpec: launcherSpec || undefined,
+      vaultSpec: vaultSpec || undefined,
+    };
+  } catch (err) {
+    return {
+      chainId, label, portalVersion: "unavailable", saltLockFee: "unavailable",
+      featureFlags: "unavailable", blockNumber: "unavailable",
+      error: describeError(err, "RPC request failed"),
+    };
+  }
 }
 
 export function PortalTelemetry() {
   const [rows, setRows] = useState<ChainTelemetry[]>([]);
-  const [launcherSpec, setLauncherSpec] = useState<string>();
-  const [vaultSpec, setVaultSpec] = useState<string>();
   const [loading, setLoading] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const testnet = rows[0];
 
   const loadTelemetry = useCallback(async () => {
     setLoading(true);
-    setLoadFailed(false);
-    const clients = await import("../lib/public-reads").catch(() => null);
-    if (!clients) {
-      setLoadFailed(true);
-      setLoading(false);
-      return;
-    }
-    const { testnetClient, mainnetClient } = clients;
-
-    const fetchPortal = async (
-      client: typeof testnetClient | typeof mainnetClient,
-      chainId: 56 | 97,
-      label: string
-    ): Promise<ChainTelemetry> => {
-      try {
-        const [portalVersion, fee, flags, blockNumber] = await Promise.all([
-          client.readContract({ address: PORTAL_ADDRESS, abi: PORTAL_ABI, functionName: "version" }),
-          client.readContract({ address: PORTAL_ADDRESS, abi: PORTAL_ABI, functionName: "SALT_LOCK_FEE" }),
-          client.readContract({ address: PORTAL_ADDRESS, abi: PORTAL_ABI, functionName: "featureFlags" }),
-          client.getBlockNumber(),
-        ]);
-        return {
-          chainId,
-          label,
-          portalVersion,
-          saltLockFee: `${formatEther(fee)} BNB`,
-          featureFlags: flags === 0n ? "0 (open)" : flags.toString(),
-          blockNumber: blockNumber.toLocaleString("en-US"),
-        };
-      } catch (err) {
-        return {
-          chainId,
-          label,
-          portalVersion: "unavailable",
-          saltLockFee: "unavailable",
-          featureFlags: "unavailable",
-          blockNumber: "unavailable",
-          error: describeError(err, "RPC request failed"),
-        };
-      }
-    };
-
-    const [t97, m56, lSpec, vSpec] = await Promise.all([
-      fetchPortal(testnetClient, 97, "BSC Testnet"),
-      fetchPortal(mainnetClient, 56, "BSC Mainnet"),
-      testnetClient
-        .readContract({
-          address: LAUNCHER_FACTORY_ADDRESS,
-          abi: LAUNCHER_FACTORY_ABI,
-          functionName: "factorySpecVersion",
-        })
-        .catch(() => "unavailable"),
-      testnetClient
-        .readContract({
-          address: VAULT_FACTORY_ADDRESS,
-          abi: VAULT_FACTORY_ABI,
-          functionName: "factorySpecVersion",
-        })
-        .catch(() => "unavailable"),
-    ]);
-
-    setRows([t97, m56]);
-    setLauncherSpec(lSpec);
-    setVaultSpec(vSpec);
+    setRows(await Promise.all([fetchPortal(97), fetchPortal(56)]));
     setLoading(false);
   }, []);
 
@@ -109,28 +90,17 @@ export function PortalTelemetry() {
       <div className="row-between">
         <div className="stack-xs">
           <h3>Network comparison</h3>
-          <p className="meta-txt">CipherRaise uses <strong className="net__highlight">BSC Testnet</strong>. Mainnet is shown for comparison.</p>
+          <p className="meta-txt"><strong className="net__highlight">BSC Testnet</strong> · Mainnet for comparison only</p>
         </div>
         <HintButton type="button" className="btn btn--ghost btn--sm"
-          onClick={loadFailed ? () => window.location.reload() : loadTelemetry}
+          onClick={loadTelemetry}
           reason={loading && "Wait for the Portal data to refresh."}>
           <RefreshCw size={14} aria-hidden="true" />
-          <span>{loadFailed ? "Reload page" : loading ? "Refreshing" : "Refresh"}</span>
+          <span>{loading ? "Refreshing" : "Refresh"}</span>
         </HintButton>
       </div>
 
-      {loadFailed ? (
-        <div className="stack-xs">
-          <p role="alert">Live data is unavailable. Reload the page or inspect the Portal on BscScan.</p>
-          <div className="row-wrap">
-            {([97, 56] as const).map(id => (
-              <a key={id} href={addressUrl(PORTAL_ADDRESS, id)} target="_blank" rel="noreferrer" className="accent-link row-wrap">
-                {id === 97 ? "BSC Testnet" : "BSC Mainnet"} Portal <ExternalLink size={14} aria-hidden="true" />
-              </a>
-            ))}
-          </div>
-        </div>
-      ) : rows.length === 0 ? (
+      {rows.length === 0 ? (
         <p role="status">Reading both chains…</p>
       ) : (
         <div className="net-grid">
@@ -173,14 +143,14 @@ export function PortalTelemetry() {
         </div>
       )}
 
-      {!loadFailed && rows.length > 0 && <dl className="net__specs meta-txt num">
+      {testnet && !testnet.error && <dl className="net__specs meta-txt num">
         <div>
           <dt>Launcher spec</dt>
-          <dd>{launcherSpec}</dd>
+          <dd>{testnet.launcherSpec}</dd>
         </div>
         <div>
           <dt>Vault spec</dt>
-          <dd>{vaultSpec}</dd>
+          <dd>{testnet.vaultSpec}</dd>
         </div>
       </dl>}
     </div>

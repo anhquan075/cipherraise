@@ -1,7 +1,10 @@
 import { HintButton, walletHint } from "./HintButton";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronDown, Rocket } from "lucide-react";
+import { ChevronDown, Eye, Rocket, Signature, TicketCheck } from "lucide-react";
+import { FactStrip } from "./FactStrip";
+import { TokenSplit } from "./TokenSplit";
+import { DetailRows } from "./DetailRows";
 import { MotionCollapse } from "./MotionSwap";
 import { RaiseVisualPreview } from "./RaiseVisualPreview";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
@@ -134,9 +137,12 @@ export function CreateOpenFour() {
         <section className="wb-section" aria-labelledby="create-of-note">
           <header className="stack-xs" data-testid="openfour-note">
             <h2 id="create-of-note" className="wb-section__title">OpenFour on BSC Testnet</h2>
-            <p className="meta-txt">This creates a raise on our own fork of OpenFour, not on OpenFour production. Token launch requires the Core signer’s approval.</p>
-            <p className="meta-txt">The sale must sell out. Claim unused funds as cWBNB. No tax vault.</p>
-            <p className="meta-txt">Deposits are encrypted. Wrap amounts, addresses and the final total are public.</p>
+            <p className="meta-txt">Runs on our own fork of OpenFour, not on OpenFour production.</p>
+            <FactStrip label="Fork requirements" items={[
+              [Signature, "Core signer approval required"],
+              [TicketCheck, "Sell-out required · cWBNB returns · No tax vault"],
+              [Eye, "Public: wraps, addresses and final total"],
+            ]} />
           </header>
           <div className="stack-xs">
             <span className="label-txt">Set limits by raise size</span>
@@ -167,7 +173,7 @@ export function CreateOpenFour() {
               const error = touched[f.name] || submitted ? errors[f.name] : undefined;
               const hint =
                 f.name === "saleDuration" && !errors.saleDuration
-                  ? `That is ${formatDuration(duration)}.`
+                  ? formatDuration(duration)
                   : f.name === "walletCap" && !error
                     ? warning
                     : null;
@@ -243,17 +249,21 @@ export function CreateOpenFour() {
                   );
                 })}
               </div>
+              <FactStrip label="Auditor rights" items={[
+                [Signature, "Auditor fixed at creation · Zero address for none"],
+                [Eye, "Reads all credits and refunds · Can infer shares and returns"],
+              ]} />
+              {!errors.creatorBps && !errors.vestingDuration &&
+                <TokenSplit bps={Number(form.creatorBps)} seconds={Number(form.vestingDuration)} />}
             </MotionCollapse>
           </div>
-          <p className="meta-txt">
-            Preset {OPENFOUR_TEMPLATE.presetId.toString()} fixes the WBNB quote, supply and sale amount. This form includes the template hash{" "}
-            <span className="num" title={OPENFOUR_TEMPLATE.paramsHash}>{shortHex(OPENFOUR_TEMPLATE.paramsHash)}</span>.
-            The contract rejects an empty hash and checks these settings again at launch. Core:{" "}
-            <a className="accent-link" href={addressUrl(OPENFOUR_CORE_ADDRESS)} target="_blank" rel="noreferrer">
-              {OPENFOUR_CORE_ADDRESS.slice(0, 8)}…{OPENFOUR_CORE_ADDRESS.slice(-4)}
-            </a>
-            .
-          </p>
+          <DetailRows rows={[
+            [`Preset ${OPENFOUR_TEMPLATE.presetId}`, "Fixed WBNB quote, supply and sale amount"],
+            ["Required hash", <span title={OPENFOUR_TEMPLATE.paramsHash}>{shortHex(OPENFOUR_TEMPLATE.paramsHash)} · Rechecked at launch</span>],
+            ["Fork Core", <a className="accent-link num" href={addressUrl(OPENFOUR_CORE_ADDRESS)} target="_blank" rel="noreferrer">
+              {shortHex(OPENFOUR_CORE_ADDRESS)}
+            </a>],
+          ]} />
         </section>
       </div>
 

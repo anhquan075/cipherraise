@@ -1,50 +1,60 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ExternalLink, Eye, Lock, Rocket } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowRight, ExternalLink, Eye, Lock, Rocket, Receipt, Wallet, Undo2, Scale, Users } from "lucide-react";
+import { FactStrip } from "./FactStrip";
+import { MotionSwap } from "./MotionSwap";
 import { HomeLens } from "./HomeLens";
-import { addressUrl, txUrl } from "../lib/contracts";
+import { txUrl, VERIFIED_E2E_RUN2 } from "../lib/contracts";
 import { dividendDemo, flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
 
-interface Step {
-  icon: ReactNode;
-  title: string;
-  body: string;
-}
-
-const STEPS: Step[] = [
+const OUTCOMES = [
   {
-    icon: <Lock size={20} aria-hidden="true" />,
-    title: "Contribute",
-    body: "If your deposit exceeds a cap, the contract sends it back.",
+    label: "Goal met",
+    steps: [[Lock, "Contribute", "Encrypted deposit"], [Eye, "Reveal total", "Minimum met"], [Rocket, "Launch", "Claim shares"]],
+    action: "See Flap claims", href: "/proof?run=10&step=shares",
   },
   {
-    icon: <Eye size={20} aria-hidden="true" />,
-    title: "Close the pool",
-    body: "Only the total is revealed. Below the minimum, contributors can claim refunds.",
+    label: "Over cap",
+    steps: [[Lock, "Send", "Encrypted transfer"], [Scale, "Check cap", "No credit"], [Undo2, "Full return", "Same transaction"]],
+    action: "Try both deposits", href: "/sandbox?tour=1",
   },
   {
-    icon: <Rocket size={20} aria-hidden="true" />,
-    title: "Claim your share",
-    body: "After launch, send your share to a wallet you choose.",
+    label: "Below goal",
+    steps: [[Lock, "Contribute", "Encrypted deposit"], [Eye, "Reveal total", "Below minimum"], [Undo2, "Claim refund", "Original wallet"]],
+    action: "View refund raise", href: `/raise/${VERIFIED_E2E_RUN2.launcher}`,
   },
-];
+] as const;
 
 export function HomeHowItWorks() {
+  const [index, setIndex] = useState(0);
+  const outcome = OUTCOMES[index];
   return (
     <section id="how-it-works" className="section-pad" data-reveal>
       <div className="container stack-lg">
-        <h2>How a raise works</h2>
-        <ol className="home-steps">
-          {STEPS.map((step) => (
-            <li key={step.title} className="home-step">
-              <h3 className="home-step__title">
-                <span className="home-step__icon">{step.icon}</span>
-                {step.title}
-              </h3>
-              <p className="meta-txt">{step.body}</p>
-            </li>
-          ))}
-        </ol>
+        <div className="row-between">
+          <h2>How a raise works</h2>
+          <div className="seg-group outcome-switch" role="group" aria-label="Raise outcome">
+            {OUTCOMES.map(({ label }, i) => (
+              <button type="button" key={label} className="seg-btn" aria-pressed={index === i} onClick={() => setIndex(i)}>{label}</button>
+            ))}
+          </div>
+        </div>
+        <div aria-live="polite">
+          <MotionSwap swapKey={index} className="stack-md">
+            <ol className="home-steps">
+              {outcome.steps.map(([Icon, title, detail]) => (
+                <li key={title} className="home-step">
+                  <h3 className="home-step__title">
+                    <span className="home-step__icon"><Icon size={20} aria-hidden="true" /></span>
+                    {title}
+                  </h3>
+                  <span className="home-step__detail">{detail}</span>
+                </li>
+              ))}
+            </ol>
+            <Link to={outcome.href} className="accent-link outcome-link">{outcome.action} <ArrowRight size={16} aria-hidden="true" /></Link>
+          </MotionSwap>
+        </div>
       </div>
     </section>
   );
@@ -62,7 +72,10 @@ export function HomeProof() {
       <div className="container stack-lg">
         <div className="stack-sm">
           <h2>CRFIVE on BSC Testnet</h2>
-          <p>After a buy and a sell, each scripted wallet checked its dividend. Public receipts show the claims, not the amounts.</p>
+          <FactStrip label="Dividend evidence" items={[
+            [Receipt, "Public claims, not amounts"],
+            [Wallet, "Scripted wallet checks"],
+          ]} />
         </div>
         <dl className="home-figures">
           {figures.map((f) => (
@@ -92,9 +105,6 @@ export function HomeProof() {
             <span>Launch transaction</span>
             <ExternalLink size={12} aria-hidden="true" />
           </a>
-          <a href={addressUrl(flapDemo.token)} target="_blank" rel="noreferrer" className="accent-link row-wrap">
-            Token on BscScan <ExternalLink size={12} aria-hidden="true" />
-          </a>
         </div>
       </div>
     </section>
@@ -108,10 +118,10 @@ export function HomeVisibility() {
         <div className="home-lens-row">
           <div className="stack-sm">
             <h2>What stays private?</h2>
-            <p>Switch to the wallet view to see its deposit and share. The address stays public.</p>
-            <p className="meta-txt">
-              In a small pool, the public total can give away deposits.
-            </p>
+            <FactStrip label="Wallet visibility" items={[
+              [Lock, "Encrypted deposits and shares"], [Eye, "Public addresses"],
+              [Users, "Small pool totals can reveal deposits"],
+            ]} />
             <Link to="/visible" className="accent-link row-wrap">Check privacy limits <ArrowRight size={14} aria-hidden="true" /></Link>
           </div>
           <HomeLens />
