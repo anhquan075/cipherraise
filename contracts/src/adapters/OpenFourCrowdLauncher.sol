@@ -715,6 +715,6 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     /// @notice Semantic implementation version.
     /// @return Semantic version string of this launcher implementation.
     function version() external pure returns (string memory) {
-        return "openfour-v1.1.0";
+        return "openfour-v1.2.0";
     }
 }
