@@ -2,8 +2,7 @@ import { http, createConfig } from "wagmi";
 import { bscTestnet } from "wagmi/chains";
 import { injected } from "wagmi/connectors";
 
-export const BSC_TESTNET_RPC =
-  import.meta.env.VITE_BSC_TESTNET_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com";
+import { BSC_TESTNET_RPC } from "./contracts";
 
 export const wagmiConfig = createConfig({
   chains: [bscTestnet],

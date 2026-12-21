@@ -8,6 +8,7 @@
  */
 
 import eight from "../data/openfour-run-8.json" with { type: "json" };
+import { demoHolders, flapDemo } from "./flap-demo.ts";
 
 export type ProofStatus = "testnet" | "tests" | "open";
 
@@ -45,8 +46,43 @@ type RunStep = {
   title: "Raise" | "Launch" | "Shares" | "Trade" | "Vault" | "Dividends" | "Close" | "Unwrap" | "Returns";
   summary: string;
   receipts: [string, keyof typeof import("../data/bsc-testnet.json").cipherraise.evidence.txHashes
+    | `run10.${keyof typeof flapDemo.txHashes}`
     | `${"openfour" | "run8"}.${keyof typeof import("../data/bsc-testnet.json").openfour.run.txHashes}`][];
 };
+
+export const RUN_TEN: RunStep[] = [
+  {
+    title: "Raise", route: ["Five wallets", "One pool"],
+    summary: "Five test wallets pooled cUSD to launch CipherRaise Five. Zama FHE hides deposit amounts, not addresses or timing.",
+    receipts: [["Create", "run10.create"], ...demoHolders.map(({ label, contribution }): RunStep["receipts"][number] =>
+      [`Wallet ${label}`, `run10.${contribution}`])],
+  },
+  {
+    title: "Launch", route: ["Flap Portal", "CRFIVE"],
+    summary: "The raise met its minimum. The launcher revealed the total, unwrapped the pool and launched CRFIVE on Flap.",
+    receipts: [["Close", "run10.close"], ["Reveal", "run10.finalize"], ["Unwrap", "run10.finalizeUnwrap"], ["Launch", "run10.launch"]],
+  },
+  {
+    title: "Shares", route: ["CRFIVE", "Five holders"],
+    summary: "Each wallet claimed its tokens and checked its encrypted balance against its share of the pool, rounded down.",
+    receipts: demoHolders.map(({ label, share }) => [`Wallet ${label}`, `run10.${share}`]),
+  },
+  {
+    title: "Trade", route: ["Buy", "Sell"],
+    summary: "Wallet D bought CRFIVE and sold part of it through the same pool. These scripted trades generated trading tax.",
+    receipts: [["Buy", "run10.swap.buy"], ["Sell", "run10.swap.sell"]],
+  },
+  {
+    title: "Vault", route: ["Trading tax", "Dividend vault"],
+    summary: "The vault converted the collected revenue to cUSD and updated the dividend owed per unit contributed.",
+    receipts: [["Sync revenue", "run10.vault.syncRevenue"]],
+  },
+  {
+    title: "Dividends", route: ["Vault", "Five wallets"],
+    summary: "Four wallets claimed directly. B signed a claim and A paid the gas. B still received the dividend.",
+    receipts: demoHolders.map(({ label, dividend, result }) => [`${label} · ${result.claim}`, `run10.${dividend}`]),
+  },
+];
 
 export const RUN_FOUR: RunStep[] = [
   {
@@ -143,11 +179,21 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
     hashes[`openfour.${step}`] = hash;
   }
   for (const [step, hash] of Object.entries(eight.txHashes)) hashes[`run8.${step}`] = hash;
+  for (const [step, hash] of Object.entries(flapDemo.txHashes)) hashes[`run10.${step}`] = hash;
   return hashes;
 }
 
 /** The claims, in the order the page shows them. Keys name transactions in the deployment record. */
 export const PROOF_SPECS: ProofSpec[] = [
+  {
+    title: "CRFIVE: five dividend balance checks",
+    claim: "All five wallets decrypted their own cUSD balances before and after claiming. Each increase matched the wallet’s entitlement.",
+    status: "testnet",
+    evidence: {
+      kind: "tx", keys: demoHolders.map(({ dividend }) => `run10.${dividend}`),
+      note: "Run 10 · One operator ran five scripted test wallets. Receipts confirm the claims, not the locally checked amounts.",
+    },
+  },
   {
     title: "Flap Portal creation",
     claim: "A raise is created through Flap's live Portal.",
@@ -398,7 +444,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   {
     claim: "Five hosted wallets verify the dividends they received.",
     status: "open",
-    evidence: { kind: "none", reason: "Run 4 recorded successful claims, not decrypted payout amounts. The five-wallet balance checks and privacy checks are pending." },
+    evidence: { kind: "none", reason: "Run 10 checked five balances and their permissions with scripts, not wallet extensions on the hosted app." },
   },
   {
     claim: "A stranger completes the whole flow in the hosted app.",

@@ -6,8 +6,10 @@ import { usePageMeta } from "../lib/use-page-meta";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, zeroAddress, type Address, type Hex } from "viem";
 import { bscTestnet } from "wagmi/chains";
-import { LAUNCHER_ABI, VERIFIED_E2E_RUN1, addressUrl, shortHex } from "../lib/contracts";
+import { LAUNCHER_ABI, addressUrl, shortHex } from "../lib/contracts";
+import { flapDemo } from "../lib/flap-demo";
 import { scanContributedWallets, type ContributedScan } from "../lib/launcher-events";
+import { checkLauncherInput } from "../lib/launcher-address";
 import { decryptUserHandles, formatUnits6 } from "../lib/zama";
 import { describeError } from "../lib/friendly-error";
 import { ConnectPrompt } from "../components/ConnectPrompt";
@@ -28,11 +30,12 @@ interface Row {
 function LauncherPicker() {
   const navigate = useNavigate();
   const [value, setValue] = useState("");
-  const valid = isAddress(value.trim());
+  const input = checkLauncherInput(value);
+  const valid = input.status === "valid";
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (valid) navigate(`/auditor/${value.trim()}`);
+    if (valid) navigate(`/auditor/${input.address}`);
   };
 
   return (
@@ -40,8 +43,8 @@ function LauncherPicker() {
       <div className="container auditor-lookup">
         <header className="stack-sm">
           <h1>Auditor view</h1>
-          <p>Look up a raise to see who can read credited deposits.</p>
-          <p className="meta-txt">The creator names the auditor once. This role can’t move funds or change launch terms.</p>
+          <p>Paste a raise link to check who can read deposits. No wallet needed for lookup.</p>
+          <p className="meta-txt">Only the named auditor can decrypt other wallets’ deposits here. This role can’t move funds.</p>
         </header>
         <form className="wb-section" onSubmit={submit} data-testid="auditor-picker">
           <label className="stack-xs">
@@ -52,20 +55,20 @@ function LauncherPicker() {
               onChange={(e) => setValue(e.target.value)}
               aria-invalid={!!value.trim() && !valid}
               aria-describedby="launcher-help"
-              placeholder="0x..."
+              placeholder="Raise link or 0x..."
               spellCheck={false}
               autoComplete="off"
             />
           </label>
           <p id="launcher-help" className="meta-txt" role="status">
-            {value.trim() && !valid ? "Enter a valid 0x address with 40 hex digits." : "Use the launcher address, not a wallet or token."}
+            {input.status === "invalid" ? input.reason : "Use the launcher address, not a wallet or token."}
           </p>
           <div className="row-wrap">
             <HintButton type="submit" className="btn btn--primary btn--sm" reason={!valid && "Enter the launcher address: 0x followed by 40 hex digits."}>
               Open auditor view
             </HintButton>
-            <Link to={`/auditor/${VERIFIED_E2E_RUN1.launcher}`} className="accent-link row-wrap">
-              <span>Try Run 1 without a wallet</span>
+            <Link to={`/auditor/${flapDemo.launcher}`} className="accent-link row-wrap">
+              <span>Check CRFIVE without a wallet</span>
               <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>

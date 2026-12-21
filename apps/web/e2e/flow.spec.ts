@@ -6,32 +6,44 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
   test("the hero keeps both launch partners on one line", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
-    const heading = page.getByRole("heading", { name: "Raise in private. Launch on Flap & Four.meme." });
+    const heading = page.getByRole("heading", { name: "Raise in private. Launch on BSC Testnet Flap & Four.meme fork" });
     await expect(heading).toBeVisible();
     await page.evaluate(async () => { await document.fonts.ready; });
     const flap = heading.getByText("Flap", { exact: true });
-    const four = heading.getByText("Four.meme.", { exact: true });
+    const four = heading.getByText("Four.meme fork", { exact: true });
     for (const width of [320, 390, 768, 912, 913, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 844 });
       await expect(flap).toBeInViewport({ ratio: 1 });
       await expect(four).toBeInViewport({ ratio: 1 });
       await expect(async () => {
-        const a = await flap.boundingBox();
-        const b = await four.boundingBox();
-        if (!a || !b) throw new Error(`Missing partner at ${width}px`);
+        const [a, b] = await heading.locator(".hero-flap, .hero-four").evaluateAll(items =>
+          items.map(item => item.getBoundingClientRect().toJSON()));
         expect(a.y + a.height / 2).toBeCloseTo(b.y + b.height / 2, 0);
-        expect(a.x + a.width).toBeLessThan(b.x);
-      }).toPass({ timeout: 3000 });
-      await expect(page.getByRole("link", { name: "Open 30s sandbox" })).toBeInViewport({ ratio: 1 });
+        expect(a.right).toBeLessThan(b.x);
+      }, `Partner alignment at ${width}px`).toPass({ timeout: 3000 });
+      await expect(page.getByRole("link", { name: "Wallet-free demo" })).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(".hero-actions").getByRole("link", { name: "View proof" })).toBeInViewport({ ratio: 1 });
     }
   });
+
+  for (const width of [320, 1440]) {
+    test(`View proof opens the full Flap run at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      const proof = page.locator(".hero-actions").getByRole("link", { name: "View proof" });
+      await expect(proof).toBeInViewport({ ratio: 1 });
+      await proof.click();
+      await expect(page).toHaveURL("/proof?run=10");
+      await expect(page.locator(".receipt-trail")).toContainText("Step 1/6 · 6 of 23 receipts");
+    });
+  }
 
   for (const width of [360, 390]) {
     test(`mobile hero and sandbox call controls fit at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto("/");
       await expect(page.locator(".hero-console .signal-core")).toBeInViewport({ ratio: 1 });
-      const start = page.getByRole("link", { name: "Open 30s sandbox" });
+      const start = page.getByRole("link", { name: "Wallet-free demo" });
       await expect(start).toBeInViewport({ ratio: 1 });
       await expect(page.locator(".hero-actions").getByRole("link", { name: "Create a raise" })).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -96,15 +108,34 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
 
-    const heading = page.getByRole("heading", { name: "Raise in private. Launch on Flap & Four.meme." });
+    const heading = page.getByRole("heading", { name: /Raise in private/ });
     await expect(heading).toBeVisible();
-    await expect(page.getByRole("link", { name: "Open 30s sandbox" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Wallet-free demo" })).toBeInViewport();
+    await expect(page.getByText("Encrypted amounts. Public addresses.")).toBeInViewport();
+    await expect(page.locator(".hero-copy a")).toHaveCount(3);
 
     const box = await heading.boundingBox();
     expect(box).not.toBeNull();
     expect((box?.y ?? 999) + (box?.height ?? 0)).toBeLessThan(800);
 
     expect(errors).toEqual([]);
+  });
+
+  test("Home recovers from an unavailable Portal reader after a release", async ({ page }) => {
+    const reader = /\/(?:assets\/public-reads-[^/]+\.js|src\/lib\/public-reads\.ts)$/;
+    await page.route(reader, route => route.abort());
+    await page.goto("/");
+    const portal = page.getByTestId("portal-telemetry");
+    await page.getByText("Flap Portal status").scrollIntoViewIfNeeded();
+    await expect(portal.getByRole("alert")).toContainText("Live data is unavailable");
+    await expect(portal).not.toContainText("loading");
+    await expect(portal.getByRole("link", { name: /Portal/ })).toHaveCount(2);
+    await page.unroute(reader);
+    await Promise.all([page.waitForEvent("load"), portal.getByRole("button", { name: "Reload page" }).click()]);
+    await page.getByText("Flap Portal status").scrollIntoViewIfNeeded();
+    await expect(portal.getByLabel("BSC Testnet Portal")).toContainText(/v\d+\.\d+\.\d+/, { timeout: 15_000 });
+    await expect(portal.getByLabel("BSC Mainnet Portal")).toContainText(/v\d+\.\d+\.\d+/);
+    await expect(portal.locator(".net__specs dd")).toHaveText([/\d/, /\d/]);
   });
 
   test("sandbox walks through five steps and keeps the technical proofs behind one disclosure", async ({ page }) => {
