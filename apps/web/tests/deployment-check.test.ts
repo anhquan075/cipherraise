@@ -4,7 +4,8 @@ import { checkDeployments } from "../src/lib/deployment-check.ts";
 import deployment from "../src/data/bsc-testnet.json" with { type: "json" };
 
 const { cipherraise: flap, openfour } = deployment;
-const block = 149690964n;
+const block = 149692738n;
+const previous = openfour.previousFactories.openfour_v1_2_0;
 
 function fixture() {
   const responses = new Map([
@@ -13,6 +14,7 @@ function fixture() {
     [flap.launcherBeacon, flap.verification.contracts.launcherImplementation.address],
     [flap.vaultBeacon, flap.verification.contracts.vaultImplementation.address],
     [openfour.launcherFactory, openfour.launcherImplementation],
+    [previous.launcherFactory, previous.launcherImplementation],
     [openfour.run.factory, openfour.previousFactories.openfour_v1_1_0.launcherImplementation],
   ]);
   const reads: string[] = [];
@@ -31,10 +33,19 @@ function fixture() {
   return { client, reads, responses };
 }
 
-test("both Flap paths and both OpenFour factories match at one block", async () => {
+test("both Flap paths and three OpenFour factories match at one block", async () => {
   const { client, reads, responses } = fixture();
   assert.deepEqual(await checkDeployments(client), { blockNumber: block, mismatches: [] });
   assert.deepEqual(reads.sort(), [...responses.keys()].sort());
+});
+
+test("the retired vault and the previous factory cannot be mistaken for current targets", async () => {
+  const { client, responses } = fixture();
+  assert.equal(flap.pendingGuardianApproval.vault.version, "v2.1.1");
+  assert.notEqual(flap.pendingGuardianApproval.vault.address, flap.supersededVault.address);
+  responses.set(flap.vaultBeacon, flap.supersededVault.address);
+  responses.set(openfour.launcherFactory, previous.launcherImplementation);
+  assert.deepEqual((await checkDeployments(client)).mismatches, ["Flap tax vault implementation", "New raises implementation"]);
 });
 
 test("a changed beacon, a staged vault and a swapped Run 7 target are not matches", async () => {

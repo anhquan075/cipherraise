@@ -215,15 +215,15 @@ contract OpenFourForkTest is BaseUnitTest {
     }
 }
 
-/// @notice Repeat the presets and three-wallet payout test with the deployed v1.2 factory and its clones.
+/// @notice Repeat the presets and three-wallet payout test with the deployed v1.3 factory and its clones.
 contract OpenFourDeployedForkTest is OpenFourForkTest {
     function setUp() public override {
         super.setUp();
         assertEq(block.chainid, 97);
-        ofFactory = OpenFourCrowdLauncherFactory(0x01A8a773Bd268563DA3ECEa12993E6A79be135B5);
+        ofFactory = OpenFourCrowdLauncherFactory(0x024bE2441972a9F3fAf2ae22B535F3bC800bD388);
         wAdapter = Erc20QuoteAdapter(0xD329064C18AaB4338d8e4D17Adb193e268fD60A6);
-        assertEq(ofFactory.implementation(), 0xDC195F2C0cF68dffbBcefcc640929491462F4f79);
-        assertEq(OpenFourCrowdLauncher(ofFactory.implementation()).version(), "openfour-v1.2.0");
+        assertEq(ofFactory.implementation(), 0x77E24eF4f6167Cc3993090AE4AA501666fC7E612);
+        assertEq(OpenFourCrowdLauncher(ofFactory.implementation()).version(), "openfour-v1.3.0");
         assertEq(ofFactory.openFourCore(), CORE);
         assertEq(wAdapter.confidentialQuoteToken(), 0x627285B92420760AeC996141FBf3a0Bf19E6673d);
 

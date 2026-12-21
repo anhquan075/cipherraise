@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Address, PublicClient } from "viem";
-import { CUSD_ADDRESS, QUOTE_USD_ADDRESS, WBNB_ADDRESS } from "../src/lib/contracts.ts";
+import { CUSD_ADDRESS, DEPLOYMENTS, QUOTE_USD_ADDRESS, WBNB_ADDRESS } from "../src/lib/contracts.ts";
 import { checkCToken, type ProvenanceSource } from "../src/lib/ctoken-provenance.ts";
 import { LAUNCHER_CREATED_EVENT, OPENFOUR_LAUNCHER_CREATED_EVENT, scanFactoryLaunchers } from "../src/lib/launcher-events.ts";
 
@@ -17,6 +17,7 @@ const OF_LAUNCHER = addr(0xb1);
 const OF_SHARE = addr(0x61);
 
 interface FakeOptions {
+  ofFactory?: Address;
   head?: bigint;
   launchers?: Map<bigint, Address>;
   ofLaunchers?: Map<bigint, Address>;
@@ -25,6 +26,7 @@ interface FakeOptions {
 }
 
 function fakeClient({
+  ofFactory = OF_FACTORY,
   head = 25_000n,
   launchers = new Map([[12_000n, LAUNCHER], [20_000n, UNLAUNCHED]]),
   ofLaunchers = new Map([[15_000n, OF_LAUNCHER]]),
@@ -49,7 +51,7 @@ function fakeClient({
     getLogs: async ({ address, fromBlock, toBlock }: { address: Address; fromBlock: bigint; toBlock: bigint }) => {
       stats.getLogs++;
       if (failLogs === true || failLogs === address) throw new Error("history pruned");
-      const byFactory = address === FACTORY ? launchers : address === OF_FACTORY ? ofLaunchers : new Map<bigint, Address>();
+      const byFactory = address === FACTORY ? launchers : address === ofFactory ? ofLaunchers : new Map<bigint, Address>();
       return [...byFactory]
         .filter(([block]) => block >= fromBlock && block <= toBlock)
         .map(([, launcher]) => ({ address, args: { launcher } }));
@@ -102,6 +104,27 @@ test("accepts the share token of a launcher the factory created", async () => {
     token: SHARE, name: "Confidential MOON", symbol: "cMOON", underlying: LAUNCHED_TOKEN, underlyingSymbol: "MOON",
     source: { kind: "share", launcher: LAUNCHER, factory: "CipherRaise" },
   });
+});
+
+test("Run 7 shares still require creation evidence from the original OpenFour factory", async () => {
+  const { run, blockNumber } = DEPLOYMENTS.openfour;
+  const head = BigInt(blockNumber);
+  const options = {
+    head,
+    ofFactory: run.factory as Address,
+    contracts: {
+      [run.launcher]: { shareToken: run.shareToken, launchedToken: run.token },
+      [run.shareToken]: { underlying: run.token, name: "Test share", symbol: "cTEST" },
+      [run.token]: { symbol: "TEST" },
+    },
+  };
+  const { client } = fakeClient({ ...options, ofLaunchers: new Map([[head - 1n, run.launcher as Address]]) });
+  const result = await checkCToken(client, run.shareToken as Address);
+  assert.equal(result.status, "trusted");
+  assert.equal(result.token.source.kind, "share");
+  assert.equal(result.token.source.launcher, run.launcher);
+  const missing = fakeClient({ ...options, ofLaunchers: new Map() });
+  assert.equal((await checkCToken(missing.client, run.shareToken as Address)).status, "untrusted");
 });
 
 test("accepts the share token of a launcher the OpenFour factory created", async () => {

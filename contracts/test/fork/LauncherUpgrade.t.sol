@@ -7,6 +7,14 @@ import {ConfidentialCrowdLauncherFactory} from "src/ConfidentialCrowdLauncherFac
 
 contract LauncherUpgradeTest is Test {
     function test_upgradeRetainsRunTwoRefundAndRunFourClaim() public {
+        _checkUpgrade(address(0));
+    }
+
+    function test_stagedLauncherRetainsRunTwoRefundAndRunFourClaim() public {
+        _checkUpgrade(0xeD5f45A96Ba6A74C80a347A84aA1e6C1b931Ef0A);
+    }
+
+    function _checkUpgrade(address candidate) internal {
         vm.createSelectFork(vm.envOr("BSC_TESTNET_RPC_URL", string("https://bsc-testnet-rpc.publicnode.com")));
         assertEq(block.chainid, 97);
         ConfidentialCrowdLauncherFactory factory =
@@ -23,7 +31,9 @@ contract LauncherUpgradeTest is Test {
         uint64 count = live.contributorCount();
         uint256 nonce = live.claimNonces(holder);
 
-        ConfidentialCrowdLauncher next = new ConfidentialCrowdLauncher();
+        ConfidentialCrowdLauncher next =
+            candidate == address(0) ? new ConfidentialCrowdLauncher() : ConfidentialCrowdLauncher(payable(candidate));
+        assertEq(next.version(), "v3.1.0");
         vm.prank(factory.guardian());
         factory.upgradeVaultImplementation(address(next));
         assertEq(live.version(), next.version());

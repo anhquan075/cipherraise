@@ -47,7 +47,7 @@ export function DeploymentChecks() {
         </HintButton>
         <p role="status" className={result ? result.mismatches.length ? "err-txt" : "ok-txt" : "meta-txt"}>
           {result ? <>
-            {result.mismatches.length ? `Do not sign. Mismatch: ${result.mismatches.join(", ")} at ` : "Both Flap beacons and both OpenFour factories matched at "}
+            {result.mismatches.length ? `Do not sign. Mismatch: ${result.mismatches.join(", ")} at ` : "Both Flap beacons and all three listed OpenFour factories matched at "}
             <a className="accent-link" href={`https://testnet.bscscan.com/block/${result.blockNumber}`} target="_blank" rel="noreferrer">
               block {result.blockNumber.toString()}
             </a>.
@@ -76,8 +76,8 @@ export function DeploymentChecks() {
                 </div>
               ))}
               {isFlap ? <>
-                <strong>On hold · Not active</strong>
-                <p className="meta-txt">Only Flap’s Guardian can switch the beacons. The staged vault lacks the fix for oversized revenue balances.</p>
+                <strong>Waiting for Flap’s Guardian · Not active</strong>
+                <p className="meta-txt">Only the Guardian can switch the beacons. Vault {flap.pendingGuardianApproval.vault.version} limits how much revenue syncs at once. It replaces the unused {flap.supersededVault.version} candidate.</p>
                 <div className="row-wrap">
                   {Object.entries(flap.pendingGuardianApproval).map(([name, candidate]) => (
                     <a key={name} href={txUrl(candidate.txHash)} className="accent-link" target="_blank" rel="noreferrer">
@@ -87,7 +87,7 @@ export function DeploymentChecks() {
                 </div>
               </> : <>
                 <p className="meta-txt">New raises use the <a className="accent-link" href={txUrl(openfour.txHashes.launcherFactory)} target="_blank" rel="noreferrer">new factory</a> on our testnet fork, not Four.meme production. Existing raises keep their original code.</p>
-                <p className="meta-txt">The signing script checks the factory, quote adapter and template hash. The factory itself accepts an empty hash.</p>
+                <p className="meta-txt">New raises require a nonzero settings hash on chain. Launch must use the same settings. The signer also checks the factory, quote adapter and exact preset hash for all three versions.</p>
                 <Link className="accent-link" to="/proof?run=7">Run 7 receipts · {launcherLabel(openfour.run.version)}</Link>
               </>}
             </article>

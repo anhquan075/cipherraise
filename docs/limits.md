@@ -64,7 +64,7 @@ A direct `claim()` does not cancel a signed dividend voucher. The [tax vault](..
 
 ### Vault versions and signatures
 
-The vault recorded with launcher `v3.0.0` reports `v2.0.0`, as did its predecessor, even though the signed struct changed. Identify those deployments by address. The optimized implementation reports `v2.1.0` and keeps the same signed struct and EIP-712 domain version `"2"` as the recorded vault. A signature over the earlier struct is rejected (`test_vaultRejectsSignaturesOverThePreviousStructAndDomain`). Upgrading the implementation does not revoke outstanding vouchers.
+The vault recorded with launcher `v3.0.0` reports `v2.0.0`, as did its predecessor, even though the signed struct changed. Identify those deployments by address. The staged implementation reports `v2.1.1` and keeps the same signed struct and EIP-712 domain version `"2"` as the recorded vault. A signature over the earlier struct is rejected (`test_vaultRejectsSignaturesOverThePreviousStructAndDomain`). Upgrading the implementation does not revoke outstanding vouchers. The staged vault leaves excess revenue unwrapped when the vault or wrapper reaches capacity. The lifetime revenue counter never decreases.
 
 ### Test amounts of the 18 Dec runs are public
 
