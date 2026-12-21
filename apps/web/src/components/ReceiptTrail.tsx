@@ -119,7 +119,7 @@ export function ReceiptTrail() {
             <FourMemeMark /> Four.meme fork
           </button>
         </div>
-        <Link to={`/raise/${run.launcher}`} className="accent-link row-wrap" aria-label={`Open Run ${number} raise`}>
+        <Link to={`/raise/${run.launcher}`} className="accent-link row-wrap">
           <span>Open <span className="trail-number">Run {number} </span>raise</span><ArrowRight size={15} aria-hidden="true" />
         </Link>
       </div>

@@ -285,6 +285,8 @@ test("the payout diagram leads to receipts and evidence tabs work by keyboard", 
   const check = page.getByRole("button", { name: "Check Run 10 on chain" });
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
+    const raise = page.locator(".trail-toolbar a");
+    await expect(raise).toHaveAccessibleName(width <= 768 ? "Open raise" : "Open Run 10 raise");
     await expect(check).toBeInViewport({ ratio: 1 });
     await expect(payout).toBeInViewport({ ratio: 1 });
     await payout.press("Enter");
