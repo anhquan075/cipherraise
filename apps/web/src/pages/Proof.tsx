@@ -60,7 +60,7 @@ function Evidence({ row }: { row: ProofRow }) {
         {row.note ? <span className="meta-txt">{row.note}</span> : null}
         {row.links && (
           <>
-            <strong>No Sourcify record on 20 Dec 2026</strong>
+            <strong>No Sourcify record on 21 Dec 2026</strong>
             <ul className="proof-hashes" aria-label="Unmatched addresses on BscScan">
               {unmatchedSources(deployment).map(([name, address]) => (
                 <li key={address}>

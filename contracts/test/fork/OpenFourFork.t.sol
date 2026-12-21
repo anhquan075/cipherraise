@@ -9,6 +9,7 @@ import {OpenFourCrowdLauncherFactory} from "src/adapters/OpenFourCrowdLauncherFa
 import {ConfidentialQuoteToken} from "src/quote/ConfidentialQuoteToken.sol";
 import {Erc20QuoteAdapter} from "src/quote/Erc20QuoteAdapter.sol";
 import {BaseUnitTest} from "../unit/BaseUnitTest.sol";
+import {MockACL, MockFHEVMExecutor, MockKMSVerifier} from "../mocks/FheMocks.sol";
 
 interface IWBNBFork {
     function deposit() external payable;
@@ -36,7 +37,7 @@ contract OpenFourForkTest is BaseUnitTest {
     Erc20QuoteAdapter internal wAdapter;
     ConfidentialQuoteToken internal cWbnb;
 
-    function setUp() public override {
+    function setUp() public virtual override {
         string memory rpc = vm.envOr("BSC_TESTNET_RPC_URL", string("https://bsc-testnet-rpc.publicnode.com"));
         vm.createSelectFork(rpc);
         super.setUp();
@@ -86,6 +87,7 @@ contract OpenFourForkTest is BaseUnitTest {
         });
         vm.prank(creator);
         launcher = OpenFourCrowdLauncher(ofFactory.create{gas: 3_000_000}(cfg));
+        assertEq(launcher.version(), OpenFourCrowdLauncher(ofFactory.implementation()).version());
         acl.cleanTransientStorage();
     }
 
@@ -210,5 +212,35 @@ contract OpenFourForkTest is BaseUnitTest {
         assembly {
             w := mload(add(add(data, 32), mul(i, 32)))
         }
+    }
+}
+
+/// @notice Repeat the presets and three-wallet payout test with the deployed v1.2 factory and its clones.
+contract OpenFourDeployedForkTest is OpenFourForkTest {
+    function setUp() public override {
+        super.setUp();
+        assertEq(block.chainid, 97);
+        ofFactory = OpenFourCrowdLauncherFactory(0x01A8a773Bd268563DA3ECEa12993E6A79be135B5);
+        wAdapter = Erc20QuoteAdapter(0xD329064C18AaB4338d8e4D17Adb193e268fD60A6);
+        assertEq(ofFactory.implementation(), 0xDC195F2C0cF68dffbBcefcc640929491462F4f79);
+        assertEq(OpenFourCrowdLauncher(ofFactory.implementation()).version(), "openfour-v1.2.0");
+        assertEq(ofFactory.openFourCore(), CORE);
+        assertEq(wAdapter.confidentialQuoteToken(), 0x627285B92420760AeC996141FBf3a0Bf19E6673d);
+
+        // Only the local fork uses mock FHE endpoints and a clean wrapper with no pre-existing handles.
+        fheConfig = ofFactory.fheConfig();
+        assertEq(fheConfig.ACLAddress, 0x9Adac873Ae2f737AF011f0778305Cff0B220ac36);
+        assertEq(fheConfig.CoprocessorAddress, 0x24f6bBCd97E2FE90E43cb9C32B89A9828d8Ece08);
+        assertEq(fheConfig.KMSVerifierAddress, 0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB);
+        acl = MockACL(fheConfig.ACLAddress);
+        executor = MockFHEVMExecutor(fheConfig.CoprocessorAddress);
+        vm.cloneAccount(address(new MockACL()), address(acl));
+        vm.cloneAccount(address(new MockFHEVMExecutor(acl)), address(executor));
+        acl.setExecutor(address(executor));
+        vm.cloneAccount(address(kms), fheConfig.KMSVerifierAddress);
+        kms = MockKMSVerifier(fheConfig.KMSVerifierAddress);
+        vm.allowCheatcodes(address(kms)); // MockKMSVerifier uses vm.sign for local proofs.
+        cWbnb = new ConfidentialQuoteToken("Confidential WBNB", "cWBNB", "", IERC20(WBNB), fheConfig);
+        vm.mockCall(address(wAdapter), abi.encodeCall(wAdapter.confidentialQuoteToken, ()), abi.encode(address(cWbnb)));
     }
 }

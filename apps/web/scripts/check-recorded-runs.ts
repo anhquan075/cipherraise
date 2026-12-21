@@ -1,15 +1,30 @@
 import assert from "node:assert/strict";
-import { createPublicClient, http, isAddressEqual, parseAbi, parseEventLogs, zeroHash, type Chain, type Hex, type Transport } from "viem";
+import { createPublicClient, http, isAddressEqual, parseAbi, parseEventLogs, zeroHash, type Address, type Chain, type Hex, type Transport } from "viem";
 import { bscTestnet } from "viem/chains";
 import {
   CUSD_ADDRESS, DEPLOYMENTS, LAUNCHER_ABI, LAUNCHER_FACTORY_ABI, LAUNCHER_FACTORY_ADDRESS, PORTAL_ADDRESS,
 } from "../src/lib/contracts.ts";
 import { checkPermissions, checkRecordedRun } from "../src/lib/recorded-check.ts";
+import { OPENFOUR_FACTORY_ABI } from "../src/lib/openfour.ts";
 
 const client = createPublicClient<Transport, Chain | undefined>({
   chain: bscTestnet,
   transport: http(process.env.BSC_TESTNET_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com"),
 });
+const { run: seven, previousFactories } = DEPLOYMENTS.openfour;
+const original = previousFactories.openfour_v1_1_0;
+assert.equal(await client.getChainId(), bscTestnet.id);
+assert.equal(seven.version, original.version);
+assert.equal(seven.factory, original.launcherFactory);
+const creation = await client.getTransactionReceipt({ hash: seven.txHashes.create as Hex });
+assert.equal(creation.transactionHash, seven.txHashes.create);
+assert.equal(creation.status, "success");
+assert.ok(creation.to && isAddressEqual(creation.to, seven.factory as Address));
+const launches = parseEventLogs({ logs: creation.logs, abi: OPENFOUR_FACTORY_ABI, eventName: "OpenFourLauncherCreated" });
+assert.ok(launches.some(log => isAddressEqual(log.address, seven.factory as Address)
+  && isAddressEqual(log.args.launcher, seven.launcher as Address)));
+console.log(`Run 7 creation: ${seven.version} at ${seven.factory}`);
+
 for (const run of [2, 4, 7] as const) {
   try {
     const result = await checkRecordedRun(client, run);

@@ -6,7 +6,10 @@ CipherRaise uses the [OpenFour fork toolkit](https://github.com/four-meme-commun
 | --- | --- |
 | Registry | [0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50](https://testnet.bscscan.com/address/0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50) |
 | Core | [0x4C4ED54F3c9277d7284b115F42E02C4427B02999](https://testnet.bscscan.com/address/0x4C4ED54F3c9277d7284b115F42E02C4427B02999) |
-| Launcher factory v1.1.0 | [0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962](https://testnet.bscscan.com/address/0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962) |
+| Launcher factory v1.2.0 (new raises) | [0x01A8a773Bd268563DA3ECEa12993E6A79be135B5](https://testnet.bscscan.com/address/0x01A8a773Bd268563DA3ECEa12993E6A79be135B5) |
+| Launcher factory v1.1.0 (Run 7) | [0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962](https://testnet.bscscan.com/address/0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962) |
+
+Existing clones keep their original implementation. The signing script accepts only v1.1 and v1.2. It checks the matching factory's creation event, implementation and adapter, and requires the exact template hash even though the deployed contracts accept an empty commitment.
 
 1. The [template](openfour-template.ts) fixes the preset and token terms before contributions. The launcher collects encrypted cWBNB balances.
 2. After the total is revealed and the unwrap completes, the fork operator runs [the signing script](openfour-sign-launch.ts) for the launcher. The signature binds the caller and encoded creation arguments. The script sets a one-hour expiry. Only the arguments and signature go into the Raise form, never a key.

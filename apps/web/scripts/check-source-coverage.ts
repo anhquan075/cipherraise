@@ -45,7 +45,7 @@ const unmatched = unmatchedSources(deployment);
 assert.deepEqual(Object.keys(contracts).sort(), Object.keys(targets).sort(), "Review the matched source list");
 assert.equal(unmatched.length, 5, "Review the unmatched source list");
 const seen = new Set<string>();
-async function checkSource(address: string, expected: boolean) {
+async function checkSource(address: string, expected: "match" | "exact_match" | null) {
   const target = getAddress(address);
   assert.ok(!seen.has(target), `Duplicate entry: ${target}`);
   seen.add(target);
@@ -56,21 +56,26 @@ async function checkSource(address: string, expected: boolean) {
   const result = await response.json();
   assert.equal(result.chainId, "97");
   assert.equal(getAddress(result.address), target);
-  assert.equal(result.runtimeMatch, expected ? "match" : null, `Review the Proof label for ${target}`);
+  assert.equal(result.runtimeMatch, expected, `Review the Proof label for ${target}`);
 }
 
 for (const name of Object.keys(contracts) as (keyof typeof contracts)[]) {
   const { address, url } = contracts[name];
   assert.equal(getAddress(address), getAddress(targets[name]), `Stale source address: ${name}`);
-  await checkSource(address, true);
+  const match = name === "openFourFactory" || name === "openFourImplementation" ? "exact_match" : "match";
+  await checkSource(address, match);
   assert.equal(url, `https://repo.sourcify.dev/97/${address}`);
   const page = await fetch(url, { signal: AbortSignal.timeout(15000) });
   await page.body?.cancel();
   assert.equal(page.status, 200, `Source page unavailable: ${url}`);
-  console.log(`${name}: runtime match, source page reachable`);
+  console.log(`${name}: runtime ${match}, source page reachable`);
+}
+for (const [name, candidate] of Object.entries(flap.pendingGuardianApproval)) {
+  await checkSource(candidate.address, "exact_match");
+  console.log(`${name} ${candidate.version}: exact runtime match, not active on the beacon`);
 }
 for (const [name, address] of unmatched) {
-  await checkSource(address, false);
+  await checkSource(address, null);
   console.log(`${name}: no Sourcify record`);
 }
 console.log(`${seen.size} addresses checked. No verification submissions or transactions sent.`);
