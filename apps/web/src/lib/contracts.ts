@@ -4,7 +4,6 @@ import { parseAbi, type Address, type Hex } from "viem";
 export const DEPLOYMENTS = deploymentsJson;
 
 export const BSC_TESTNET_CHAIN_ID = 97;
-export const BSC_MAINNET_CHAIN_ID = 56;
 export const BSC_MAINNET_RPC = "https://bsc-rpc.publicnode.com";
 export const PORTAL_ADDRESS = deploymentsJson.flap.portal as Address;
 export const TOKEN_IMPL_ADDRESS = deploymentsJson.flap.tokenImpl as Address;

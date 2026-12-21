@@ -27,20 +27,49 @@ apps/web/footer-*.png
 .agents/
 .devin/
 
-# Local competitive research and generated plan exports
-plans/**/plan.pdf
-*competitor*.md
-*competitive-analysis*.md
-*rival*.md
-*prior-art*.md
-plans/**/*flap-entries*.md
-plans/**/researcher-*-fourmeme-flap-tracks.md
-competitors/
-competitor-research/
-competitive-analysis/
-
-# UX-review screenshots: the written report is committed, the images are not
-apps/web/plans/reports/*/round-*/
-
-# Singular spelling of the agent folder, same reason as .agents/
 .agent/
+.hallmark/
+.mcp.json
+AGENTS.md
+TODO.md
+plan.md
+.idea/
+.vscode/
+__pycache__/
+*.pyc
+*.swp
+*.tmp
+*.bak
+*.p12
+*.pfx
+*.cert
+credentials.json
+serviceAccountKey.json
+coverage/
+.nyc_output/
+Thumbs.db
+
+# Local development notes, experiments and unpublished materials
+plans/
+spike/
+research/
+internal/
+private/
+*competitor*
+*competitive-analysis*
+*rival*
+*prior-art*
+*flap-entries*
+*fourmeme-flap-tracks*
+*.pdf
+*.zip
+*.log
+*.private.*
+*.pem
+*.key
+docs/audit-phase*.md
+docs/decisions/
+docs/submission/
+docs/evidence/
+apps/web/brand/*
+!apps/web/brand/loading.svg

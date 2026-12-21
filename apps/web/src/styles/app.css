@@ -1,7 +1,3 @@
-/* Hallmark · waive 39b · .flow-node is a diagram box that holds the contract's stored values, and it is a button only so it can be selected; its height is the content, and the hit target is far above 44px · the diagram boxes are not marketing controls */
-/* Hallmark · dismissed 49 · the long action labels are real button names and wrap inside a 44px-minimum button at 320px without clipping */
-/* Hallmark · dismissed 73 · the technical-proofs panes are fixed-height scrollers (so switching tabs never moves the page); the lines it reports are scrolled out of view inside the pane and clipped by overflow, so nothing is painted under the footer */
-/* Hallmark · dismissed 70 · Create.tsx prints its confirmation only after the on-chain transaction receipt comes back, a request does sit behind it */
 @import url("./tokens.css");
 @import url("./base.css");
 @import url("./fonts.css");
