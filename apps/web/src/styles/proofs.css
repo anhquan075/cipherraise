@@ -1,30 +1,8 @@
 /* Technical proofs: a numbered tab list on the left, one working panel on the right. */
 
-.receipt-trail {
-  border-block: 1px solid var(--color-rule-2);
-  padding-block: var(--space-lg);
-}
-
-.receipt-trail a { font-size: var(--text-sm); }
-.payout-score {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-xs) 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-ink);
-  font-size: var(--text-sm);
-  text-align: start;
-  cursor: pointer;
-}
-.payout-score strong { color: var(--color-accent); font-size: var(--text-section); }
-.payout-score small { display: flex; align-items: center; gap: var(--space-xs); color: var(--color-accent); }
-.payout-score:hover small { text-decoration: underline; }
 .receipt-trail .receipt-events a { flex-wrap: wrap; gap: var(--space-xs); padding-block: var(--space-xs); }
 @media (max-width: 26rem) {
   .receipt-trail .receipt-events .ok-txt { order: 1; width: 100%; padding-left: 1rem; }
-  .receipt-trail { padding-block: var(--space-sm); }
 }
 .preset-checks {
   display: grid;
@@ -110,11 +88,10 @@ button.threat__title[aria-expanded="true"] svg:last-child { transform: rotate(18
 .recovery-paths dt { color: var(--color-accent); }
 .recovery-paths dd { margin: 0; color: var(--color-ink-2); max-width: 76ch; }
 .receipt-map {
-  --node: clamp(4rem, 7vw, 6rem);
+  --node: clamp(3.5rem, 5vw, 4.5rem);
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  padding-block: var(--space-md);
-  background: radial-gradient(var(--color-rule) 0.8px, transparent 1px) center / 16px 16px;
+  padding-block: var(--space-xs);
 }
 .receipt-map button {
   position: relative;
@@ -180,8 +157,8 @@ button.threat__title[aria-expanded="true"] svg:last-child { transform: rotate(18
 @media (max-width: 680px) {
   .recovery-paths > div { grid-template-columns: 1fr; }
   .receipt-map {
-    --node: 3.5rem;
-    --row-gap: var(--space-lg);
+    --node: 2.75rem;
+    --row-gap: var(--space-md);
     grid-template-columns: repeat(3, minmax(0, 1fr));
     row-gap: var(--row-gap);
     padding-right: var(--space-xs);

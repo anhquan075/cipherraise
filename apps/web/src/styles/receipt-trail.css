@@ -1,0 +1,167 @@
+.proof-header nav,
+.proof-tabs {
+  display: flex;
+  gap: var(--space-xs);
+  font-size: var(--text-sm);
+}
+
+.proof-header nav a,
+.proof-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 44px;
+  padding-inline: var(--space-sm);
+  color: var(--color-ink-2);
+  text-decoration: none;
+}
+
+.proof-header nav a { border-bottom: 2px solid transparent; }
+.proof-header nav a[aria-current] { border-color: var(--color-accent); }
+.proof-header nav a:is(:hover, [aria-current]),
+.proof-tabs button:is(:hover, [aria-selected="true"]) { color: var(--color-accent); }
+
+.receipt-trail { font-size: var(--text-sm); }
+.trail-toolbar { border-top: 1px solid var(--color-rule-2); padding-top: var(--space-md); }
+.trail-toolbar a { min-height: 44px; }
+.trail-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md) var(--gap-columns);
+  align-content: center;
+  padding: clamp(1rem, 2.2vw, 2rem);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-card);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-card);
+}
+
+.trail-overview:has(.payout-score) {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  background:
+    radial-gradient(ellipse at 68% 50%, color-mix(in oklab, var(--color-accent) 8%, transparent), transparent 45%),
+    var(--surface-panel);
+}
+
+.trail-overview .recorded-results { display: contents; }
+.recorded-results > :not(.recorded-check) { grid-column: 1 / -1; min-width: 0; }
+.trail-kicker, .receipt-source {
+  color: var(--color-accent);
+  font-family: var(--font-flap);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+}
+.trail-overview h2 { font-size: var(--text-display); }
+.trail-overview h2 a { display: inline-flex; gap: var(--space-sm); align-items: center; text-decoration: none; }
+.trail-overview h2 svg, .trail-overview h2 a:hover { color: var(--color-accent); }
+.trail-context { font-size: var(--text-md); max-width: 56ch; color: var(--color-ink-2); }
+.payout-score {
+  grid-area: 1 / 2 / 3;
+  justify-self: center;
+  align-self: center;
+  width: min(100%, 28rem);
+  border: 0;
+  padding: 0;
+  background: radial-gradient(var(--color-rule-2) 0.6px, transparent 1px) center / 12px 12px;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+.payout-flow { width: 100%; font-size: 16px; }
+.payout-flow [data-passed="false"] { color: var(--color-muted); }
+.payout-score > span {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+  padding-block: var(--space-2xs);
+  font-weight: 500;
+}
+.payout-score:hover > span { text-decoration: underline; }
+@media (prefers-reduced-motion: no-preference) {
+  .payout-trace { animation: payout-path 650ms var(--ease-out) both; }
+  .payout-score:hover .payout-trace { stroke-width: 2; }
+  @keyframes payout-path {
+    from { stroke-dasharray: 1; stroke-dashoffset: -1; }
+    to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+  }
+}
+
+.trail-heading { margin-top: var(--space-sm); }
+.receipt-map button[aria-pressed="true"] { font-weight: 600; }
+.receipt-map button[aria-pressed="true"] > span:first-of-type {
+  text-decoration: underline;
+  text-underline-offset: 0.45em;
+}
+.receipt-trail .receipt-scene { border-radius: var(--radius-card); align-items: start; }
+.receipt-scene p { font-size: var(--text-md); }
+.receipt-source {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-ink-2);
+  padding-bottom: var(--space-xs);
+}
+.receipt-events li { border-top: 1px solid var(--color-rule); }
+.receipt-events a { text-decoration: none; }
+.receipt-events a .num { font-family: var(--font-flap); font-size: var(--text-xs); }
+.receipt-events a:hover { color: var(--color-accent); }
+.receipt-events a .ok-txt { margin-inline-start: var(--space-sm); font-size: var(--text-xs); }
+.proof-ledger { padding-top: var(--space-xl); border-top: 1px solid var(--color-rule-2); }
+.proof-ledger .wb-section__title { font-size: var(--text-section); }
+.proof-ledger [role="tabpanel"] .wb-section__title { font-size: var(--text-lg); }
+.proof-tabs { align-self: start; }
+.proof-tabs button {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.proof-indicator {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-card);
+  background: var(--accent-tint);
+}
+.proof-tabs .num { font-family: var(--font-flap); font-size: var(--text-xs); }
+
+@media (max-width: 48rem) {
+  .proof-header nav, .proof-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2xs);
+    font-size: var(--text-xs);
+  }
+  .proof-header nav a, .proof-tabs button {
+    padding: var(--space-2xs) 0;
+    flex-direction: column;
+    gap: var(--space-2xs);
+    text-align: center;
+  }
+  .trail-toolbar { gap: var(--space-2xs); border: 0; padding-top: 0; }
+  .trail-toolbar a { gap: var(--space-2xs); font-size: var(--text-xs); }
+  .trail-number { display: none; }
+  .trail-toolbar .trail-switch { flex-wrap: nowrap; }
+  .trail-toolbar .trail-switch .seg-btn { padding-inline: var(--space-xs); font-size: var(--text-xs); }
+  .trail-overview:has(.payout-score) {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-sm);
+    gap: var(--space-sm);
+  }
+  .trail-overview > .stack-sm { gap: var(--space-xs); }
+  .trail-overview h2 { font-size: var(--text-2xl); }
+  .trail-context, .receipt-scene p { font-size: var(--text-sm); }
+  .payout-score { grid-area: auto; width: min(100%, 21rem); }
+  .payout-flow { font-size: 19px; }
+  .trail-overview .recorded-check .btn { width: 100%; min-height: 44px; }
+  .trail-overview .recorded-check { text-align: center; gap: var(--space-xs); }
+  .trail-heading { gap: var(--space-2xs); }
+  .receipt-scene { grid-template-columns: minmax(0, 1fr); }
+  .receipt-events a .ok-txt { margin-inline-start: 0; }
+}
+@media (max-width: 23rem) {
+  .trail-toolbar .trail-switch .seg-btn { padding-inline: var(--space-2xs); gap: var(--space-2xs); }
+  .trail-toolbar a svg { display: none; }
+}

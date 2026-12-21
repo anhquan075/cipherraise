@@ -20,7 +20,7 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
   const total = run === 2 ? 3 : run === 8 ? 11 : run === 10 ? 23 : 10;
   const pool = run === 10 ? flapDemo.pool : runFourPool;
   const messages = {
-    idle: "Check public events without a wallet. Private amounts stay encrypted.",
+    idle: `Check ${total} public receipts. No wallet needed.`,
     pending: progress.backup ? "Retrying on a second BSC Testnet node..." : "Reading BSC Testnet receipts...",
     matched: `${outcomes[run]} This public check cannot verify private amounts.`,
     mismatch: "The chain data did not match the recording. Inspect the receipts.",
@@ -42,7 +42,7 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
     }
   }
   return (
-    <div className="stack-sm">
+    <div className="stack-sm recorded-results">
       <div className="row-wrap recorded-check">
         <HintButton type="button" className={`btn btn--sm ${primary && state !== "matched" ? "btn--primary" : "btn--secondary"}`}
           onClick={check} reason={state === "pending" && messages.pending} aria-busy={state === "pending"}>

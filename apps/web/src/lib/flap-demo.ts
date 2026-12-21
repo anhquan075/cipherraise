@@ -10,7 +10,6 @@ export const demoHolders = ([1, 2, 3, 4, 5] as const).map((n, i) => ({
   share: `wallet${n}.claimTo` as const,
   dividend: `wallet${n}.dividend` as const,
   result: ten.results[i],
+  matched: ten.results[i].localCheck === "pass" && ten.results[i].receipt === ten.txHashes[`wallet${n}.dividend`],
 }));
-export const matchedDividends = demoHolders.filter(({ result, dividend }) =>
-  result.localCheck === "pass" && result.receipt === ten.txHashes[dividend],
-).length;
+export const matchedDividends = demoHolders.filter(holder => holder.matched).length;
