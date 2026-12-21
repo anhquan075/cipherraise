@@ -1,5 +1,5 @@
 import { HintButton, walletHint } from "../components/HintButton";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Coins, Eye, Lock, Unlock, Shield } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, parseEther, type Address } from "viem";
@@ -12,8 +12,10 @@ import {
   QUOTE_USD_ADDRESS,
   WBNB_ABI,
   WBNB_ADDRESS,
+  addressUrl,
   txUrl,
 } from "../lib/contracts";
+import { checkCToken, type CTokenCheck } from "../lib/ctoken-provenance";
 import { decryptPublicHandleWithRetry, decryptUserHandle, formatUnits6, parseUnits6 } from "../lib/zama";
 import { describeError } from "../lib/friendly-error";
 import { walletAmount } from "../lib/wallet-amount";
@@ -49,7 +51,7 @@ export function Wallet() {
   const [lastHash, setLastHash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const activeConfidentialToken: Address | null =
+  const candidateToken: Address | null =
     assetMode === "cusd"
       ? CUSD_ADDRESS
       : assetMode === "cwbnb"
@@ -57,6 +59,23 @@ export function Wallet() {
         : isAddress(customToken.trim())
           ? (customToken.trim() as Address)
           : null;
+
+  const [tokenCheck, setTokenCheck] = useState<{ token: Address; check: CTokenCheck } | null>(null);
+  useEffect(() => {
+    if (!publicClient || !candidateToken) return;
+    let cancelled = false;
+    void checkCToken(publicClient, candidateToken).then((check) => {
+      if (!cancelled) setTokenCheck({ token: candidateToken, check });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [publicClient, candidateToken]);
+  const candidateCheck = candidateToken && tokenCheck?.token === candidateToken ? tokenCheck.check : null;
+  const trustedToken = candidateCheck?.status === "trusted" ? candidateCheck.token : null;
+
+  // Built-in assets come from the deployment file; a pasted address is usable only once its provenance checks out.
+  const activeConfidentialToken: Address | null = assetMode === "custom" ? (trustedToken?.token ?? null) : candidateToken;
 
   const activeDecrypted =
     decryptedBalance &&
@@ -94,11 +113,12 @@ export function Wallet() {
     if (!walletClient || !publicClient || !address || !activeConfidentialToken || amount === null) return;
     setBusy(true);
     try {
-      const underlying = await publicClient.readContract({
-        address: activeConfidentialToken,
-        abi: CQUOTE_ABI,
-        functionName: "underlying",
-      });
+      const check = await checkCToken(publicClient, activeConfidentialToken);
+      if (check.status !== "trusted") {
+        setStatus(`Wrap blocked. ${check.reason}`);
+        return;
+      }
+      const { underlying, underlyingSymbol, symbol } = check.token;
       const rawWei = parseEther(amount);
       if (underlying.toLowerCase() === WBNB_ADDRESS.toLowerCase()) {
         setStatus("Depositing tBNB into WBNB...");
@@ -121,7 +141,7 @@ export function Wallet() {
         args: [address, activeConfidentialToken],
       });
       if (allowance < rawWei) {
-        setStatus("Approving underlying token for confidential wrapper...");
+        setStatus(`Approving ${underlyingSymbol} (${underlying}) for ${symbol} (${activeConfidentialToken})...`);
         const aHash = await walletClient.writeContract({
           address: underlying,
           abi: ERC20_ABI,
@@ -134,7 +154,7 @@ export function Wallet() {
         setLastHash(aHash);
         await waitForSuccess(publicClient, aHash);
       }
-      setStatus("Wrapping public tokens into confidential ERC-7984 units...");
+      setStatus(`Wrapping ${underlyingSymbol} into confidential ${symbol}...`);
       const wHash = await walletClient.writeContract({
         address: activeConfidentialToken,
         abi: CQUOTE_ABI,
@@ -236,11 +256,15 @@ export function Wallet() {
 
   const actionHint = !address
     ? "Connect your wallet on BSC Testnet to continue."
-    : !activeConfidentialToken
+    : !candidateToken
       ? "Enter a valid cTOKEN address."
-      : busy
-        ? "Waiting for confirmation."
-        : null;
+      : !candidateCheck && assetMode === "custom"
+        ? "Checking that this cTOKEN came from CipherRaise..."
+        : candidateCheck?.status === "untrusted" && assetMode === "custom"
+          ? candidateCheck.reason
+          : busy
+            ? "Waiting for confirmation."
+            : null;
   const amountHint = actionHint || (amount === null && "Enter a positive amount without thousands separators, or choose a preset.");
 
   return (
@@ -287,6 +311,40 @@ export function Wallet() {
                     />
                   </div>
                 </MotionSwap>
+              )}
+              {trustedToken && (
+                <div className="stack-xs" data-testid="wallet-ctoken-details" aria-live="polite">
+                  <p className="meta-txt">
+                    <strong>{trustedToken.name}</strong> ({trustedToken.symbol}){" "}
+                    <a href={addressUrl(trustedToken.token)} target="_blank" rel="noreferrer" className="accent-link num">
+                      {trustedToken.token}
+                    </a>
+                  </p>
+                  <p className="meta-txt">
+                    Wraps {trustedToken.underlyingSymbol}{" "}
+                    <a href={addressUrl(trustedToken.underlying)} target="_blank" rel="noreferrer" className="accent-link num">
+                      {trustedToken.underlying}
+                    </a>
+                  </p>
+                  <p className="meta-txt">
+                    {trustedToken.source.kind === "quote" ? (
+                      "Listed in the CipherRaise deployment file."
+                    ) : (
+                      <>
+                        Share token of raise{" "}
+                        <a href={addressUrl(trustedToken.source.launcher)} target="_blank" rel="noreferrer" className="accent-link num">
+                          {trustedToken.source.launcher}
+                        </a>
+                        , created by the {trustedToken.source.factory} launcher factory.
+                      </>
+                    )}
+                  </p>
+                </div>
+              )}
+              {assetMode === "custom" && candidateCheck?.status === "untrusted" && (
+                <p className="meta-txt" role="alert" data-testid="wallet-ctoken-refused">
+                  {candidateCheck.reason} Wrap, approve and deposit stay disabled.
+                </p>
               )}
             </section>
 
