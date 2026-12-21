@@ -5,6 +5,9 @@ const CONTRIBUTED_EVENT = parseAbiItem("event Contributed(address indexed contri
 /** Public BSC Testnet RPCs refuse log ranges much wider than this. */
 const LOG_CHUNK_BLOCKS = 10_000n;
 
+/** Windows requested at once; enough to cut wait time without tripping public RPC rate limits. */
+const LOG_BATCH_SIZE = 4;
+
 export interface ContributedScan {
   /** Wallets that sent to the raise, accepted or not, oldest first, each listed once. */
   wallets: Address[];
@@ -25,24 +28,41 @@ export async function scanContributedWallets(
   maxChunks = 24,
 ): Promise<ContributedScan> {
   const head = await publicClient.getBlockNumber();
+  const windows = logWindows(head, maxChunks);
   const chunks: Address[][] = [];
-  let to = head;
-  let stoppedBy: ContributedScan["stoppedBy"] = "limit";
 
-  for (let i = 0; i < maxChunks && to >= 0n; i++) {
-    const from = to >= LOG_CHUNK_BLOCKS - 1n ? to - (LOG_CHUNK_BLOCKS - 1n) : 0n;
-    try {
-      const logs = await publicClient.getLogs({ address: launcher, event: CONTRIBUTED_EVENT, fromBlock: from, toBlock: to });
-      chunks.push(logs.map((log) => log.args.contributor as Address));
-    } catch (err) {
-      const text = `${(err as { details?: string }).details ?? ""} ${(err as Error).message ?? ""}`;
-      stoppedBy = /pruned|history/i.test(text) ? "pruned" : "error";
-      return finish(chunks, to + 1n, stoppedBy);
+  for (let start = 0; start < windows.length; start += LOG_BATCH_SIZE) {
+    const batch = windows.slice(start, start + LOG_BATCH_SIZE);
+    const results = await Promise.allSettled(
+      batch.map(({ from, to }) =>
+        publicClient.getLogs({ address: launcher, event: CONTRIBUTED_EVENT, fromBlock: from, toBlock: to }),
+      ),
+    );
+    for (let i = 0; i < results.length; i++) {
+      const result = results[i];
+      if (result.status === "rejected") {
+        const err = result.reason;
+        const text = `${(err as { details?: string }).details ?? ""} ${(err as Error).message ?? ""}`;
+        return finish(chunks, batch[i].to + 1n, /pruned|history/i.test(text) ? "pruned" : "error");
+      }
+      chunks.push(result.value.map((log) => log.args.contributor as Address));
     }
-    if (from === 0n) return finish(chunks, 0n, "limit");
+  }
+  const oldest = windows[windows.length - 1];
+  return finish(chunks, oldest ? oldest.from : head + 1n, "limit");
+}
+
+/** Block ranges to read, newest first, each at most `LOG_CHUNK_BLOCKS` wide, ending at genesis or `maxChunks`. */
+function logWindows(head: bigint, maxChunks: number): { from: bigint; to: bigint }[] {
+  const windows: { from: bigint; to: bigint }[] = [];
+  let to = head;
+  while (windows.length < maxChunks) {
+    const from = to >= LOG_CHUNK_BLOCKS - 1n ? to - (LOG_CHUNK_BLOCKS - 1n) : 0n;
+    windows.push({ from, to });
+    if (from === 0n) break;
     to = from - 1n;
   }
-  return finish(chunks, to + 1n, stoppedBy);
+  return windows;
 }
 
 /** Chunks were read newest first; the list is returned oldest first with each wallet once. */
