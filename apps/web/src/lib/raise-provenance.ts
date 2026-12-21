@@ -81,6 +81,8 @@ export async function findRaiseFactory(client: ProvenanceClient, launcher: Addre
   return OPENFOUR_FACTORIES.find((f, i) => createdByOpenFourFactory(f.factory, nonces[i], launcher)) ?? null;
 }
 
+export const UNKNOWN_FACTORY = "No CipherRaise launcher factory created this contract.";
+
 export interface RaiseQuote {
   kind: LauncherKind;
   quoteAdapter: Address;
@@ -91,7 +93,7 @@ export interface RaiseQuote {
 
 /** Why the raise must not be offered write controls, or null when its factory and quote setup are all known. */
 export function raiseProvenanceProblem(factory: KnownFactory | null, quote: RaiseQuote): string | null {
-  if (!factory) return "No CipherRaise launcher factory created this contract.";
+  if (!factory) return UNKNOWN_FACTORY;
   if (factory.kind !== quote.kind) return "This contract reports a different launcher type than the factory that created it.";
   const adapter = factory.adapters.find((a) => isAddressEqual(a.adapter, quote.quoteAdapter));
   if (!adapter) return "This raise uses a quote adapter CipherRaise did not deploy.";
