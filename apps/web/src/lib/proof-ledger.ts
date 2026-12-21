@@ -223,7 +223,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     status: "testnet",
     evidence: {
       kind: "verification",
-      note: "21 Dec 2026 · Source matches are not audits. Neither beacon was verified; standalone OpenFour Slot-3/Slot-5 module implementations also matched.",
+      note: "21 Dec 2026 · Source matches are not audits. Neither beacon was verified. A standalone v3.2.0 launcher candidate (0x86D2…3c30, creation+runtime match) is staged for the legacy v3.0.0 beacon, and standalone OpenFour Slot-3/Slot-5 module implementations also matched.",
     },
   },
   {
@@ -406,6 +406,11 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: { kind: "file", path: "contracts/test/fork/", note: "Runs on forks, not on the live chains. Zama is not on mainnet." },
   },
   {
+    claim: "Upgrading the legacy v3.0.0 beacon to the staged v3.2.0 launcher retains Run 2 refunds and Run 4 claims.",
+    status: "tests",
+    evidence: { kind: "file", path: "contracts/test/fork/LauncherUpgrade.t.sol", note: "Tested against the deployed, Sourcify-verified v3.2.0 candidate (0x86D2…3c30, block 149782623) on a BSC Testnet fork; legacy _packedFlags preserved." },
+  },
+  {
     claim: "Raise, cap, claim, refund and signed-claim logic behaves as specified.",
     status: "tests",
     evidence: { kind: "file", path: "contracts/test/unit/", note: "Runs on the Foundry FHE mock, not on Zama's live service." },
@@ -426,6 +431,14 @@ export const PROOF_SPECS: ProofSpec[] = [
       kind: "file",
       path: "contracts/test/echidna/",
       note: "The finalize path and the tax vault were not covered. This was not an independent audit.",
+    },
+  },
+  {
+    claim: "The Flap Guardian switches the legacy v3.0.0 launcher beacon to the staged v3.2.0 implementation.",
+    status: "open",
+    evidence: {
+      kind: "none",
+      reason: "Staged and Sourcify-verified at 0x86D2…3c30 (block 149782623, tx 0x9338…0f10). Only the Flap Guardian multisig can upgrade the beacon.",
     },
   },
   {

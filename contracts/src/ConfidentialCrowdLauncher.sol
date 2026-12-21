@@ -236,6 +236,19 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         if (msg.sender != IQuoteAdapter(quoteAdapter).underlyingToken()) revert UnauthorizedNativeSender();
     }
 
+    function _nonZero(address a) private pure {
+        if (a == address(0)) revert ZeroAddress();
+    }
+
+    function _hasFlag(address user, uint8 bit, mapping(address => bool) storage legacy) private view returns (bool) {
+        return _packedFlags ? (_contributorFlags[user] & bit != 0) : legacy[user];
+    }
+
+    function _setFlag(address user, uint8 bit, mapping(address => bool) storage legacy) private {
+        if (_packedFlags) _contributorFlags[user] |= bit;
+        else legacy[user] = true;
+    }
+
     /// @notice Initialize the Beacon proxy launcher, configure Zama FHE for the proxy, and lock the Flap salt.
     /// @param hub_ Flap Pool Launch Portal address for this chain.
     /// @param guardian_ Flap Guardian address authorized for Beacon upgrades.
@@ -251,14 +264,14 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         CoprocessorConfig calldata fheConfig_,
         RaiseConfig calldata c
     ) external payable initializer {
-        if (
-            hub_ == address(0) || guardian_ == address(0) || creator_ == address(0)
-                || shareTokenDeployer_ == address(0) || c.quoteAdapter == address(0)
-                || fheConfig_.ACLAddress == address(0) || fheConfig_.CoprocessorAddress == address(0)
-                || fheConfig_.KMSVerifierAddress == address(0)
-        ) {
-            revert ZeroAddress();
-        }
+        _nonZero(hub_);
+        _nonZero(guardian_);
+        _nonZero(creator_);
+        _nonZero(shareTokenDeployer_);
+        _nonZero(c.quoteAdapter);
+        _nonZero(fheConfig_.ACLAddress);
+        _nonZero(fheConfig_.CoprocessorAddress);
+        _nonZero(fheConfig_.KMSVerifierAddress);
         if (c.salt == bytes32(0)) revert ZeroSalt();
         if (
             c.minRaise == 0 || c.hardCap < c.minRaise || c.walletCap == 0 || c.walletCap > c.hardCap
@@ -290,7 +303,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         _fheConfig = fheConfig_;
 
         address resolvedQuote = IQuoteAdapter(c.quoteAdapter).confidentialQuoteToken();
-        if (resolvedQuote == address(0)) revert ZeroAddress();
+        _nonZero(resolvedQuote);
 
         hub = hub_;
         guardian = guardian_;
@@ -352,13 +365,13 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     {
         if (msg.sender != cQuote) revert OnlyQuoteToken();
         if (state != RaiseState.Open || block.timestamp >= saleDeadline) revert SaleClosed();
-        if (from == address(0)) revert ZeroAddress();
+        _nonZero(from);
 
         ok = _applyEncryptedContribution(from, amount);
         FHE.allowTransient(ok, msg.sender);
 
         if (!hasContributed(from)) {
-            _contributorFlags[from] |= FLAG_CONTRIBUTED;
+            _setFlag(from, FLAG_CONTRIBUTED, _legacyContributed);
             unchecked {
                 ++contributorCount;
             }
@@ -559,17 +572,17 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
 
     /// @notice Whether `contributor` has ever reached the contribution callback, including rejected attempts.
     function hasContributed(address contributor) public view returns (bool seen) {
-        return _contributorFlags[contributor] & FLAG_CONTRIBUTED != 0;
+        return _hasFlag(contributor, FLAG_CONTRIBUTED, _legacyContributed);
     }
 
     /// @notice Whether `contributor` has already taken their refund.
     function refunded(address contributor) public view returns (bool done) {
-        return _contributorFlags[contributor] & FLAG_REFUNDED != 0;
+        return _hasFlag(contributor, FLAG_REFUNDED, _legacyRefunded);
     }
 
     /// @notice Whether `contributor`'s share has already been claimed.
     function claimed(address contributor) public view returns (bool done) {
-        return _contributorFlags[contributor] & FLAG_CLAIMED != 0;
+        return _hasFlag(contributor, FLAG_CLAIMED, _legacyClaimed);
     }
 
     /// @inheritdoc IStrategy
@@ -645,7 +658,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     ) external nonReentrant {
         // `msg.sender` is never the zero address, so this also rejects a signature that names it.
         if (msg.sender != relayer) revert UnauthorizedRelayer();
-        if (contributor == address(0)) revert ZeroAddress();
+        _nonZero(contributor);
         if (block.timestamp > deadline) revert SignatureExpired();
 
         uint256 nonce = claimNonces[contributor]++;
@@ -662,10 +675,10 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
 
     function _claim(address contributor, address recipient) private {
         _requireState(RaiseState.Launched);
-        if (recipient == address(0)) revert ZeroAddress();
+        _nonZero(recipient);
         if (claimed(contributor)) revert AlreadyClaimed();
 
-        _contributorFlags[contributor] |= FLAG_CLAIMED;
+        _setFlag(contributor, FLAG_CLAIMED, _legacyClaimed);
 
         euint64 share = ShareMath.computeShare(contributions[contributor], reservedUnits, revealedTotal);
 
@@ -704,7 +717,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         euint64 amt = contributions[msg.sender];
         if (!FHE.isInitialized(amt)) revert NothingToRefund();
 
-        _contributorFlags[msg.sender] |= FLAG_REFUNDED;
+        _setFlag(msg.sender, FLAG_REFUNDED, _legacyRefunded);
         euint64 zero = eZero;
         contributions[msg.sender] = zero;
         _grantContribAcl(zero, msg.sender);

@@ -76,13 +76,18 @@ export function DeploymentChecks() {
                 </div>
               ))}
               {isFlap ? <>
-                <strong>Waiting for Flap’s Guardian · Not active</strong>
-                <p className="meta-txt">Only the Guardian can switch the beacons. Vault {flap.pendingGuardianApproval.vault.version} limits how much revenue syncs at once. It replaces the unused {flap.supersededVault.version} candidate.</p>
+                <strong>Waiting for Flap’s Guardian · Not active on legacy beacon</strong>
+                <p className="meta-txt">Only the Guardian can switch the beacons. Launcher {flap.pendingGuardianApproval.launcher.version} is staged for the legacy v3.0.0 beacon (preserves legacy flags alongside MinCrowd and cancellable unwrap). Vault {flap.pendingGuardianApproval.vault.version} limits how much revenue syncs at once and replaces the unused {flap.supersededVault.version} candidate.</p>
                 <div className="row-wrap">
                   {Object.entries(flap.pendingGuardianApproval).map(([name, candidate]) => (
-                    <a key={name} href={txUrl(candidate.txHash)} className="accent-link" target="_blank" rel="noreferrer">
-                      {name === "launcher" ? "Launcher" : "Vault"} {candidate.version} deployment
-                    </a>
+                    <span key={name} className="row-wrap">
+                      <a href={txUrl(candidate.txHash)} className="accent-link" target="_blank" rel="noreferrer">
+                        {name === "launcher" ? "Launcher" : "Vault"} {candidate.version} deployment
+                      </a>
+                      <a href={`https://repo.sourcify.dev/97/${candidate.address}`} className="accent-link" target="_blank" rel="noreferrer">
+                        source
+                      </a>
+                    </span>
                   ))}
                 </div>
               </> : <>

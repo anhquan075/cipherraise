@@ -11,7 +11,7 @@ contract LauncherUpgradeTest is Test {
     }
 
     function test_stagedLauncherRetainsRunTwoRefundAndRunFourClaim() public {
-        _checkUpgrade(0xeD5f45A96Ba6A74C80a347A84aA1e6C1b931Ef0A);
+        _checkUpgrade(0x86D21a4461D2e94282b0952E8eb547Fc47bC3c30);
     }
 
     function _checkUpgrade(address candidate) internal {
@@ -33,7 +33,7 @@ contract LauncherUpgradeTest is Test {
 
         ConfidentialCrowdLauncher next =
             candidate == address(0) ? new ConfidentialCrowdLauncher() : ConfidentialCrowdLauncher(payable(candidate));
-        assertEq(next.version(), "v3.1.0");
+        assertEq(next.version(), "v3.2.0");
         vm.prank(factory.guardian());
         factory.upgradeVaultImplementation(address(next));
         assertEq(live.version(), next.version());

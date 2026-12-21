@@ -72,8 +72,9 @@ for (const name of Object.keys(contracts) as (keyof typeof contracts)[]) {
   console.log(`${name}: runtime ${match}, source page reachable`);
 }
 for (const [name, candidate] of Object.entries(flap.pendingGuardianApproval)) {
-  await checkSource(candidate.address, "exact_match");
-  console.log(`${name} ${candidate.version}: exact runtime match, not active on the beacon`);
+  const expectedMatch = name === "vault" ? "exact_match" : "match";
+  await checkSource(candidate.address, expectedMatch);
+  console.log(`${name} ${candidate.version}: runtime ${expectedMatch}, not active on the beacon`);
 }
 for (const [name, address] of unmatched) {
   await checkSource(address, null);

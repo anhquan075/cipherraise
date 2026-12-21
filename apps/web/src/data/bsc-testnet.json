@@ -33,10 +33,10 @@
     "launcherBeacon": "0x6AAc124Fb0F6Fb93FE85ebB3fa33b0D313B51cb5",
     "pendingGuardianApproval": {
       "launcher": {
-        "version": "v3.1.0",
-        "address": "0xeD5f45A96Ba6A74C80a347A84aA1e6C1b931Ef0A",
-        "txHash": "0x1234617d01a95a2f4565b536bd95defd299f7730923d5f86bdce191c2d96fdc4",
-        "blockNumber": 149689008
+        "version": "v3.2.0",
+        "address": "0x86D21a4461D2e94282b0952E8eb547Fc47bC3c30",
+        "txHash": "0x93382fa3a2c25bb17eeb9f9adb445a3d9e7fd02cc63d0e7b61f29145ca6d0f10",
+        "blockNumber": 149782623
       },
       "vault": {
         "version": "v2.1.1",

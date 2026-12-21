@@ -254,7 +254,8 @@ abstract contract FlapLaunchForkBase is Test {
         assertEq(vaultFactory.factorySpecVersion(), "pl-v1");
 
         LauncherDataSchema memory lds = factory.launcherDataSchema();
-        assertEq(lds.fields.length, 13);
+        assertEq(lds.fields.length, 14);
+        assertEq(lds.fields[13].name, "minContributors");
 
         VaultDataSchema memory vds = vaultFactory.vaultDataSchema();
         assertEq(vds.fields.length, 1);
