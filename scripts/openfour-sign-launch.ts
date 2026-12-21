@@ -93,14 +93,24 @@ export async function verifyFactoryLauncher(client: LauncherClient, launcher: Ad
     if (from === origin.factoryBlock) break;
   }
   let createdWith: Address | undefined;
+  const unread: string[] = [];
   for (let i = 0; i < windows.length && !createdWith; i += LOG_CONCURRENCY) {
-    const batch = await Promise.all(
-      windows.slice(i, i + LOG_CONCURRENCY).map(({ from, to }) =>
+    const slice = windows.slice(i, i + LOG_CONCURRENCY);
+    const batch = await Promise.allSettled(
+      slice.map(({ from, to }) =>
         client.getLogs({ address: origin.factory, event: LAUNCHER_CREATED_EVENT, args: { launcher }, fromBlock: from, toBlock: to }),
       ),
     );
-    const log = batch.flat().find((l) => same(l.address, origin.factory) && l.args.launcher && same(l.args.launcher, launcher));
+    batch.forEach((r, j) => r.status === "rejected" && unread.push(`${slice[j].from}-${slice[j].to}`));
+    const logs = batch.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+    const log = logs.find((l) => same(l.address, origin.factory) && l.args.launcher && same(l.args.launcher, launcher));
     createdWith = log?.args.quoteAdapter as Address | undefined;
+  }
+  if (!createdWith && unread.length) {
+    throw new Error(
+      `the RPC could not return factory logs for blocks ${unread.join(", ")}, so this launcher's creation was not found; ` +
+        "set BSC_TESTNET_RPC_URL to an archive RPC and retry. Nothing was signed",
+    );
   }
   if (!createdWith) throw new Error("our launcher factory never emitted OpenFourLauncherCreated for this address; nothing was signed");
   const [adapter, allowed] = await Promise.all([

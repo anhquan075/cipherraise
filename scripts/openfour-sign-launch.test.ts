@@ -12,7 +12,7 @@ const launcher = "0x5358B50B6cC1448A979932B2472091Bc3AF5f26C";
 const adapter = "0xD329064C18AaB4338d8e4D17Adb193e268fD60A6";
 const attacker = "0x000000000000000000000000000000000000dEaD";
 
-function chain(opts: { code: string; created?: boolean; allowed?: boolean; underlying?: string; launcherAdapter?: string }) {
+function chain(opts: { code: string; created?: boolean; allowed?: boolean; underlying?: string; launcherAdapter?: string; prunedBelow?: bigint; createdAt?: bigint }) {
   const calls: string[] = [];
   const client = {
     getCode: async () => opts.code,
@@ -20,7 +20,8 @@ function chain(opts: { code: string; created?: boolean; allowed?: boolean; under
     getLogs: async ({ address, args, fromBlock, toBlock }: { address: string; args: { launcher: string }; fromBlock: bigint; toBlock: bigint }) => {
       calls.push(`logs ${fromBlock}-${toBlock}`);
       assert.ok(toBlock - fromBlock < 10_000n);
-      const createdAt = 150n;
+      if (opts.prunedBelow !== undefined && fromBlock < opts.prunedBelow) throw new Error("history has been pruned");
+      const createdAt = opts.createdAt ?? 150n;
       if (!opts.created || createdAt < fromBlock || createdAt > toBlock) return [];
       return [{ address, args: { launcher: args.launcher, creator: attacker, quoteAdapter: adapter } }];
     },
@@ -68,4 +69,14 @@ test("refuses a quote adapter the factory does not allow or that does not unwrap
   await assert.rejects(verifyFactoryLauncher(chain({ code, created: true, allowed: false }).client, launcher, origin), /not one the factory allows/);
   await assert.rejects(verifyFactoryLauncher(chain({ code, created: true, launcherAdapter: attacker }).client, launcher, origin), /not one the factory allows/);
   await assert.rejects(verifyFactoryLauncher(chain({ code, created: true, underlying: attacker }).client, launcher, origin), /does not unwrap to WBNB/);
+});
+
+test("keeps the factory event when another window in the same batch fails", async () => {
+  const { client } = chain({ code: cloneRuntimeCode(origin.implementation), created: true, createdAt: 20_000n, prunedBelow: 10_000n });
+  assert.equal(await verifyFactoryLauncher(client, launcher, origin), adapter);
+});
+
+test("names the unread windows when the event is not found and some windows failed", async () => {
+  const { client } = chain({ code: cloneRuntimeCode(origin.implementation), created: true, prunedBelow: 10_000n });
+  await assert.rejects(verifyFactoryLauncher(client, launcher, origin), /blocks 5100-15099, 100-5099.*archive RPC/);
 });
