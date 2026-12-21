@@ -335,7 +335,7 @@ export function Wallet() {
                         <a href={addressUrl(trustedToken.source.launcher)} target="_blank" rel="noreferrer" className="accent-link num">
                           {trustedToken.source.launcher}
                         </a>
-                        , created by the CipherRaise launcher factory.
+                        , created by the {trustedToken.source.factory} launcher factory.
                       </>
                     )}
                   </p>
