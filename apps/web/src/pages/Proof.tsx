@@ -6,8 +6,8 @@ import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { ReceiptTrail } from "../components/ReceiptTrail";
 import { usePageMeta } from "../lib/use-page-meta";
 import deployment from "../data/bsc-testnet.json";
-import { shortHex, txUrl } from "../lib/contracts";
-import { buildProofRows, proofHashes, verifiedSources, type ProofRow, type ProofStatus } from "../lib/proof-ledger";
+import { addressUrl, shortHex, txUrl } from "../lib/contracts";
+import { buildProofRows, proofHashes, unmatchedSources, verifiedSources, type ProofRow, type ProofStatus } from "../lib/proof-ledger";
 
 const ROWS = buildProofRows(
   proofHashes(deployment),
@@ -47,7 +47,7 @@ function Evidence({ row }: { row: ProofRow }) {
           ))}
         </ul>
         {row.links?.length ? (
-          <ul className="proof-hashes">
+          <ul className="proof-hashes" aria-label="Sourcify runtime matches">
             {row.links.map((l) => (
               <li key={l.url}>
                 <a href={l.url} target="_blank" rel="noreferrer" className="accent-link">
@@ -58,6 +58,20 @@ function Evidence({ row }: { row: ProofRow }) {
           </ul>
         ) : null}
         {row.note ? <span className="meta-txt">{row.note}</span> : null}
+        {row.links && (
+          <>
+            <strong>No Sourcify record on 20 Dec 2026</strong>
+            <ul className="proof-hashes" aria-label="Unmatched addresses on BscScan">
+              {unmatchedSources(deployment).map(([name, address]) => (
+                <li key={address}>
+                  <a href={addressUrl(address)} target="_blank" rel="noreferrer" className="accent-link">
+                    {name} <span className="num">{shortHex(address)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
     );
   }

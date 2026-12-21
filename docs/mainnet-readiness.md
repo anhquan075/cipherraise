@@ -21,7 +21,7 @@
 | **Zama's key service is a trust point.** | Close and unwrap depend on Zama's threshold decryption. | Verify the operator set, availability and recovery procedures before mainnet deployment. |
 | **The crowd size is not enforced.** | The contract does not require a minimum number of contributors, so a raise with one or two wallets reveals their amounts when the total is published. The app shows a meter that says so; it does not prevent it. | A minimum would need an encrypted non-zero count, a redeploy, and a change to `finalize`. Deliberately not built; see phase 8, item 6. |
 | **The wallet count can be inflated.** | `contributorCount` counts every wallet that sent, including refused and zero-value attempts, so anyone can raise it cheaply. It cannot prove a wide crowd. | `ConfidentialCrowdLauncher.sol` lines 313-318; handled in the app by calling it "wallets that tried". |
-| **Little room to fix the launcher.** | The launcher is 22,905 bytes against the 24,576-byte limit, 1,671 bytes of headroom. A fix that adds logic may not fit without moving code out. | `forge build --sizes`; internal review section 1. |
+| **Little room to change the launcher.** | The v3.0.0 implementation is 23,461 bytes against the 24,576-byte limit, leaving 1,115 bytes. | `eth_getCode` for the [implementation](https://testnet.bscscan.com/address/0x7B7cB65d224Bf345B9a0aa6c4aDA8264a8B4f829) at block 149628631 and the local Forge runtime artifact. |
 | **Test coverage has limits.** | Echidna did not cover the `finalize` path or the tax vault, ran against mocks, and no bug was seeded to prove the properties can fail. | internal review section 3. |
 
 ## 3. What stays public, whatever else changes
@@ -31,7 +31,7 @@ Zama hides amounts, not addresses. This does not change on mainnet and must not 
 - Which wallets sent to a raise, through the `Contributed` event.
 - The pool total once the raise closes, and the final launch amounts.
 - The wrap step: turning the quote token into its confidential form is an ordinary token transfer, so the amount wrapped is on the token's `Transfer` event. A wallet that wraps exactly what it contributes lets an observer guess the amount. Verified in the wrapper source (`ERC7984ERC20Wrapper.wrap` calls `safeTransferFrom` for the plain amount), not on a live log: the public RPC keeps only about half a day of history.
-- Everything an auditor can read, if the creator named one when creating the raise: the credited amount of each wallet. An auditor cannot read shares or dividends.
+- A named auditor can decrypt contributions. It has no direct grant on shares or dividends, but can [calculate them from public figures](limits.md#the-auditor-learns-more-than-contributions).
 - The creator share, if the creator set one: its size, its schedule and the vesting wallet that holds it. It is a public transfer, not a confidential one.
 
 ## 4. Checklist before real money
