@@ -47,3 +47,16 @@ test("wrong chain, mismatched hashes and RPC errors never count as matches", asy
     await assert.rejects(checkRecordedRun(mock(97, offline), run), /offline/);
   }
 });
+
+test("run 7 starts every receipt and field read before any of them returns", async () => {
+  let calls = 0;
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const read = async () => { calls++; await gate; return { ...tx, transactionHash: zeroHash }; };
+  const client = { getChainId: async () => 97, getTransactionReceipt: read, readContract: read } as unknown as PublicClient;
+  const result = checkRecordedRun(client, 7);
+  await new Promise(resolve => setTimeout(resolve));
+  assert.equal(calls, 13);
+  release();
+  assert.equal(await result, "mismatch");
+});
