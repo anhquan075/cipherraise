@@ -346,10 +346,26 @@
 .pool-split__bar { display: flex; height: 1rem; gap: 3px; margin-bottom: var(--space-xs); }
 .pool-split__bar span { background: var(--color-ink-2); }
 .pool-split__bar span:first-child { background: var(--color-accent); }
-.pool-split__bar span:last-child:not(:nth-child(2)) {
+.pool-split__bar span:last-child:nth-child(n+3) {
   background: repeating-linear-gradient(120deg, var(--color-ink-2) 0 3px, transparent 3px 6px);
 }
 .pool-split .row-between > :first-child { color: var(--color-accent); }
+.asset-contracts summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-xs);
+  min-height: 44px;
+  align-items: center;
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  list-style: none;
+}
+.asset-contracts summary::-webkit-details-marker { display: none; }
+.asset-contracts summary:is(:hover, :focus-visible), .asset-contracts summary svg { color: var(--color-accent); }
+.asset-contracts[open] svg:last-child { transform: rotate(180deg); }
+.asset-contracts .detail-rows a { display: flex; white-space: normal; }
 .auditor-lookup {
   display: grid;
   gap: var(--space-lg);
@@ -364,6 +380,26 @@
   gap: var(--space-sm);
 }
 .auditor-lookup .accent-link { min-height: 44px; }
+.auditor-lookup .access-preview { grid-column: 1 / -1; }
+.access-preview .seg-btn { min-height: 44px; padding-inline: var(--space-sm); justify-content: center; }
+.access-preview dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  text-align: end;
+}
+.access-preview dd svg { flex: none; }
+.access-preview .cipher-mask { width: 3rem; }
+.access-preview .privacy-split__item { min-height: 44px; }
+@media (max-width: 30rem) {
+  .access-preview .seg-group { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+  .access-preview .seg-btn { padding: 0; }
+  .access-preview .privacy-split__item { font-size: var(--text-sm); gap: var(--space-xs); }
+  .access-preview .cipher-mask { display: none; }
+}
 
 .auditor-lookup .wb-section {
   gap: var(--space-sm);

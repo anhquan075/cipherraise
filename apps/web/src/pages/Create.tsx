@@ -39,6 +39,7 @@ import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { RaiseVisualPreview } from "../components/RaiseVisualPreview";
 import { FlapMark } from "../components/FlapMark";
 import { FourMemeMark } from "../components/FourMemeMark";
+import { TokenSplit } from "../components/TokenSplit";
 
 const predictToken = tokenPredictor(PORTAL_ADDRESS, TOKEN_IMPL_ADDRESS);
 
@@ -263,6 +264,9 @@ export function Create() {
     hardCap: `Maximum raise (${quoteSymbol})`,
     walletCap: `Per-wallet limit (${quoteSymbol})`,
     saleDuration: "Duration (seconds)",
+    auditor: "Auditor address (optional)",
+    creatorBps: "Creator share (basis points, 0 to 2000)",
+    vestingDuration: "Vesting (seconds, 0 for none)",
     salt: "Address salt",
   };
 
@@ -270,13 +274,9 @@ export function Create() {
     const error = touched[field.name] || submitted ? errors[field.name] : undefined;
     const hint =
       field.name === "saleDuration" && !errors.saleDuration
-        ? `That is ${formatDuration(duration)}.`
-        : field.name === "creatorBps" && !errors.creatorBps && creatorShareBps > 0
-          ? `That is ${creatorShareBps / 100}% of the tokens distributed at launch.`
-          : field.name === "vestingDuration" && !errors.vestingDuration && vestingSeconds > 0
-            ? `That is ${formatDuration(vestingSeconds)}, released a little at a time from the launch.`
-            : field.name === "salt" && !form.salt
-          ? "Generate a salt here so the token address ends in 7777. No wallet needed."
+        ? formatDuration(duration)
+        : field.name === "salt" && !form.salt
+          ? "Wallet-free · Token address ends in 7777"
           : null;
     const warning = field.name === "walletCap" && !error ? walletLimitWarning(form) : null;
     const helpId = `create-${field.name}-help`;
@@ -455,9 +455,11 @@ export function Create() {
                   <div className="wb-fields">
                     {fields.filter((f) => ADVANCED_FIELDS.has(f.name)).map(renderField)}
                   </div>
-                  <p className="meta-txt" data-testid="creator-share-disclosure">
-                    Creator share is public and paid in tokens to the deploying wallet on a fixed vesting schedule (leave both at 0 for none).
-                  </p>
+                  <FactStrip label="Auditor rights" items={[
+                    [Lock, "Auditor fixed at creation · Zero address for none"],
+                    [Wallet, "Reads all credits and refunds · Can infer shares and dividends"],
+                  ]} />
+                  {!errors.creatorBps && !errors.vestingDuration && <TokenSplit bps={creatorShareBps} seconds={vestingSeconds} />}
                 </section>
               </MotionCollapse>
             </div>

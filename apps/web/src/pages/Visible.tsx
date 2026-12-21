@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, ChevronDown, Eye, Lock, Play } from "lucide-react";
 import { Odometer } from "../components/Odometer";
 import { FactStrip } from "../components/FactStrip";
+import { AccessPreview } from "../components/AccessPreview";
 import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
 import { VERIFIED_E2E_RUN1 } from "../lib/contracts";
@@ -177,45 +178,7 @@ export function Visible() {
         </div>
 
         <SmallPoolExample />
-        <section className="privacy-split" aria-label="Encrypted versus public on-chain data">
-          <div className="privacy-split__col" data-kind="encrypted">
-            <div className="privacy-split__head">
-              <Lock size={15} aria-hidden="true" />
-              <span>Encrypted by Zama</span>
-            </div>
-            <ul className="privacy-split__list">
-              <li className="privacy-split__item">
-                <span>Deposit amounts</span>
-                <span className="cipher-mask" aria-hidden="true" />
-              </li>
-              <li className="privacy-split__item">
-                <span>Token shares</span>
-                <span className="cipher-mask" aria-hidden="true" />
-              </li>
-              <li className="privacy-split__item">
-                <span>Tax dividends</span>
-                <span className="cipher-mask" aria-hidden="true" />
-              </li>
-            </ul>
-          </div>
-          <div className="privacy-split__col" data-kind="public">
-            <div className="privacy-split__head">
-              <Eye size={15} aria-hidden="true" />
-              <span>Public on BSC</span>
-            </div>
-            <ul className="privacy-split__list">
-              <li className="privacy-split__item">
-                <span>Wallet addresses and timing</span>
-              </li>
-              <li className="privacy-split__item">
-                <span>Wrap and unwrap amounts</span>
-              </li>
-              <li className="privacy-split__item">
-                <span>Pool total after close</span>
-              </li>
-            </ul>
-          </div>
-        </section>
+        <AccessPreview />
 
         <section className="stack-md" data-testid="visible-figures" aria-labelledby="visible-figs-title">
           <div className="row-between">
@@ -240,9 +203,6 @@ export function Visible() {
               </span>
             </div>
           </div>
-          <p className="meta-txt">
-            Each wallet can subtract its deposit from the total to infer the other deposit.
-          </p>
         </section>
 
         <div className="stack-md">

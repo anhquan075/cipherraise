@@ -43,7 +43,7 @@ const HASH = /^0x[0-9a-fA-F]{64}$/;
 type RunStep = {
   route: [string, string];
   title: "Raise" | "Launch" | "Shares" | "Trade" | "Vault" | "Dividends" | "Close" | "Unwrap" | "Returns";
-  summary?: string;
+  facts: [label: string, value: string][];
   receipts: [string, keyof typeof import("../data/bsc-testnet.json").cipherraise.evidence.txHashes
     | `run10.${keyof typeof flapDemo.txHashes}`
     | `${"openfour" | "run8"}.${keyof typeof import("../data/bsc-testnet.json").openfour.run.txHashes}`][];
@@ -52,32 +52,33 @@ type RunStep = {
 export const RUN_TEN: RunStep[] = [
   {
     title: "Raise", route: ["Five wallets", "One pool"],
-    summary: "Encrypted cUSD deposits. Public addresses and timing.",
+    facts: [["Encrypted", "cUSD deposits"], ["Public", "Addresses and timing"]],
     receipts: [["Create", "run10.create"], ...demoHolders.map(({ label, contribution }): RunStep["receipts"][number] =>
       [`Wallet ${label}`, `run10.${contribution}`])],
   },
   {
     title: "Launch", route: ["Flap Portal", "CRFIVE"],
-    summary: "Minimum met. Pool total public at close.",
+    facts: [["Funding", "Minimum met"], ["Public", "Pool total at close"]],
     receipts: [["Close", "run10.close"], ["Reveal", "run10.finalize"], ["Unwrap", "run10.finalizeUnwrap"], ["Launch", "run10.launch"]],
   },
   {
     title: "Shares", route: ["CRFIVE", "Five holders"],
-    summary: "Each wallet checked its share locally, rounded down.",
+    facts: [["Share checks", "Local to each wallet"], ["Rounding", "Down to base units"]],
     receipts: demoHolders.map(({ label, share }) => [`Wallet ${label}`, `run10.${share}`]),
   },
   {
     title: "Trade", route: ["Buy", "Sell"],
-    summary: "Wallet D traded CRFIVE in one pool, generating tax.",
+    facts: [["Trader", "Wallet D · One CRFIVE pool"], ["Result", "Trading tax generated"]],
     receipts: [["Buy", "run10.swap.buy"], ["Sell", "run10.swap.sell"]],
   },
   {
     title: "Vault", route: ["Trading tax", "Dividend vault"],
-    summary: "The vault updated the cUSD dividend per unit contributed.",
+    facts: [["Asset", "cUSD"], ["Updated", "Dividend per unit contributed"]],
     receipts: [["Sync revenue", "run10.vault.syncRevenue"]],
   },
   {
     title: "Dividends", route: ["Vault", "Five wallets"],
+    facts: [["Wallet B", "Signed and received cUSD"], ["Wallet A", "Paid gas for B"]],
     receipts: demoHolders.map(({ label, dividend, result }) => [`${label} · ${result.claim}`, `run10.${dividend}`]),
   },
 ];
@@ -86,37 +87,37 @@ export const RUN_FOUR: RunStep[] = [
   {
     title: "Raise",
     route: ["Wallets A + B", "Launcher"],
-    summary: "Amounts encrypted. Addresses and timing public.",
+    facts: [["Encrypted", "Deposit amounts"], ["Public", "Addresses and timing"]],
     receipts: [["Create", "ev4_newLauncher"], ["Wallet A", "ev4_contributeA"], ["Wallet B", "ev4_contributeB"]],
   },
   {
     title: "Launch",
     route: ["Launcher", "Flap pool"],
-    summary: "Flap launched the pool after the total became public.",
+    facts: [["At close", "Pool total revealed"], ["At launch", "Flap pool created"]],
     receipts: [["Close", "ev4_close"], ["Reveal", "ev4_finalize"], ["Unwrap", "ev4_finalizeUnwrap"], ["Launch", "ev4_launch"]],
   },
   {
     title: "Shares",
     route: ["Launcher", "Wallets C + B"],
-    summary: "A sent shares to C and relayed B’s claim. Balances stay encrypted.",
+    facts: [["Wallet A", "Sent shares to C and relayed B’s claim"], ["Balances", "Encrypted"]],
     receipts: [["To C", "ev4_claimTo"], ["Relay for B", "ev4_claimToWithSig"]],
   },
   {
     title: "Trade",
     route: ["PancakeSwap", "Tax processor"],
-    summary: "Scripted trades outside the app generated tax.",
+    facts: [["Trades", "Scripted outside the app"], ["Result", "Trading tax generated"]],
     receipts: [["Buy", "ev4_buy"], ["Sell", "ev4_sell"]],
   },
   {
     title: "Vault",
     route: ["Tax processor", "Tax vault"],
-    summary: "The vault wrapped test USD. Total revenue is public.",
+    facts: [["Wrapped", "Test USD"], ["Public", "Total revenue"]],
     receipts: [["Sync revenue", "ev4_vaultSync"]],
   },
   {
     title: "Dividends",
     route: ["Tax vault", "Wallets A + B"],
-    summary: "Both claims succeeded. Neither wallet checked the payout amount.",
+    facts: [["Claims", "Both succeeded"], ["Amounts", "Neither wallet checked its payout"]],
     receipts: [["Direct", "ev4_vaultClaim"], ["Relayed", "ev4_vaultClaimToWithSig"]],
   },
 ];
@@ -126,9 +127,9 @@ function forkTrail(prefix: "openfour" | "run8", total: string, unused: string): 
   {
     title: "Raise",
     route: ["Three wallets", "OpenFour launcher"],
-    summary: prefix === "run8"
-      ? "The factory recorded the launcher and its WBNB adapter. The launcher required the preset hash committed at creation."
-      : "Three wallets contributed encrypted cWBNB. This scripted run used our own Core fork and signer.",
+    facts: prefix === "run8"
+      ? [["Factory", "Recorded launcher and WBNB adapter"], ["Preset hash", "Fixed at creation · Required at launch"]]
+      : [["Deposits", "Encrypted cWBNB"], ["Core", "Our testnet fork and signer"]],
     receipts: [
       ["Create", `${prefix}.create`], ["Wallet 1", `${prefix}.wallet1.contribute`],
       ["Wallet 2", `${prefix}.wallet2.contribute`], ["Wallet 3", `${prefix}.wallet3.contribute`],
@@ -137,31 +138,31 @@ function forkTrail(prefix: "openfour" | "run8", total: string, unused: string): 
   {
     title: "Close",
     route: ["Encrypted pool", "Public total"],
-    summary: `The raise closed with ${total} cWBNB base units. Individual deposits stayed encrypted.`,
+    facts: [["Pool total", `${total} cWBNB base units`], ["Deposits", "Individually encrypted"]],
     receipts: [["Close", `${prefix}.close`], ["Finalize", `${prefix}.finalize`]],
   },
   {
     title: "Unwrap",
     route: ["cWBNB", "WBNB"],
-    summary: "The launcher converted the pooled balance to public WBNB for the purchase.",
+    facts: [["Converted", "Pooled balance"], ["Purchase", "Public WBNB"]],
     receipts: [["Unwrap", `${prefix}.finalizeUnwrap`]],
   },
   {
     title: "Launch",
     route: ["Launcher", "Sold-out curve"],
-    summary: "The launcher bought the full sale allocation. The fork returned unused WBNB. Pool migration was not checked.",
+    facts: [["Purchased", "Full sale allocation"], ["Returned", "Unused WBNB"], ["Migration", "Not checked"]],
     receipts: [["Launch", `${prefix}.launch`]],
   },
   {
     title: "Shares",
     route: ["Reserved tokens", "Three wallets"],
-    summary: "Each wallet privately checked its proportional share, rounded down. Only pass or fail was recorded.",
+    facts: [["Local check", "Proportional shares rounded down"], ["Recorded", "Pass or fail only"]],
     receipts: [["Wallet 1", `${prefix}.wallet1.claimTo`], ["Wallet 2", `${prefix}.wallet2.claimTo`], ["Wallet 3", `${prefix}.wallet3.claimTo`]],
   },
   {
     title: "Returns",
     route: ["Unused quote", "Three wallets"],
-    summary: `${unused} of ${total} cWBNB base units remained. Each wallet checked its returned share locally, rounded down.`,
+    facts: [["Unused", `${unused} of ${total} cWBNB base units`], ["Local check", "Each wallet’s return rounded down"]],
     receipts: [["Wallet 1", `${prefix}.wallet1.claimLeftoverTo`], ["Wallet 2", `${prefix}.wallet2.claimLeftoverTo`], ["Wallet 3", `${prefix}.wallet3.claimLeftoverTo`]],
   },
   ];

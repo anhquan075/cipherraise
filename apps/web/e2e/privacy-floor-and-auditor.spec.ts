@@ -189,6 +189,32 @@ test.describe("privacy floor meter and auditor view", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the role preview separates decryption from inference without a wallet", async ({ page }, testInfo) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const path of ["/visible", "/auditor"]) {
+      await page.goto(path);
+      const preview = page.getByRole("region", { name: "Example Flap permissions" });
+      const selected = preview.getByRole("button", { pressed: true });
+      await expect(selected).toHaveText(path === "/visible" ? "Public" : "Auditor");
+      for (const width of [320, 390, 1440]) {
+        await page.setViewportSize({ width, height: 920 });
+        for (const [name, values] of [
+          ["Public", ["Locked", "Locked", "Locked"]],
+          ["Holder", ["Own wallet", "Own wallet", "Own wallet"]],
+          ["Auditor", ["All wallets", "Can infer", "Can infer"]],
+        ] as const) {
+          const button = preview.getByRole("button", { name });
+          await button.press("Space");
+          await expect(button).toBeFocused();
+          await expect(preview.locator("dd")).toHaveText([...values]);
+          await expect(preview).toContainText("Wrap and unwrap amounts");
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        }
+        if (path === "/auditor") await preview.screenshot({ path: testInfo.outputPath(`access-${width}.png`), animations: "disabled" });
+      }
+    }
+  });
+
   test("the auditor route without an address asks for one", async ({ page }) => {
     await page.goto("/auditor");
     const picker = page.getByTestId("auditor-picker");

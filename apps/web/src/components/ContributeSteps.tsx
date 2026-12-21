@@ -1,6 +1,7 @@
 import { HintButton, walletHint } from "./HintButton";
 import { useState } from "react";
-import { Lock, ShieldCheck } from "lucide-react";
+import { Eye, Lock, ShieldCheck } from "lucide-react";
+import { FactStrip } from "./FactStrip";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { formatEther, parseEther } from "viem";
 import { bscTestnet } from "wagmi/chains";
@@ -213,11 +214,11 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   return (
     <div className="well stack-md" data-testid="contribute-steps">
       <div className="stack-xs">
-        <h3>Guided confidential contribution</h3>
-        <p className="meta-txt">
-          Wrap public tokens in step 1, then send an encrypted amount in step 2 with no operator approval. Wrapping
-          earlier and in a round amount larger than your deposit avoids linking your wrap size to your bid.
-        </p>
+        <h3>Wrap and contribute</h3>
+        <FactStrip label="Contribution privacy" items={[
+          [Eye, "Public wrap · Matching amounts can reveal your deposit"],
+          [Lock, "Encrypted deposit · No operator approval"],
+        ]} />
       </div>
 
       <Stepper value={currentStep} onValueChange={setCurrentStep} label="Contribution steps" followScroll>

@@ -1,34 +1,60 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ExternalLink, Eye, Lock, Rocket, Receipt, Wallet } from "lucide-react";
+import { ArrowRight, ExternalLink, Eye, Lock, Rocket, Receipt, Wallet, Undo2, Scale, Users } from "lucide-react";
 import { FactStrip } from "./FactStrip";
+import { MotionSwap } from "./MotionSwap";
 import { HomeLens } from "./HomeLens";
 import { txUrl, VERIFIED_E2E_RUN2 } from "../lib/contracts";
 import { dividendDemo, flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
 
-const STEPS = [
-  [Lock, "Contribute", "Over cap", "Full return", "/sandbox?tour=1"],
-  [Eye, "Reveal total", "Below minimum", "Claim refund", `/raise/${VERIFIED_E2E_RUN2.launcher}`],
-  [Rocket, "Launch", "Contributors", "Claim shares", "/proof?run=10&step=shares"],
+const OUTCOMES = [
+  {
+    label: "Goal met",
+    steps: [[Lock, "Contribute", "Encrypted deposit"], [Eye, "Reveal total", "Minimum met"], [Rocket, "Launch", "Claim shares"]],
+    action: "See Flap claims", href: "/proof?run=10&step=shares",
+  },
+  {
+    label: "Over cap",
+    steps: [[Lock, "Send", "Encrypted transfer"], [Scale, "Check cap", "No credit"], [Undo2, "Full return", "Same transaction"]],
+    action: "Try both deposits", href: "/sandbox?tour=1",
+  },
+  {
+    label: "Below goal",
+    steps: [[Lock, "Contribute", "Encrypted deposit"], [Eye, "Reveal total", "Below minimum"], [Undo2, "Claim refund", "Original wallet"]],
+    action: "View refund raise", href: `/raise/${VERIFIED_E2E_RUN2.launcher}`,
+  },
 ] as const;
 
 export function HomeHowItWorks() {
+  const [index, setIndex] = useState(0);
+  const outcome = OUTCOMES[index];
   return (
     <section id="how-it-works" className="section-pad" data-reveal>
       <div className="container stack-lg">
-        <h2>How a raise works</h2>
-        <ol className="home-steps">
-          {STEPS.map(([Icon, title, condition, result, href]) => (
-            <li key={title} className="home-step">
-              <h3 className="home-step__title">
-                <span className="home-step__icon"><Icon size={20} aria-hidden="true" /></span>
-                {title}
-              </h3>
-              <Link to={href} className="home-step__branch">
-                {condition} <ArrowRight size={14} aria-hidden="true" /> <span>{result}</span>
-              </Link>
-            </li>
-          ))}
-        </ol>
+        <div className="row-between">
+          <h2>How a raise works</h2>
+          <div className="seg-group outcome-switch" role="group" aria-label="Raise outcome">
+            {OUTCOMES.map(({ label }, i) => (
+              <button type="button" key={label} className="seg-btn" aria-pressed={index === i} onClick={() => setIndex(i)}>{label}</button>
+            ))}
+          </div>
+        </div>
+        <div aria-live="polite">
+          <MotionSwap swapKey={index} className="stack-md">
+            <ol className="home-steps">
+              {outcome.steps.map(([Icon, title, detail]) => (
+                <li key={title} className="home-step">
+                  <h3 className="home-step__title">
+                    <span className="home-step__icon"><Icon size={20} aria-hidden="true" /></span>
+                    {title}
+                  </h3>
+                  <span className="home-step__detail">{detail}</span>
+                </li>
+              ))}
+            </ol>
+            <Link to={outcome.href} className="accent-link outcome-link">{outcome.action} <ArrowRight size={16} aria-hidden="true" /></Link>
+          </MotionSwap>
+        </div>
       </div>
     </section>
   );
@@ -92,8 +118,10 @@ export function HomeVisibility() {
         <div className="home-lens-row">
           <div className="stack-sm">
             <h2>What stays private?</h2>
-            <FactStrip label="Wallet visibility" items={[[Lock, "Deposit and share"], [Eye, "Public address"]]} />
-            <p className="meta-txt">Small pools can reveal deposits through the public total.</p>
+            <FactStrip label="Wallet visibility" items={[
+              [Lock, "Encrypted deposits and shares"], [Eye, "Public addresses"],
+              [Users, "Small pool totals can reveal deposits"],
+            ]} />
             <Link to="/visible" className="accent-link row-wrap">Check privacy limits <ArrowRight size={14} aria-hidden="true" /></Link>
           </div>
           <HomeLens />

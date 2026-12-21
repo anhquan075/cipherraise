@@ -1,7 +1,8 @@
 import { HintButton, walletHint } from "../components/HintButton";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Coins, Eye, Lock, Unlock, Shield, Signature, ArrowLeftRight } from "lucide-react";
+import { Coins, Eye, Lock, Unlock, Shield, Signature, ArrowLeftRight, ChevronDown } from "lucide-react";
+import { DetailRows } from "../components/DetailRows";
 import { AssetPath } from "../components/AssetPath";
 import { FactStrip } from "../components/FactStrip";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
@@ -325,33 +326,27 @@ export function Wallet() {
                 </MotionSwap>
               )}
               {trustedToken && (
-                <div className="stack-xs" data-testid="wallet-ctoken-details" aria-live="polite">
-                  <p className="meta-txt">
-                    <strong>{trustedToken.name}</strong> ({trustedToken.symbol}){" "}
-                    <a href={addressUrl(trustedToken.token)} target="_blank" rel="noreferrer" className="accent-link num">
+                <details className="asset-contracts" key={trustedToken.token} open={assetMode === "custom"} data-testid="wallet-ctoken-details">
+                  <summary>
+                    <Shield size={16} aria-hidden="true" />
+                    <span>{trustedToken.name} ({trustedToken.symbol}) · Contracts</span>
+                    <ChevronDown size={16} aria-hidden="true" />
+                  </summary>
+                  <DetailRows rows={[
+                    [trustedToken.symbol, <a href={addressUrl(trustedToken.token)} target="_blank" rel="noreferrer" className="accent-link num">
                       {trustedToken.token}
-                    </a>
-                  </p>
-                  <p className="meta-txt">
-                    Wraps {trustedToken.underlyingSymbol}{" "}
-                    <a href={addressUrl(trustedToken.underlying)} target="_blank" rel="noreferrer" className="accent-link num">
+                    </a>],
+                    [`Wraps ${trustedToken.underlyingSymbol}`, <a href={addressUrl(trustedToken.underlying)} target="_blank" rel="noreferrer" className="accent-link num">
                       {trustedToken.underlying}
-                    </a>
-                  </p>
-                  <p className="meta-txt">
-                    {trustedToken.source.kind === "quote" ? (
-                      "Listed in the CipherRaise deployment file."
-                    ) : (
-                      <>
-                        Share token of raise{" "}
-                        <a href={addressUrl(trustedToken.source.launcher)} target="_blank" rel="noreferrer" className="accent-link num">
-                          {trustedToken.source.launcher}
-                        </a>
-                        , created by the {trustedToken.source.factory} launcher factory.
-                      </>
-                    )}
-                  </p>
-                </div>
+                    </a>],
+                    ["Source", trustedToken.source.kind === "quote" ? "CipherRaise deployment" : <>
+                      {trustedToken.source.factory} factory · Share token of raise
+                      <a href={addressUrl(trustedToken.source.launcher)} target="_blank" rel="noreferrer" className="accent-link num">
+                        {trustedToken.source.launcher}
+                      </a>
+                    </>],
+                  ]} />
+                </details>
               )}
               {assetMode === "custom" && candidateCheck?.status === "untrusted" && (
                 <p className="meta-txt" role="alert" data-testid="wallet-ctoken-refused">
