@@ -7,9 +7,9 @@ export function SandboxIntro({ realRaiseHref, tour }: { realRaiseHref: string; t
     <header className="sandbox-intro" data-testid="sandbox-banner">
       <Heading>Follow one raise in five steps</Heading>
       <div className="sandbox-intro__links meta-txt">
-        <span>Testnet simulation · No wallet</span>
+        <span>Testnet simulation · No wallet · Press Play or pick a step</span>
         <Link to={realRaiseHref} className="accent-link">
-          Real raise <ArrowUpRight size={14} aria-hidden="true" />
+          Run 1 raise <ArrowUpRight size={14} aria-hidden="true" />
         </Link>
       </div>
     </header>

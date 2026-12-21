@@ -3,10 +3,21 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { buildProofRows, problems, PROOF_SPECS, proofHashes, RUN_FOUR, RUN_SEVEN, type ProofSpec } from "../src/lib/proof-ledger.ts";
 
-import { verifiedSources } from "../src/lib/proof-ledger.ts";
+import { RUN_TEN, verifiedSources } from "../src/lib/proof-ledger.ts";
+import { flapDemo, flapTokenUrl, matchedDividends } from "../src/lib/flap-demo.ts";
 
 const record = JSON.parse(readFileSync(new URL("../src/data/bsc-testnet.json", import.meta.url), "utf8"));
 const realHashes = proofHashes(record);
+
+test("Run 10 pairs each local check with its public claim in the complete Flap trail", () => {
+  const trail = RUN_TEN.flatMap(step => step.receipts.map(([, key]) => realHashes[key]));
+  assert.equal(new Set(trail).size, 23);
+  assert.deepEqual(trail, Object.values(flapDemo.txHashes));
+  assert.equal(matchedDividends, 5);
+  assert.deepEqual(flapDemo.results.map(r => r.receipt), trail.slice(-5));
+  assert.deepEqual(flapDemo.results.map(r => r.claim), ["direct", "relayed", "direct", "direct", "direct"]);
+  assert.equal(flapTokenUrl(flapDemo.token), "https://testnet.flap.sh/bnb-testnet/0xdf75fd4999bc35427ec2c78c5f263a5c05017777");
+});
 
 test("the OpenFour trail follows all recorded milestones and pairs shares with unused quote claims", () => {
   const source = new URL("../../../evidence/testnet-run-7-openfour/transactions.json", import.meta.url);

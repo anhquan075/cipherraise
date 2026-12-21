@@ -4,8 +4,10 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Search, X } from "lucide-react";
 import { shortHex, VERIFIED_E2E_RUN1, VERIFIED_E2E_RUN2 } from "../lib/contracts";
 import { checkLauncherInput } from "../lib/launcher-address";
+import { flapDemo } from "../lib/flap-demo";
 
 const VERIFIED_RAISES = [
+  { name: "CipherRaise Five", symbol: "CRFIVE", outcome: "Launched", address: flapDemo.launcher },
   { name: "CipherRaiseLive", outcome: "Launched", address: VERIFIED_E2E_RUN1.launcher },
   { name: "CipherRefund", outcome: "Refunded", address: VERIFIED_E2E_RUN2.launcher },
 ];
@@ -29,7 +31,7 @@ export function HeaderSearch({ onOpen }: { onOpen: () => void }) {
   const helpId = useId();
 
   const query = value.trim().toLowerCase();
-  const match = VERIFIED_RAISES.find(({ name }) => name.toLowerCase() === query);
+  const match = VERIFIED_RAISES.find(({ name, symbol }) => name.toLowerCase() === query || symbol?.toLowerCase() === query);
   const result = checkLauncherInput(match?.address ?? value);
 
   useLayoutEffect(() => {
@@ -86,7 +88,7 @@ export function HeaderSearch({ onOpen }: { onOpen: () => void }) {
   };
 
   const typedEnough = value.trim().length >= 42;
-  let message = "Paste an address or pick a verified raise below.";
+  let message = "Paste a launcher link, type CRFIVE or choose a raise below.";
   let tone: "hint" | "ok" | "error" = "hint";
   if (result.status === "valid") {
     message = `Open ${match?.name ?? shortHex(result.address)} on BSC Testnet.`;

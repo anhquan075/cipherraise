@@ -2,7 +2,8 @@ import { Link } from "react-router-dom";
 import { ArrowRight, ExternalLink, Eye, Lock, Rocket } from "lucide-react";
 import type { ReactNode } from "react";
 import { HomeLens } from "./HomeLens";
-import { EVIDENCE_DEPLOYMENT, VERIFIED_E2E_RUN1, addressUrl, txUrl } from "../lib/contracts";
+import { addressUrl, txUrl } from "../lib/contracts";
+import { dividendDemo, flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
 
 interface Step {
   icon: ReactNode;
@@ -50,39 +51,40 @@ export function HomeHowItWorks() {
 }
 
 export function HomeProof() {
-  const run = EVIDENCE_DEPLOYMENT;
   const figures = [
-    { value: (Number(VERIFIED_E2E_RUN1.revealedTotal) / 1_000_000).toLocaleString("en-US"), unit: "cUSD", label: "Pool total" },
-    { value: 2, unit: "wallets", label: "Contributors" },
-    {
-      value: (Math.floor(Number(VERIFIED_E2E_RUN1.vaultTotalRevenueSynced) / 10_000) / 100).toFixed(2),
-      unit: "cUSD",
-      label: "Tax revenue synced",
-    },
-    { value: run.blockNumber.toLocaleString("en-US"), unit: "", label: "Factory deployment block" },
+    { value: flapDemo.wallets.length, label: "Test wallets" },
+    { value: flapDemo.results.filter(r => r.claim === "direct").length, label: "Direct claims" },
+    { value: flapDemo.results.filter(r => r.claim === "relayed").length, label: "Relayed claims" },
+    { value: `${matchedDividends}/5`, label: "Local balance checks passed" },
   ];
   return (
     <section className="band-2" data-reveal>
       <div className="container stack-lg">
-        <h2>Flap launch on BSC Testnet</h2>
+        <div className="stack-sm">
+          <h2>CRFIVE on BSC Testnet</h2>
+          <p>After a buy and a sell, each scripted wallet checked its dividend. Public receipts show the claims, not the amounts.</p>
+        </div>
         <dl className="home-figures">
           {figures.map((f) => (
             <div key={f.label} className="home-figure">
               <dt className="meta-txt">{f.label}</dt>
               <dd className="fig fig--stat num">
                 {f.value}
-                {f.unit && <span className="home-figure__unit"> {f.unit}</span>}
               </dd>
             </div>
           ))}
         </dl>
         <div className="row-wrap">
-          <Link to={`/raise/${VERIFIED_E2E_RUN1.launcher}`} className="btn btn--secondary btn--sm">
+          <Link to={dividendDemo} className="btn btn--primary btn--sm">Inspect dividends</Link>
+          <a href={flapTokenUrl(flapDemo.token)} target="_blank" rel="noreferrer" className="btn btn--secondary btn--sm">
+            CRFIVE on Flap <ExternalLink size={14} aria-hidden="true" />
+          </a>
+          <Link to={`/raise/${flapDemo.launcher}`} className="accent-link row-wrap">
             <span>View raise</span>
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
           <a
-            href={txUrl(run.livePhase3E2E.txHashes.run1_launch)}
+            href={txUrl(flapDemo.txHashes.launch)}
             target="_blank"
             rel="noreferrer"
             className="accent-link row-wrap"
@@ -90,7 +92,7 @@ export function HomeProof() {
             <span>Launch transaction</span>
             <ExternalLink size={12} aria-hidden="true" />
           </a>
-          <a href={addressUrl(VERIFIED_E2E_RUN1.launchedToken)} target="_blank" rel="noreferrer" className="accent-link row-wrap">
+          <a href={addressUrl(flapDemo.token)} target="_blank" rel="noreferrer" className="accent-link row-wrap">
             Token on BscScan <ExternalLink size={12} aria-hidden="true" />
           </a>
         </div>

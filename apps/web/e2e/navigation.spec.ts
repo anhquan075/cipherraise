@@ -1,8 +1,30 @@
 import { expect, test } from "@playwright/test";
 import deployments from "../src/data/bsc-testnet.json" with { type: "json" };
+import run10 from "../src/data/flap-run-10.json" with { type: "json" };
 
-const { run1, run2 } = deployments.cipherraise.livePhase3E2E;
-const paths = ["/", "/sandbox", `/raise/${run1.launcher}`, "/create", "/wallet", "/visible", "/proof", "/auditor"];
+const { run2 } = deployments.cipherraise.livePhase3E2E;
+const paths = ["/", "/sandbox", "/proof", `/raise/${run10.launcher}`, "/create", "/wallet", "/visible", "/auditor"];
+
+test("the first action fits on each demo page without sideways scrolling", async ({ page }, testInfo) => {
+  test.setTimeout(75_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const actions = [".hero-actions a", ".flow-tab", ".payout-score", 'a[href*="testnet.flap.sh"]',
+    ".launch-target button", '[data-testid="wallet-workbench"] .quick-chip', '[aria-label="Example pool size"] button', ".auditor-lookup input"];
+  for (const [index, path] of paths.entries()) {
+    await page.goto(path);
+    const first = page.locator(actions[index]).first();
+    await expect(first).toBeVisible({ timeout: 15_000 });
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 360, 390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(first, `${path} at ${width}`).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width);
+      if ((index === 0 || index === 2) && (width === 390 || width === 1440)) {
+        await page.screenshot({ path: testInfo.outputPath(`page-${index}-${width}.png`), animations: "disabled" });
+      }
+    }
+  }
+});
 
 test("without JavaScript the browser shows the explanation instead of a loader", async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled: false });

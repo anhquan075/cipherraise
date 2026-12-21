@@ -4,7 +4,7 @@ test("recorded launch figures fit their columns without scrolling", async ({ pag
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const figures = page.locator(".home-figure dd");
-  await expect(figures.first()).toContainText("2,000 cUSD");
+  await expect(figures).toHaveText(["5", "4", "1", "5/5"]);
   await page.evaluate(() => document.fonts.ready);
   for (const width of [320, 390, 768, 833, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });

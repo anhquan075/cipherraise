@@ -128,7 +128,7 @@ export function Proof() {
         <header className="row-between">
           <div className="stack-xs">
             <h1>Proof</h1>
-            <p className="meta-txt">{contracts ? "BSC Testnet · Contract checks" : presets ? "Simulation and fork tests" : "BSC Testnet · Recorded with a local build"}</p>
+            <p className="meta-txt">{contracts ? "Compare deployed contracts with BSC Testnet." : presets ? "Check which launch settings work before creating a raise." : "Follow a BSC Testnet launch without connecting a wallet."}</p>
           </div>
           <nav className="row-wrap" aria-label="Proof views">
             {(presets || contracts) && <Link className="btn btn--ghost btn--sm" to="/proof">

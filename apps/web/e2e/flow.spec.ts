@@ -16,13 +16,12 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
       await expect(flap).toBeInViewport({ ratio: 1 });
       await expect(four).toBeInViewport({ ratio: 1 });
       await expect(async () => {
-        const a = await flap.boundingBox();
-        const b = await four.boundingBox();
-        if (!a || !b) throw new Error(`Missing partner at ${width}px`);
+        const [a, b] = await heading.locator(".hero-flap, .hero-four").evaluateAll(items =>
+          items.map(item => item.getBoundingClientRect().toJSON()));
         expect(a.y + a.height / 2).toBeCloseTo(b.y + b.height / 2, 0);
-        expect(a.x + a.width).toBeLessThan(b.x);
-      }).toPass({ timeout: 3000 });
-      await expect(page.getByRole("link", { name: "Open 30s sandbox" })).toBeInViewport({ ratio: 1 });
+        expect(a.right).toBeLessThan(b.x);
+      }, `Partner alignment at ${width}px`).toPass({ timeout: 3000 });
+      await expect(page.getByRole("link", { name: "Try without a wallet" })).toBeInViewport({ ratio: 1 });
     }
   });
 
@@ -31,7 +30,7 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto("/");
       await expect(page.locator(".hero-console .signal-core")).toBeInViewport({ ratio: 1 });
-      const start = page.getByRole("link", { name: "Open 30s sandbox" });
+      const start = page.getByRole("link", { name: "Try without a wallet" });
       await expect(start).toBeInViewport({ ratio: 1 });
       await expect(page.locator(".hero-actions").getByRole("link", { name: "Create a raise" })).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -98,7 +97,8 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
 
     const heading = page.getByRole("heading", { name: "Raise in private. Launch on Flap & Four.meme." });
     await expect(heading).toBeVisible();
-    await expect(page.getByRole("link", { name: "Open 30s sandbox" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Try without a wallet" })).toBeInViewport();
+    await expect(page.getByRole("link", { name: /Flap payout checks/ })).toBeInViewport();
 
     const box = await heading.boundingBox();
     expect(box).not.toBeNull();
