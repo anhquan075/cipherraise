@@ -1,4 +1,5 @@
 import deployments from "../data/bsc-testnet.json" with { type: "json" };
+import eight from "../data/openfour-run-8.json" with { type: "json" };
 import type { RaiseAction } from "./raise-receipts";
 import type { PostDeadlineActionKind } from "./post-deadline-steps";
 
@@ -65,7 +66,7 @@ export function recordedSteps(address: string): Recording {
     }
     return result;
   }
-  for (const run of [openfour.run, openfour.previousFactories.openfour_v1_0_0.run]) {
+  for (const run of [eight, openfour.run, openfour.previousFactories.openfour_v1_0_0.run]) {
     if (!matches(run)) continue;
     const h = run.txHashes;
     const result: Recording = {
@@ -74,9 +75,9 @@ export function recordedSteps(address: string): Recording {
     };
     for (const n of [1, 2, 3] as const) {
       result.Claim?.push([`Share ${n}`, h[`wallet${n}.claimTo`]]);
-      if (run === openfour.run) {
-        result.Fund?.push([`Contribution ${n}`, openfour.run.txHashes[`wallet${n}.contribute`]]);
-        result.Claim?.push([`Return ${n}`, openfour.run.txHashes[`wallet${n}.claimLeftoverTo`]]);
+      if ("wallet1.contribute" in h) {
+        result.Fund?.push([`Contribution ${n}`, h[`wallet${n}.contribute`]]);
+        result.Claim?.push([`Return ${n}`, h[`wallet${n}.claimLeftoverTo`]]);
       }
     }
     return result;
