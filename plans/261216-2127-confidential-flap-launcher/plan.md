@@ -15,7 +15,7 @@ created: 2026-12-16
 
 ## Overview
 
-Primary entry for the BNB Chain Privacy Hackathon in this standalone `ciperraise` repository. Working title: **CipherRaise**.
+Primary entry for the BNB Chain Privacy Hackathon: **CipherRaise**. Use the [phase table](#phases) and [active checklist](../../TODO.md) for current status. The validation sessions below preserve earlier proposals, not instructions to redeploy.
 
 Public raises expose how much each wallet contributes. Observers can use those amounts to copy trades or target large contributors.
 
@@ -96,10 +96,10 @@ Budget: zero real funds. Testnet only.
 
 | # | Phase | Status |
 |---|-------|--------|
-| 1 | [Phase 1: Spike and go/no-go](./phase-01-start.md) | Done |
+| 1 | [Phase 1: Spike and go/no-go](./phase-01-start.md) | Measurements done. Contacts and owner agreement pending. The floor is checked in Create only. |
 | 2 | [Phase 2: Confidential raise contracts](./phase-02-confidential-raise-contracts.md) | Done (Hardened v2.0.0 + `40/40` unit/fuzz PASS + live `scripts/e2e-testnet.ts` verified) |
 | 3 | [Phase 3: Flap launch and confidential claim](./phase-03-flap-launch-and-confidential-claim.md) | Done (`10/10` BSC 97+56 fork PASS + `docs/audit-phase3.md` + live `0x7777` launch, claims, V2 swap tax & `CrowdTaxVault` dividends on Chain 97) |
-| 4 | [Phase 4: Web app](./phase-04-web-app.md) | In progress (six routes built and redesigned; the hosted "stranger completes the flow" gate is not yet verified) |
+| 4 | [Phase 4: Web app](./phase-04-web-app.md) | Eight pages built. A fresh hosted wallet-extension run is pending. |
 | 5 | [Phase 5: Testnet evidence and hardening](./phase-05-testnet-evidence-and-hardening.md) | In progress. Raise A aborted and refunded. Raise B and the hosted five-wallet run are pending. |
 | 6 | [Phase 6: Submission package](./phase-06-submission-package.md) | Vercel release verified. Submission pending. |
 | 7 | [Phase 7: OpenFour adapter for Four.meme (optional)](./phase-07-openfour-adapter-for-fourmeme.md) | Run 7 used our v1.1.0 fork. Track decision pending. |
@@ -156,10 +156,11 @@ Flap's criteria are marked preliminary; no weights are published.
 - [x] Seven Flap fork tests per chain passed on BSC 56 and 97, including beacon upgrade state and DEX tax dispatch. FHE mocked. No Flap audit claim.
 - [x] `claimTo` and relayer-bound EIP-712 claims for shares and vault dividends: `Eip712Claim.t.sol`, `TaxVault.t.sol`, `evidence/testnet-run-4-full-flow/`. v3.0.0 removed tips. Addresses remain public.
 <!-- Updated: Red Team Session 2 - Four criteria reworded to what the contracts deliver -->
-- [ ] The hosted app includes a 30-second zero-wallet Judge Sandbox, live dual-chain Portal telemetry, and a Plaintext vs Commit-Reveal vs FHE leak comparator, and completes the full flow from a clean browser profile.
+- [x] The [verified release](../../docs/submission/hosted-run.md#before-signing) passed the wallet-free Judge Sandbox test on 20 Dec in 7.7 seconds, including dual-chain Portal telemetry and the Plaintext vs Commit-Reveal vs FHE comparator.
+- [ ] Complete the full hosted flow from a clean browser profile with a real wallet extension.
 <!-- Updated: Validation Session 1 - Added Vault P1, EIP-712 claimTo, dual-chain 9/9 fork suite, and Judge Sandbox criteria -->
 - [x] README states what stays public, the trust placed in Zama's key holders, misuse risks and limits.
-- [ ] Every deployed contract is source-verified on an explorer, or labelled not verified, with a link from the proof page.
+- [x] Proof links all 16 addresses in scope for the active Flap and OpenFour deployments: 11 Sourcify runtime matches and five explicitly unmatched BscScan address links. [Recheck procedure](../../README.md#verified-source). This covers deployment infrastructure, not individual raises or historical factories. BscScan source submission is separate.
 - [x] A gas table for contribute, close, finalize, launch, claim and `claimTo` at 1, 10, 50 and 100 wallets is published, with the environment each figure came from. See `docs/gas-table.md`; redirected claim is N/A for a single wallet.
 - [x] The `/proof` page labels every claim as proven on testnet, fork or unit test only, or not yet proven, and no row says proven without a transaction hash or test name. Checked by `apps/web/tests/proof-ledger.test.ts` and `apps/web/e2e/proof-and-trust.spec.ts`.
 <!-- Updated: Validation Session 2 - Added proof, verification and gas criteria -->
@@ -588,11 +589,13 @@ None confirmed by the owner in this session. Defaults in force until the owner a
 - [x] Owner: answer questions 1 to 5 above. (20 Dec: all five were answered in Validation Session 4; the organiser questions still have to be posted, and the redeploy question is tracked in TODO.md.)
 - [x] Owner: commit and push the working tree (one commit, about fifty uncommitted paths on 18 Dec). (20 Dec: the working tree is committed and `main` is pushed.)
 - [ ] Owner: provide an explorer API key if BscScan verification is wanted (kept in the secret store, never printed or committed).
-- [ ] Repair the keeper's launch and abort path and prove it on one live raise before 4 Jan (Phase 8 item 1).
+- [x] Repair the keeper's launch and abort decisions and receipt checks. A local Docker keeper launched a live raise. [Offline tests](../../docs/keeper.md) cover rejected launches and both abort calls.
+- [ ] Prove keeper recovery from a rejected launch on a separate live raise before 4 Jan (Phase 8 item 1).
 - [x] Phase 9 disclosures and README corrected; the key rename was dropped as documented in Phase 9.
 - [x] Create floor and cap guidance implemented. The tip was removed entirely in v3.0.0 (Phase 4).
-- [ ] Contract review 29 Dec-2 Jan and run tooling before 4 Jan (Phase 5).
-- [ ] Judge guides, real-person video, Flap-page screenshots (Phase 6).
+- [x] Run tooling, [judge guides](../../docs/submission/owner-pack.md) and [Flap listing screenshots](../../docs/submission/flap-track.md#screenshots-of-flaps-own-pages).
+- [ ] Contract review 29 Dec to 2 Jan and signed checklist (Phase 5).
+- [ ] Record the real-person video and capture the selected Flap form if a supported preview becomes available (Phase 6).
 
 Three of these items were changed by the second red-team pass later the same day: no key rename, the contract review closes by 26 Dec, and the Flap-page screenshots are an attempt whose result is reported. See "Session — 2026-12-18 (second pass)" under Red Team Review.
 
@@ -699,12 +702,12 @@ Three of these items were changed by the second red-team pass later the same day
 - Corrections: two citations fixed; `/proof` reads merged maps with no interface change.
 
 #### Action Items
-- [ ] Phase 10: tests first from 19 Dec; build by 1 Jan; agent review of the diff on 2 Jan; redeploy and verify on 3 Jan.
+- [x] Phase 10 shipped early. Keep Flap v3.0.0. The [phase record](./phase-10-contract-changes-and-redeploy.md#todo) notes review timing and verification exclusions. No repeat deployment on 3 Jan.
 - [x] Phase 4: receipt-wait helper that throws on a revert; tip field removed; creator-vesting fields and disclosure; auditor shown as final.
-- [ ] Phase 5: agent review of the current contracts by 26 Dec; run tooling by 3 Jan, tested against the old deployment; three runs 4-9 Jan on the new one.
-- [ ] Phase 8: keeper repair by 30 Dec; hosted keeper-driven raise 3-5 Jan.
-- [ ] Phase 9: links, gas table, proof rows and README retaken on the new contracts; "the creator takes no free allocation" replaced.
-- [ ] Owner: name the keeper's host and key; confirm or change the proposed fallback if the redeploy is late; post the organiser questions by 22 Dec; commit and push; provide an explorer API key if BscScan verification is wanted. (Commit and push done 20 Dec, see line 625; the other parts are open.)
+- [ ] Phase 5: finish the hosted launch and failed-launch recovery records on the retained contracts. The three-wallet refund run is complete. Review and wallet requirements are in [Phase 5](./phase-05-testnet-evidence-and-hardening.md).
+- [ ] Phase 8: hosted keeper-driven raise 3 to 5 Jan if approved.
+- [x] Phase 9: refreshed source links, [gas figures](../../docs/gas-table.md), Proof and README for v3.0.0, including the creator tranche.
+- [ ] Owner: choose keeper hosting or exclude it, post the organiser questions by 22 Dec and decide on BscScan verification. See [TODO](../../TODO.md).
 
 #### Impact on Phases
 - Phase 10: new. Holds the four contract changes and the redeploy.

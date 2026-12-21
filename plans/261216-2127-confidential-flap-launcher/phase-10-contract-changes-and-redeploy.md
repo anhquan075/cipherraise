@@ -104,8 +104,8 @@ Consumers found by search on 18 Dec. The list is what must change together; none
 - With no tip, nothing pays a relayer. "Gasless claim" then depends on someone relaying at their own cost; the documents say who does it in the demo.
 - All 18 Dec evidence is on the old factory. Until Phase 5 records new runs, `/proof` has no testnet row for the new deployment.
 
-## Unresolved questions
+## Resolved questions
 
 - Resolved: submit on Flap v3.0.0. The 4 Jan freeze stays in place.
-- Does Flap's Portal accept the launch unchanged when part of the reserve leaves the launcher as plain tokens before wrapping? The feasibility probe compiled; it did not run a launch.
-- Does a vested creator tranche affect how Flap's tax applies when the creator later sells? Not checked.
+- The Portal accepted a 10% creator tranche with 30-day vesting in [Run 4](../../evidence/testnet-run-4-full-flow/).
+- [Both fork suites](../../evidence/fork-suite.txt) passed `test_fork_creatorTrancheSplitsVestsAndIsTaxedLikeAnyHolder`. This tests the creator sale on forks with mocked FHE, not a live creator sale.

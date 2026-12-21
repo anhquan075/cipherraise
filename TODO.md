@@ -1,6 +1,6 @@
 # TODO (status on 20 Dec 2026)
 
-What is left, who does it and when. The owner items and time-gated runs are listed first. Other open plan boxes are under "Plan boxes to reconcile" below. Agent reviews (a subagent with a fresh context) are not a third-party audit. Details: [`plans/261216-2127-confidential-flap-launcher/`](plans/261216-2127-confidential-flap-launcher/), drafts for the owner items in [`docs/submission/owner-pack.md`](docs/submission/owner-pack.md), status table in [`docs/submission/checklist.md`](docs/submission/checklist.md).
+See the [ten phases](plans/261216-2127-confidential-flap-launcher/plan.md#phases), [owner drafts](docs/submission/owner-pack.md) and [submission checklist](docs/submission/checklist.md). Agent reviews are not a third-party audit.
 
 Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 
@@ -29,17 +29,21 @@ Deadline: 15 Jan 2027 23:59 UTC. Internal submit target: 15 Jan 12:00 UTC.
 
 ## Phase 5 boxes that still need a person or a later date
 
-- [ ] Review checklist box (a person signs it).
-- [x] Recheck [Sourcify coverage and exclusions](docs/submission/checklist.md) on 20 Dec. Both Flap beacon implementation addresses matched the deployment record at block 149604559.
+- [ ] Complete the 29 Dec to 2 Jan contract review and have a person sign the [review checklist](plans/261216-2127-confidential-flap-launcher/phase-05-testnet-evidence-and-hardening.md).
+- [x] Recheck [Sourcify coverage and exclusions](docs/submission/checklist.md) on 20 Dec. At block 149628631 both Flap factories pointed to the recorded beacons, both implementations matched the records, and the OpenFour factory returned its recorded implementation. All 16 addresses had code. Eleven runtime matches and five missing records agreed with Proof.
+- [ ] On 4 Jan repeat `pnpm exec tsx apps/web/scripts/check-source-coverage.ts` and `pnpm exec tsx apps/web/scripts/check-recorded-runs.ts` at the freeze. Resolve changes before recording.
 - [ ] Contracts-verified box: BscScan needs an explorer API key from the owner or a decision to skip it. Disclose the unverified addresses either way.
 - [x] Fresh clone passed in clean Docker. [Agent review and checklist](docs/submission/checklist.md), 20 Dec; repeat final checklist on 14 Jan.
-- [ ] Two Phase 5 boxes (the four live paths, and run 3 abort path) stay unticked until both abort runs above have succeeded.
+- [ ] Finish stalled-close evidence on B. A and B are not substitutes for a rejected launch with every balance restored.
 
 ## Remaining evidence and decisions
 
-- Phase 5: follow the [five-wallet recording checklist](docs/submission/hosted-run.md). Verify receipts and private balance changes separately. Repeat the privacy checks and named-auditor demo on that run. Do not count OpenFour runs as Flap evidence.
-- Record a failed launch, abort and restored balances. Raise A was deliberately left unlaunched; its refund transaction alone does not prove the balance.
-- Confirm the [draft decision](docs/decisions/2026-12-20-go-no-go.md). F5 confirms testnet funds, not organiser approval.
+- [x] [Recheck auditor permissions](docs/submission/hosted-run.md#named-auditor-sample) for both contributions in the keeper run, using public receipts and permission flags only.
+- [ ] Follow the [hosted five-wallet checklist](docs/submission/hosted-run.md). Check private balance changes, contribution and share scans, decryption refusals and the Auditor page on that run. Do not count OpenFour runs as Flap evidence.
+- [ ] Record a separate failed launch, abort and restored balances. Raise A was deliberately left unlaunched; its refund transaction alone does not prove the balance.
+- [ ] Confirm the [draft decision](docs/decisions/2026-12-20-go-no-go.md), including the app-only floor. F5 confirms testnet funds, not organiser approval.
+- [x] Run [offline keeper recovery checks](docs/keeper.md). A simulated revert is not a live keeper abort.
+- [ ] If retaining the keeper, prove hosted operation and recovery after a rejected launch on a separate approved raise. Never use A or B.
 - [x] Repeat the [same-build public decryption timings](spike/f2-zama-round-trip/NOTES.md#same-build-public-replays) at three distinct hours. All three samples matched both public values. Replays do not measure a fresh launch.
 - Phase 1 step 6: the Zama workshop is confirmed for Tuesday 22 Dec 2026 at 10:00 UTC (11:00 CET), per the HackQuest page and Zama's Luma page. Register if it is wanted.
 

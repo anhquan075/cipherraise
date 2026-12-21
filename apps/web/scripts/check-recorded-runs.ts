@@ -1,5 +1,9 @@
-import { createPublicClient, http, type Chain, type Transport } from "viem";
+import assert from "node:assert/strict";
+import { createPublicClient, http, isAddressEqual, parseAbi, parseEventLogs, zeroHash, type Chain, type Hex, type Transport } from "viem";
 import { bscTestnet } from "viem/chains";
+import {
+  CUSD_ADDRESS, DEPLOYMENTS, LAUNCHER_ABI, LAUNCHER_FACTORY_ABI, LAUNCHER_FACTORY_ADDRESS, PORTAL_ADDRESS,
+} from "../src/lib/contracts.ts";
 import { checkPermissions, checkRecordedRun } from "../src/lib/recorded-check.ts";
 
 const client = createPublicClient<Transport, Chain | undefined>({
@@ -23,4 +27,56 @@ for (const run of [2, 4, 7] as const) {
     process.exitCode = 1;
   }
 }
+async function checkKeeperAuditor() {
+  assert.equal(await client.getChainId(), bscTestnet.id);
+  const hashes = DEPLOYMENTS.cipherraise.evidence.txHashes;
+  const [creation, first, second] = await Promise.all([
+    hashes.keeper_create, hashes.keeper_contributeA, hashes.keeper_contributeB,
+  ].map(async hash => {
+    const receipt = await client.getTransactionReceipt({ hash: hash as Hex });
+    assert.equal(receipt.transactionHash, hash);
+    assert.equal(receipt.status, "success");
+    return receipt;
+  }));
+  assert.ok(creation.to && isAddressEqual(creation.to, PORTAL_ADDRESS));
+  const launches = parseEventLogs({
+    logs: creation.logs, abi: LAUNCHER_FACTORY_ABI, eventName: "ConfidentialLauncherCreated",
+  }).filter(log => isAddressEqual(log.address, LAUNCHER_FACTORY_ADDRESS));
+  assert.equal(launches.length, 1);
+  const address = launches[0].args.launcher;
+  const abi = parseAbi([
+    "event Contributed(address indexed contributor)",
+    "function aclAddress() view returns (address)",
+    "function persistAllowed(bytes32, address) view returns (bool)",
+    "function isAllowedForDecryption(bytes32) view returns (bool)",
+  ]);
+  assert.ok(!isAddressEqual(first.from, second.from));
+  for (const tx of [first, second]) {
+    assert.ok(tx.to && isAddressEqual(tx.to, CUSD_ADDRESS));
+    const events = parseEventLogs({ logs: tx.logs, abi, eventName: "Contributed" });
+    assert.ok(events.some(log => isAddressEqual(log.address, address) && isAddressEqual(log.args.contributor, tx.from)));
+  }
+  const blockNumber = await client.getBlockNumber();
+  const raise = { address, abi: LAUNCHER_ABI, blockNumber };
+  const [auditor, acl, a, b] = await Promise.all([
+    client.readContract({ ...raise, functionName: "auditor" }),
+    client.readContract({ address: LAUNCHER_FACTORY_ADDRESS, abi, blockNumber, functionName: "aclAddress" }),
+    client.readContract({ ...raise, functionName: "contributions", args: [first.from] }),
+    client.readContract({ ...raise, functionName: "contributions", args: [second.from] }),
+  ]);
+  assert.ok(isAddressEqual(first.from, auditor));
+  assert.ok(a !== zeroHash && b !== zeroHash && a !== b);
+  const access = { address: acl, abi, blockNumber };
+  for (const handle of [a, b]) {
+    const flags = await Promise.all([
+      client.readContract({ ...access, functionName: "persistAllowed", args: [handle, auditor] }),
+      client.readContract({ ...access, functionName: "persistAllowed", args: [handle, second.from] }),
+      client.readContract({ ...access, functionName: "isAllowedForDecryption", args: [handle] }),
+    ]);
+    assert.deepEqual(flags, [true, handle === b, false]);
+  }
+  console.log(`Block ${blockNumber}: keeper raise ${address}: A (auditor) allowed on both, B on own only, public off.`);
+}
+
+await checkKeeperAuditor();
 console.log("No private values decrypted or verified.");

@@ -1,7 +1,7 @@
 ---
 phase: 7
 title: "OpenFour adapter for Four.meme (optional)"
-status: pending
+status: in-progress
 priority: P3
 effort: "5d (6-11 Jan), role X; only after a go on 5 Jan"
 dependencies: [3]
@@ -11,9 +11,7 @@ dependencies: [3]
 
 ## Overview
 
-Reuse the same confidential raise in front of OpenFour, Four.meme's launch protocol: after the total is revealed, the raise creates a token on a forked OpenFour on BSC testnet and buys with the whole total, then pays shares the same way as in the Flap path. This phase exists to enter the Four.meme track at low extra cost. It runs only if the 5 Jan checkpoint says go.
-
-Reserve five days for this adapter only if the evidence runs are on schedule.
+[Run 7](../../evidence/testnet-run-7-openfour/) used our OpenFour v1.1.0 fork and signer on BSC Testnet. It sold out the allocation and three wallets claimed shares and unspent quote. It was not a launch on Four.meme production. The 5 Jan decision concerns entry and the [partner form](../../docs/submission/owner-pack.md#4-fourmeme-openfour-partner-form-and-the-5-jan-gono-go), not whether to start implementation. The original design and dates follow.
 
 ## Requirements
 

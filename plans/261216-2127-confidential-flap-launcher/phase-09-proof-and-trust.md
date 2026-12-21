@@ -75,14 +75,15 @@ Findings that shaped this phase, each checked on 18 Dec:
 
 ## Todo
 
-- [x] Check the explorers for each deployed address, then verify the missing ones and record links in both copies of `bsc-testnet.json` (18 Dec: all 9 contracts plus the launcher and vault implementations verified on Sourcify, runtime `match`; links recorded in both copies; BscScan not submitted, no explorer API key was available)
+- [x] Compare both deployment records and [check source links](../../README.md#verified-source). On 20 Dec, nine Flap and two OpenFour addresses had Sourcify runtime matches. Both beacons and the fork Core, Registry and WBNB adapter had no record. Proof labels those separately.
+- [ ] Complete missing verification or record the owner's waiver. BscScan was not submitted.
 - [x] Create `README.md` (first version)
 - [x] Creator vesting spike written up and go or no-go recorded (24 Dec): no-go recommended, see the feasibility report; owner may overrule
 - [x] Trust-assumptions section on the Visibility page and in the README
 - [x] Gas script and `docs/gas-table.md` at 1, 10, 50 and 100 wallets, environment stated per row
 - [x] `/proof` page with a test that no row says proven without a hash or test name
 - [x] Vesting recorded as no-go on 18 Dec (later overruled; the build is tracked in Phase 10)
-- [ ] Confirm the 4 Jan freeze and recheck source links.
+- [ ] Confirm the 4 Jan freeze and rerun `pnpm exec tsx apps/web/scripts/check-source-coverage.ts`. The 20 Dec run at BSC Testnet block 149628631 is only a baseline.
 - [x] Owner confirms or overrules the vesting no-go: overruled on 18 Dec (Validation Session 4). Vesting is built in Phase 10
 - No 3 Jan redeploy. Retain the v3.0.0 links, gas table and proof rows.
 - [x] README and Visibility page: replace "the creator takes no free allocation" with the creator tranche (up to 20%, vested, public, funded by contributors)  (19 Dec: README already states the creator tranche; the Visibility page and trust table say so)

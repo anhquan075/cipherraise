@@ -18,7 +18,7 @@ In a local build, open `/proof` and choose **Check Run 4 on chain**. Compare the
 | `/proof?run=7&step=returns` | [OpenFour Run 7](evidence/testnet-run-7-openfour/): sale amount, unused quote, shares and returns on our fork | Three scripted wallets checked both balances locally. Pool migration unverified. |
 | `/proof` | [Run 2](evidence/testnet-run-2-refund/): three refund events and encrypted transfers | Three scripted wallets checked restored balances |
 
-Or run `pnpm exec tsx apps/web/scripts/check-recorded-runs.ts` after installing dependencies. The checker reads selected receipts and contract state from a BSC Testnet RPC (`BSC_TESTNET_RPC_URL` optional). It trusts the RPC, checks **events, not decrypted amounts**, and samples three wallet permission flags plus public decryption for one record per successful launch. It cannot rule out access by other accounts. [Holder checks](docs/submission/hosted-run.md) require the contributor's wallet.
+Or run `pnpm exec tsx apps/web/scripts/check-recorded-runs.ts` after installing dependencies. The checker trusts a BSC Testnet RPC (`BSC_TESTNET_RPC_URL` optional) and checks **events, not decrypted amounts**. It samples three wallets and public decryption on one record each for Runs 4 and 7, then [checks named auditor access](docs/submission/hosted-run.md#named-auditor-sample) on two contributions in the keeper run. It cannot rule out access by other accounts. [Holder checks](docs/submission/hosted-run.md) require the contributor's wallet.
 
 ## Check the five demo presets
 
@@ -57,19 +57,21 @@ The full list of limits, each with the code behind it, is in [docs/limits.md](do
 
 ## Current deployment (v3.0.0)
 
-Deployed on BSC Testnet on 18 Dec 2026. The confidential cUSD and cWBNB tokens and their quote adapters are the ones already live from the first deployment; only the launcher side is new. Source for the five contracts below matches on Sourcify, and a live end-to-end run on 19 Dec 2026 is described in the next section.
+Deployed on BSC Testnet on 18 Dec 2026. The confidential cUSD and cWBNB tokens and their quote adapters are the ones already live from the first deployment; only the launcher side is new. On 20 Dec, Sourcify matched the runtime code for nine addresses below. It had no record for either beacon. A match for the implementation does not verify the beacon.
 
 | | Address |
 |---|---|
 | Launcher factory | `0x0E1265A330C048B074a93E33Ee24273F33f01342` |
-| Launcher beacon | `0xC45750eec31a07E1A060683F7605FB2bba082861` |
+| Launcher beacon (no record) | [`0xC45750eec31a07E1A060683F7605FB2bba082861`](https://testnet.bscscan.com/address/0xC45750eec31a07E1A060683F7605FB2bba082861) |
 | Vault factory | `0x0F9BAD6BDE288D3a101a624c99031E860bb183f2` |
-| Vault beacon | `0xf9357be4A6507ccb7fb3E78832438f5546529D93` |
+| Vault beacon (no record) | [`0xf9357be4A6507ccb7fb3E78832438f5546529D93`](https://testnet.bscscan.com/address/0xf9357be4A6507ccb7fb3E78832438f5546529D93) |
 | Share token deployer | `0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384` |
 | Launcher implementation | `0x7B7cB65d224Bf345B9a0aa6c4aDA8264a8B4f829` |
 | Vault implementation | `0xF32c88D5d7dFC40741c822a08Ee2E6Ae77D264e4` |
 | Confidential cUSD (reused) | `0x50199c649fDAc8368A04761B9c9Ba6FA0569aC33` |
 | Confidential cWBNB (reused) | `0x627285B92420760AeC996141FBf3a0Bf19E6673d` |
+| ERC20 quote adapter (reused) | `0xA19dC75388615D48BD209E032D6Fa85F0F2e52E0` |
+| Native quote adapter (reused) | `0x07E344feC1A87015C9531B8852743fBFB1575337` |
 
 Flap's Portal lists the new factory as not enabled with a 1x multiplier, which is how the 18 Dec factory was listed when it launched live. Zama's own registry for BSC Testnet holds only a mock USDC pair, so there is no official wrapper to use for Flap's quote tokens or for WBNB; the cUSD and cWBNB above are this project's own.
 
@@ -93,6 +95,8 @@ A second raise missed its minimum and ended in a refund. An earlier run on the 1
 ## Verified source
 
 On 20 Dec 2026 [Sourcify](https://sourcify.dev) reported runtime bytecode matches for nine current Flap-path contracts and our OpenFour launcher factory and implementation. Links are under `cipherraise.verification` and `openfour.verification` in the [deployment record](apps/web/src/data/bsc-testnet.json). These are `match`, not `exact_match` (which also compares the metadata hash). No records were found for the two Flap beacons or our fork's Core, Registry and WBNB adapter. Nothing was submitted to BscScan.
+
+At the contract freeze, run `pnpm exec tsx apps/web/scripts/check-source-coverage.ts` from the repository root. It compares both deployment records, follows each Flap factory through its beacon, checks the OpenFour factory's implementation and reads runtime code on chain 97 at one block. It checks Proof's links and labels against the current Sourcify API. A status change (including a new match) requires review. An unavailable service is not evidence of a missing record. This does not compare local builds to deployed code or verify BscScan sources.
 
 ## What the creator gets
 

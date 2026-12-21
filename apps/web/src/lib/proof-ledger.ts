@@ -168,7 +168,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     status: "testnet",
     evidence: {
       kind: "verification",
-      note: "20 Dec 2026: runtime matches, not exact metadata matches or audits. No Sourcify records found for the two Flap beacons or our fork’s Core, Registry and WBNB adapter.",
+      note: "20 Dec 2026: runtime matches, not exact metadata matches or audits. A match for an implementation does not verify its beacon.",
     },
   },
   {
@@ -267,6 +267,16 @@ export const PROOF_SPECS: ProofSpec[] = [
       kind: "tx",
       keys: ["ev1_wallet1_contribute", "ev1_wallet1_claimTo"],
       note: "scripts/check-decrypt-denied.ts, output in evidence/testnet-run-1/decrypt-denied.txt. Only the access-control refusal counts; a relayer outage fails the check.",
+    },
+  },
+  {
+    title: "Named auditor permissions",
+    claim: "In the keeper run, contributor A was the named auditor. A had access to both contribution records. B had access to B’s record but not A’s. Neither was public.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      keys: ["keeper_create", "keeper_contributeA", "keeper_contributeB"],
+      note: "The receipts identify the raise and contributors. The permission check at block 149627825 sampled A, B and public access. It did not decrypt amounts or test the Auditor page.",
     },
   },
   {
@@ -387,6 +397,16 @@ export const PROOF_SPECS: ProofSpec[] = [
 
 export function verifiedSources({ cipherraise, openfour }: typeof import("../data/bsc-testnet.json")) {
   return { contracts: { ...cipherraise.verification.contracts, ...openfour.verification.contracts } };
+}
+
+export function unmatchedSources({ cipherraise, openfour }: typeof import("../data/bsc-testnet.json")) {
+  return [
+    ["Flap launcher beacon", cipherraise.launcherBeacon],
+    ["Flap vault beacon", cipherraise.vaultBeacon],
+    ["OpenFour Core", openfour.core],
+    ["OpenFour Registry", openfour.registry],
+    ["OpenFour WBNB adapter", openfour.wbnbQuoteAdapter],
+  ] as const;
 }
 
 /** Resolve transaction keys to hashes. A key missing from the record becomes an empty list, which `problems` reports. */

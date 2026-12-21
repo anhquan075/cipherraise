@@ -1,7 +1,7 @@
 ---
 phase: 6
 title: "Submission package"
-status: pending
+status: in-progress
 priority: P1
 effort: "5d part time (11-15 Jan), role Y"
 dependencies: [5]
@@ -10,6 +10,8 @@ dependencies: [5]
 # Phase 6: Submission package
 
 ## Overview
+
+The [owner pack](../../docs/submission/owner-pack.md), [presenter script](../../docs/submission/video-script.md), [thread draft](../../docs/submission/x-thread.md) and [listing screenshots](../../docs/submission/flap-track.md#screenshots-of-flaps-own-pages) are ready. These do not count as a recording or publication.
 
 Package the project for each track it enters: the four HackQuest links, a three-minute video, an X thread, and one short write-up per track that answers that track's criteria in its own words. Submit by 15 Jan 12:00 UTC, twelve hours before the deadline.
 

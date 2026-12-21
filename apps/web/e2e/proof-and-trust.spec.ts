@@ -60,6 +60,20 @@ for (const width of [320, 1440]) {
   });
 }
 
+test("source matches and unmatched address links stay separate on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("/proof");
+  await page.getByRole("button", { name: /Source matches on Sourcify/ }).click();
+  const matches = page.getByRole("list", { name: "Sourcify runtime matches" });
+  const missing = page.getByRole("list", { name: "Unmatched addresses on BscScan" });
+  await expect(matches.locator('a[href^="https://repo.sourcify.dev/97/"]')).toHaveCount(11);
+  await expect(missing.locator('a[href^="https://testnet.bscscan.com/address/"]')).toHaveCount(5);
+  const addresses = await matches.or(missing).getByRole("link").evaluateAll(links =>
+    links.map(link => link.getAttribute("href")!.split("/").pop()!.toLowerCase()));
+  expect(new Set(addresses).size).toBe(16);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
 for (const width of [360, 1440]) {
   test(`OpenFour deep links and unavailable checks stay separate from Flap at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
