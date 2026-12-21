@@ -74,7 +74,7 @@ struct OpenFourRaiseConfig {
     uint256 presetId; // OpenFour preset the token is created from
     uint256 maxSupply; // token units (18 decimals), at most MAX_COMMITTED_SUPPLY
     uint256 saleAmount; // token units sold on the curve, at most maxSupply
-    bytes32 paramsHash; // keccak256(abi.encode(the six params blobs)); zero means the creator accepts any blobs
+    bytes32 paramsHash; // keccak256(abi.encode(the six params blobs)); required, so every raise pins its blobs
 }
 
 /// @title OpenFourCrowdLauncher
@@ -280,7 +280,10 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         if (resolvedQuote == address(0)) revert ZeroAddress();
         // OpenFour's Core pulls an ERC-20 quote by allowance, so a native-BNB adapter is not supported here.
         if (IQuoteAdapter(c.quoteAdapter).isNative()) revert NativeQuoteUnsupported();
-        if (c.presetId == 0 || c.saleAmount == 0 || c.saleAmount > c.maxSupply || c.maxSupply > MAX_COMMITTED_SUPPLY) {
+        if (
+            c.presetId == 0 || c.saleAmount == 0 || c.saleAmount > c.maxSupply || c.maxSupply > MAX_COMMITTED_SUPPLY
+                || c.paramsHash == bytes32(0)
+        ) {
             revert InvalidToken();
         }
 
@@ -494,19 +497,17 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         if (a.initParams.maxSupply != maxSupply) revert InvalidCreateArgs("maxSupply");
         if (a.initParams.saleAmount != saleAmount) revert InvalidCreateArgs("saleAmount");
         if (keccak256(bytes(a.initParams.tokenUri)) != keccak256(bytes(meta))) revert InvalidCreateArgs("tokenUri");
-        bytes32 committed = paramsHash;
         if (
-            committed != bytes32(0)
-                && keccak256(
-                        abi.encode(
-                            a.initParams.tokenParams,
-                            a.initParams.vaultParams,
-                            a.initParams.curveParams,
-                            a.initParams.tradeParams,
-                            a.initParams.migrateParams,
-                            a.initParams.customDataParams
-                        )
-                    ) != committed
+            keccak256(
+                    abi.encode(
+                        a.initParams.tokenParams,
+                        a.initParams.vaultParams,
+                        a.initParams.curveParams,
+                        a.initParams.tradeParams,
+                        a.initParams.migrateParams,
+                        a.initParams.customDataParams
+                    )
+                ) != paramsHash
         ) revert InvalidCreateArgs("params");
         // The budget must cover the whole curve (after `Core`'s fee) so the buy sells it out, and the raise must
         // not be so small that the token is thin. What the budget does not need comes back as leftover quote.
@@ -719,6 +720,6 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     /// @notice Semantic implementation version.
     /// @return Semantic version string of this launcher implementation.
     function version() external pure returns (string memory) {
-        return "openfour-v1.2.0";
+        return "openfour-v1.3.0";
     }
 }

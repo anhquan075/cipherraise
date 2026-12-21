@@ -283,7 +283,7 @@ contract CrowdTaxVault is DirectLaunchVaultBase, Initializable, ReentrancyGuard 
     /// @notice Semantic implementation version for Beacon upgrade verification.
     /// @return Semantic version string of this tax vault implementation.
     function version() external pure returns (string memory) {
-        return "v2.1.0";
+        return "v2.1.1";
     }
 
     /// @inheritdoc DirectLaunchVaultBase
