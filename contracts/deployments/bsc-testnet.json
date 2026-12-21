@@ -39,11 +39,18 @@
         "blockNumber": 149689008
       },
       "vault": {
-        "version": "v2.1.0",
-        "address": "0x0973034bF55a1a23007F18A71D120cCb2A703994",
-        "txHash": "0x1f96077c234d15c96e7548f3b89355df2bbd347693693125ba76eb6a6aba089b",
-        "blockNumber": 149689017
+        "version": "v2.1.1",
+        "address": "0xF28E54aad9b8fC65732dD342A93Bbf6ca2Bd5D02",
+        "txHash": "0xce69f5d1022a9387d428157d903af17824e7b7b943e6ce9b5139cef63540a1da",
+        "blockNumber": 149692530
       }
+    },
+    "supersededVault": {
+      "version": "v2.1.0",
+      "address": "0x0973034bF55a1a23007F18A71D120cCb2A703994",
+      "txHash": "0x1f96077c234d15c96e7548f3b89355df2bbd347693693125ba76eb6a6aba089b",
+      "blockNumber": 149689017,
+      "note": "Do not activate. Replaced before approval by the capped revenue sync implementation."
     },
     "blockNumber": 149229044,
     "txHashes": {
@@ -632,18 +639,28 @@
     }
   },
   "openfour": {
-    "note": "Our own OpenFour fork, not Four.meme production. Only new raises use v1.2.0. Run 7 remains on the immutable v1.1.0 implementation.",
+    "note": "Our own OpenFour fork, not Four.meme production. New raises use v1.3.0 with mandatory parameter commitments. Run 7 remains on v1.1.0.",
     "core": "0x4C4ED54F3c9277d7284b115F42E02C4427B02999",
     "registry": "0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50",
     "wbnbQuoteAdapter": "0xD329064C18AaB4338d8e4D17Adb193e268fD60A6",
-    "launcherFactory": "0x01A8a773Bd268563DA3ECEa12993E6A79be135B5",
-    "launcherImplementation": "0xDC195F2C0cF68dffbBcefcc640929491462F4f79",
+    "launcherFactory": "0x024bE2441972a9F3fAf2ae22B535F3bC800bD388",
+    "launcherImplementation": "0x77E24eF4f6167Cc3993090AE4AA501666fC7E612",
     "shareTokenDeployer": "0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384",
     "txHashes": {
-      "launcherFactory": "0x6c76b4628d01764f6c8c848b56d7e5ae509f8c3e62e87967e71f26ad62eaebbe"
+      "launcherFactory": "0x4dbe517ae3e2643998bf48f7e70723a32fc5c94cc76167a9847d9485621d3373"
     },
-    "blockNumber": 149689025,
+    "blockNumber": 149692543,
     "previousFactories": {
+      "openfour_v1_2_0": {
+        "version": "openfour-v1.2.0",
+        "deployedOn": "2026-12-21",
+        "launcherFactory": "0x01A8a773Bd268563DA3ECEa12993E6A79be135B5",
+        "launcherImplementation": "0xDC195F2C0cF68dffbBcefcc640929491462F4f79",
+        "txHashes": {
+          "launcherFactory": "0x6c76b4628d01764f6c8c848b56d7e5ae509f8c3e62e87967e71f26ad62eaebbe"
+        },
+        "blockNumber": 149689025
+      },
       "openfour_v1_1_0": {
         "version": "openfour-v1.1.0",
         "deployedOn": "2026-12-20",
@@ -682,7 +699,7 @@
         "note": "First OpenFour launcher factory (19 Dec 2026). Its launcher accepted a buy that did not sell the curve out and had no way to return unspent quote, so it was replaced the next day. Run 5 below ran on it."
       }
     },
-    "version": "openfour-v1.2.0",
+    "version": "openfour-v1.3.0",
     "deployedOn": "2026-12-21",
     "verification": {
       "verifier": "sourcify",
@@ -692,13 +709,13 @@
       "contracts": {
         "openFourFactory": {
           "contract": "OpenFourCrowdLauncherFactory",
-          "address": "0x01A8a773Bd268563DA3ECEa12993E6A79be135B5",
-          "url": "https://repo.sourcify.dev/97/0x01A8a773Bd268563DA3ECEa12993E6A79be135B5"
+          "address": "0x024bE2441972a9F3fAf2ae22B535F3bC800bD388",
+          "url": "https://repo.sourcify.dev/97/0x024bE2441972a9F3fAf2ae22B535F3bC800bD388"
         },
         "openFourImplementation": {
           "contract": "OpenFourCrowdLauncher",
-          "address": "0xDC195F2C0cF68dffbBcefcc640929491462F4f79",
-          "url": "https://repo.sourcify.dev/97/0xDC195F2C0cF68dffbBcefcc640929491462F4f79"
+          "address": "0x77E24eF4f6167Cc3993090AE4AA501666fC7E612",
+          "url": "https://repo.sourcify.dev/97/0x77E24eF4f6167Cc3993090AE4AA501666fC7E612"
         }
       }
     },

@@ -4,11 +4,13 @@ import deployment from "../data/bsc-testnet.json" with { type: "json" };
 const { cipherraise: flap, openfour } = deployment;
 const { launcherImplementation, vaultImplementation } = flap.verification.contracts;
 const original = openfour.previousFactories.openfour_v1_1_0;
+const previous = openfour.previousFactories.openfour_v1_2_0;
 
 export const targets = [
   { label: "Flap launcher", factory: flap.launcherFactory, beacon: flap.launcherBeacon, implementation: launcherImplementation.address },
   { label: "Flap tax vault", factory: flap.crowdTaxVaultFactory, beacon: flap.vaultBeacon, implementation: vaultImplementation.address },
   { label: "New raises", version: openfour.version, factory: openfour.launcherFactory, implementation: openfour.launcherImplementation },
+  { label: "Previous factory", version: previous.version, factory: previous.launcherFactory, implementation: previous.launcherImplementation },
   { label: "Run 7", version: original.version, factory: original.launcherFactory, implementation: original.launcherImplementation },
 ] as const;
 

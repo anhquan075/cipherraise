@@ -8,6 +8,14 @@ import {CrowdTaxVaultFactory} from "src/vault/CrowdTaxVaultFactory.sol";
 
 contract VaultUpgradeTest is Test {
     function test_upgradePreservesRunFourRevenueAndPaidHandle() public {
+        _checkUpgrade(address(0));
+    }
+
+    function test_stagedVaultPreservesRunFourRevenueAndPaidHandle() public {
+        _checkUpgrade(0xF28E54aad9b8fC65732dD342A93Bbf6ca2Bd5D02);
+    }
+
+    function _checkUpgrade(address candidate) internal {
         vm.createSelectFork(vm.envOr("BSC_TESTNET_RPC_URL", string("https://bsc-testnet-rpc.publicnode.com")));
         assertEq(block.chainid, 97);
         CrowdTaxVaultFactory factory = CrowdTaxVaultFactory(0x0F9BAD6BDE288D3a101a624c99031E860bb183f2);
@@ -20,7 +28,8 @@ contract VaultUpgradeTest is Test {
         assertGt(revenue, 0);
         assertNotEq(paid, bytes32(0));
 
-        CrowdTaxVault next = new CrowdTaxVault();
+        CrowdTaxVault next = candidate == address(0) ? new CrowdTaxVault() : CrowdTaxVault(payable(candidate));
+        assertEq(next.version(), "v2.1.1");
         vm.prank(factory.guardian());
         factory.upgradeVaultImplementation(address(next));
         assertEq(vault.version(), next.version());

@@ -10,9 +10,10 @@ const of = deploymentsJson.openfour;
 
 export const OPENFOUR_CORE_ADDRESS = of.core as Address;
 export const OPENFOUR_FACTORY_ADDRESS = of.launcherFactory as Address;
+export const SIGNABLE_FACTORIES = [of, of.previousFactories.openfour_v1_2_0, of.previousFactories.openfour_v1_1_0];
 export const OPENFOUR_QUOTE_ADAPTER_ADDRESS = of.wbnbQuoteAdapter as Address;
 
-/** The Create form commits to this template; the deployed factory also accepts an empty hash. */
+/** New raises pin the six preset blobs on chain. Older factories permitted a zero commitment. */
 export const OPENFOUR_TEMPLATE = {
   presetId: BigInt(template.presetId),
   maxSupply: BigInt(template.maxSupply),
@@ -44,7 +45,7 @@ export const OPENFOUR_LAUNCHER_ABI = parseAbi([
 export const OPENFOUR_LAUNCH_GAS = 12_000_000n;
 
 export function templateIssue(version: string, hash?: Hex): string | null {
-  if (version !== of.version && version !== of.previousFactories.openfour_v1_1_0.version) {
+  if (!SIGNABLE_FACTORIES.some(record => record.version === version)) {
     return "The signing script does not support this launcher version. Choose a supported raise.";
   }
   if (!hash) return "Could not read the template hash. Select Refresh step to retry.";

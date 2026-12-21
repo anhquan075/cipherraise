@@ -248,7 +248,7 @@ export function CreateOpenFour() {
           <p className="meta-txt">
             Preset {OPENFOUR_TEMPLATE.presetId.toString()} fixes the WBNB quote, supply and sale amount. This form includes the template hash{" "}
             <span className="num" title={OPENFOUR_TEMPLATE.paramsHash}>{shortHex(OPENFOUR_TEMPLATE.paramsHash)}</span>.
-            The factory accepts an empty hash, but the signing script requires an exact match. Core:{" "}
+            The contract rejects an empty hash and checks these settings again at launch. Core:{" "}
             <a className="accent-link" href={addressUrl(OPENFOUR_CORE_ADDRESS)} target="_blank" rel="noreferrer">
               {OPENFOUR_CORE_ADDRESS.slice(0, 8)}…{OPENFOUR_CORE_ADDRESS.slice(-4)}
             </a>
