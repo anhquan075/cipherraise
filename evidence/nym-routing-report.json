@@ -1,0 +1,58 @@
+{
+  "schema": "cipherraise-routing-report/v1",
+  "generatedAt": "2026-12-21T12:37:00.473Z",
+  "mode": "nym",
+  "scope": "app-originated RPC reads only",
+  "parts": {
+    "1": {
+      "name": "Exit path & transport",
+      "transport": "@nymproject/mix-fetch@3.1.2",
+      "adapterConnected": false,
+      "directIpSha256": "not-probed",
+      "exitIpRedacted": "not-probed",
+      "setupMs": null
+    },
+    "2": {
+      "name": "Allowlist & bypass guard",
+      "routedHosts": [
+        "bsc-testnet-rpc.publicnode.com",
+        "data-seed-prebsc-1-s1.bnbchain.org",
+        "data-seed-prebsc-1-s1.bnbchain.org:8545",
+        "bsc-rpc.publicnode.com"
+      ],
+      "clearnetAllowedHosts": [
+        "validator.nymtech.net",
+        "relayer.testnet.zama.org"
+      ],
+      "blockedCount": 0,
+      "unexpectedAppReadBypasses": 0
+    },
+    "3": {
+      "name": "Flow summary (redacted)",
+      "routed": 0,
+      "clearnetAllowed": 0,
+      "blocked": 0,
+      "errors": 0,
+      "total": 0,
+      "recent": []
+    },
+    "4": {
+      "name": "Honest limitations",
+      "notes": [
+        "Wallet-extension writeContract() broadcasts use MetaMask/Rabby's configured RPC over clearnet unless pointed at a Nym proxy.",
+        "Zama relayer (relayer.testnet.zama.org) is explicitly listed as clearnet until verified over Nym exits.",
+        "In browsers, smolmix-wasm is one-shot per page load; switching RPC mode or recovering a dead exit reloads the tab (max 3 attempts)."
+      ]
+    }
+  },
+  "playwrightProof": {
+    "strictCspApplied": true,
+    "blockedClearnetRpcHosts": [
+      "bsc-testnet-rpc.publicnode.com",
+      "data-seed-prebsc-1-s1.bnbchain.org",
+      "bsc-rpc.publicnode.com"
+    ],
+    "observedDirectClearnetRpcHits": 0,
+    "note": "Playwright verifies zero direct app-originated RPC hits under strict CSP. Live Nym mixnet round-trip setup depends on public Nym gateway reachability in the user's browser."
+  }
+}

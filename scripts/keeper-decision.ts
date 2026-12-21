@@ -1,13 +1,14 @@
 // Pure decision logic for the CipherRaise keeper: given a snapshot of one launcher, say which
 // permissionless call (if any) moves it forward. No chain access here, so it can be unit tested.
 
-/** Mirrors `ConfidentialCrowdLauncher.RaiseState`. */
+/** Mirrors `ConfidentialCrowdLauncher.RaiseState` (v3.2.0 appends `CheckingCrowd = 5`). */
 export const RaiseState = {
   Open: 0,
   Closing: 1,
   Refunding: 2,
   Unwrapping: 3,
   Launched: 4,
+  CheckingCrowd: 5,
 } as const;
 
 export interface LauncherSnapshot {
@@ -26,6 +27,8 @@ export interface LauncherSnapshot {
 export type KeeperAction =
   | { kind: "wait"; reason: string; seconds: bigint }
   | { kind: "close" }
+  /** v3.2.0 CheckingCrowd: confirm encrypted unique-contributor count before revealing totalRaised. */
+  | { kind: "confirmCrowd"; abortIfFails: boolean }
   /** `abortIfFails`: the KMS has had longer than `CLOSE_TIMEOUT`, so a failed finalize ends in a refund. */
   | { kind: "finalize"; abortIfFails: boolean }
   | { kind: "finalizeUnwrap" }
@@ -42,6 +45,9 @@ export function decideAction(s: LauncherSnapshot): KeeperAction {
         return { kind: "wait", reason: "sale still open", seconds: s.saleDeadline - s.now };
       }
       return { kind: "close" };
+
+    case RaiseState.CheckingCrowd:
+      return { kind: "confirmCrowd", abortIfFails: s.now >= s.closedAt + s.closeTimeout };
 
     case RaiseState.Closing:
       return { kind: "finalize", abortIfFails: s.now >= s.closedAt + s.closeTimeout };

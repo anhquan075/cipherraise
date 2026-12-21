@@ -76,9 +76,10 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 const signingOrigins: LauncherOrigin[] = [
   deployments.openfour,
+  deployments.openfour.previousFactories.openfour_v1_3_0,
   deployments.openfour.previousFactories.openfour_v1_2_0,
   deployments.openfour.previousFactories.openfour_v1_1_0,
-].map(record => ({
+].filter(Boolean).map(record => ({
   implementation: record.launcherImplementation,
   factory: record.launcherFactory,
   factoryBlock: BigInt(record.blockNumber),

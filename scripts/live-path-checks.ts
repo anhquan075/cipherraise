@@ -324,13 +324,45 @@ async function abortAndRefund(
     return;
   }
   const addr = alice.account!.address;
-  await send(call, alice, { address: state.launcher, abi: LAUNCHER_ABI, functionName: call, gas: 1_500_000n });
-  const s = await publicClient.readContract({ address: state.launcher, abi: LAUNCHER_ABI, functionName: "state" });
-  if (s !== RaiseState.Refunding) throw new Error(`state after ${call} is ${s}, expected Refunding`);
-  await send("refund", alice, { address: state.launcher, abi: LAUNCHER_ABI, functionName: "refund", gas: 3_000_000n });
-  const refunded = await publicClient.readContract({ address: state.launcher, abi: LAUNCHER_ABI, functionName: "refunded", args: [addr] });
-  if (!refunded) throw new Error("refund() succeeded but refunded(alice) is false");
-  console.log(`[proven] ${call} moved ${state.launcher} to Refunding, and Alice's refund went through`);
+  const sdk = sdkFor(alice);
+  try {
+    const beforeHandle = await publicClient.readContract({
+      address: cUsd,
+      abi: WRAPPER_ABI,
+      functionName: "confidentialBalanceOf",
+      args: [addr],
+    });
+    const beforeVals = await sdk.decryption.decryptValues([{ encryptedValue: beforeHandle, contractAddress: cUsd }]);
+    const balBefore = BigInt(beforeVals[beforeHandle] ?? 0n);
+
+    await send(call, alice, { address: state.launcher, abi: LAUNCHER_ABI, functionName: call, gas: 1_500_000n });
+    const s = await publicClient.readContract({ address: state.launcher, abi: LAUNCHER_ABI, functionName: "state" });
+    if (s !== RaiseState.Refunding) throw new Error(`state after ${call} is ${s}, expected Refunding`);
+
+    await send("refund", alice, { address: state.launcher, abi: LAUNCHER_ABI, functionName: "refund", gas: 3_000_000n });
+    const refunded = await publicClient.readContract({
+      address: state.launcher,
+      abi: LAUNCHER_ABI,
+      functionName: "refunded",
+      args: [addr],
+    });
+    if (!refunded) throw new Error("refund() succeeded but refunded(alice) is false");
+
+    const afterHandle = await publicClient.readContract({
+      address: cUsd,
+      abi: WRAPPER_ABI,
+      functionName: "confidentialBalanceOf",
+      args: [addr],
+    });
+    const afterVals = await sdk.decryption.decryptValues([{ encryptedValue: afterHandle, contractAddress: cUsd }]);
+    const balAfter = BigInt(afterVals[afterHandle] ?? 0n);
+    if (balAfter <= balBefore) {
+      throw new Error("refund() completed but decrypted cQuote balance did not increase");
+    }
+    console.log(`[proven] ${call} moved ${state.launcher} to Refunding; refund flag set and decrypted cQuote balance increased`);
+  } finally {
+    sdk.terminate();
+  }
 }
 
 async function quick(launcher: Address, pk: Hex) {

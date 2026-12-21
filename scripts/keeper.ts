@@ -38,6 +38,7 @@ const LAUNCHER_ABI = parseAbi([
   "function cQuote() view returns (address)",
   "function quoteAdapter() view returns (address)",
   "function totalRaised() view returns (bytes32)",
+  "function nonzeroCount() view returns (bytes32)",
   "function revealedTotal() view returns (uint64)",
   "function unwrapRequestId() view returns (bytes32)",
   "function launchedToken() view returns (address)",
@@ -45,6 +46,7 @@ const LAUNCHER_ABI = parseAbi([
   "function shareToken() view returns (address)",
   "function taxVault() view returns (address)",
   "function close()",
+  "function confirmCrowd(uint64 plainCount, bytes decryptionProof)",
   "function finalize(uint64 plainTotal, bytes decryptionProof)",
   "function launch()",
   "function abortLaunch()",
@@ -70,6 +72,17 @@ const LAUNCHER_CREATED_EVENT = parseAbiItem(
 
 const LOW_BALANCE_WEI = 20_000_000_000_000_000n; // 0.02 tBNB
 const MAX_BACKOFF_MS = 5 * 60_000;
+/** Raise B (docs/limits.md): held in Closing until 26 Dec 2026 08:54 UTC for the live abortStalledClose proof. */
+const DEFAULT_IGNORED_LAUNCHERS = "0xC48b130D11f284FF9964A63F238cc8E69f71D446";
+
+export function parseIgnoredLaunchers(raw = process.env.KEEPER_IGNORE_LAUNCHERS ?? DEFAULT_IGNORED_LAUNCHERS): Set<string> {
+  return new Set(
+    raw
+      .split(",")
+      .map((a) => a.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
 
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
@@ -114,6 +127,7 @@ Environment:
   KEEPER_STATE_FILE               Saves the scan cursor so a restart does not rescan (use a mounted volume)
   KEEPER_LOOKBACK_DAYS            First-run scan window when no cursor exists (default 7)
   KEEPER_EXTRA_LAUNCHERS          Comma-separated launcher addresses to watch even if the log scan cannot see them
+  KEEPER_IGNORE_LAUNCHERS         Comma-separated launcher addresses to skip (defaults to Raise B until 26 Dec 2026 08:54 UTC)
   KEEPER_POLL_MS                  Pause between passes in --watch mode (default 15000)
   KEEPER_VAULT_SYNC_MS            How often to check a launched raise for new tax revenue (default 600000)
   KEEPER_HEALTH_PORT              If set, serve GET /healthz on this port`);
@@ -270,6 +284,40 @@ export async function stepLauncher(ctx: Ctx, launcher: Address): Promise<StepRes
         gas: 1_000_000n,
       } as never);
       return { kind: "progressed" };
+
+    case "confirmCrowd": {
+      await runFinalizeStep(
+        {
+          finalize: async () => {
+            const handle = (await ctx.publicClient.readContract({
+              address: launcher,
+              abi: LAUNCHER_ABI,
+              functionName: "nonzeroCount",
+            })) as Hex;
+            const res = await decryptWithRetry(ctx.sdk, handle, "nonzeroCount");
+            const plainCount = clearBigInt(res.clearValues, handle, "nonzeroCount");
+            await send(ctx, `${launcher} confirmCrowd plainCount=${plainCount}`, {
+              address: launcher,
+              abi: LAUNCHER_ABI,
+              functionName: "confirmCrowd",
+              args: [plainCount, res.decryptionProof],
+              gas: 1_500_000n,
+            } as never);
+          },
+          abortStalledClose: async () => {
+            await send(ctx, `${launcher} aborted stalled crowd check`, {
+              address: launcher,
+              abi: LAUNCHER_ABI,
+              functionName: "abortStalledClose",
+              gas: 1_000_000n,
+            } as never);
+          },
+        },
+        action.abortIfFails,
+        (err) => log(`${launcher} confirmCrowd failed after CLOSE_TIMEOUT (${errorText(err)}); aborting so contributors can refund`),
+      );
+      return { kind: "progressed" };
+    }
 
     case "finalize": {
       await runFinalizeStep(
@@ -483,6 +531,7 @@ async function main() {
     .split(",")
     .map((a) => a.trim())
     .filter(Boolean) as Address[];
+  const ignoredLaunchers = parseIgnoredLaunchers();
 
   const rpc = process.env.BSC_TESTNET_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com";
   const account = privateKeyToAccount(readKey());
@@ -543,14 +592,19 @@ async function main() {
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
 
-  log(`keeper address ${account.address}; ${singleLauncher ? `launcher ${singleLauncher}` : `factory ${factory}`}`);
+  log(
+    `keeper address ${account.address}; ${singleLauncher ? `launcher ${singleLauncher}` : `factory ${factory}`}${ignoredLaunchers.size ? `; ignoring ${ignoredLaunchers.size}` : ""}`,
+  );
 
   try {
     do {
       if (singleLauncher) {
-        if (!tracked.has(singleLauncher)) tracked.set(singleLauncher, { nextAttemptAt: 0, failures: 0, finished: false });
+        if (!ignoredLaunchers.has(singleLauncher.toLowerCase()) && !tracked.has(singleLauncher)) {
+          tracked.set(singleLauncher, { nextAttemptAt: 0, failures: 0, finished: false });
+        }
       } else {
         for (const l of extraLaunchers) {
+          if (ignoredLaunchers.has(l.toLowerCase())) continue;
           if (!tracked.has(l)) tracked.set(l, { nextAttemptAt: 0, failures: 0, finished: false });
         }
         try {
@@ -562,6 +616,7 @@ async function main() {
           }
           if (stateFile) writeFileSync(stateFile, JSON.stringify({ fromBlock: fromBlock.toString() }));
           for (const l of launchers) {
+            if (ignoredLaunchers.has(l.toLowerCase())) continue;
             if (!tracked.has(l)) {
               tracked.set(l, { nextAttemptAt: 0, failures: 0, finished: false });
               log(`watching new launcher ${l}`);

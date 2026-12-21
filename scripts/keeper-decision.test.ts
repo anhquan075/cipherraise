@@ -45,6 +45,18 @@ test("closing finalizes, and only falls back to abort after the 7 day timeout", 
   });
 });
 
+test("checkingCrowd confirms crowd count, falling back to abort only after the 7 day timeout", () => {
+  const checking = { ...base, state: RaiseState.CheckingCrowd, closedAt: 5_000n };
+  assert.deepEqual(decideAction({ ...checking, now: 5_000n + checking.closeTimeout - 1n }), {
+    kind: "confirmCrowd",
+    abortIfFails: false,
+  });
+  assert.deepEqual(decideAction({ ...checking, now: 5_000n + checking.closeTimeout }), {
+    kind: "confirmCrowd",
+    abortIfFails: true,
+  });
+});
+
 test("unwrapping finishes the unwrap first, then launches", () => {
   const unwrapping = { ...base, state: RaiseState.Unwrapping, finalizedAt: 10_000n, now: 10_100n };
   assert.deepEqual(decideAction(unwrapping), { kind: "finalizeUnwrap" });
