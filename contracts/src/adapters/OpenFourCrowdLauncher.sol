@@ -107,6 +107,10 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     uint32 public constant MIN_VESTING_DURATION = 30 days;
     uint32 public constant MAX_VESTING_DURATION = 4 * 365 days;
     uint256 private constant BPS_DENOMINATOR = 10_000;
+    uint256 private constant FLAG_CONTRIBUTED = 1 << 0;
+    uint256 private constant FLAG_REFUNDED = 1 << 1;
+    uint256 private constant FLAG_CLAIMED = 1 << 2;
+    uint256 private constant FLAG_LEFTOVER_CLAIMED = 1 << 3;
     /// @notice Largest signed `raiseAmount`, in basis points of the revealed total. `Core` keeps about 1% of a buy
     ///         budget as fee, so the budget covers the curve only when `raiseAmount` is at most about 99% of it. On
     ///         OpenFour's BSC-testnet fork `Core` (budgets 0.0013 to 0.04 WBNB), 99.00% sold the curve out in the buy
@@ -157,8 +161,8 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     euint64 private eHardCap;
     euint64 public totalRaised;
     mapping(address contributor => euint64 amount) public contributions;
-    mapping(address contributor => bool seen) public hasContributed;
-    mapping(address contributor => bool done) public refunded;
+    /// @dev Per-contributor `FLAG_*` bits, packed so each contributor pays for one fresh slot instead of four.
+    mapping(address contributor => uint256 flags) private _contributorFlags;
 
     address public shareTokenDeployer;
     address public launchedToken;
@@ -167,7 +171,6 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     uint64 public reservedUnits;
     uint256 public reservedTokens;
     CoprocessorConfig private _fheConfig;
-    mapping(address contributor => bool done) public claimed;
     mapping(address contributor => uint256 nonce) public claimNonces;
 
     address public vestingWallet;
@@ -179,7 +182,6 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     /// @notice The whole cQuote units of `leftoverWei`, wrapped and held for contributors. The part below one
     ///         unit (under `rate` wei) stays in the launcher as plain dust.
     uint64 public leftoverUnits;
-    mapping(address contributor => bool done) public leftoverClaimed;
 
     event Contributed(address indexed contributor);
     event RaiseClosed(bytes32 indexed totalHandle);
@@ -335,8 +337,9 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         ok = _applyEncryptedContribution(from, amount);
         FHE.allowTransient(ok, msg.sender);
 
-        if (!hasContributed[from]) {
-            hasContributed[from] = true;
+        uint256 flags = _contributorFlags[from];
+        if (flags & FLAG_CONTRIBUTED == 0) {
+            _contributorFlags[from] = flags | FLAG_CONTRIBUTED;
             unchecked {
                 ++contributorCount;
             }
@@ -620,9 +623,10 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     function _claim(address contributor, address recipient) private {
         if (state != RaiseState.Launched) revert InvalidState();
         if (recipient == address(0)) revert ZeroAddress();
-        if (claimed[contributor]) revert AlreadyClaimed();
+        uint256 flags = _contributorFlags[contributor];
+        if (flags & FLAG_CLAIMED != 0) revert AlreadyClaimed();
 
-        claimed[contributor] = true;
+        _contributorFlags[contributor] = flags | FLAG_CLAIMED;
 
         euint64 share = ShareMath.computeShare(contributions[contributor], reservedUnits, revealedTotal);
 
@@ -642,9 +646,10 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         if (recipient == address(0)) revert ZeroAddress();
         uint64 units = leftoverUnits;
         if (units == 0) revert NoLeftover();
-        if (leftoverClaimed[msg.sender]) revert AlreadyClaimed();
+        uint256 flags = _contributorFlags[msg.sender];
+        if (flags & FLAG_LEFTOVER_CLAIMED != 0) revert AlreadyClaimed();
 
-        leftoverClaimed[msg.sender] = true;
+        _contributorFlags[msg.sender] = flags | FLAG_LEFTOVER_CLAIMED;
 
         euint64 amount = ShareMath.computeShare(contributions[msg.sender], units, revealedTotal);
 
@@ -667,12 +672,13 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     /// @notice Pull-based confidential refund when the raise ended below `minRaise` (or stalled/aborted).
     function refund() external nonReentrant {
         if (state != RaiseState.Refunding) revert RefundUnavailable();
-        if (refunded[msg.sender]) revert AlreadyRefunded();
+        uint256 flags = _contributorFlags[msg.sender];
+        if (flags & FLAG_REFUNDED != 0) revert AlreadyRefunded();
 
         euint64 amt = contributions[msg.sender];
         if (!FHE.isInitialized(amt)) revert NothingToRefund();
 
-        refunded[msg.sender] = true;
+        _contributorFlags[msg.sender] = flags | FLAG_REFUNDED;
         euint64 zero = FHE.asEuint64(0);
         contributions[msg.sender] = zero;
         FHE.allowThis(zero);
@@ -684,6 +690,26 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         FHE.allowTransient(amt, _cQuote);
         IERC7984(_cQuote).confidentialTransfer(msg.sender, amt);
         emit Refunded(msg.sender);
+    }
+
+    /// @notice Whether `contributor` has contributed at least once.
+    function hasContributed(address contributor) external view returns (bool seen) {
+        return _contributorFlags[contributor] & FLAG_CONTRIBUTED != 0;
+    }
+
+    /// @notice Whether `contributor` has taken their refund.
+    function refunded(address contributor) external view returns (bool done) {
+        return _contributorFlags[contributor] & FLAG_REFUNDED != 0;
+    }
+
+    /// @notice Whether `contributor`'s share of the launched token has been claimed.
+    function claimed(address contributor) external view returns (bool done) {
+        return _contributorFlags[contributor] & FLAG_CLAIMED != 0;
+    }
+
+    /// @notice Whether `contributor`'s share of the leftover quote has been claimed.
+    function leftoverClaimed(address contributor) external view returns (bool done) {
+        return _contributorFlags[contributor] & FLAG_LEFTOVER_CLAIMED != 0;
     }
 
     /// @notice Semantic implementation version.
