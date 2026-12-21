@@ -9,7 +9,7 @@ import { OPENFOUR_FACTORY_ABI, OPENFOUR_FACTORY_ADDRESS } from "../src/lib/openf
 const connect = (page: Page) => page.getByRole("button", { name: "Connect testnet", exact: true });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Connect wallet" });
 
-function installWallet(page: Page, mode: "retry" | "multiple" | "wrong-chain" | "preflight" | "settle") {
+function installWallet(page: Page, mode: "retry" | "multiple" | "wrong-chain" | "preflight" | "settle" | "late") {
   return page.addInitScript((mode) => {
     function provider(digit: string) {
       let rejected = false;
@@ -53,6 +53,13 @@ function installWallet(page: Page, mode: "retry" | "multiple" | "wrong-chain" | 
       };
     }
     const first = provider("1");
+    if (mode === "late") {
+      window.addEventListener("test:inject", () => {
+        Object.assign(window, { ethereum: first });
+        window.dispatchEvent(new Event("ethereum#initialized"));
+      });
+      return;
+    }
     Object.assign(window, { ethereum: first });
     if (mode !== "multiple") return;
     const second = provider("2");
@@ -288,7 +295,32 @@ test("mobile without an extension offers setup, recheck and keyboard dismissal",
   await expect(connect(page)).toBeFocused();
 });
 
-test("embedded HTTPS preview offers a new tab and a mobile link to the current route", async ({ page, request }) => {
+test("mobile Connect stays labeled and detects late injection without requesting access", async ({ page }, testInfo) => {
+  await installWallet(page, "late");
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 337, 345, 360, 361, 375, 385, 390, 401, 430]) {
+    await page.setViewportSize({ width, height: 740 });
+    await expect(connect(page).locator("span").first()).toBeVisible();
+    await expect(async () => {
+      const bar = await page.locator(".nav-inner").boundingBox();
+      expect(bar!.height, `Header at ${width}px`).toBeLessThan(76);
+    }).toPass({ timeout: 2000 });
+    if (width === 390) await page.screenshot({ path: testInfo.outputPath("connect-home.png"), animations: "disabled" });
+  }
+  await page.setViewportSize({ width: 320, height: 568 });
+  await connect(page).click();
+  await expect(dialog(page)).toContainText("No wallet detected");
+  await page.evaluate(() => window.dispatchEvent(new Event("test:inject")));
+  await dialog(page).getByRole("button", { name: "Browser wallet" }).click();
+  const disconnect = page.getByRole("button", { name: /Disconnect wallet 0x1111/ });
+  await expect(disconnect).toHaveText(/1111$/);
+  expect((await page.locator(".nav-inner").boundingBox())!.height).toBeLessThan(76);
+  await disconnect.click();
+  await expect(connect(page)).toBeVisible();
+});
+
+test("embedded HTTPS preview offers a new tab and a mobile link to the current route", async ({ page, request }, testInfo) => {
   const origin = "https://preview.example";
   await page.route(`${origin}/**`, async (route) => {
     const url = new URL(route.request().url());
@@ -303,13 +335,32 @@ test("embedded HTTPS preview offers a new tab and a mobile link to the current r
   await frame.getByRole("button", { name: "Connect testnet" }).click();
   await expect(frame.getByRole("link", { name: "Open in a new tab" })).toHaveAttribute("href", `${origin}/visible`);
   await expect(frame.getByRole("link", { name: "Open in MetaMask Mobile" })).toHaveAttribute("href", "https://link.metamask.io/dapp/preview.example/visible");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText: async (text: string) => { document.body.dataset.copied = text; },
+    } });
+  });
   await page.goto(`${origin}/create?target=fourmeme&extra=ignored`);
   await connect(page).click();
   await expect(dialog(page).getByRole("link", { name: "Open in MetaMask Mobile" }))
     .toHaveAttribute("href", "https://link.metamask.io/dapp/preview.example/create?target=fourmeme");
+  await expect(dialog(page)).toBeInViewport({ ratio: 1 });
+  await expect(dialog(page).getByRole("button", { name: "Check again" })).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath("connect-320.png"), animations: "disabled" });
+  await dialog(page).getByRole("button", { name: "Copy link for another wallet" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-copied", `${origin}/create?target=fourmeme`);
+  await page.goto(`${origin}/proof?run=10&step=dividends&extra=ignored#skip`);
+  await connect(page).click();
+  await expect(dialog(page).getByRole("link", { name: "Open in MetaMask Mobile" }))
+    .toHaveAttribute("href", "https://link.metamask.io/dapp/preview.example/proof?run=10&step=dividends");
+  await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error("Denied"); }; });
+  await dialog(page).getByRole("button", { name: "Copy link for another wallet" }).click();
+  await expect(dialog(page).getByRole("textbox")).toHaveValue(`${origin}/proof?run=10&step=dividends`);
 });
 
 test("a single extension can reject, retry, switch to 97 and disconnect", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
   await installWallet(page, "retry");
   await page.goto("/visible");
   await connect(page).click();
@@ -365,10 +416,12 @@ test("the inline prompt lists distinct wallets and connects the selected provide
 });
 
 test("a failed network change exposes a retry rather than claiming testnet is active", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
   await installWallet(page, "wrong-chain");
   await page.goto("/visible");
   await connect(page).click();
   await expect(page.getByText(/Wrong network\./)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Switch to BSC Testnet" }).locator("span").first()).toBeVisible();
   await page.getByRole("button", { name: "Switch to BSC Testnet" }).click();
   await expect(page.getByRole("button", { name: /Disconnect wallet 0x1111/ })).toBeVisible();
 });

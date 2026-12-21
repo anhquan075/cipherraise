@@ -118,7 +118,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   title="Disconnect wallet"
                 >
                   <WalletIcon size={14} aria-hidden="true" />
-                  <span>{shortHex(address, 4, 4)}</span>
+                  <span><span className="nav-address-prefix">{address.slice(0, 6)}</span>…{address.slice(-4)}</span>
                 </button>
               ) : (
                 <ConnectButton header />

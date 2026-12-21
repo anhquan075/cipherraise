@@ -1,5 +1,5 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
-import { ExternalLink, Wallet, X } from "lucide-react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, Copy, ExternalLink, RefreshCw, Smartphone, Wallet, X } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useConnect, type Connector } from "wagmi";
 import { bscTestnet } from "wagmi/chains";
@@ -32,20 +32,92 @@ async function availableWallets(connectors: readonly Connector[]) {
     const result = providers[index];
     if (result.status !== "fulfilled") return;
     const provider = result.value;
-    if (provider && (!wallets.has(provider) || connector.id !== "injected")) wallets.set(provider, connector);
+    if (provider && typeof provider === "object" && "request" in provider && typeof provider.request === "function"
+      && (!wallets.has(provider) || connector.id !== "injected")) wallets.set(provider, connector);
   });
   return [...wallets.values()];
 }
 
-export function WalletConnection({ children, onOpen }: { children: ReactNode; onOpen: () => void }) {
+function WalletHandoff() {
   const { pathname, search } = useLocation();
-  const target = pathname === "/create" && new URLSearchParams(search).get("target") === "fourmeme"
-    ? "?target=fourmeme" : "";
+  const [copy, setCopy] = useState<"ready" | "copied" | "manual">("ready");
+  const embedded = window.self !== window.top;
+  const params = new URLSearchParams(search);
+  const route = new URL(window.location.origin);
+  route.pathname = pathname;
+  // Only forward public navigation state to an external wallet.
+  if (pathname === "/create" && params.get("target") === "fourmeme") route.searchParams.set("target", "fourmeme");
+  if (pathname === "/sandbox" && params.get("tour") === "1") route.searchParams.set("tour", "1");
+  if (pathname === "/proof") {
+    const run = params.get("run") ?? "";
+    const step = params.get("step") ?? "";
+    const view = params.get("view") ?? "";
+    if (["4", "7", "8", "10"].includes(run)) route.searchParams.set("run", run);
+    if (["raise", "close", "unwrap", "launch", "shares", "returns", "trade", "vault", "dividends"].includes(step)) route.searchParams.set("step", step);
+    if (["contracts", "presets"].includes(view)) route.searchParams.set("view", view);
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(route.href);
+      setCopy("copied");
+    } catch {
+      setCopy("manual");
+    }
+  }
+
+  return (
+    <>
+      <div className="wallet-status" role="status">
+        <Smartphone size={20} aria-hidden="true" />
+        <span>No wallet detected<strong>Open this page in your wallet’s browser.</strong></span>
+      </div>
+      {route.protocol === "https:" && <>
+        <a className="btn btn--primary" href={`https://link.metamask.io/dapp/${route.host}${route.pathname}${route.search}`}
+          target={embedded ? "_blank" : "_self"} rel="noreferrer">
+          Open in MetaMask Mobile <ExternalLink size={16} aria-hidden="true" />
+        </a>
+        <button className="btn btn--secondary" type="button" onClick={copyLink} aria-live="polite">
+          {copy === "copied" ? <><Check size={16} aria-hidden="true" /> Link copied</>
+            : <><Copy size={16} aria-hidden="true" /> Copy link for another wallet</>}
+        </button>
+        {copy === "manual" && <input className="input" aria-label="Copy this link manually" readOnly value={route.href}
+          onFocus={event => event.target.select()} onClick={event => event.currentTarget.select()} />}
+      </>}
+      {embedded && (
+        <a className="btn btn--secondary" href={route.href} target="_blank" rel="noreferrer">
+          Open in a new tab <ExternalLink size={16} aria-hidden="true" />
+        </a>
+      )}
+    </>
+  );
+}
+
+export function WalletConnection({ children, onOpen }: { children: ReactNode; onOpen: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const { connectors, connectAsync, isPending } = useConnect();
   const [wallets, setWallets] = useState<Connector[]>([]);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!visible || checking || isPending) return;
+    let cancelled = false;
+    const refresh = async () => {
+      const found = await availableWallets(connectors);
+      if (!cancelled) setWallets(found);
+    };
+    // Some wallet browsers inject after the first render. Never prompt on a background refresh.
+    void refresh();
+    window.addEventListener("ethereum#initialized", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("ethereum#initialized", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [connectors, visible, checking, isPending]);
 
   async function connect(connector: Connector) {
     setError("");
@@ -61,7 +133,10 @@ export function WalletConnection({ children, onOpen }: { children: ReactNode; on
 
   async function open() {
     onOpen();
-    if (!dialog.current?.open) dialog.current?.showModal();
+    if (!dialog.current?.open) {
+      dialog.current?.showModal();
+      setVisible(true);
+    }
     if (checking || isPending) return;
     setError("");
     setChecking(true);
@@ -74,16 +149,21 @@ export function WalletConnection({ children, onOpen }: { children: ReactNode; on
   return (
     <WalletContext.Provider value={open}>
       {children}
-      <dialog ref={dialog} className="search-panel wallet-dialog" aria-labelledby="connect-title">
+      <dialog ref={dialog} className="search-panel wallet-dialog" aria-labelledby="connect-title" onClose={() => setVisible(false)}>
         <div className="row-between">
-          <h2 id="connect-title">Connect wallet</h2>
+          <div>
+            <h2 id="connect-title">Connect wallet</h2>
+            <span className="label-txt">BSC Testnet · Chain 97</span>
+          </div>
           <button type="button" className="btn btn--ghost" aria-label="Close wallet dialog" onClick={() => dialog.current?.close()}>
             <X size={18} aria-hidden="true" />
           </button>
         </div>
-        <p className="label-txt">BSC Testnet · Chain 97</p>
         {checking || isPending ? (
-          <p role="status">{checking ? "Checking for wallets…" : "Approve the connection in your wallet."}</p>
+          <div className="wallet-status" role="status">
+            <Wallet size={20} aria-hidden="true" />
+            {checking ? "Checking for wallets…" : "Approve the connection in your wallet."}
+          </div>
         ) : wallets.length ? (
           <>
             {error && <p role="alert" className="err-txt">{error}</p>}
@@ -96,21 +176,12 @@ export function WalletConnection({ children, onOpen }: { children: ReactNode; on
           </>
         ) : (
           <>
-            <p role="status">No wallet detected. Open this page in a browser with a wallet extension or in your wallet app.</p>
-            {window.self !== window.top && (
-              <a className="btn btn--primary" href={window.location.href} target="_blank" rel="noreferrer">
-                Open in a new tab <ExternalLink size={16} aria-hidden="true" />
-              </a>
-            )}
-            {window.location.protocol === "https:" && (
-              <a className="btn btn--secondary" href={`https://link.metamask.io/dapp/${window.location.host}${pathname}${target}`}
-                target="_blank" rel="noreferrer">
-                Open in MetaMask Mobile <ExternalLink size={16} aria-hidden="true" />
-              </a>
-            )}
-            <div className="row-between">
+            {visible && <WalletHandoff />}
+            <div className="row-between wallet-options">
               <a href="https://metamask.io/download/" target="_blank" rel="noreferrer" className="accent-link">Install MetaMask</a>
-              <button className="btn btn--secondary" type="button" onClick={open}>Check again</button>
+              <button className="btn btn--ghost" type="button" onClick={open}>
+                <RefreshCw size={14} aria-hidden="true" /> Check again
+              </button>
             </div>
           </>
         )}
