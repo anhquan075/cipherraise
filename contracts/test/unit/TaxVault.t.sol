@@ -65,7 +65,7 @@ contract TaxVaultTest is BaseUnitTest {
 
         CrowdTaxVault vault = CrowdTaxVault(payable(launcher.taxVault()));
         assertEq(vaultFactory.factorySpecVersion(), "pl-v1");
-        assertEq(vault.version(), "v2.1.0");
+        assertEq(vault.version(), "v2.1.1");
 
         // Wave 1: 400 USD trading tax flows into CrowdTaxVault
         usd.mint(address(vault), 400e6 * RATE);
