@@ -15,10 +15,19 @@ test("the first action fits on each demo page without sideways scrolling", async
     const first = page.locator(actions[index]).first();
     await expect(first).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => document.fonts.ready);
-    for (const width of [320, 360, 390, 1440]) {
+    for (const width of [320, 360, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       await expect(first, `${path} at ${width}`).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width);
+      if (path.startsWith("/raise/")) {
+        const total = page.locator(".raise-total__num");
+        await expect(total).toContainText("2,517.649839");
+        expect(await total.evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el.firstChild!);
+          return range.getClientRects().length;
+        }), `Raise total lines at ${width}`).toBe(1);
+      }
       if (width === 390 || width === 1440) {
         await page.screenshot({ path: testInfo.outputPath(`page-${index}-${width}.png`), animations: "disabled" });
       }
