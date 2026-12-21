@@ -14,7 +14,7 @@ import {
   OPENFOUR_QUOTE_ADAPTER_ADDRESS,
   OPENFOUR_TEMPLATE,
 } from "../lib/openfour";
-import { addressUrl } from "../lib/contracts";
+import { addressUrl, shortHex } from "../lib/contracts";
 import { OF_DEFAULTS, OF_PRESETS, openFourRequest } from "../lib/create-request";
 import { describeError } from "../lib/friendly-error";
 import { formatDuration, validateRaiseForm, walletLimitWarning } from "../lib/raise-form-validation";
@@ -246,7 +246,9 @@ export function CreateOpenFour() {
             </MotionCollapse>
           </div>
           <p className="meta-txt">
-            Preset {OPENFOUR_TEMPLATE.presetId.toString()} fixes the WBNB quote, supply, sale amount and configuration hash at creation. Core:{" "}
+            Preset {OPENFOUR_TEMPLATE.presetId.toString()} fixes the WBNB quote, supply and sale amount. This form includes the template hash{" "}
+            <span className="num" title={OPENFOUR_TEMPLATE.paramsHash}>{shortHex(OPENFOUR_TEMPLATE.paramsHash)}</span>.
+            The contract rejects an empty hash and checks these settings again at launch. Core:{" "}
             <a className="accent-link" href={addressUrl(OPENFOUR_CORE_ADDRESS)} target="_blank" rel="noreferrer">
               {OPENFOUR_CORE_ADDRESS.slice(0, 8)}…{OPENFOUR_CORE_ADDRESS.slice(-4)}
             </a>

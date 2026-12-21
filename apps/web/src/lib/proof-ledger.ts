@@ -164,11 +164,11 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     title: "Source matches on Sourcify",
-    claim: "Sourcify matched the runtime code for nine Flap-path contracts and our OpenFour launcher factory and implementation.",
+    claim: "Sourcify matched nine Flap contracts and the OpenFour v1.3 factory and implementation for new raises.",
     status: "testnet",
     evidence: {
       kind: "verification",
-      note: "20 Dec 2026: runtime matches, not exact metadata matches or audits. A match for an implementation does not verify its beacon.",
+      note: "21 Dec 2026: both OpenFour runtime matches are exact. The nine Flap matches exclude metadata. These checks are not audits and do not verify the beacons.",
     },
   },
   {

@@ -55,7 +55,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
             presetId: PRESET_ID,
             maxSupply: MAX_SUPPLY,
             saleAmount: SALE_AMOUNT,
-            paramsHash: bytes32(0)
+            paramsHash: keccak256(abi.encode(bytes(""), bytes(""), bytes(""), bytes(""), bytes(""), bytes("")))
         });
     }
 
@@ -164,6 +164,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
 
     function test_fullRaiseCreatesTokenOnCoreBuysWithWholeTotalAndSharesProRata() public {
         OpenFourCrowdLauncher launcher = _create(_config(300e6, 2000e6, 1000e6, 0, 0));
+        assertEq(launcher.version(), "openfour-v1.3.0");
         _contribute(alice, launcher, 500e6);
         _contribute(bob, launcher, 300e6);
         _contribute(carol, launcher, 200e6);
@@ -417,6 +418,56 @@ contract OpenFourLauncherTest is BaseUnitTest {
         launcher.claimLeftoverTo(alice);
     }
 
+    function test_contributorFlagsAreTrackedIndependently() public {
+        OpenFourCrowdLauncher launcher = _create(_config(300e6, 2000e6, 1000e6, 0, 0));
+        assertFalse(launcher.hasContributed(alice));
+        _contribute(alice, launcher, 500e6);
+        _contribute(alice, launcher, 100e6);
+        _contribute(bob, launcher, 400e6);
+        assertEq(launcher.contributorCount(), 2, "a repeat contribution is not a new contributor");
+        assertTrue(launcher.hasContributed(alice));
+        assertFalse(launcher.claimed(alice));
+        assertFalse(launcher.leftoverClaimed(alice));
+        assertFalse(launcher.refunded(alice));
+
+        _finalize(launcher, 1000e6);
+        _goodLaunch(launcher, 1000e6);
+
+        vm.prank(alice);
+        launcher.claim();
+        acl.cleanTransientStorage();
+        assertTrue(launcher.claimed(alice));
+        assertFalse(launcher.leftoverClaimed(alice), "claiming the share leaves the leftover claimable");
+
+        _claimLeftover(launcher, alice, alice);
+        assertTrue(launcher.leftoverClaimed(alice));
+        assertTrue(launcher.claimed(alice));
+        assertTrue(launcher.hasContributed(alice));
+        assertFalse(launcher.refunded(alice));
+        assertFalse(launcher.claimed(bob) || launcher.leftoverClaimed(bob), "flags are per contributor");
+
+        _claimLeftover(launcher, bob, bob);
+        assertTrue(launcher.leftoverClaimed(bob));
+        assertFalse(launcher.claimed(bob), "claiming the leftover leaves the share claimable");
+    }
+
+    function test_refundSetsOnlyTheRefundedFlag() public {
+        OpenFourCrowdLauncher launcher = _create(_config(300e6, 2000e6, 1000e6, 0, 0));
+        _contribute(alice, launcher, 100e6);
+        _finalize(launcher, 100e6);
+
+        vm.prank(alice);
+        launcher.refund();
+        acl.cleanTransientStorage();
+        assertTrue(launcher.refunded(alice));
+        assertTrue(launcher.hasContributed(alice));
+        assertFalse(launcher.claimed(alice) || launcher.leftoverClaimed(alice));
+
+        vm.prank(alice);
+        vm.expectRevert(OpenFourCrowdLauncher.AlreadyRefunded.selector);
+        launcher.refund();
+    }
+
     function test_leftoverGoesOnlyToContributorsAndStaysPrivate() public {
         OpenFourCrowdLauncher launcher = _create(_config(300e6, 2000e6, 1000e6, 0, 0));
         _contribute(alice, launcher, 600e6);
@@ -580,6 +631,14 @@ contract OpenFourLauncherTest is BaseUnitTest {
 
         cfg = _config(300e6, 2000e6, 1000e6, 0, 0);
         cfg.saleAmount = cfg.maxSupply + 1;
+        vm.expectRevert(OpenFourCrowdLauncher.InvalidToken.selector);
+        ofFactory.create(cfg);
+    }
+
+    function test_createWithZeroParamsHashReverts() public {
+        OpenFourRaiseConfig memory cfg = _config(300e6, 2000e6, 1000e6, 0, 0);
+        cfg.paramsHash = bytes32(0);
+        vm.prank(creator);
         vm.expectRevert(OpenFourCrowdLauncher.InvalidToken.selector);
         ofFactory.create(cfg);
     }

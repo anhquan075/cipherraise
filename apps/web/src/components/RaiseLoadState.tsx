@@ -3,7 +3,7 @@ import { Check, RotateCcw } from "lucide-react";
 import { shortHex } from "../lib/contracts";
 
 export type RaiseLoadFailure = {
-  kind: "invalid" | "not-contract" | "network" | "other";
+  kind: "invalid" | "not-contract" | "untrusted" | "network" | "other";
   message: string;
 };
 
@@ -74,6 +74,9 @@ export function RaiseLoadError({
   } else if (failure.kind === "not-contract") {
     title = "No raise found at this address";
     body = `Nothing from CipherRaise lives at ${address ? shortHex(address) : "this address"} on BSC Testnet. Check the address, or open one of the verified runs on the home page.`;
+  } else if (failure.kind === "untrusted") {
+    title = "Not a CipherRaise raise";
+    body = `${failure.message} The contract at ${address ? shortHex(address) : "this address"} could send your funds anywhere, so this page shows no controls for it. Do not approve or send anything to it.`;
   }
   const canRetry = failure.kind === "network" || failure.kind === "other";
 

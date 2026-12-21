@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {FHE, ebool, euint64} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {CoprocessorConfig} from "@fhevm/solidity/lib/Impl.sol";
 import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
 import {IERC7984ERC20Wrapper} from "@openzeppelin/confidential-contracts/interfaces/IERC7984ERC20Wrapper.sol";
@@ -68,7 +68,6 @@ contract CrowdTaxVault is DirectLaunchVaultBase, Initializable, ReentrancyGuard 
 
     error ZeroAddress();
     error RaiseNotFinalized();
-    error RevenueCapExceeded();
     error NoRevenueToClaim();
     error SignatureExpired();
     error InvalidSignature();
@@ -212,15 +211,19 @@ contract CrowdTaxVault is DirectLaunchVaultBase, Initializable, ReentrancyGuard 
             }
         }
 
-        uint256 bal = IERC20(underlying).balanceOf(address(this));
-        uint256 wrappable = bal - (bal % rate);
-        if (wrappable == 0) return 0;
-
-        addedUnits = SafeCast.toUint64(wrappable / rate);
-        if (addedUnits == 0) return 0;
-        if (totalRevenueSynced + addedUnits > type(uint64).max) revert RevenueCapExceeded();
-
         address _cQuote = cQuote;
+        // Sync at most what the uint64 counters here and in the wrapper can still hold; the rest stays
+        // in the vault so that an oversized donation cannot make every claim revert.
+        uint256 units = IERC20(underlying).balanceOf(address(this)) / rate;
+        uint256 vaultRoom = type(uint64).max - totalRevenueSynced;
+        uint256 wrapperSupply = IERC20(underlying).balanceOf(_cQuote) / rate;
+        uint256 wrapperRoom = wrapperSupply < type(uint64).max ? type(uint64).max - wrapperSupply : 0;
+        if (units > vaultRoom) units = vaultRoom;
+        if (units > wrapperRoom) units = wrapperRoom;
+        if (units == 0) return 0;
+
+        addedUnits = uint64(units);
+        uint256 wrappable = units * rate;
         SafeTransferLib.safeApproveWithRetry(underlying, _cQuote, wrappable);
         IERC7984ERC20Wrapper(_cQuote).wrap(address(this), wrappable);
 
@@ -267,23 +270,20 @@ contract CrowdTaxVault is DirectLaunchVaultBase, Initializable, ReentrancyGuard 
             FHE.div(FHE.mul(FHE.asEuint128(contrib), SafeCast.toUint128(accRevenuePerUnit)), uint128(ACC_PRECISION))
         );
         euint64 already = claimedTax[contributor];
-        bool hasAlready = FHE.isInitialized(already);
+        // `entitled` never decreases: `contrib` is frozen once the launcher is `Launched` (the only state that
+        // exposes it to this vault), `accRevenuePerUnit` only grows, and `claimedTax` stores a past `entitled`.
+        // So `entitled >= already`, `FHE.sub` cannot underflow, and no encrypted comparison is needed.
+        payout = FHE.isInitialized(already) ? FHE.sub(entitled, already) : entitled;
 
-        ebool hasDelta = hasAlready ? FHE.gt(entitled, already) : FHE.gt(entitled, uint64(0));
-        euint64 rawDelta = hasAlready ? FHE.sub(entitled, already) : entitled;
-        euint64 zero = FHE.asEuint64(0);
-        payout = FHE.select(hasDelta, rawDelta, zero);
-
-        euint64 newPaid = FHE.select(hasDelta, entitled, hasAlready ? already : zero);
-        claimedTax[contributor] = newPaid;
-        FHE.allowThis(newPaid);
-        FHE.allow(newPaid, contributor);
+        claimedTax[contributor] = entitled;
+        FHE.allowThis(entitled);
+        FHE.allow(entitled, contributor);
     }
 
     /// @notice Semantic implementation version for Beacon upgrade verification.
     /// @return Semantic version string of this tax vault implementation.
     function version() external pure returns (string memory) {
-        return "v2.0.0";
+        return "v2.1.1";
     }
 
     /// @inheritdoc DirectLaunchVaultBase

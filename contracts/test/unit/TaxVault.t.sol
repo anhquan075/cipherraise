@@ -65,7 +65,7 @@ contract TaxVaultTest is BaseUnitTest {
 
         CrowdTaxVault vault = CrowdTaxVault(payable(launcher.taxVault()));
         assertEq(vaultFactory.factorySpecVersion(), "pl-v1");
-        assertEq(vault.version(), "v2.0.0");
+        assertEq(vault.version(), "v2.1.1");
 
         // Wave 1: 400 USD trading tax flows into CrowdTaxVault
         usd.mint(address(vault), 400e6 * RATE);
@@ -212,6 +212,31 @@ contract TaxVaultTest is BaseUnitTest {
         assertEq(_clearBalanceOf(bobDest), 100e6);
         assertEq(_clearBalanceOf(relayer), 0);
         assertEq(vault.claimNonces(bob), 1);
+    }
+
+    function test_oversizedDonationDoesNotFreezeClaims() public {
+        CrowdTaxVault vault = _vaultWithRevenue(5005);
+        assertEq(vault.syncRevenue(), 250e6);
+        // Another cUSD holder, so the wrapper's own uint64 supply limit binds before the vault's.
+        _wrap(carol, 1e6);
+
+        usd.mint(address(vault), (uint256(1) << 64) * RATE);
+
+        vm.prank(alice);
+        vault.claim();
+        acl.cleanTransientStorage();
+        assertGe(_clearBalanceOf(alice), 150e6, "alice still receives her 60% of the earlier 250e6");
+
+        uint256 wrapperUnits = usd.balanceOf(address(cQuote)) / RATE;
+        assertEq(wrapperUnits, type(uint64).max, "sync fills the wrapper up to its limit");
+        assertLe(vault.totalRevenueSynced(), type(uint64).max);
+        assertGt(usd.balanceOf(address(vault)), 0, "excess stays in the vault");
+
+        assertEq(vault.syncRevenue(), 0, "no room left, so nothing more is synced");
+        vm.prank(bob);
+        vault.claim();
+        acl.cleanTransientStorage();
+        assertGe(_clearBalanceOf(bob), 100e6, "bob still receives his 40% of the earlier 250e6");
     }
 
     /// Fixed inputs shared with the web app's typed-data builder; both sides must produce this digest.
@@ -391,5 +416,60 @@ contract TaxVaultTest is BaseUnitTest {
         vault.claim();
         acl.cleanTransientStorage();
         assertEq(executor.clearValue(euint64.unwrap(cWbnb.confidentialBalanceOf(alice))), 600_000);
+    }
+
+    /// @dev The vault pays `entitled - claimedTax` with no encrypted comparison, which is sound only while
+    ///      `entitled = contrib * accRevenuePerUnit / ACC_PRECISION` never drops below the stored `claimedTax`.
+    function _assertEntitlementMonotonic(uint256 salt, uint64[5] memory waves) internal {
+        ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(salt), 300e6, 2000e6, 1000e6, 1 days);
+        address[3] memory users = [alice, bob, carol];
+        uint64[3] memory contribs = [uint64(666_666_667), uint64(333_333_332), uint64(1)];
+        for (uint256 i; i < 3; ++i) {
+            _wrapAndContribute(users[i], launcher, contribs[i]);
+        }
+        _finalizeAndUnwrap(launcher, 1_000_000_000);
+        launcher.launch();
+        CrowdTaxVault vault = CrowdTaxVault(payable(launcher.taxVault()));
+        uint256 precision = vault.ACC_PRECISION();
+
+        uint256[3] memory lastPaid;
+        uint256 lastAcc;
+        for (uint256 w; w < waves.length; ++w) {
+            usd.mint(address(vault), uint256(waves[w]) * RATE);
+            vault.syncRevenue();
+            uint256 acc = vault.accRevenuePerUnit();
+            assertGe(acc, lastAcc, "accRevenuePerUnit only grows");
+            lastAcc = acc;
+            if (acc == 0) continue;
+
+            for (uint256 i; i < 3; ++i) {
+                // Bob skips odd waves so a claim also covers several waves at once.
+                if (users[i] == bob && w % 2 == 1) continue;
+                uint256 entitled = uint256(contribs[i]) * acc / precision;
+                assertGe(entitled, lastPaid[i], "entitled never drops below claimedTax");
+
+                uint256 balBefore = _clearBalanceOf(users[i]);
+                vm.prank(users[i]);
+                vault.claim();
+                acl.cleanTransientStorage();
+
+                assertEq(_clearBalanceOf(users[i]) - balBefore, entitled - lastPaid[i], "payout is the delta");
+                assertEq(_clearClaimedTax(vault, users[i]), entitled, "claimedTax records entitled");
+                assertEq(_clearBalanceOf(users[i]), entitled, "lifetime payouts equal entitled");
+                lastPaid[i] = entitled;
+            }
+        }
+    }
+
+    function test_claimPaysEntitlementDeltaAcrossUnevenWaves() public {
+        // Wave 1 leaves carol entitled to 0 on her first claim; a repeat of the same acc pays 0 to all.
+        _assertEntitlementMonotonic(5100, [uint64(1), 7, 0, 1_000_001, 12_345_679]);
+    }
+
+    function testFuzz_claimPaysEntitlementDelta(uint64[5] memory waves) public {
+        for (uint256 i; i < waves.length; ++i) {
+            waves[i] = uint64(bound(waves[i], 0, 1e12));
+        }
+        _assertEntitlementMonotonic(5101, waves);
     }
 }
