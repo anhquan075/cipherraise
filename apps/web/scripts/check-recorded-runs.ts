@@ -9,7 +9,9 @@ import { OPENFOUR_FACTORY_ABI } from "../src/lib/openfour.ts";
 
 const client = createPublicClient<Transport, Chain | undefined>({
   chain: bscTestnet,
-  transport: http(process.env.BSC_TESTNET_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com"),
+  // The publicnode endpoint no longer serves the Run 7 creation receipt (block 149565784), so the default
+  // is a BNB Chain dataseed node that still does. Override with BSC_TESTNET_RPC_URL (use an archive node).
+  transport: http(process.env.BSC_TESTNET_RPC_URL ?? "https://bsc-testnet-dataseed.bnbchain.org"),
 });
 const { run: seven, previousFactories } = DEPLOYMENTS.openfour;
 const original = previousFactories.openfour_v1_1_0;
