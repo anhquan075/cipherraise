@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {FHE, ebool, euint64} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {CoprocessorConfig} from "@fhevm/solidity/lib/Impl.sol";
 import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
 import {IERC7984ERC20Wrapper} from "@openzeppelin/confidential-contracts/interfaces/IERC7984ERC20Wrapper.sol";
@@ -272,16 +272,15 @@ contract CrowdTaxVault is DirectLaunchVaultBase, Initializable, ReentrancyGuard 
         // So `entitled >= already`, `FHE.sub` cannot underflow, and no encrypted comparison is needed.
         payout = FHE.isInitialized(already) ? FHE.sub(entitled, already) : entitled;
 
-        euint64 newPaid = entitled;
-        claimedTax[contributor] = newPaid;
-        FHE.allowThis(newPaid);
-        FHE.allow(newPaid, contributor);
+        claimedTax[contributor] = entitled;
+        FHE.allowThis(entitled);
+        FHE.allow(entitled, contributor);
     }
 
     /// @notice Semantic implementation version for Beacon upgrade verification.
     /// @return Semantic version string of this tax vault implementation.
     function version() external pure returns (string memory) {
-        return "v2.0.0";
+        return "v2.1.0";
     }
 
     /// @inheritdoc DirectLaunchVaultBase
