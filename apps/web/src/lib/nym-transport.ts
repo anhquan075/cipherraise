@@ -314,7 +314,9 @@ export function createAppRoutedFetch(nativeFetch?: typeof fetch): typeof fetch {
     flowLog: appFlowLog,
     getAdapter: getMixFetchAdapter,
     nativeFetch,
-    timeoutMs: 30_000,
+    // Mixnet reads took up to ~22 s each in a live run, so the routed fetch must not time out
+    // before the transport's own Nym-mode timeout does.
+    timeoutMs: getRpcTimeoutMs(),
   });
 }
 
@@ -355,8 +357,9 @@ export function buildRoutingReport(input: {
         name: "Allowlist & bypass guard",
         routedHosts: [...DEFAULT_NYM_ROUTED_HOSTS],
         clearnetAllowedHosts: [...DEFAULT_NYM_CLEARNET_HOSTS],
+        // Counts requests the routed fetch refused. A request that never reaches it is invisible to the
+        // page, so the strict-CSP Playwright spec is the check for those.
         blockedCount: summary.blocked,
-        unexpectedAppReadBypasses: 0,
       },
       3: {
         name: "Flow summary (redacted)",
@@ -368,6 +371,7 @@ export function buildRoutingReport(input: {
         notes: [
           "Wallet-extension writeContract() broadcasts use MetaMask/Rabby's configured RPC over clearnet unless pointed at a Nym proxy.",
           "Zama relayer (relayer.testnet.zama.org) is explicitly listed as clearnet until verified over Nym exits.",
+          "The flow summary only counts requests that pass through the routed fetch; it cannot observe a request that skips it.",
           "In browsers, smolmix-wasm is one-shot per page load; switching RPC mode or recovering a dead exit reloads the tab (max 3 attempts).",
         ],
       },

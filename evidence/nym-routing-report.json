@@ -1,6 +1,6 @@
 {
   "schema": "cipherraise-routing-report/v1",
-  "generatedAt": "2026-12-21T12:37:00.473Z",
+  "generatedAt": "2026-12-21T17:08:12.608Z",
   "mode": "nym",
   "scope": "app-originated RPC reads only",
   "parts": {
@@ -24,8 +24,7 @@
         "validator.nymtech.net",
         "relayer.testnet.zama.org"
       ],
-      "blockedCount": 0,
-      "unexpectedAppReadBypasses": 0
+      "blockedCount": 0
     },
     "3": {
       "name": "Flow summary (redacted)",
@@ -41,6 +40,7 @@
       "notes": [
         "Wallet-extension writeContract() broadcasts use MetaMask/Rabby's configured RPC over clearnet unless pointed at a Nym proxy.",
         "Zama relayer (relayer.testnet.zama.org) is explicitly listed as clearnet until verified over Nym exits.",
+        "The flow summary only counts requests that pass through the routed fetch; it cannot observe a request that skips it.",
         "In browsers, smolmix-wasm is one-shot per page load; switching RPC mode or recovering a dead exit reloads the tab (max 3 attempts)."
       ]
     }
@@ -53,6 +53,7 @@
       "bsc-rpc.publicnode.com"
     ],
     "observedDirectClearnetRpcHits": 0,
-    "note": "Playwright verifies zero direct app-originated RPC hits under strict CSP. Live Nym mixnet round-trip setup depends on public Nym gateway reachability in the user's browser."
+    "liveMixnetRoundTrip": false,
+    "note": "Shows the app made no direct RPC calls while Nym mode was on under a strict CSP. It is not proof of a completed mixnet round-trip unless liveMixnetRoundTrip is true."
   }
 }

@@ -70,7 +70,7 @@ test("Nym mode blocks direct app-originated RPC egress under strict CSP and expo
   const report = JSON.parse(reportText);
   expect(report.schema).toBe("cipherraise-routing-report/v1");
   expect(report.mode).toBe("nym");
-  expect(report.parts["2"].unexpectedAppReadBypasses).toBe(0);
+  expect(report.parts["2"].blockedCount).toBe(0);
   expect(report.parts["4"].notes.join(" ")).toContain("MetaMask/Rabby");
 
   // Persist sanitized report artifact for hackathon verification.
@@ -84,7 +84,8 @@ test("Nym mode blocks direct app-originated RPC egress under strict CSP and expo
           strictCspApplied: true,
           blockedClearnetRpcHosts: BLOCKED_RPC_HOSTS,
           observedDirectClearnetRpcHits: directRpcHits.length,
-          note: "Playwright verifies zero direct app-originated RPC hits under strict CSP. Live Nym mixnet round-trip setup depends on public Nym gateway reachability in the user's browser.",
+          liveMixnetRoundTrip: report.parts["1"].adapterConnected === true && report.parts["3"].routed > 0,
+          note: "Shows the app made no direct RPC calls while Nym mode was on under a strict CSP. It is not proof of a completed mixnet round-trip unless liveMixnetRoundTrip is true.",
         },
       },
       null,
