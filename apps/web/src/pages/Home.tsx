@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useInView } from "motion/react";
-import { ArrowRight, Play } from "lucide-react";
+import { ArrowRight, Play, Receipt } from "lucide-react";
 import { parseAbiItem, type Address } from "viem";
 import { useMediaQuery } from "../lib/use-media-query";
 import { dividendDemo, flapDemo, matchedDividends } from "../lib/flap-demo";
@@ -207,6 +207,10 @@ export function Home() {
               <Link to="/sandbox?tour=1" className="btn btn--primary">
                 <Play size={14} aria-hidden="true" />
                 <span>Try without a wallet</span>
+              </Link>
+              <Link to="/proof?run=10" className="btn btn--secondary">
+                <Receipt size={16} aria-hidden="true" />
+                <span>View proof</span>
               </Link>
               <Link to="/create" className="btn btn--secondary">
                 <span>Create a raise</span>
