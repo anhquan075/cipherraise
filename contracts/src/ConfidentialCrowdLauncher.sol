@@ -88,6 +88,9 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     uint32 public constant MIN_VESTING_DURATION = 30 days;
     uint32 public constant MAX_VESTING_DURATION = 4 * 365 days;
     uint256 private constant BPS_DENOMINATOR = 10_000;
+    uint8 private constant FLAG_CONTRIBUTED = 1 << 0;
+    uint8 private constant FLAG_REFUNDED = 1 << 1;
+    uint8 private constant FLAG_CLAIMED = 1 << 2;
 
     bytes32 private constant EIP712_DOMAIN_TYPEHASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
@@ -132,8 +135,8 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     euint64 private eHardCap;
     euint64 public totalRaised;
     mapping(address contributor => euint64 amount) public contributions;
-    mapping(address contributor => bool seen) public hasContributed;
-    mapping(address contributor => bool done) public refunded;
+    // Per-contributor lifecycle bits share one slot, so claim/refund after contributing is a warm-slot update.
+    mapping(address contributor => uint8 flags) private _contributorFlags;
 
     // Phase 3 extensions
     address public shareTokenDeployer;
@@ -146,7 +149,6 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     uint256 public reservedTokens;
     bool private _launching;
     CoprocessorConfig private _fheConfig;
-    mapping(address contributor => bool done) public claimed;
     mapping(address contributor => uint256 nonce) public claimNonces;
 
     // Creator tranche: wallet (20B) + creatorBps (2B) + vestingDuration (4B) = 26B
@@ -154,7 +156,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     uint16 public creatorBps;
     uint32 public vestingDuration;
 
-    uint256[27] private __gap;
+    uint256[29] private __gap;
 
     event Contributed(address indexed contributor);
     event RaiseClosed(bytes32 indexed totalHandle);
@@ -324,8 +326,9 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         ok = _applyEncryptedContribution(from, amount);
         FHE.allowTransient(ok, msg.sender);
 
-        if (!hasContributed[from]) {
-            hasContributed[from] = true;
+        uint8 flags = _contributorFlags[from];
+        if (flags & FLAG_CONTRIBUTED == 0) {
+            _contributorFlags[from] = flags | FLAG_CONTRIBUTED;
             unchecked {
                 ++contributorCount;
             }
@@ -479,6 +482,21 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         return (DISTRIBUTED_TOKEN * creatorBps) / BPS_DENOMINATOR;
     }
 
+    /// @notice Whether `contributor` has ever reached the contribution callback, including rejected attempts.
+    function hasContributed(address contributor) external view returns (bool seen) {
+        return _contributorFlags[contributor] & FLAG_CONTRIBUTED != 0;
+    }
+
+    /// @notice Whether `contributor` has already taken their refund.
+    function refunded(address contributor) external view returns (bool done) {
+        return _contributorFlags[contributor] & FLAG_REFUNDED != 0;
+    }
+
+    /// @notice Whether `contributor`'s share has already been claimed.
+    function claimed(address contributor) external view returns (bool done) {
+        return _contributorFlags[contributor] & FLAG_CLAIMED != 0;
+    }
+
     /// @inheritdoc IStrategy
     /// @notice Flap Portal callback transferring the `EXPLICIT` reserved token supply to this launcher.
     function initializeDistribution(address token_, uint256 amount, bytes calldata, bytes32) external override onlyHub {
@@ -567,9 +585,10 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     function _claim(address contributor, address recipient) private {
         if (state != RaiseState.Launched) revert InvalidState();
         if (recipient == address(0)) revert ZeroAddress();
-        if (claimed[contributor]) revert AlreadyClaimed();
+        uint8 flags = _contributorFlags[contributor];
+        if (flags & FLAG_CLAIMED != 0) revert AlreadyClaimed();
 
-        claimed[contributor] = true;
+        _contributorFlags[contributor] = flags | FLAG_CLAIMED;
 
         euint64 share = ShareMath.computeShare(contributions[contributor], reservedUnits, revealedTotal);
 
@@ -603,12 +622,13 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     /// @notice Pull-based confidential refund when the raise ended below `minRaise` (or stalled/aborted).
     function refund() external nonReentrant {
         if (state != RaiseState.Refunding) revert RefundUnavailable();
-        if (refunded[msg.sender]) revert AlreadyRefunded();
+        uint8 flags = _contributorFlags[msg.sender];
+        if (flags & FLAG_REFUNDED != 0) revert AlreadyRefunded();
 
         euint64 amt = contributions[msg.sender];
         if (!FHE.isInitialized(amt)) revert NothingToRefund();
 
-        refunded[msg.sender] = true;
+        _contributorFlags[msg.sender] = flags | FLAG_REFUNDED;
         euint64 zero = FHE.asEuint64(0);
         contributions[msg.sender] = zero;
         FHE.allowThis(zero);
