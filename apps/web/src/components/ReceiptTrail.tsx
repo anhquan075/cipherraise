@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowRight, ExternalLink, Receipt } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { proofHashes, RUN_FOUR, RUN_SEVEN, RUN_EIGHT, RUN_TEN } from "../lib/proof-ledger";
-import { flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
+import { dividendDemo, flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
 import eight from "../data/openfour-run-8.json";
 import { FlapMark } from "./FlapMark";
 import { FourMemeMark } from "./FourMemeMark";
@@ -186,7 +186,7 @@ export function ReceiptTrail() {
             {historical ? "View Run 8 (v1.3)" : "Compare Run 7 (v1.1)"}
           </Link>
         </p>
-          : <Link className="accent-link" to={`/proof?run=${legacy ? 10 : 4}&step=${step.title.toLowerCase()}`}>
+          : <Link className="accent-link" to={legacy ? dividendDemo : `/proof?run=4&step=${step.title.toLowerCase()}`}>
             {legacy ? "See five checked payouts in Run 10" : "Compare Run 4 (two claims)"}
           </Link>}
         <Link className="accent-link meta-txt" to={fork ? "/create?target=fourmeme" : "/sandbox?tour=1"}>

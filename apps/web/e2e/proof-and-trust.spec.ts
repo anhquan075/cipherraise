@@ -47,6 +47,13 @@ test("CRFIVE separates public receipts from local checks on Home, Proof and Rais
   }
 });
 
+test("the payout shortcut from a legacy launch opens the five dividend checks", async ({ page }) => {
+  await page.goto("/proof?step=launch");
+  await page.getByRole("link", { name: "See five checked payouts in Run 10" }).click();
+  await expect(page).toHaveURL("/proof?run=10&step=dividends");
+  await expect(page.getByText("Local pass")).toHaveCount(5);
+});
+
 test("Run 4 checks live BSC Testnet receipts without a wallet", async ({ page }) => {
   await page.goto("/proof?run=4");
   const trail = page.getByRole("region", { name: "From raise to dividend" });
