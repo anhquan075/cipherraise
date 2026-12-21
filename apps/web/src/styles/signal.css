@@ -27,8 +27,6 @@
   .hero-console .hero-actions .btn--primary { grid-column: 1 / -1; }
 }
 .hero-console .hero-copy .lead { font-size: var(--text-lead); }
-.hero-evidence { display: grid; gap: var(--space-2xs); color: var(--color-muted); font-size: var(--text-sm); }
-.hero-evidence a { min-height: 36px; font-weight: 550; }
 .hero-console .signal-core {
   color: var(--color-accent);
   background: radial-gradient(ellipse, var(--color-paper) 24%, transparent 72%);
@@ -42,7 +40,6 @@
   .hero-console .hero-actions { justify-content: center; }
   .hero-console .hero-copy .lead { font-size: var(--text-md); max-width: 38ch; text-wrap: balance; }
   .hero-console .signal-core { max-height: clamp(7rem, 19svh, 12rem); width: 100%; }
-  .hero-evidence { justify-items: center; }
 }
 @media (max-width: 40rem) {
   .hero-console .hero-actions .btn { min-height: 46px; }

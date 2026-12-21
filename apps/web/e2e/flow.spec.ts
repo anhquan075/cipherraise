@@ -6,11 +6,11 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
   test("the hero keeps both launch partners on one line", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
-    const heading = page.getByRole("heading", { name: "Raise in private. Launch on Flap & Four.meme." });
+    const heading = page.getByRole("heading", { name: "Raise in private. Launch on BSC Testnet Flap & Four.meme fork" });
     await expect(heading).toBeVisible();
     await page.evaluate(async () => { await document.fonts.ready; });
     const flap = heading.getByText("Flap", { exact: true });
-    const four = heading.getByText("Four.meme.", { exact: true });
+    const four = heading.getByText("Four.meme fork", { exact: true });
     for (const width of [320, 390, 768, 912, 913, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 844 });
       await expect(flap).toBeInViewport({ ratio: 1 });
@@ -21,7 +21,7 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
         expect(a.y + a.height / 2).toBeCloseTo(b.y + b.height / 2, 0);
         expect(a.right).toBeLessThan(b.x);
       }, `Partner alignment at ${width}px`).toPass({ timeout: 3000 });
-      await expect(page.getByRole("link", { name: "Try without a wallet" })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("link", { name: "Wallet-free demo" })).toBeInViewport({ ratio: 1 });
       await expect(page.locator(".hero-actions").getByRole("link", { name: "View proof" })).toBeInViewport({ ratio: 1 });
     }
   });
@@ -43,7 +43,7 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto("/");
       await expect(page.locator(".hero-console .signal-core")).toBeInViewport({ ratio: 1 });
-      const start = page.getByRole("link", { name: "Try without a wallet" });
+      const start = page.getByRole("link", { name: "Wallet-free demo" });
       await expect(start).toBeInViewport({ ratio: 1 });
       await expect(page.locator(".hero-actions").getByRole("link", { name: "Create a raise" })).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -108,10 +108,11 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
 
-    const heading = page.getByRole("heading", { name: "Raise in private. Launch on Flap & Four.meme." });
+    const heading = page.getByRole("heading", { name: /Raise in private/ });
     await expect(heading).toBeVisible();
-    await expect(page.getByRole("link", { name: "Try without a wallet" })).toBeInViewport();
-    await expect(page.getByRole("link", { name: /Flap payout checks/ })).toBeInViewport();
+    await expect(page.getByRole("link", { name: "Wallet-free demo" })).toBeInViewport();
+    await expect(page.getByText("Encrypted amounts. Public addresses.")).toBeInViewport();
+    await expect(page.locator(".hero-copy a")).toHaveCount(3);
 
     const box = await heading.boundingBox();
     expect(box).not.toBeNull();
