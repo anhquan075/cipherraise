@@ -42,6 +42,7 @@ export const PORTAL_ABI = parseAbi([
   "function newLauncher(address launcherFactory, bytes data) payable returns (address launcher)",
   "function getLaunchVault(address token) view returns (address vault, address vaultFactory)",
   "function launcherFactoryMultiplier(address factory) view returns (bool enabled, uint16 multiplierBps)",
+  "function getLauncher(address launcher) view returns ((address launcherFactory) record)",
 ]);
 
 export const LAUNCHER_FACTORY_ABI = parseAbi([
