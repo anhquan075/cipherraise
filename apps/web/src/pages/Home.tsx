@@ -4,7 +4,7 @@ import { useInView } from "motion/react";
 import { ArrowRight, Play, Receipt } from "lucide-react";
 import { parseAbiItem, type Address } from "viem";
 import { useMediaQuery } from "../lib/use-media-query";
-import { dividendDemo, flapDemo, matchedDividends } from "../lib/flap-demo";
+import { flapDemo } from "../lib/flap-demo";
 import { HeroGrid } from "../components/HeroGrid";
 import { SignalCore } from "../components/SignalCore";
 import { HeroReadout } from "../components/HeroReadout";
@@ -187,7 +187,7 @@ export function Home() {
               <span>
                 Raise in <span className="hero-private">private.</span>
               </span>{" "}
-              <span className="hero-launch">Launch on</span>{" "}
+              <span className="hero-launch">Launch on BSC Testnet</span>{" "}
               <span className="hero-partners">
                 <span className="hero-flap">
                   <FlapMark className="hero-flap__mark" />
@@ -196,17 +196,15 @@ export function Home() {
                 <span className="hero-amp">&amp;</span>{" "}
                 <span className="hero-four">
                   <FourMemeMark className="hero-four__mark" />
-                  Four.meme.
+                  Four.meme <small>fork</small>
                 </span>
               </span>
             </h1>
-            <p className="lead">
-              Pool funds for a token launch. Deposit amounts stay encrypted. Wallet addresses stay public.
-            </p>
+            <p className="lead">Encrypted amounts. Public addresses.</p>
             <div className="hero-actions">
               <Link to="/sandbox?tour=1" className="btn btn--primary">
                 <Play size={14} aria-hidden="true" />
-                <span>Try without a wallet</span>
+                <span>Wallet-free demo</span>
               </Link>
               <Link to="/proof?run=10" className="btn btn--secondary">
                 <Receipt size={16} aria-hidden="true" />
@@ -216,12 +214,6 @@ export function Home() {
                 <span>Create a raise</span>
                 <ArrowRight size={14} aria-hidden="true" />
               </Link>
-            </div>
-            <div className="hero-evidence">
-              <Link to={dividendDemo} className="accent-link row-wrap">
-                <span className="num">{matchedDividends}/5</span> Flap payout checks <ArrowRight size={15} aria-hidden="true" />
-              </Link>
-              <span>BSC Testnet · Four.meme demo uses our fork</span>
             </div>
           </div>
           <SignalCore />

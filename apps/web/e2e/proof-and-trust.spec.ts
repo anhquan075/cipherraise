@@ -19,7 +19,7 @@ test("CRFIVE separates public receipts from local checks on Home, Proof and Rais
   const flap = page.getByRole("link", { name: "CRFIVE on Flap" });
   await page.goto("/");
   await expect(flap).toHaveAttribute("href", token);
-  await page.getByRole("link", { name: /Flap payout checks/ }).click();
+  await page.getByRole("link", { name: "Inspect dividends" }).click();
   await expect(page).toHaveURL("/proof?run=10&step=dividends");
   await expect(flap).toHaveAttribute("href", token);
   const trail = page.locator(".receipt-trail");
@@ -278,7 +278,7 @@ test("the proof page separates shown, tested and not-shown claims, and every sho
   expect(errors).toEqual([]);
 });
 
-test("the payout diagram leads to receipts and evidence tabs work by keyboard", async ({ page }, testInfo) => {
+test("the payout diagram leads to receipts and evidence tabs work by keyboard", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/proof");
   const payout = page.getByRole("button", { name: /See dividends. 5 of 5 local payout checks passed/ });
@@ -291,9 +291,6 @@ test("the payout diagram leads to receipts and evidence tabs work by keyboard", 
     await expect(page.getByRole("button", { name: "06 Dividends" })).toBeFocused();
     await expect(page.getByRole("link", { name: /B · relayed/ })).toBeInViewport();
     await expect(page.getByText("Local pass")).toHaveCount(5);
-    if (width === 390 || width === 1440) {
-      await page.screenshot({ path: testInfo.outputPath(`dividends-${width}.png`), animations: "disabled" });
-    }
     await page.getByRole("button", { name: "Back to raise" }).click();
     await page.evaluate(() => window.scrollTo(0, 0));
   }
