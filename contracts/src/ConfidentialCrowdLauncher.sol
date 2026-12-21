@@ -154,7 +154,10 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     uint16 public creatorBps;
     uint32 public vestingDuration;
 
-    uint256[27] private __gap;
+    /// @dev Unset on proxies upgraded from v3.0.0; `FHE.select` then substitutes a trivial zero.
+    euint64 private eZero;
+
+    uint256[26] private __gap;
 
     event Contributed(address indexed contributor);
     event RaiseClosed(bytes32 indexed totalHandle);
@@ -298,9 +301,11 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         eWalletCap = FHE.asEuint64(c.walletCap);
         eHardCap = FHE.asEuint64(c.hardCap);
         totalRaised = FHE.asEuint64(0);
+        eZero = FHE.asEuint64(0);
         FHE.allowThis(eWalletCap);
         FHE.allowThis(eHardCap);
         FHE.allowThis(totalRaised);
+        FHE.allowThis(eZero);
 
         IPortal(hub_).lockSalt{value: fee}(c.salt, uint8(IPortalTypes.LaunchKind.DIRECT_V2_POOL_TAX));
     }
@@ -344,15 +349,15 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
             FHE.le(amount, FHE.sub(eHardCap, totalRaised))
         );
 
-        euint64 updatedContrib = FHE.select(ok, hasPrev ? FHE.add(prev, amount) : amount, prev);
+        euint64 amountOk = FHE.select(ok, amount, eZero);
+        euint64 updatedContrib = hasPrev ? FHE.add(prev, amountOk) : amountOk;
         contributions[from] = updatedContrib;
         FHE.allowThis(updatedContrib);
         FHE.allow(updatedContrib, from);
         address _auditor = auditor;
         if (_auditor != address(0)) FHE.allow(updatedContrib, _auditor);
 
-        euint64 curTotal = totalRaised;
-        euint64 updatedTotal = FHE.select(ok, FHE.add(curTotal, amount), curTotal);
+        euint64 updatedTotal = FHE.add(totalRaised, amountOk);
         totalRaised = updatedTotal;
         FHE.allowThis(updatedTotal);
     }
