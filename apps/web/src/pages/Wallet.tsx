@@ -485,9 +485,9 @@ export function Wallet() {
                 </div>
               </section>
             )}
-            <StealthBalanceViewer defaultToken={activeConfidentialToken} />
           </aside>
         </div>
+        <StealthBalanceViewer defaultToken={activeConfidentialToken} />
       </div>
     </div>
   );

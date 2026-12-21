@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createWalletClient, isAddress, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
-import { Eye, KeyRound } from "lucide-react";
+import { Eye, KeyRound, Upload } from "lucide-react";
 import { BSC_TESTNET_RPC, CQUOTE_ABI } from "../lib/contracts";
 import { createDynamicRpcTransport } from "../lib/nym-transport";
 import { decryptStealthKeystore, type EncryptedStealthKeystore } from "../lib/stealth";
@@ -19,6 +19,7 @@ import { describeError } from "../lib/friendly-error";
 export function StealthBalanceViewer({ defaultToken }: { defaultToken: Address | null }) {
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const [keystoreText, setKeystoreText] = useState("");
+  const [fileName, setFileName] = useState("");
   const [passphrase, setPassphrase] = useState("");
   const [tokenInput, setTokenInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,6 +28,7 @@ export function StealthBalanceViewer({ defaultToken }: { defaultToken: Address |
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
+    setFileName(file.name);
     setKeystoreText(await file.text());
     setResult(null);
     setStatus("");
@@ -77,52 +79,116 @@ export function StealthBalanceViewer({ defaultToken }: { defaultToken: Address |
   };
 
   return (
-    <section className="raise-card stack-sm" data-testid="stealth-balance-viewer">
-      <h2 className="raise-card__title">
-        <KeyRound size={15} style={{ display: "inline", marginRight: 6 }} />
-        Stealth balance viewer (in-memory)
-      </h2>
-      <div className="raise-card__body stack-sm">
-        <p className="meta-txt">
-          Load a CipherRaise encrypted stealth keystore JSON to read its private ERC-7984 balance here without importing
-          the key into MetaMask. Unlocked keys exist only in memory for this call.
-        </p>
-        <label className="field-group meta-txt">
-          Keystore JSON file
-          <input type="file" accept=".json,application/json" onChange={(e) => void handleFile(e.target.files?.[0])} />
+    <section className="wb-section stack-md" aria-labelledby="stealth-viewer-title" data-testid="stealth-balance-viewer">
+      <div className="row-between">
+        <h2 id="stealth-viewer-title" className="wb-section__title row-wrap">
+          <KeyRound size={18} aria-hidden="true" />
+          <span>Stealth balance viewer</span>
+        </h2>
+        <span className="meta-txt">In-memory · Not persisted</span>
+      </div>
+      <p className="meta-txt">
+        Load a CipherRaise encrypted stealth keystore JSON to read its private ERC-7984 balance without importing the
+        key into MetaMask. Unlocked keys exist only in memory for this call.
+      </p>
+
+      <div className="row-wrap">
+        <label className="btn btn--secondary btn--sm" style={{ cursor: "pointer" }}>
+          <Upload size={14} aria-hidden="true" />
+          <span>Choose keystore JSON</span>
+          <input
+            type="file"
+            accept=".json,application/json"
+            className="visually-hidden"
+            onChange={(e) => void handleFile(e.target.files?.[0])}
+          />
         </label>
-        <label className="field-group meta-txt">
+        <span className="meta-txt">{fileName || "No file chosen"}</span>
+      </div>
+
+      <div className="field-group">
+        <label htmlFor="stealth-keystore-json" className="label-txt">
           Or paste keystore JSON
-          <textarea className="input num" rows={3} value={keystoreText} onChange={(e) => setKeystoreText(e.target.value)} placeholder='{"version":1,"cipher":"AES-256-GCM",...}' />
         </label>
-        <div className="grid-2">
-          <label className="field-group meta-txt">
+        <textarea
+          id="stealth-keystore-json"
+          className="input num"
+          rows={3}
+          style={{ minHeight: "88px", resize: "vertical", paddingBlock: "var(--space-sm)" }}
+          value={keystoreText}
+          onChange={(e) => {
+            setKeystoreText(e.target.value);
+            if (!e.target.value) setFileName("");
+          }}
+          placeholder='{"version":1,"cipher":"AES-256-GCM",...}'
+          spellCheck={false}
+        />
+      </div>
+
+      <div className="wb-fields">
+        <div className="field-group">
+          <label htmlFor="stealth-passphrase" className="label-txt">
             Passphrase
-            <input type="password" className="input" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} autoComplete="current-password" />
           </label>
-          <label className="field-group meta-txt">
-            Confidential token (defaults to active asset)
-            <input type="text" className="input num" value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder={defaultToken ?? "0x..."} />
-          </label>
+          <input
+            id="stealth-passphrase"
+            type="password"
+            className="input"
+            value={passphrase}
+            onChange={(e) => setPassphrase(e.target.value)}
+            placeholder="Keystore passphrase"
+            autoComplete="current-password"
+          />
         </div>
-        <button type="button" className="btn btn--secondary btn--sm" disabled={busy || !keystoreText.trim() || !passphrase} onClick={() => void handleDecrypt()}>
-          <Eye size={14} /> {busy ? "Decrypting…" : "Unlock & decrypt balance"}
+        <div className="field-group">
+          <label htmlFor="stealth-token" className="label-txt">
+            Confidential token (optional)
+          </label>
+          <input
+            id="stealth-token"
+            type="text"
+            className="input num"
+            value={tokenInput}
+            onChange={(e) => setTokenInput(e.target.value)}
+            placeholder={defaultToken ?? "0x..."}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <p className="meta-txt">Defaults to the selected wallet asset above.</p>
+        </div>
+      </div>
+
+      <div className="row-wrap">
+        <button
+          type="button"
+          className="btn btn--secondary btn--sm"
+          disabled={busy || !keystoreText.trim() || !passphrase}
+          onClick={() => void handleDecrypt()}
+        >
+          <Eye size={14} aria-hidden="true" />
+          <span>{busy ? "Decrypting…" : "Unlock & decrypt balance"}</span>
         </button>
-        {result && (
+        {status && <p className="meta-txt" role="status">{status}</p>}
+      </div>
+
+      {result && (
+        <div className="notice-band stack-xs">
           <p className="meta-txt num">
             Stealth <strong>{result.address}</strong> balance: <strong>{result.display}</strong> (6 decimals)
           </p>
-        )}
-        {status && <p className="meta-txt" role="status">{status}</p>}
-        <details className="advanced">
-          <summary>How to move or unwrap from a stealth address</summary>
+        </div>
+      )}
+
+      <details className="advanced">
+        <summary>How to move or unwrap from a stealth address</summary>
+        <div className="advanced__body">
           <p className="meta-txt">
             ERC-7984 transfers and unwraps require gas on the stealth address. To avoid linking your main wallet to the
             stealth address on-chain, fund it with tBNB from an independent source, then import the private key from your
             decrypted keystore into a dedicated testnet wallet profile.
           </p>
-        </details>
-      </div>
+        </div>
+      </details>
     </section>
   );
 }
