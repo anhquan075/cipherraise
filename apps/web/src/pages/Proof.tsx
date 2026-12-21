@@ -147,7 +147,7 @@ export function Proof() {
           <div className="row-between">
             <h2 className="wb-section__title">All evidence</h2>
             <p className="meta-txt" data-testid="proof-deployment-note">
-              19 to 20 Dec 2026: Flap {deployment.cipherraise.version} and our OpenFour fork ({deployment.openfour.run.version})
+              19 to 21 Dec 2026: Flap {deployment.cipherraise.version} and our OpenFour fork (v1.1 and v1.3)
             </p>
           </div>
           <div className="seg-group" role="tablist" aria-label="Proof category">

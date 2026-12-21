@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { payoutMatches } from "../src/lib/payout-check.ts";
+import { dividendRecord, payoutMatches } from "../src/lib/payout-check.ts";
+
+test("a local dividend record exports only public receipt context, verdict and rounding policy", () => {
+  for (const direct of [true, false]) {
+    const result = dividendRecord("0xabc", direct, !direct);
+    assert.deepEqual(Object.keys(result), ["chainId", "receipt", "claim", "localCheck", "rule"]);
+    assert.equal(result.claim, direct ? "direct" : "relayed");
+    assert.equal(result.localCheck, direct ? "fail" : "pass");
+    assert.match(result.rule, /floor/);
+  }
+});
 
 test("returned quote checks use the unused units and require a positive rounded payout", () => {
   const terms = { kind: "leftover", total: 1875n, unused: 20n } as const;

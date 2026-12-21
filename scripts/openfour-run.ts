@@ -7,7 +7,7 @@
 // PRIVATE_KEY is the CipherRaise deployer. It creates the raise, pays the test wallets' gas, and is `Core.signer` on our
 // fork, so it signs the `createToken` arguments. A different wallet (wallet1) sends `launch`, to show anyone can.
 // Files in <run-dir> follow scripts/evidence-run.ts: addresses.json and transactions.json are safe to commit;
-// wallets.private.json and amounts.private.json are git-ignored (*.private.json). Amounts are never printed, and the
+// accounts.private.json and amounts.private.json are git-ignored (*.private.json). Amounts are never printed, and the
 // checks below print yes or no only. The run resumes where it stopped when started again with the same folder.
 import { randomInt } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -32,7 +32,9 @@ import {
   type Address,
   type Hex,
 } from "viem";
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { privateKeyToAccount } from "viem/accounts";
+import { evidenceWallets } from "./evidence-wallets.ts";
+import { verifyFactoryLauncher } from "./openfour-sign-launch.ts";
 import { gasPriceWithFloor, LAUNCH_GAS_LIMIT } from "./keeper-decision.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -90,7 +92,7 @@ const chain = {
   nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 },
   rpcUrls: { default: { http: [rpc] } },
 } as const;
-const publicClient = createPublicClient({ chain, transport: http(rpc) });
+const publicClient = createPublicClient({ chain, transport: http(rpc), pollingInterval: 1000 });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Wallet = ReturnType<typeof createWalletClient>;
 const walletFor = (pk: Hex) => createWalletClient({ account: privateKeyToAccount(pk), chain, transport: http(rpc) });
@@ -126,13 +128,13 @@ class Run {
     return existsSync(this.file(name)) ? (JSON.parse(readFileSync(this.file(name), "utf8")) as T) : fallback;
   }
   writeJson(name: string, value: unknown) {
-    writeFileSync(this.file(name), `${JSON.stringify(value, null, 2)}\n`);
+    writeFileSync(this.file(name), `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
   }
 
   /**
    * Sends one transaction as step `step`, once. The hash is on disk before the receipt is awaited.
    * A step recorded as "ok" is skipped. One recorded as "sent" is looked up by hash, not sent again. One recorded as
-   * "failed" (it reverted, or its transaction is gone) is sent again and its attempt count goes up.
+   * "failed" (it reverted) is sent again and its attempt count goes up.
    */
   async tx(step: string, label: string, send: (gasPrice: bigint) => Promise<Hex>) {
     let known = this.steps.find((s) => s.step === step);
@@ -142,15 +144,10 @@ class Run {
     }
     if (known?.status === "sent") {
       console.log(`[resume] ${step} was sent as ${known.hash}`);
-      const receipt = await publicClient.getTransactionReceipt({ hash: known.hash }).catch(() => undefined);
-      if (receipt) return this.settle(known, receipt);
-      // No receipt: the transaction is either still pending or gone. Only a transaction the node no longer knows is sent again.
-      const pending = await publicClient.getTransaction({ hash: known.hash }).catch(() => undefined);
-      if (pending) return this.settle(known, await publicClient.waitForTransactionReceipt({ hash: known.hash }));
-      known.status = "failed";
-      this.save();
+      return this.settle(known, await publicClient.waitForTransactionReceipt({ hash: known.hash }));
     }
     const gasPrice = gasPriceWithFloor(await publicClient.getGasPrice());
+    if (gasPrice > 200_000_000n) throw new Error("Gas exceeds the testnet evidence budget");
     const hash = await send(gasPrice);
     if (known) {
       known.previous = [...(known.previous ?? []), known.hash];
@@ -219,12 +216,14 @@ const call = (wallet: Wallet, params: Record<string, unknown>) => (gasPrice: big
 // ---- the run -----------------------------------------------------------------------------------------------------
 
 async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
-  if (n < 2) throw new Error("use at least 2 wallets");
+  if (!Number.isSafeInteger(n) || n < 2 || n > 20) throw new Error("use 2 to 20 wallets");
+  if (!Number.isSafeInteger(saleSeconds) || saleSeconds < 60 || saleSeconds > 2592000) throw new Error("invalid sale duration");
+  if (await publicClient.getChainId() !== chain.id) throw new Error("expected BSC testnet (97)");
   const run = new Run(resolve(dir));
   const creator = walletFor(pk);
   const creatorAddr = creator.account!.address;
 
-  const meta = { venue: "openfour-fork", wallets: n, saleSeconds };
+  const meta = { venue: "openfour-fork", factory: of.launcherFactory, wallets: n, saleSeconds };
   const savedMeta = run.readJson<typeof meta | undefined>("run.json", undefined);
   if (savedMeta && JSON.stringify(savedMeta) !== JSON.stringify(meta)) {
     throw new Error(`${dir} was started as ${JSON.stringify(savedMeta)}, not ${JSON.stringify(meta)}; use a new folder`);
@@ -235,16 +234,14 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
   const coreSigner = await publicClient.readContract({ address: of.core, abi: CORE_ABI, functionName: "signer" });
   if (coreSigner.toLowerCase() !== creatorAddr.toLowerCase()) throw new Error("the fork Core's signer is not the deployer key");
 
-  const stored = run.readJson<{ keys: Hex[] }>("wallets.private.json", { keys: [] });
-  while (stored.keys.length < n) stored.keys.push(generatePrivateKey());
-  run.writeJson("wallets.private.json", stored);
-  const wallets = stored.keys.slice(0, n).map(walletFor);
+  const wallets = evidenceWallets(run.dir, pk, n, run.steps.length > 0).map(walletFor);
   const names = wallets.map((_, i) => `wallet${i + 1}`);
 
   // Every wallet wraps the same amount (the wallet limit), so a public wrap says nothing about a contribution.
   type Amounts = { contributions: Record<string, string>; wraps: Record<string, string> };
   let amounts = run.readJson<Amounts>("amounts.private.json", { contributions: {}, wraps: {} });
   if (Object.keys(amounts.contributions).length !== n) {
+    if (run.steps.length) throw new Error("Restore the original amounts before resuming");
     const picks = new Set<bigint>();
     // The total must land between the minimum and the cap, whatever n is: n distinct values in [lo, hi] sum to [n*lo, n*hi].
     const lo = Math.ceil((Number(MIN_RAISE) * 1.1) / n);
@@ -313,6 +310,17 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
   }
 
   const L = launcher as Address;
+  const [adapter, core, commitment] = await Promise.all([
+    verifyFactoryLauncher(publicClient, L, {
+      factory: of.launcherFactory, implementation: deployments.openfour.launcherImplementation,
+      factoryBlock: BigInt(deployments.openfour.blockNumber), wbnb,
+    }),
+    publicClient.readContract({ address: L, abi: parseAbi(["function openFourCore() view returns (address)"]), functionName: "openFourCore" }),
+    publicClient.readContract({ address: L, abi: parseAbi(["function paramsHash() view returns (bytes32)"]), functionName: "paramsHash" }),
+  ]);
+  if (adapter.toLowerCase() !== of.wbnbQuoteAdapter.toLowerCase() || core.toLowerCase() !== of.core.toLowerCase() || commitment !== paramsHash) {
+    throw new Error("Unexpected quote adapter, Core or preset commitment");
+  }
   const sdks = wallets.map(sdkFor);
   const creatorSdk = sdkFor(creator);
   const deadline = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "saleDeadline" });
@@ -411,7 +419,10 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
   const leftoverUnits = (await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "leftoverUnits" })) as bigint;
   const leftoverWei = (await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "leftoverWei" })) as bigint;
   const leftoverLines: string[] = [`the buy sold the curve out and handed back leftover quote: ${leftoverWei > 0n ? "yes" : "NO"}`];
-  if (leftoverWei === 0n) process.exitCode = 1;
+  if (leftoverUnits === 0n || leftoverUnits !== leftoverWei / RATE || leftoverWei >= quoteWei || !reservedTokens) {
+    throw new Error("No distributable return or inconsistent launch totals");
+  }
+  let distributed = 0n;
   for (let i = 0; i < n && leftoverUnits > 0n; i++) {
     const addr = wallets[i].account!.address;
     await run.tx(`${names[i]}.claimLeftoverTo`, names[i], call(wallets[i], { address: L, abi: LAUNCHER_ABI, functionName: "claimLeftoverTo", args: [addr], gas: 3_000_000n }));
@@ -422,11 +433,16 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
     const clear = await sdks[i].decryption.decryptValues([{ encryptedValue: handle, contractAddress: cWbnb }]);
     const balance = BigInt(clear[handle] as bigint);
     const contributed = BigInt(amounts.contributions[names[i]]);
-    const expected = BigInt(amounts.wraps[names[i]]) - contributed + (contributed * leftoverUnits) / plainTotal;
+    const returned = (contributed * leftoverUnits) / plainTotal;
+    distributed += returned;
+    const expected = BigInt(amounts.wraps[names[i]]) - contributed + returned;
     const ok = balance === expected;
     leftoverLines.push(`${names[i]}: cWBNB balance equals wrapped - contributed + floor(contribution x leftover units / total): ${ok ? "yes" : "NO"}`);
     if (!ok) process.exitCode = 1;
   }
+  const dust = leftoverUnits - distributed;
+  if (dust < 0n || dust >= BigInt(n)) throw new Error("Return rounding exceeds the per-wallet floor bound");
+  leftoverLines.push(`Returned balances plus ${dust} unallocated units and ${leftoverWei % RATE} sub-unit wei reconcile to the unused quote.`);
   writeFileSync(run.file("leftover-checked.txt"), `${leftoverLines.join("\n")}\n`);
   console.log(leftoverLines.join("\n"));
   console.log(`[proven] token ${token} created and bought on the OpenFour fork by the launcher; ${n} wallets claimed shares; the buy returned a positive token amount: ${reservedTokens > 0n ? "yes" : "NO"}`);
@@ -443,7 +459,7 @@ if (!key || !dir) {
   process.exit(2);
 }
 main(dir, Number(wallets), Number(seconds), key)
-  .then(() => process.exit(0))
+  .then(() => process.exit(process.exitCode ?? 0))
   .catch((err) => {
     const short = (err as { shortMessage?: string }).shortMessage;
     console.error(short ?? (err instanceof Error ? err.message.split("\n")[0] : String(err).split("\n")[0]));
