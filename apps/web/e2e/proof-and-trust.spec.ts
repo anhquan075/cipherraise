@@ -278,6 +278,30 @@ test("the proof page separates shown, tested and not-shown claims, and every sho
   expect(errors).toEqual([]);
 });
 
+test("the payout diagram leads to receipts and evidence tabs work by keyboard", async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/proof");
+  const payout = page.getByRole("button", { name: /See dividends. 5 of 5 local payout checks passed/ });
+  const check = page.getByRole("button", { name: "Check Run 10 on chain" });
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(check).toBeInViewport({ ratio: 1 });
+    await expect(payout).toBeInViewport({ ratio: 1 });
+    await payout.press("Enter");
+    await expect(page.getByRole("button", { name: "06 Dividends" })).toBeFocused();
+    await expect(page.getByRole("link", { name: /B · relayed/ })).toBeInViewport();
+    await expect(page.getByText("Local pass")).toHaveCount(5);
+    if (width === 390 || width === 1440) {
+      await page.screenshot({ path: testInfo.outputPath(`dividends-${width}.png`), animations: "disabled" });
+    }
+    await page.getByRole("button", { name: "Back to raise" }).click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
+  await page.getByRole("tab", { name: /Shown on testnet/ }).press("ArrowRight");
+  await expect(page.getByRole("tab", { name: /Tests only/ })).toBeFocused();
+  await expect(page.getByTestId("proof-tests")).toBeVisible();
+});
+
 test("the proof page stays readable on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/proof");

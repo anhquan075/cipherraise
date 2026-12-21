@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChevronDown, FileCheck2, ListChecks, Receipt, ScanLine } from "lucide-react";
 import { DeploymentChecks } from "../components/DeploymentChecks";
@@ -9,6 +10,7 @@ import { usePageMeta } from "../lib/use-page-meta";
 import deployment from "../data/bsc-testnet.json";
 import { addressUrl, shortHex, txUrl } from "../lib/contracts";
 import { buildProofRows, proofHashes, unmatchedSources, verifiedSources, type ProofRow, type ProofStatus } from "../lib/proof-ledger";
+import "../styles/receipt-trail.css";
 
 const ROWS = buildProofRows(
   proofHashes(deployment),
@@ -110,6 +112,7 @@ function EvidenceEntry({ row }: { row: ProofRow }) {
 }
 
 export function Proof() {
+  const reduced = useReducedMotion();
   const [params] = useSearchParams();
   const presets = params.get("view") === "presets";
   const contracts = params.get("view") === "contracts";
@@ -125,42 +128,43 @@ export function Proof() {
   return (
     <div className="section-pad-tight">
       <div className="container stack-lg">
-        <header className="row-between">
+        <header className="proof-header row-between">
           <div className="stack-xs">
             <h1>Proof</h1>
-            <p className="meta-txt">{contracts ? "Compare deployed contracts with BSC Testnet." : presets ? "Check which launch settings work before creating a raise." : "Follow a BSC Testnet launch without connecting a wallet."}</p>
+            {(contracts || presets) && <p className="meta-txt">{contracts ? "Compare deployed contracts with BSC Testnet." : "Check which launch settings work before creating a raise."}</p>}
           </div>
-          <nav className="row-wrap" aria-label="Proof views">
-            {(presets || contracts) && <Link className="btn btn--ghost btn--sm" to="/proof">
+          <nav aria-label="Proof views">
+            <Link aria-current={!presets && !contracts ? "page" : undefined} to="/proof">
               <Receipt size={16} aria-hidden="true" /> Recorded runs
-            </Link>}
-            {!presets && <Link className="btn btn--ghost btn--sm" to="/proof?view=presets">
+            </Link>
+            <Link aria-current={presets ? "page" : undefined} to="/proof?view=presets">
               <ListChecks size={16} aria-hidden="true" /> Preset checks
-            </Link>}
-            {!contracts && <Link className="btn btn--ghost btn--sm" to="/proof?view=contracts">
+            </Link>
+            <Link aria-current={contracts ? "page" : undefined} to="/proof?view=contracts">
               <ScanLine size={16} aria-hidden="true" /> Contracts
-            </Link>}
+            </Link>
           </nav>
         </header>
         {contracts ? <DeploymentChecks /> : presets ? <PresetChecks /> : <ReceiptTrail />}
-        <div className="stack-md">
+        <div className="proof-ledger stack-md">
           <div className="row-between">
             <h2 className="wb-section__title">All evidence</h2>
             <p className="meta-txt" data-testid="proof-deployment-note">
               19 to 21 Dec 2026: Flap {deployment.cipherraise.version} and our OpenFour fork (v1.1 and v1.3)
             </p>
           </div>
-          <div className="seg-group" role="tablist" aria-label="Proof category">
+          {/* Podie ericts segmented tabs, with persistent labels for discoverability. */}
+          <div className="proof-tabs" role="tablist" aria-label="Proof category">
             {SECTIONS.map((s, idx) => {
               const count = ROWS.filter((r) => r.status === s.status).length;
               const isSelected = active === s.status;
               return (
-                <button
+                <motion.button
                   key={s.status}
                   id={`proof-tab-${s.status}`}
                   type="button"
                   role="tab"
-                  className="seg-btn"
+                  whileTap={reduced ? undefined : { scale: 0.97 }}
                   aria-selected={isSelected}
                   aria-controls={`proof-panel-${s.status}`}
                   tabIndex={isSelected ? 0 : -1}
@@ -178,8 +182,12 @@ export function Proof() {
                     document.getElementById(`proof-tab-${next.status}`)?.focus();
                   }}
                 >
-                  {s.title} ({count})
-                </button>
+                  {isSelected && <motion.span className="proof-indicator" aria-hidden="true"
+                    initial={reduced ? false : { scale: 0.96, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ duration: reduced ? 0 : 0.28, ease: [0.77, 0, 0.175, 1] }} />}
+                  {s.title} <span className="num">{count}</span>
+                </motion.button>
               );
             })}
           </div>
