@@ -70,33 +70,38 @@ export async function decryptUserHandle(params: {
   return values.get(params.handle)!;
 }
 
+export type UserDecryptTarget = { handle: Hex; contractAddress: Address };
+
 /**
- * Decrypts several handles of one contract for the connected wallet in a single request, so the wallet is asked
- * to sign once rather than once per handle. Zero handles read as 0 without a request.
+ * Decrypts several handles for the connected wallet in a single request, so the wallet is asked to sign once
+ * rather than once per handle. Pass `handles` with one `contractAddress`, or `targets` when the handles belong to
+ * different contracts. Zero handles read as 0 without a request.
  */
-export async function decryptUserHandles(params: {
-  publicClient: PublicClient;
-  walletClient: WalletClient;
-  handles: Hex[];
-  contractAddress: Address;
-}): Promise<Map<Hex, bigint>> {
-  const { publicClient, walletClient, handles, contractAddress } = params;
+export async function decryptUserHandles(
+  params: { publicClient: PublicClient; walletClient: WalletClient } & (
+    | { handles: Hex[]; contractAddress: Address }
+    | { targets: UserDecryptTarget[] }
+  )
+): Promise<Map<Hex, bigint>> {
+  const { publicClient, walletClient } = params;
+  const targets =
+    "targets" in params
+      ? params.targets
+      : params.handles.map((handle) => ({ handle, contractAddress: params.contractAddress }));
   const { isEncryptedValueZero } = await import("@zama-fhe/sdk");
   const out = new Map<Hex, bigint>();
-  const pending = [...new Set(handles)].filter((handle) => {
-    if (isEncryptedValueZero(handle)) {
-      out.set(handle, 0n);
-      return false;
-    }
-    return true;
-  });
-  if (pending.length === 0) return out;
+  const pending = new Map<Hex, Address>();
+  for (const { handle, contractAddress } of targets) {
+    if (isEncryptedValueZero(handle)) out.set(handle, 0n);
+    else if (!pending.has(handle)) pending.set(handle, contractAddress);
+  }
+  if (pending.size === 0) return out;
 
   const sdk = await buildSdk(publicClient, walletClient);
   const values = await sdk.decryption.decryptValues(
-    pending.map((encryptedValue) => ({ encryptedValue, contractAddress }))
+    [...pending].map(([encryptedValue, contractAddress]) => ({ encryptedValue, contractAddress }))
   );
-  for (const handle of pending) {
+  for (const handle of pending.keys()) {
     const value = values[handle];
     if (value == null) throw new Error("Missing decryption result");
     out.set(handle, BigInt(value));
