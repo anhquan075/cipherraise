@@ -80,3 +80,39 @@ function finish(chunks: Address[][], scannedFrom: bigint, stoppedBy: Contributed
   }
   return { wallets, scannedFrom, stoppedBy };
 }
+
+const LAUNCHER_CREATED_EVENT = parseAbiItem(
+  "event ConfidentialLauncherCreated(address indexed factory, address indexed launcher, address indexed creator, bytes32 launchSalt)",
+);
+
+/**
+ * Lists every launcher `factory` created, reading `ConfidentialLauncherCreated` forwards from the factory's deployment
+ * block to the chain head, which it returns as `scannedTo`. Throws if any window fails, so a caller never mistakes a partial list for the full set.
+ */
+export async function scanFactoryLaunchers(
+  publicClient: PublicClient,
+  factory: Address,
+  fromBlock: bigint,
+): Promise<{ launchers: Address[]; scannedTo: bigint }> {
+  const head = await publicClient.getBlockNumber();
+  const windows: { from: bigint; to: bigint }[] = [];
+  for (let from = fromBlock; from <= head; from += LOG_CHUNK_BLOCKS) {
+    const to = from + LOG_CHUNK_BLOCKS - 1n;
+    windows.push({ from, to: to < head ? to : head });
+  }
+  const launchers: Address[] = [];
+  for (let start = 0; start < windows.length; start += LOG_BATCH_SIZE) {
+    const batch = windows.slice(start, start + LOG_BATCH_SIZE);
+    const results = await Promise.all(
+      batch.map(({ from, to }) =>
+        publicClient.getLogs({ address: factory, event: LAUNCHER_CREATED_EVENT, fromBlock: from, toBlock: to }),
+      ),
+    );
+    for (const logs of results) {
+      for (const log of logs) {
+        if (log.address.toLowerCase() === factory.toLowerCase() && log.args.launcher) launchers.push(log.args.launcher);
+      }
+    }
+  }
+  return { launchers, scannedTo: head };
+}
