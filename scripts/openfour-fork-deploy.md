@@ -6,11 +6,14 @@ CipherRaise uses the [OpenFour fork toolkit](https://github.com/four-meme-commun
 | --- | --- |
 | Registry | [0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50](https://testnet.bscscan.com/address/0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50) |
 | Core | [0x4C4ED54F3c9277d7284b115F42E02C4427B02999](https://testnet.bscscan.com/address/0x4C4ED54F3c9277d7284b115F42E02C4427B02999) |
-| Launcher factory v1.3.0 (new raises) | [0x024bE2441972a9F3fAf2ae22B535F3bC800bD388](https://testnet.bscscan.com/address/0x024bE2441972a9F3fAf2ae22B535F3bC800bD388) |
+| Launcher factory v1.4.0 (new raises, MinCrowd + cancellable cWBNB) | [0xe3BdF68E053C05858835A405abC84284975568B9](https://testnet.bscscan.com/address/0xe3BdF68E053C05858835A405abC84284975568B9) |
+| Launcher factory v1.3.0 (Run 8) | [0x024bE2441972a9F3fAf2ae22B535F3bC800bD388](https://testnet.bscscan.com/address/0x024bE2441972a9F3fAf2ae22B535F3bC800bD388) |
 | Launcher factory v1.2.0 (previous) | [0x01A8a773Bd268563DA3ECEa12993E6A79be135B5](https://testnet.bscscan.com/address/0x01A8a773Bd268563DA3ECEa12993E6A79be135B5) |
 | Launcher factory v1.1.0 (Run 7) | [0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962](https://testnet.bscscan.com/address/0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962) |
+| `CipherRaiseTradeModule` impl (Slot 3, standalone) | [0x33c712C5822CDb4405f047F63924139B10Cb4c1e](https://testnet.bscscan.com/address/0x33c712C5822CDb4405f047F63924139B10Cb4c1e) |
+| `CipherRaiseCustomData` impl (Slot 5, standalone) | [0xab45ccDf38B890EFD154616Be7Ce57Aeff7dc3c4](https://testnet.bscscan.com/address/0xab45ccDf38B890EFD154616Be7Ce57Aeff7dc3c4) |
 
-Existing clones keep their original implementation. Starting with v1.3, a raise must commit to a nonzero hash of the six parameter blobs at creation and supply matching blobs at launch. The signing script accepts v1.1, v1.2 and v1.3. It checks the matching factory's creation event, implementation and adapter, and requires the exact template hash even for older contracts that allowed an empty commitment.
+Existing clones keep their original implementation. Starting with v1.3, a raise must commit to a nonzero hash of the six parameter blobs at creation and supply matching blobs at launch. Starting with v1.4, raises also support optional `minContributors` (`CheckingCrowd = 5`, `confirmCrowd()`) and cancellable `cWBNB` (`0xFC337eBFf8bd53377bC2237AEbAdB2589F47fdD5`). The signing script accepts v1.1, v1.2, v1.3, and v1.4. It checks the matching factory's creation event, implementation and adapter, and requires the exact template hash even for older contracts that allowed an empty commitment.
 
 1. The [template](openfour-template.ts) fixes the preset and token terms before contributions. The launcher collects encrypted cWBNB balances.
 2. After the total is revealed and the unwrap completes, the fork operator runs [the signing script](openfour-sign-launch.ts) for the launcher. The signature binds the caller and encoded creation arguments. The script sets a one-hour expiry. Only the arguments and signature go into the Raise form, never a key.

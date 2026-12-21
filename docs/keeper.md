@@ -9,9 +9,10 @@ It holds no special rights. Every call it makes is permissionless, and the walle
 | Raise state | Keeper action |
 |---|---|
 | Open, deadline not reached | Wait. |
-| Open, deadline passed | `close()`. |
+| Open, deadline passed | `close()` (enters `CheckingCrowd` if `minContributors > 0`, else `Closing`). |
+| CheckingCrowd | Ask Zama for the public decryption of `nonzeroCount`, then `confirmCrowd(count, proof)`. Falls back to `abortStalledClose()` after 7 days (`CLOSE_TIMEOUT`). |
 | Closing | Ask Zama for the public decryption of the pool total, then `finalize(total, proof)`. If that has failed for 7 days (`CLOSE_TIMEOUT`) for any reason other than the RPC being unreachable, call `abortStalledClose()` so contributors can take refunds. |
-| Unwrapping | `finalizeUnwrap` on the quote token until the pooled quote arrives, then `launch()`. If the contract has been rejecting the launch for 24 hours after the reveal (`ABORT_LAUNCH_DELAY`), call `abortLaunch()`. A network failure never triggers the abort: the keeper backs off and tries again, because an abort is final. |
+| Unwrapping | `finalizeUnwrap` on the quote token until the pooled quote arrives, then `launch()`. If the contract has been rejecting the launch (or unwrap remains stalled on a `CancellableConfidentialQuoteToken` v2 wrapper) for 24 hours after the reveal (`ABORT_LAUNCH_DELAY`), call `abortLaunch()`. A network failure never triggers the abort: the keeper backs off and tries again, because an abort is final. |
 | Launched | Every `KEEPER_VAULT_SYNC_MS`, simulate `syncRevenue()` on the tax vault and send it only if it would add revenue. |
 | Refunding | Nothing. Each contributor pulls their own refund. |
 
@@ -37,6 +38,7 @@ LAUNCHER_ADDR=0x... PRIVATE_KEY_FILE=/path/to/key ./node_modules/.bin/tsx script
 | `PRIVATE_KEY_FILE` | Path to a file holding a funded BSC Testnet key. Use this, not `PRIVATE_KEY`. |
 | `KEEPER_STATE_FILE` | Remembers how far the launcher scan got, so a restart does not rescan. |
 | `KEEPER_EXTRA_LAUNCHERS` | Comma-separated launcher addresses to always watch. |
+| `KEEPER_IGNORE_LAUNCHERS` | Comma-separated launcher addresses to skip (defaults to Raise B `0xC48b130D11f284FF9964A63F238cc8E69f71D446` so its stalled-close test on 26 Dec 2026 08:54 UTC is never prematurely finalized). |
 | `KEEPER_LOOKBACK_DAYS` | How far back the first scan looks when there is no saved cursor (default 7). |
 | `KEEPER_HEALTH_PORT` | Serves `GET /healthz` on this port. |
 | `BSC_TESTNET_RPC_URL` | RPC endpoint. Use an archive node for anything older than about half a day. |

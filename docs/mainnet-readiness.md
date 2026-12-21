@@ -1,7 +1,7 @@
 # CipherRaise Mainnet Readiness
 
-- **Date:** 2026-12-18
-- **Verdict:** CipherRaise runs on BSC Testnet only. This page lists what blocks mainnet, what risk remains after those blockers clear, and what has to be true before anyone puts real money in.
+- **Date:** 2026-12-21
+- **Verdict:** CipherRaise (`v3.2.0` Flap / `openfour-v1.4.0` fork, 13/13 Sourcify `match`) runs on BSC Testnet only. This page lists what blocks mainnet, what risk remains after those blockers clear, and what has to be true before anyone puts real money in.
 
 ## 1. What blocks mainnet
 
@@ -16,12 +16,12 @@
 
 | Risk | What happens | Status |
 |---|---|---|
-| **`Unwrapping` stall has no on-chain exit.** | After `finalize`, if Zama's service never completes the unwrap of the pooled quote, both `launch()` and `abortLaunch()` revert and the funds sit in the launcher. | See [limits](limits.md). Not fixed. Fixing it means changing the contract. |
+| **`Unwrapping` stall on third-party/legacy wrappers.** | On CipherRaise's own `v3.2.0`/`v1.4.0` `CancellableConfidentialQuoteToken` wrappers, `abortLaunch()` calls `cancelUnwrap()` after 24 h to restore burnt `cQuote` handles. Legacy `v3.0.0`/`v1.3.0` wrappers and immutable third-party ERC-7984 tokens (e.g., Zama `cUSDT`) still have no on-chain cancel. | Fixed for CipherRaise v2 wrappers (`CancellableUnwrap.t.sol`, `AbortLaunch.t.sol`); mainnet caveat remains. |
 | **Flap's guardian can change the contracts.** | The guardian address controls beacon upgrades and the allowed quote adapters on both factories, so it can replace the implementation that existing launchers run. Contributors trust the guardian as well as the code. | Flap guardian `0x00004d58290854c5E9880F4b5B1993c6Ad8b0000`; upgrade functions are `onlyGuardian` in both factories. |
-| **Zama's key service is a trust point.** | Close and unwrap depend on Zama's threshold decryption. | Verify the operator set, availability and recovery procedures before mainnet deployment. |
-| **No minimum crowd size.** | A single contribution equals the public total. With two wallets, each can infer the other amount by subtraction. | The warning in the app does not enforce a minimum. That would require counting nonzero contributions under encryption and changing `finalize`. |
-| **The wallet count can be inflated.** | `contributorCount` counts every wallet that sent, including refused and zero-value attempts, so anyone can raise it cheaply. It cannot prove a wide crowd. | `ConfidentialCrowdLauncher.sol` lines 313-318; handled in the app by calling it "wallets that tried". |
-| **Little room to change the launcher.** | The v3.0.0 implementation is 23,461 bytes against the 24,576-byte limit, leaving 1,115 bytes. | `eth_getCode` for the [implementation](https://testnet.bscscan.com/address/0x7B7cB65d224Bf345B9a0aa6c4aDA8264a8B4f829) at block 149628631 and the local Forge runtime artifact. |
+| **Zama's key service is a trust point.** | Close, `confirmCrowd`, and unwrap depend on Zama's threshold decryption. | Verify the operator set, availability and recovery procedures before mainnet deployment. |
+| **Minimum crowd size is opt-in and not Sybil-proof.** | When `minContributors > 0`, `v3.2.0`/`v1.4.0` enforces a material threshold (`minCountedUnit = max(1, minRaise / (minContributors * 4))`) before revealing `totalRaised`. Setting `minContributors == 0` disables the check, and funded Sybils can still meet it. | Enforced in `v3.2.0`/`v1.4.0` (`MinCrowd.t.sol`); cost floor only. |
+| **The wallet count can be inflated.** | `contributorCount` counts every wallet that sent, including refused and zero-value attempts, so anyone can raise it cheaply. It cannot prove a wide crowd. | `ConfidentialCrowdLauncher.sol`; handled in the app by calling it "wallets that tried". |
+| **Little room to change the launcher.** | The `v3.2.0` implementation (`optimizer_runs = 50`) is **24,547 bytes** against the 24,576-byte EIP-170 limit, leaving **29 bytes** (`openfour-v1.4.0` is 21,846 B / 2,730 B headroom). Further Flap launcher features require refactoring or extracting logic. | `forge build --sizes` (21 Dec 2026); Sourcify `match` at `0x0e565C1663483c67CaC79fF2619708acff834840`. |
 | **Test coverage has limits.** | Echidna did not cover the `finalize` path or the tax vault, ran against mocks, and no bug was seeded to prove the properties can fail. | [Properties](../contracts/test/echidna/) |
 
 ## 3. What stays public, whatever else changes

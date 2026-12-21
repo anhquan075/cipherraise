@@ -21,7 +21,7 @@ Each row says what the party can do and which test or script shows it. Source li
 
 | Party | Sees | Can do | Shown by |
 |---|---|---|---|
-| Anyone watching the chain | Addresses, timing, wraps, the total after close, the launch, all trading | Send the public lifecycle steps (close, finalize, unwrap, abort) and contribute; cannot change any amount | `check-no-amount-leak.ts` finds no amount in inputs, logs or storage; `Contribute.t.sol` (the event carries no amount) |
+| Anyone watching the chain | Addresses, timing, wraps, the total after close (unless `minContributors` fails), the launch, all trading | Send the public lifecycle steps (close, confirmCrowd, finalize, unwrap, launch, abort) and contribute; cannot change any amount | `check-no-amount-leak.ts`, `Contribute.t.sol`, `MinCrowd.t.sol` |
 | A contributor | Their own amount, and whether a contribution was accepted | Learn the running total near the hard cap by probing | `Cap.t.sol` `test_hardCapIsAnOracle_refusedProbesRevealTheRunningTotal` |
 | A stranger asking Zama to decrypt | Nothing | Nothing | `check-decrypt-denied.ts`: refused for the contribution (user and public decryption) and the share |
 | The auditor, if named | Every wallet's running contribution and refunds | Derive each wallet's share and dividend from public figures. Fixed when the raise is created | `Access.t.sol`; live `verify` in `keeper-live-raise.ts` |
@@ -41,10 +41,11 @@ Each row says what the party can do and which test or script shows it. Source li
 | Credit an amount that was refused, or return and credit the same funds | Only the quote token may call the contribution callback, and a refused amount is credited as zero: `Contribute.t.sol`, `Cap.t.sol` |
 | Replay or redirect a signed claim | The signature binds contributor, recipient, submitter, nonce, deadline, chain and contract: `Eip712Claim.t.sol`. A vault signature cannot be withdrawn before its deadline (a limit) |
 | Claim more than the reserve | Shares are computed from the revealed total and cannot sum above the reserve: `ShareMath.t.sol` (`testFuzz_proRataShareConservation`, two wallets); the tranche split is checked in `CreatorVesting.t.sol`. No Echidna property reaches `finalize` or the shares |
-| Strand the funds | `abortLaunch` after 24 h and `abortStalledClose` after 7 days return them. A stalled Zama unwrap has no on-chain exit (a limit). Both aborts are unit tested (`AbortLaunch.t.sol`, `CloseFinalize.t.sol`); the live runs on testnet are scheduled for 20 and 26 Dec |
+| Strand the funds | `abortStalledClose` after 7 days (in `CheckingCrowd` or `Closing`) and unified `abortLaunch` after 24 h (re-wrapping completed unwraps OR calling `cancelUnwrap` on `CancellableConfidentialQuoteToken` v2 wrappers) return funds. Immutable third-party ERC-7984 wrappers and legacy `v3.0.0`/`v1.3.0` wrappers still carry the unwrap stall risk | `AbortLaunch.t.sol`, `CancellableUnwrap.t.sol`, `CloseFinalize.t.sol`, `MinCrowd.t.sol`; Raise B live `abortStalledClose` eligible 26 Dec 2026 08:54 UTC |
 | Take the creator's tranche early or redirect it | Owned by the creator, linear release: `CreatorVesting.t.sol` |
-| Many wallets controlled by one party | Not prevented. A per-wallet limit is checked under encryption but does not stop it |
-| A tiny crowd gives amounts away | Not prevented. The app's privacy-floor meter warns. A failed raise still reveals its total |
+| Many wallets controlled by one party | Funded Sybils paying `>= minCountedUnit` can still satisfy `minContributors` (raises Sybil cost floor; not Sybil-proof). Dust (1-wei) probes do not increment `nonzeroCount` | `MinCrowd.t.sol` |
+| A tiny crowd gives amounts away | On `v3.2.0`/`openfour-v1.4.0` raises with `minContributors > 0`, `confirmCrowd()` seals `totalRaised` and sets `crowdFailed = true` / `Refunding` when fewer than `minContributors` material wallets participated. When `minContributors == 0`, the app's privacy-floor meter warns only | `MinCrowd.t.sol` |
+| App-RPC IP correlation & claim recipient link | Opt-in fail-closed Nym Mixnet covers app-originated RPC reads only (MetaMask broadcasts & Cloudflare-fronted Zama relayer remain clearnet). ERC-5564 stealth `claimTo` uses WebCrypto PBKDF2+AES-GCM keystores across all 3 claim panels, but `Claimed(contributor, recipient)` is public on-chain and stealth unwrap requires independent gas | `nym-transport.test.ts`, `stealth.test.ts`, `nym-routing.spec.ts`, `evidence/nym-routing-report.json` |
 
 ## Misuse
 

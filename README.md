@@ -20,7 +20,7 @@ A public presale shows everyone how much a wallet put in. CipherRaise checks cap
 2. Open [Proof](https://cipherraise.vercel.app/proof?run=10) to follow the five-wallet launch. View [CRFIVE on Flap](https://testnet.flap.sh/bnb-testnet/0xdf75fd4999bc35427ec2c78c5f263a5c05017777) or check the public receipts against BSC Testnet.
 3. Read [what stays visible](https://cipherraise.vercel.app/visible). Addresses, timing, wraps, recipients and the final total are public. A small pool or a full unwrap can reveal an individual amount. A named auditor can decrypt contributions and infer payouts.
 
-> **Testnet only.** No independent audit. Do not use real funds. If the pooled unwrap never completes, neither launch nor abort can release the funds. See the [threat model](docs/threat-model.md) and [mainnet blockers](docs/mainnet-readiness.md).
+> **Testnet only.** No independent audit. Do not use real funds. On `v3.2.0` / `openfour-v1.4.0` raises using CipherRaise's `CancellableConfidentialQuoteToken` v2 wrappers, `abortLaunch()` can cancel a stalled unwrap after 24 h; legacy `v3.0.0`/`v1.3.0` and immutable third-party ERC-7984 wrappers still have no on-chain exit. See [architecture](docs/architecture.md), [threat model](docs/threat-model.md), and [mainnet blockers](docs/mainnet-readiness.md).
 
 ## Evidence
 
@@ -52,11 +52,11 @@ flowchart TD
     O -->|"Unused quote"| C["Encrypted cWBNB returns"]
 ```
 
-**Flap v3.0.0** accepts cUSD or cWBNB. Creation requires a fresh token address ending in `7777` and the Portal salt fee. An optional public creator allocation of up to 20% vests over 30 days to four years. It earns no contributor dividend. [Launcher](contracts/src/ConfidentialCrowdLauncher.sol) · [Vault](contracts/src/vault/CrowdTaxVault.sol)
+**Flap v3.2.0** (factory [`0x4AEb721D…c285`](https://testnet.bscscan.com/address/0x4AEb721D0b8cDcC88d498D63DAeC5154e402c285), `24,547 / 24,576 B`) accepts cancellable v2 `cUSD` or `cWBNB` wrappers (`24 h` `cancelUnwrap()` recovery). It adds optional `minContributors` (`CheckingCrowd = 5` → `confirmCrowd()`, keeping `totalRaised` sealed on undersized raises) and enforces `(minContributors - 1) * walletCap < hardCap` against 2-whale griefing. Creation requires a fresh token address ending in `7777` and the Portal salt fee. An optional public creator allocation of up to 20% vests over 30 days to four years and earns no contributor dividend. Previous `v3.0.0` (Run 10, Run 4, Run 2) stays preserved under `previousDeployments.v3_0_0`. [Launcher](contracts/src/ConfidentialCrowdLauncher.sol) · [Vault](contracts/src/vault/CrowdTaxVault.sol)
 
-**OpenFour v1.3.0** is for new raises on [our fork](scripts/openfour-fork-deploy.md), not Four.meme production. The [factory](https://testnet.bscscan.com/address/0x024bE2441972a9F3fAf2ae22B535F3bC800bD388) requires a nonzero settings hash. The launcher checks the settings again at launch. Existing clones keep their code, including Run 7 on v1.1.0. The Core signer must authorize launch after the total is known. The buy must sell out. Holders claim shares and unused cWBNB separately. [Adapter](contracts/src/adapters/OpenFourCrowdLauncher.sol)
+**OpenFour v1.4.0** (factory [`0xe3BdF68E…68B9`](https://testnet.bscscan.com/address/0xe3BdF68E053C05858835A405abC84284975568B9), `21,846 / 24,576 B`) is for new raises on [our fork](scripts/openfour-fork-deploy.md), not Four.meme production. It mirrors `MinCrowd`, `CheckingCrowd = 5`, and cancellable `cWBNB` recovery, and keeps the mandatory nonzero settings hash checked again at launch. Standalone ABI-aligned Slot-3 (`CipherRaiseTradeModule`) and Slot-5 (`CipherRaiseCustomData`) implementations are deployed and verified on Sourcify. Existing clones keep their code, including Run 8 on `v1.3.0` and Run 7 on `v1.1.0`. The Core signer must authorize launch after the total is known. The buy must sell out. Holders claim shares and unused cWBNB separately. [Adapter](contracts/src/adapters/OpenFourCrowdLauncher.sol)
 
-**Recovery** depends on the stage. A stalled close and a completed unwrap followed by a failed launch have distinct timeout paths. A [keeper](docs/keeper.md) can advance eligible Flap raises, but it cannot force an unfinished unwrap to complete.
+**Recovery** depends on the stage. Stalled `CheckingCrowd`/`Closing` decryptions time out after 7 days via `abortStalledClose()`, and `abortLaunch()` after 24 h either re-wraps unwrapped quote or calls `cancelUnwrap()` on CipherRaise v2 wrappers. A [keeper](docs/keeper.md) can advance eligible Flap raises and skips Raise B by default via `KEEPER_IGNORE_LAUNCHERS`. See [docs/architecture.md](docs/architecture.md) for the full diagram.
 
 ## Run locally
 
@@ -81,7 +81,7 @@ pnpm exec tsx apps/web/scripts/check-demo-targets.ts
 
 The first command checks 24 selected receipts across the three runs, including both trades in the launched Flap pool and the original Run 7 factory event. It reconciles the public OpenFour budget against spend, rewrapped quote and rounding residue. It also checks sampled permissions, not private amounts.
 
-The second follows factory pointers and compares [deployment records](contracts/deployments/bsc-testnet.json) with Sourcify. On 21 Dec 2026, nine Flap contracts had runtime matches and both OpenFour v1.3 contracts had exact runtime matches. Neither Flap beacon nor the OpenFour Core, Registry or WBNB adapter had a record. No BscScan source verification is claimed.
+The second follows factory pointers and compares [deployment records](contracts/deployments/bsc-testnet.json) with Sourcify. On 21 Dec 2026, all 12 active contracts (including both cancellable quote wrappers, `v3.2.0` Flap factory/impl, `CrowdTaxVaultFactory`/impl v2, `openfour-v1.4.0` factory/impl, and `OpenFourWbnbAdapter` v2) plus both standalone OpenFour Slot-3/Slot-5 module implementations have Sourcify runtime `match` records (`13/13` newly deployed verified). Neither Flap beacon nor OpenFour Core/Registry had a record. No BscScan source verification is claimed.
 
 The [Flap launcher v3.1.0](https://repo.sourcify.dev/97/0xeD5f45A96Ba6A74C80a347A84aA1e6C1b931Ef0A) and [vault v2.1.1](https://repo.sourcify.dev/97/0xF28E54aad9b8fC65732dD342A93Bbf6ca2Bd5D02) also have exact runtime matches. Neither is active. Only Flap's Guardian can change the beacon targets. The new vault caps each sync at the remaining capacity of both the vault and the wrapper. Do not activate the superseded v2.1.0 vault.
 
@@ -103,7 +103,7 @@ The fork tests require RPC access and use mock FHE. With preview running on port
 
 ## Source and licensing
 
-[Web app](apps/web/src/) · [Contracts](contracts/src/) · [Testnet runs](evidence/) · [Gas measurements](docs/gas-table.md) · [MIT license](LICENSE)
+[Web app](apps/web/src/) · [Contracts](contracts/src/) · [Architecture](docs/architecture.md) · [Testnet runs](evidence/) · [Gas measurements](docs/gas-table.md) · [MIT license](LICENSE)
 
 The app also includes an opt-in **Nym app-RPC routing** toggle with a 4-part JSON report (`/visible`, covering app-originated RPC reads only — wallet-extension broadcasts use the wallet's own RPC) and **WebCrypto PBKDF2+AES-GCM stealth keystores** for `claimTo` / `claimToWithSig` across share, dividend, and OpenFour returned-quote claims, plus an in-memory stealth balance viewer on `/wallet`. See [docs/limits.md](docs/limits.md) for the `Claimed(contributor, recipient)` and gas-funding boundaries.
 
