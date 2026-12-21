@@ -1,9 +1,9 @@
 # CipherRaise gas by wallet count
 
-- **Date:** 2026-12-18
+- **Updated:** 20 Dec 2026, Flap v3.0.0
 - **What this answers:** does the cost of a raise grow with the number of wallets that join it?
 - **Short answer:** in the test below it does not. The rows for 10, 50 and 100 wallets agree to within 25 gas on every step, and the 1-wallet row differs only in `claim` (about 40,000 gas lower, cause not investigated). The contract never loops over contributors. The one thing that grows with the crowd is the number of contribution transactions, and each of those is paid by the wallet that sends it.
-- **What this does not answer:** what 100 wallets cost on the live Zama service. The live table below predates the three-wallet evidence runs. See [what the mock leaves out](#what-the-mock-leaves-out).
+- **What this does not answer:** what 100 wallets cost on the live Zama service. The largest Flap run sampled here has three wallets. See [what the mock leaves out](#what-the-mock-leaves-out).
 
 ## The test run
 
@@ -13,7 +13,7 @@ The numbers come from `contracts/test/gas/GasByWalletCount.t.sol`, which runs a 
 ./scripts/gas-table.sh
 ```
 
-The script runs Foundry 1.5.1 with `--isolate`, which makes every top-level call its own transaction. Without it all steps share one warm transaction, and storage the setup already touched looks cheaper than it would on chain. With `--isolate`, `close` measured 86,397 gas instead of 29,233, so the flag matters.
+The 20 Dec run used Forge 1.11.0 with `--isolate`, which makes every top-level call its own transaction. Without it all steps share one warm transaction, and storage the setup already touched looks cheaper than it would on chain.
 
 Each figure is the `gasleft()` difference around one call. It is close to the transaction's gas, not exact.
 
@@ -23,14 +23,14 @@ FHE runs on the mock coprocessor in `contracts/test/mocks/FheMocks.sol`. The Por
 
 | Wallets | contribute (first) | contribute (last) | close | finalize | finalizeUnwrap | launch | claim | claimTo |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 3,387,305 | 3,387,305 | 86,397 | 1,096,889 | 92,324 | 4,460,629 | 1,705,048 | n/a |
-| 10 | 3,387,315 | 3,243,562 | 86,397 | 1,096,890 | 92,337 | 4,460,629 | 1,744,848 | 1,779,504 |
-| 50 | 3,387,315 | 3,243,565 | 86,397 | 1,096,906 | 92,342 | 4,460,629 | 1,744,848 | 1,779,504 |
-| 100 | 3,387,316 | 3,243,567 | 86,397 | 1,096,913 | 92,349 | 4,460,629 | 1,744,848 | 1,779,504 |
+| 1 | 3,387,305 | 3,387,305 | 86,419 | 1,099,667 | 101,923 | 4,590,146 | 1,612,899 | n/a |
+| 10 | 3,387,315 | 3,246,362 | 86,419 | 1,099,668 | 101,937 | 4,590,146 | 1,652,699 | 1,687,399 |
+| 50 | 3,387,315 | 3,246,364 | 86,419 | 1,099,685 | 101,942 | 4,590,146 | 1,652,699 | 1,687,399 |
+| 100 | 3,387,316 | 3,246,368 | 86,419 | 1,099,690 | 101,949 | 4,590,146 | 1,652,699 | 1,687,399 |
 
 - `claimTo` is `n/a` at one wallet because a single wallet has no second claimant to redirect, so that path is not run.
-- The first contribution costs about 144,000 gas more than later ones in the mock, and about 61,000 more in the live run below. Why was not investigated.
-- `finalize` rises by 24 gas from 1 to 100 wallets and `finalizeUnwrap` by 25. The revealed total differs between rows (10 to 1,000 in 6-decimal units), and the cause was not investigated.
+- The first contribution costs about 141,000 gas more than later ones in the mock, and about 61,000 more in the live run below. Why was not investigated.
+- `finalize` rises by 23 gas from 1 to 100 wallets and `finalizeUnwrap` by 26. The revealed total differs between rows (10 to 1,000 in 6-decimal units), and the cause was not investigated.
 - `claim` is about 40,000 gas lower at one wallet than at 10 or more. Cause not investigated.
 
 ### Live on BSC testnet
@@ -59,6 +59,20 @@ Recorded on 19 Dec 2026 on the `v3.0.0` launcher. The relayer-bound `claimToWith
 
 On 20 Dec 2026, [raise A](submission/checklist.md) used 384,503 gas for `abortLaunch` and 507,706 gas for the subsequent refund. These are receipt figures, not HCU measurements.
 
+### Three-wallet Flap run
+
+The separate [scripted Run 1](../evidence/testnet-run-1/transactions.md) uses `ev1_*` in the deployment record, not `livePhase3E2E`. All 11 receipts below succeeded at blocks 149362956 through 149363696. Three distinct addresses sent contributions. Gas is `gasUsed` per transaction, not a measurement of private credits or proof that wallet count caused the difference between launches.
+
+| Step | Gas |
+|---|---|
+| Create | 886,397 |
+| Contributions in wallet order | 1,296,261 / 1,235,392 / 1,235,404 |
+| Close | 98,275 |
+| Finalize | 800,298 |
+| Finalize unwrap | 396,712 |
+| Launch | 7,822,595 |
+| `claimTo`, each of three wallets | 528,914 |
+
 ## What the numbers show
 
 - **No step depends on the crowd.** The contract keeps one encrypted total and one encrypted amount per wallet. It never walks a list of wallets, so there is no step whose cost multiplies by the wallet count.
@@ -73,13 +87,13 @@ The mock figures and the live figures differ, in both directions, so the mock is
 | Step | Mock, 1 to 100 wallets | Live | Reading |
 |---|---|---|---|
 | contribute | 3.2 to 3.4 million | 1.2 to 1.3 million | the mock charges about 2.6 times more |
-| `claimTo` | 1.8 million | 0.53 million | the mock charges about 3.3 times more |
-| `launch` | 4.5 million | 8.5 million | the mock charges less: `PortalMock` derives the pool address from a hash and never creates a pool or deploys the token (`test/mocks/PortalMock.sol:72,82`) |
-| `finalizeUnwrap` | 92,000 | 397,000 | the mock charges less. It checks one signer's signature; the live check and the wrapper's live work were not compared |
+| `claimTo` | 1.69 million | 0.53 million | the mock uses about 3.2 times as much gas |
+| `launch` | 4.59 million | 7.82 to 8.49 million | the mock charges less: `PortalMock` derives the pool address from a hash and never creates a pool or deploys the token (`test/mocks/PortalMock.sol:72,82`) |
+| `finalizeUnwrap` | 102,000 | 397,000 | the mock charges less. It checks one signer's signature; the live check and the wrapper's live work were not compared |
 
 Three things are not measured at all:
 
-- **Live cost at more than two wallets.** No live raise has had more.
+- **Live cost at more than three wallets.** The five-wallet Flap recording is pending.
 - **The live coprocessor's own limits.** The Zama service limits how much encrypted work one transaction or block may carry. The mock does not model this. The count of each transaction type against Zama's published limits is in [the FHE cost count](#fhe-cost-by-transaction-a-count-not-a-measurement); it is a count from a price table, not a measurement.
 - **Block space.** Whether many contributions in the same block would crowd each other out was not tested.
 

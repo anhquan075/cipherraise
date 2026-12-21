@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { pathToFileURL } from "node:url";
 import { createConfig } from "@zama-fhe/sdk/viem";
 import { bscTestnet, node } from "@zama-fhe/sdk/node";
 import { ZamaSDK } from "@zama-fhe/sdk";
@@ -213,7 +214,7 @@ async function readSnapshot(ctx: Ctx, launcher: Address): Promise<LauncherSnapsh
   return snapshot;
 }
 
-async function stepLauncher(ctx: Ctx, launcher: Address): Promise<StepResult> {
+export async function stepLauncher(ctx: Ctx, launcher: Address): Promise<StepResult> {
   const snapshot = await readSnapshot(ctx, launcher);
   const action = decideAction(snapshot);
 
@@ -571,9 +572,11 @@ async function main() {
   }
 }
 
-main()
-  .then(() => process.exit(0))
-  .catch((err) => {
-    console.error(errorText(err));
-    process.exit(1);
-  });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main()
+    .then(() => process.exit(0))
+    .catch((err) => {
+      console.error(errorText(err));
+      process.exit(1);
+    });
+}
