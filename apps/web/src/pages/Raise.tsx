@@ -32,7 +32,7 @@ import { RaiseBlock } from "../components/RaiseBlock";
 import { PrivacyFloor } from "../components/PrivacyFloor";
 import { AuditorNote } from "../components/AuditorNote";
 import { MotionSwap } from "../components/MotionSwap";
-import { formatDuration } from "../lib/raise-form-validation";
+import { TokenSplit } from "../components/TokenSplit";
 import { actionLabels, getReceipts, receiptKey, subscribeReceipts, waitForRaiseTx, type RaiseReceipt } from "../lib/raise-receipts";
 import { usePageMeta } from "../lib/use-page-meta";
 import { UNKNOWN_FACTORY, findRaiseFactory, raiseProvenanceProblem } from "../lib/raise-provenance";
@@ -504,10 +504,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                     <RaiseBlock title="Contribute" privacy="locked" wide>
                       <AuditorNote auditor={raise.auditor} launcher={raise.address} fork={raise.launcherKind === "openfour"} />
                       {raise.creatorBps > 0 && (
-                        <p className="meta-txt" data-testid="tranche-notice">
-                          Creator share: {raise.creatorBps / 100}% of distributed supply (public, vests over{" "}
-                          {formatDuration(raise.vestingDuration)}).
-                        </p>
+                        <TokenSplit bps={raise.creatorBps} seconds={raise.vestingDuration} />
                       )}
                       {issue ? <p className="meta-txt">Contributions are unavailable until the template check passes.</p>
                         : <ContributeSteps key={`${raise.address}:${userAddr}`} raise={raise} onSuccess={() => void loadRaise()} />}

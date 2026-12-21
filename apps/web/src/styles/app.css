@@ -944,6 +944,27 @@ p.meta-txt {
   color: var(--color-ink);
 }
 
+.detail-rows {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  container-type: inline-size;
+}
+.detail-rows > div {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 27%) minmax(0, 1fr);
+  gap: var(--space-xs);
+  align-items: baseline;
+  padding-block: var(--space-xs);
+}
+.detail-rows > div + div { border-top: 1px solid var(--color-rule); }
+.detail-rows dt { color: var(--color-ink-2); }
+.detail-rows dd { margin: 0; overflow-wrap: anywhere; color: var(--color-ink); }
+.detail-rows a { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; }
+@container (max-width: 20rem) {
+  .detail-rows > div { grid-template-columns: minmax(0, 1fr); gap: var(--space-3xs); }
+}
+
 .seg-group {
   display: inline-flex;
   flex-wrap: wrap;
@@ -2904,12 +2925,6 @@ textarea.input {
   background: transparent;
   color: var(--color-accent);
   font-weight: 500;
-}
-
-.status-body__lead {
-  color: var(--color-ink);
-  font-size: var(--text-body);
-  line-height: 1.7;
 }
 
 /* From and to, each as a chip with the box's icon, joined by an arrow. */

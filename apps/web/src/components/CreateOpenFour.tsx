@@ -3,6 +3,8 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, Eye, Rocket, Signature, TicketCheck } from "lucide-react";
 import { FactStrip } from "./FactStrip";
+import { TokenSplit } from "./TokenSplit";
+import { DetailRows } from "./DetailRows";
 import { MotionCollapse } from "./MotionSwap";
 import { RaiseVisualPreview } from "./RaiseVisualPreview";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
@@ -171,7 +173,7 @@ export function CreateOpenFour() {
               const error = touched[f.name] || submitted ? errors[f.name] : undefined;
               const hint =
                 f.name === "saleDuration" && !errors.saleDuration
-                  ? `That is ${formatDuration(duration)}.`
+                  ? formatDuration(duration)
                   : f.name === "walletCap" && !error
                     ? warning
                     : null;
@@ -247,17 +249,21 @@ export function CreateOpenFour() {
                   );
                 })}
               </div>
+              <FactStrip label="Auditor rights" items={[
+                [Signature, "Auditor fixed at creation · Zero address for none"],
+                [Eye, "Reads all credits and refunds · Can infer shares and returns"],
+              ]} />
+              {!errors.creatorBps && !errors.vestingDuration &&
+                <TokenSplit bps={Number(form.creatorBps)} seconds={Number(form.vestingDuration)} />}
             </MotionCollapse>
           </div>
-          <p className="meta-txt">
-            Preset {OPENFOUR_TEMPLATE.presetId.toString()} fixes the WBNB quote, supply and sale amount. This form includes the template hash{" "}
-            <span className="num" title={OPENFOUR_TEMPLATE.paramsHash}>{shortHex(OPENFOUR_TEMPLATE.paramsHash)}</span>.
-            The contract rejects an empty hash and checks these settings again at launch. Core:{" "}
-            <a className="accent-link" href={addressUrl(OPENFOUR_CORE_ADDRESS)} target="_blank" rel="noreferrer">
-              {OPENFOUR_CORE_ADDRESS.slice(0, 8)}…{OPENFOUR_CORE_ADDRESS.slice(-4)}
-            </a>
-            .
-          </p>
+          <DetailRows rows={[
+            [`Preset ${OPENFOUR_TEMPLATE.presetId}`, "Fixed WBNB quote, supply and sale amount"],
+            ["Required hash", <span title={OPENFOUR_TEMPLATE.paramsHash}>{shortHex(OPENFOUR_TEMPLATE.paramsHash)} · Rechecked at launch</span>],
+            ["Fork Core", <a className="accent-link num" href={addressUrl(OPENFOUR_CORE_ADDRESS)} target="_blank" rel="noreferrer">
+              {shortHex(OPENFOUR_CORE_ADDRESS)}
+            </a>],
+          ]} />
         </section>
       </div>
 

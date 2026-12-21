@@ -75,7 +75,6 @@
 .trail-overview h2 { font-size: var(--text-display); }
 .trail-overview h2 a { display: inline-flex; gap: var(--space-sm); align-items: center; text-decoration: none; }
 .trail-overview h2 svg, .trail-overview h2 a:hover { color: var(--color-accent); }
-.trail-context { font-size: var(--text-md); max-width: 56ch; color: var(--color-ink-2); }
 .payout-score {
   grid-area: 1 / 2 / 3;
   justify-self: center;
@@ -121,17 +120,8 @@
   pointer-events: none;
 }
 .receipt-trail .receipt-scene { border-radius: var(--radius-card); align-items: start; }
-.receipt-scene p { font-size: var(--text-md); }
 .dividend-breakdown { margin-top: var(--space-xs); }
-.dividend-breakdown dl { margin: var(--space-md) 0; }
-.dividend-breakdown dl > div {
-  display: grid;
-  grid-template-columns: 5rem 1fr;
-  gap: var(--space-xs);
-  padding-block: var(--space-2xs);
-}
-.dividend-breakdown dt { color: var(--color-ink-2); }
-.dividend-breakdown dd { margin: 0; }
+.dividend-breakdown > dl { margin-block: var(--space-sm); }
 .dividend-breakdown details {
   border-block: 1px solid var(--color-rule-2);
 }
@@ -151,7 +141,6 @@
   background: var(--color-paper);
   color: var(--color-accent);
 }
-.dividend-breakdown details p { font-size: var(--text-sm); }
 .receipt-source {
   display: flex;
   justify-content: space-between;
@@ -247,7 +236,6 @@
   }
   .trail-overview > .stack-sm { gap: var(--space-xs); }
   .trail-overview h2 { font-size: var(--text-2xl); }
-  .trail-context, .receipt-scene p { font-size: var(--text-sm); }
   .payout-score { grid-area: auto; width: min(100%, 21rem); }
   .payout-flow { font-size: 19px; }
   .trail-overview .recorded-check .btn { width: 100%; min-height: 44px; }

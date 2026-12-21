@@ -37,12 +37,19 @@
 @media (max-width: 57rem) {
   .hero-console { grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); }
   .hero-console .hero-copy { align-items: center; text-align: center; gap: var(--space-md); }
+  .hero-console .hero-copy h1 {
+    font-size: clamp(2rem, 10cqi, 3rem);
+    gap: var(--space-sm);
+    letter-spacing: var(--tracking-display);
+  }
   .hero-console .hero-actions { justify-content: center; }
   .hero-console .hero-copy .lead { font-size: var(--text-md); max-width: 38ch; text-wrap: balance; }
   .hero-console .signal-core { max-height: clamp(7rem, 19svh, 12rem); width: 100%; }
 }
 @media (max-width: 40rem) {
-  .hero-console .hero-actions .btn { min-height: 46px; }
+  .hero-console .hero-launch,
+  .hero-console .hero-copy .lead { font-size: var(--text-sm); }
+  .hero-console .hero-actions .btn { min-height: 46px; font-size: var(--text-sm); }
   .hero-stage:has(.hero-console) { padding-top: calc(var(--nav-h) + var(--space-md)); }
 }
 
@@ -57,7 +64,6 @@
 }
 .receipt-scene h3 { font-size: var(--text-section); line-height: var(--lh-heading); }
 .receipt-scene h3 svg, .ledger-list button > svg:first-child { color: var(--color-accent); }
-.receipt-scene p { color: var(--color-ink-2); }
 .receipt-events { margin: 0; padding: 0; list-style: none; }
 .receipt-events li { position: relative; }
 .receipt-events li:not(:last-child)::before {

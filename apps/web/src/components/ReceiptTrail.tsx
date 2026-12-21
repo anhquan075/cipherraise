@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight, ChevronDown, ExternalLink, Receipt, Users, Lock, Wallet, Send } from "lucide-react";
 import { FactStrip } from "./FactStrip";
+import { DetailRows } from "./DetailRows";
 import { Link, useSearchParams } from "react-router-dom";
 import { proofHashes, RUN_FOUR, RUN_SEVEN, RUN_EIGHT, RUN_TEN } from "../lib/proof-ledger";
 import { demoHolders, dividendDemo, flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
@@ -82,7 +83,7 @@ function Milestone({ title }: { title: (typeof RUN_FOUR)[number]["title"] }) {
   );
 }
 
-function DividendBreakdown() {
+function DividendBreakdown({ facts }: { facts: (typeof RUN_TEN)[number]["facts"] }) {
   const direct = demoHolders.filter(holder => holder.result.claim === "direct").length;
   return (
     <div className="dividend-breakdown">
@@ -90,15 +91,19 @@ function DividendBreakdown() {
         [Wallet, `${direct} direct claims`],
         [Send, `${demoHolders.length - direct} relayed`],
       ]} />
-      <dl>
-        <div><dt>Wallet B</dt><dd>Signed and received cUSD</dd></div>
-        <div><dt>Wallet A</dt><dd>Paid gas for B</dd></div>
-      </dl>
+      <DetailRows rows={facts} />
       <details className="preset-method">
         <summary>How the wallets checked their payouts <ChevronDown size={16} aria-hidden="true" /></summary>
-        <p>Each wallet decrypted its cUSD balance before and after claiming. The increase matched this formula:</p>
+        <DetailRows rows={[
+          ["Local check", "Decrypted cUSD after claim minus balance before"],
+          ["Result", "All five increases matched the formula"],
+        ]} />
         <code>{flapDemo.rule}</code>
-        <p>At block {flapDemo.permissionBlock}, only the owner among the five could read each checked record. One operator ran the script, not a browser extension. Public receipts cannot prove amounts.</p>
+        <DetailRows rows={[
+          ["Permissions", `Block ${flapDemo.permissionBlock} · Owner only among five wallets`],
+          ["Method", "One operator · Scripted, not a browser extension"],
+          ["Receipts", "Cannot prove private amounts"],
+        ]} />
       </details>
     </div>
   );
@@ -160,8 +165,13 @@ export function ReceiptTrail() {
             [Users, "1 operator · 5 scripted wallets"],
             [Receipt, "Public claim receipts"],
             [Lock, "Payout amounts checked locally only"],
-          ]} /> : <p className="trail-context">{fork ? "Our OpenFour testnet fork, not Four.meme production." :
-            "Run 4 used injected test wallets. Dividend amounts were not checked."}</p>}
+          ]} /> : <FactStrip label="Scope of verification" items={fork ? [
+            [Users, "3 scripted wallets · Our fork and signer"],
+            [Lock, `${launcherLabel(historical ? DEPLOYMENTS.openfour.run.version : eight.version)} · Not Four.meme production`],
+          ] : [
+            [Users, "Injected test wallets"],
+            [Receipt, "Dividend amounts unchecked"],
+          ]} />}
         </div>
         {number === 10 && <button className="payout-score" type="button" aria-controls="milestone-receipts"
           aria-label={`See dividends. ${matchedDividends} of ${flapDemo.results.length} local payout checks passed.`}
@@ -203,7 +213,7 @@ export function ReceiptTrail() {
                 Step {index + 1}/{trail.length} · {step.receipts.length} of {total} receipts
               </span>
               <h3 className="row-wrap">{step.route[0]} <ArrowRight aria-label="to" size={21} /> {step.route[1]}</h3>
-              {number === 10 && last ? <DividendBreakdown /> : <p>{step.summary}</p>}
+              {number === 10 && last ? <DividendBreakdown facts={step.facts} /> : <DetailRows rows={step.facts} />}
               {last && <Link className="accent-link inference-link" to="/visible">What can observers infer? <ArrowRight size={14} aria-hidden="true" /></Link>}
             </MotionSwap>
             <button type="button" className={`btn btn--sm ${last ? "btn--ghost" : "btn--primary"}`}
@@ -229,12 +239,10 @@ export function ReceiptTrail() {
         </div>
       </div>
       <div className="row-between">
-        {fork ? <p className="meta-txt">
-          {launcherLabel(historical ? DEPLOYMENTS.openfour.run.version : eight.version)} · Our scripted testnet fork and signer, not Four.meme production.{" "}
+        {fork ?
           <Link className="accent-link" to={`/proof?run=${historical ? 8 : 7}&step=${step.title.toLowerCase()}`}>
             {historical ? "View Run 8 (v1.3)" : "Compare Run 7 (v1.1)"}
           </Link>
-        </p>
           : <Link className="accent-link" to={legacy ? dividendDemo : `/proof?run=4&step=${step.title.toLowerCase()}`}>
             {legacy ? "See five checked payouts in Run 10" : "Compare Run 4 (two claims)"}
           </Link>}

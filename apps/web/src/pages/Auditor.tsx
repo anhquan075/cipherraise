@@ -1,7 +1,8 @@
 import { HintButton } from "../components/HintButton";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowRight, Ban, Calculator, Eye, KeyRound, Plus, Search, Signature } from "lucide-react";
+import { ArrowRight, Ban, Calculator, Eye, Plus, Search, Signature } from "lucide-react";
+import { AccessPreview } from "../components/AccessPreview";
 import { FactStrip } from "../components/FactStrip";
 import { usePageMeta } from "../lib/use-page-meta";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
@@ -45,8 +46,8 @@ function LauncherPicker() {
         <header className="stack-sm">
           <h1>Auditor view</h1>
           <FactStrip label="Auditor permissions" items={[
-            [Search, "Look up a raise without a wallet"],
-            [KeyRound, "Only the named auditor can decrypt others’ deposits"],
+            [Search, "Wallet-free lookup"],
+            [Signature, "Named auditor signs to decrypt"],
             [Ban, "Read only · Cannot move funds"],
           ]} />
         </header>
@@ -65,7 +66,7 @@ function LauncherPicker() {
             />
           </label>
           <p id="launcher-help" className="meta-txt" role="status">
-            {input.status === "invalid" ? input.reason : "Use the launcher address, not a wallet or token."}
+            {input.status === "invalid" ? input.reason : valid ? shortHex(input.address) : "Raise link or launcher address only"}
           </p>
           <div className="row-wrap">
             <HintButton type="submit" className="btn btn--primary btn--sm" reason={!valid && "Enter the launcher address: 0x followed by 40 hex digits."}>
@@ -77,6 +78,7 @@ function LauncherPicker() {
             </Link>
           </div>
         </form>
+        <AccessPreview initialRole="Auditor" />
       </div>
     </div>
   );

@@ -37,9 +37,11 @@ export function FlowCalls({ stepIdx, callIdx, onSelectCall }: Props) {
         </header>
         <div aria-live="polite">
           <MotionSwap swapKey={`${stepIdx}-${callIdx}`} className="status-body">
-            <p className="status-body__lead">
-              <RichText>{call.does}</RichText>
-            </p>
+            <div className="route-line">
+              <RouteEnd node={call.from} />
+              <ArrowRight size={14} aria-label="to" className="route-line__arrow" />
+              <RouteEnd node={call.to} />
+            </div>
             {call.offChain && <span className="route-line__tag">Off chain</span>}
           </MotionSwap>
         </div>
@@ -48,11 +50,7 @@ export function FlowCalls({ stepIdx, callIdx, onSelectCall }: Props) {
         </button>
         <MotionCollapse open={details}>
           <MotionSwap swapKey={`${stepIdx}-${callIdx}`} className="status-explain">
-            <p className="route-line" aria-label={`${FLOW_NODES[call.from].name} to ${FLOW_NODES[call.to].name}`}>
-              <RouteEnd node={call.from} />
-              <ArrowRight size={14} aria-hidden="true" className="route-line__arrow" />
-              <RouteEnd node={call.to} />
-            </p>
+            <RichText>{call.does}</RichText>
             <FnSignature fn={call.fn} />
             <p><RichText>{call.effect}</RichText></p>
           </MotionSwap>

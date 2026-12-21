@@ -5,6 +5,26 @@ import run10 from "../src/data/flap-run-10.json" with { type: "json" };
 const { run2 } = deployments.cipherraise.livePhase3E2E;
 const paths = ["/", "/sandbox", "/proof", `/raise/${run10.launcher}`, "/create", "/wallet", "/visible", "/auditor"];
 
+test("Wallet expands verified custom contracts and clears them on token change", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 820 });
+  await page.goto("/wallet");
+  const details = page.getByTestId("wallet-ctoken-details");
+  const summary = details.locator("summary");
+  await expect(summary).toBeVisible({ timeout: 15_000 });
+  await expect(details.locator("dl")).toBeHidden();
+  await summary.press("Enter");
+  await expect(details.locator("dl")).toContainText("CipherRaise deployment");
+  await page.getByRole("button", { name: /Custom.*cTOKEN/ }).click();
+  const input = page.locator("#wallet-custom-token");
+  await input.fill(run10.shareToken);
+  await expect(details.locator("dl")).toBeVisible({ timeout: 15_000 });
+  await expect(details.getByRole("link")).toHaveText([run10.shareToken, run10.token, run10.launcher], { ignoreCase: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await details.screenshot({ path: testInfo.outputPath("contracts-320.png"), animations: "disabled" });
+  await input.clear();
+  await expect(details).toHaveCount(0);
+});
+
 test("the first action fits on each demo page without sideways scrolling", async ({ page }, testInfo) => {
   test.setTimeout(75_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
