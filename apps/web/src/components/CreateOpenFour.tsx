@@ -1,7 +1,8 @@
 import { HintButton, walletHint } from "./HintButton";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronDown, Rocket } from "lucide-react";
+import { ChevronDown, Eye, Rocket, Signature, TicketCheck } from "lucide-react";
+import { FactStrip } from "./FactStrip";
 import { MotionCollapse } from "./MotionSwap";
 import { RaiseVisualPreview } from "./RaiseVisualPreview";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
@@ -134,9 +135,12 @@ export function CreateOpenFour() {
         <section className="wb-section" aria-labelledby="create-of-note">
           <header className="stack-xs" data-testid="openfour-note">
             <h2 id="create-of-note" className="wb-section__title">OpenFour on BSC Testnet</h2>
-            <p className="meta-txt">This creates a raise on our own fork of OpenFour, not on OpenFour production. Token launch requires the Core signer’s approval.</p>
-            <p className="meta-txt">The sale must sell out. Claim unused funds as cWBNB. No tax vault.</p>
-            <p className="meta-txt">Deposits are encrypted. Wrap amounts, addresses and the final total are public.</p>
+            <p className="meta-txt">Runs on our own fork of OpenFour, not on OpenFour production.</p>
+            <FactStrip label="Fork requirements" items={[
+              [Signature, "Core signer approval required"],
+              [TicketCheck, "Sell-out required · cWBNB returns · No tax vault"],
+              [Eye, "Public: wraps, addresses and final total"],
+            ]} />
           </header>
           <div className="stack-xs">
             <span className="label-txt">Set limits by raise size</span>

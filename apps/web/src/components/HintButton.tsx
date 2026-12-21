@@ -29,7 +29,8 @@ function DisabledButton({ reason, ...props }: Props & { reason: string }) {
     const box = anchor.current.getBoundingClientRect();
     const { offsetWidth: width, offsetHeight: height } = tip.current;
     const left = Math.min(window.innerWidth - width - 8, box.left + (box.width - width) / 2);
-    const above = box.top >= height + 96 || box.bottom + height + 12 > window.innerHeight;
+    const above = (!anchor.current.closest("form[role=search]") && box.top >= height + 96)
+      || box.bottom + height + 12 > window.innerHeight;
     const top = above ? box.top - height - 6 : box.bottom + 6;
     tip.current.dataset.side = above ? "above" : "below";
     tip.current.style.left = `${Math.max(8, left)}px`;

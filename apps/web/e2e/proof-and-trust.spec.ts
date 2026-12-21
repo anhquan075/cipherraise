@@ -14,7 +14,7 @@ test("the wallet-free tour distinguishes the simulation, live fork and visibilit
   await expect(page).toHaveURL("/visible");
 });
 
-test("CRFIVE separates public receipts from local checks on Home, Proof and Raise", async ({ page }) => {
+test("CRFIVE separates public receipts from local checks on Home, Proof and Raise", async ({ page }, testInfo) => {
   const token = "https://testnet.flap.sh/bnb-testnet/0xdf75fd4999bc35427ec2c78c5f263a5c05017777";
   const flap = page.getByRole("link", { name: "CRFIVE on Flap" });
   await page.goto("/");
@@ -26,6 +26,9 @@ test("CRFIVE separates public receipts from local checks on Home, Proof and Rais
   await expect(trail).toContainText("5/5");
   await expect(trail).toContainText("5 of 23 receipts");
   await expect(trail.getByText("Local pass")).toHaveCount(5);
+  await expect(trail.getByLabel("Claim routes").getByRole("listitem")).toHaveText(["4 direct claims", "1 relayed"]);
+  await expect(trail.getByText("Signed and received cUSD")).toBeVisible();
+  await expect(trail.getByText("Paid gas for B")).toBeVisible();
   await expect(trail.getByRole("link", { name: /B · relayed/ })).toHaveAttribute("href", /5f4effd7/);
   await trail.getByText("How the wallets checked their payouts").click();
   for (const width of [320, 360, 390, 1280]) {
@@ -34,8 +37,21 @@ test("CRFIVE separates public receipts from local checks on Home, Proof and Rais
   }
   await trail.getByRole("button", { name: "Check Run 10 on chain" }).click();
   await expect(trail.getByRole("button", { name: /Run 10 matched/ })).toBeVisible({ timeout: 20_000 });
+  const status = trail.getByRole("status").filter({ hasText: "23 receipts matched" });
+  await expect(status).toContainText("Private amounts not verified on chain");
+  await expect(trail.getByLabel("Matched events in order").getByRole("listitem")).toHaveCount(4);
+  await expect(trail.getByRole("link", { name: /pool 0x/ })).toHaveAttribute("href", /b990694f6/i);
   await trail.getByRole("button", { name: "Check decryption permissions" }).click();
   await expect(trail.locator(".access-sample strong")).toHaveText(["Off", "Allowed", "Off", "Off", "Off", "Off"], { timeout: 15_000 });
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const panel = trail.locator(".trail-overview");
+    expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    if (width === 390 || width === 1440) {
+      await panel.screenshot({ path: testInfo.outputPath(`verified-${width}.png`), animations: "disabled" });
+      await trail.locator(".receipt-scene").screenshot({ path: testInfo.outputPath(`dividends-${width}.png`), animations: "disabled" });
+    }
+  }
   await trail.getByRole("link", { name: "Open Run 10 raise" }).click();
   await expect(page.getByTestId("raise-status")).toContainText("CipherRaise Five (CRFIVE)", { timeout: 15_000 });
   await expect(flap).toHaveAttribute("href", token);

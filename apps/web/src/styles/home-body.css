@@ -33,6 +33,19 @@
   padding-inline-end: var(--space-md);
 }
 
+.home-step__branch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 44px;
+  gap: var(--space-xs);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+  text-decoration: none;
+}
+.home-step__branch span { color: var(--color-accent); }
+.home-step__branch:hover span { text-decoration: underline; }
+
 .home-step__icon {
   display: inline-grid;
   place-items: center;
@@ -100,7 +113,7 @@
     gap: var(--space-2xs);
   }
 
-  .home-step p {
+  .home-step__branch {
     margin-inline-start: calc(var(--space-xl) + var(--space-sm));
   }
 

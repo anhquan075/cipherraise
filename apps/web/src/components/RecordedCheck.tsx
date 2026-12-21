@@ -1,17 +1,18 @@
 import { HintButton } from "./HintButton";
 import { useState } from "react";
-import { Check, ScanLine } from "lucide-react";
+import { Check, ExternalLink, ScanLine } from "lucide-react";
+import { FactStrip } from "./FactStrip";
 import { addressUrl, shortHex } from "../lib/contracts";
 import { checkPermissions, checkRecordedRun, quoteRate, runFourPool, runSevenBudget, runEightBudget, type RecordedRun } from "../lib/recorded-check";
 import { MotionCollapse, MotionSwap } from "./MotionSwap";
 import { flapDemo } from "../lib/flap-demo";
 
 const outcomes = {
-  2: "Three refund events matched encrypted transfers to the original wallets.",
-  4: "10 receipts matched: contributions, launch, shares, both trades, vault sync and dividends.",
-  7: "10 receipts matched: contributions, sell-out, shares and returned quote.",
-  8: "11 receipts matched, including factory creation, sell-out and returns. The v1.3 settings hash matches the preset.",
-  10: "23 receipts matched from creation through all five dividend claims.",
+  2: "3 refunds matched the original wallets",
+  4: "10 receipts matched",
+  7: "10 receipts matched",
+  8: "11 receipts matched · v1.3 settings confirmed",
+  10: "23 receipts matched",
 };
 
 export function RecordedCheck({ run, primary = false }: { run: RecordedRun; primary?: boolean }) {
@@ -22,7 +23,7 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
   const messages = {
     idle: `Check ${total} public receipts. No wallet needed.`,
     pending: progress.backup ? "Retrying on a second BSC Testnet node..." : "Reading BSC Testnet receipts...",
-    matched: `${outcomes[run]} This public check cannot verify private amounts.`,
+    matched: outcomes[run],
     mismatch: "The chain data did not match the recording. Inspect the receipts.",
     network: "Wrong network. This check requires BSC Testnet.",
     unavailable: "Could not read all records. Retry or open the receipts in BscScan.",
@@ -51,19 +52,29 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
             state === "matched" ? `Run ${run} matched · Recheck` :
             state === "idle" ? `Check Run ${run} on chain` : `Retry Run ${run}`}
         </HintButton>
-        <div role="status" className={state === "matched" ? "ok-txt" : "meta-txt"}>
-          <MotionSwap swapKey={state}>{messages[state]}</MotionSwap>
+        <div role="status" className="check-status" aria-atomic="true">
+          <MotionSwap swapKey={state}>
+            {state === "matched" ? <>
+              <strong className="ok-txt">{messages[state]}</strong>
+              <span>Private amounts not verified on chain</span>
+            </> : messages[state]}
+          </MotionSwap>
         </div>
       </div>
       {run !== 2 && <MotionCollapse open={state === "matched"} className="stack-md">
         {run === 4 || run === 10 ? (
-          <p className="meta-txt">
-            The Portal logged the launched token. Wallet {run === 10 ? "D" : "C"} bought and sold through{" "}
-            <a className="accent-link" href={addressUrl(pool)} target="_blank" rel="noreferrer">
-              pool {shortHex(pool)}
-            </a>{" "}
-            before the vault recorded new revenue. This sequence does not establish where every tax payment came from.
-          </p>
+          <div className="market-result">
+            <FactStrip label="Matched events in order" items={[
+              [Check, "Portal launch"],
+              [Check, `Wallet ${run === 10 ? "D" : "C"} buy and sell`],
+              [Check, "Vault revenue sync"],
+              [Check, run === 10 ? "5 dividend claims" : "2 dividend claims"],
+            ]} />
+            <a className="accent-link row-wrap" href={addressUrl(pool)} target="_blank" rel="noreferrer">
+              pool {shortHex(pool)} <ExternalLink size={14} aria-hidden="true" />
+            </a>
+            <span>Receipts show event order, not the source of every tax payment.</span>
+          </div>
         ) : <BudgetBreakdown run={run} />}
         <PermissionSample run={run} />
       </MotionCollapse>}
@@ -111,27 +122,28 @@ function PermissionSample({ run }: { run: Exclude<RecordedRun, 2> }) {
     }
   }
   return (
-    <div className="stack-xs">
-      <div className="row-wrap">
+    <div className="stack-xs permission-sample">
+      <div className="row-between">
+        <strong>{flap ? "Wallet B’s cumulative dividend" : "Wallet 1’s share balance"}</strong>
         <HintButton className="btn btn--primary btn--sm" type="button" reason={result === "loading" && "Wait for the testnet permission check to finish."} onClick={read}>
           Check decryption permissions
         </HintButton>
-        <span className="meta-txt">{flap ? "B’s cumulative dividend" : "Wallet 1’s share balance"}</span>
       </div>
       <div role="status">
         {result === "loading" ? "Reading permissions…" : result === "error" ? "Permissions unavailable. Try again." : result && (
           <MotionSwap swapKey={result.blockNumber.toString()} className="stack-xs">
             <div className="access-sample">
               {[...labels, "Public"].map((label, i) => (
-                <div key={label}><span>{label}</span><strong>{result.flags[i] ? "Allowed" : "Off"}</strong></div>
+                <div key={label}><span>{label}</span><strong data-allowed={result.flags[i]}>{result.flags[i] ? "Allowed" : "Off"}</strong></div>
               ))}
             </div>
-            <p className="meta-txt">
+            <div className="row-wrap">
               {!result.expected && <strong>Unexpected permissions. </strong>}
               <a className="accent-link" href={`https://testnet.bscscan.com/block/${result.blockNumber}`} target="_blank" rel="noreferrer">
                 Block {result.blockNumber.toString()}
-              </a> · {labels.length} wallet permissions and the public flag only. No decryption requested.
-            </p>
+              </a>
+              <span>Permission flags only · No decryption requested</span>
+            </div>
           </MotionSwap>
         )}
       </div>

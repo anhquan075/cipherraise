@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, LockKeyhole } from "lucide-react";
+import { CheckCircle2, Eye, LockKeyhole, RotateCcw, Gauge } from "lucide-react";
+import { FactStrip } from "./FactStrip";
 import { capExample } from "../lib/cap-example";
 import { MotionSwap } from "./MotionSwap";
 
@@ -15,7 +16,10 @@ export function CapComparison() {
           <button type="button" className="seg-btn" aria-pressed={holder} onClick={() => setHolder(true)}>Holder view</button>
         </div>
       </div>
-      <p className="meta-txt">Simulation · No wallet needed. Each example starts with 200 cUSD credited toward a 500 cUSD cap.</p>
+      <FactStrip label="Simulation settings" items={[
+        [Gauge, "Simulation · 500 cUSD cap"],
+        [RotateCcw, "Starting credit per example · 200 cUSD"],
+      ]} />
       <div aria-live="polite">
         <MotionSwap swapKey={Number(holder)} className="cap-examples">
           {[300, 350].map((amount, index) => {
@@ -33,8 +37,10 @@ export function CapComparison() {
                       <span style={{ width: `${100 * privateView.before / walletCap}%` }} />
                       <span style={{ width: `${100 * (privateView.after - privateView.before) / walletCap}%` }} />
                     </div>
-                    <p className="num">Credit: {privateView.before} → {privateView.after} / {walletCap} cUSD</p>
-                    <p className="meta-txt">Wallet: {privateView.start} → {privateView.balance} cUSD</p>
+                    <dl className="cap-balances">
+                      <div><dt>Credit</dt><dd>{privateView.before} → {privateView.after} cUSD</dd></div>
+                      <div><dt>Wallet</dt><dd>{privateView.start} → {privateView.balance} cUSD</dd></div>
+                    </dl>
                   </>
                 ) : (
                   <>
@@ -48,9 +54,9 @@ export function CapComparison() {
         </MotionSwap>
       </div>
       <div className="row-between">
-        <p>{holder
-          ? "Only 300 cUSD of room remained. The contract returned all 350 cUSD."
-          : "Both transfers succeeded. The public receipts don’t show how much counted."}</p>
+        {holder
+          ? <FactStrip label="Result" items={[[CheckCircle2, "1 accepted"], [RotateCcw, "1 over cap"]]} />
+          : <FactStrip label="Public result" items={[[Eye, "2 receipts"], [LockKeyhole, "Credits hidden"]]} />}
         <Link className={holder ? "btn btn--primary btn--sm" : "accent-link"} to="/proof?run=10">Trace the Flap launch on testnet</Link>
       </div>
     </section>

@@ -69,6 +69,10 @@ button.threat__title[aria-expanded="true"] svg:last-child { transform: rotate(18
 }
 .cap-examples > div { background: var(--color-paper-2); padding: var(--space-md); }
 .cap-examples .num { font-size: var(--text-sm); }
+.cap-balances { margin: 0; font-size: var(--text-sm); }
+.cap-balances div { display: flex; justify-content: space-between; flex-wrap: wrap; }
+.cap-balances dt { color: var(--color-ink-2); }
+.cap-balances dd { font-variant-numeric: tabular-nums; margin: 0; }
 .cap-track { display: flex; height: 8px; background: var(--color-rule-2); }
 .cap-track > span:first-child { background: var(--color-muted); }
 .cap-track > span:last-child { background: var(--color-accent); }
@@ -146,13 +150,9 @@ button.threat__title[aria-expanded="true"] svg:last-child { transform: rotate(18
 }
 .receipt-scene .btn { justify-self: start; align-self: start; }
 @media (prefers-reduced-motion: no-preference) {
-  .receipt-map svg { transition: transform var(--dur-short) var(--ease-out), color var(--dur-short); }
-  .receipt-map .receipt-wire { transition: color var(--dur-short); }
-  .receipt-map button[aria-pressed="true"] svg { animation: trace-node 400ms var(--ease-out); }
-}
-@keyframes trace-node {
-  from { stroke-dasharray: 0 300; }
-  to { stroke-dasharray: 300 300; }
+  .receipt-map svg { transition: transform 300ms var(--ease-out), color var(--dur-short); }
+  .receipt-map :is(.num, .receipt-wire) { transition: color var(--dur-short); }
+  .receipt-distribution i { transition: background-color var(--dur-short); }
 }
 @media (max-width: 680px) {
   .recovery-paths > div { grid-template-columns: 1fr; }

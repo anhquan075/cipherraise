@@ -1,6 +1,6 @@
 import { createPublicClient, http } from "viem";
-import { bsc, bscTestnet } from "viem/chains";
-import { BSC_MAINNET_RPC, BSC_TESTNET_RPC } from "./contracts";
+import { bscTestnet } from "viem/chains";
+import { BSC_TESTNET_RPC } from "./contracts";
 
 // Imported on demand by read-only panels, never for the initial page shell.
 export const testnetClient = createPublicClient({
@@ -8,7 +8,6 @@ export const testnetClient = createPublicClient({
   transport: http(BSC_TESTNET_RPC),
   batch: { multicall: true },
 });
-export const mainnetClient = createPublicClient({ chain: bsc, transport: http(BSC_MAINNET_RPC) });
 
 // Retry the entire public recording on one other node, never combine partial results.
 export async function readRecording<T>(

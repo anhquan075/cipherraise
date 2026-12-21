@@ -1,7 +1,8 @@
 import { HintButton } from "../components/HintButton";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowRight, Eye, Plus } from "lucide-react";
+import { ArrowRight, Ban, Calculator, Eye, KeyRound, Plus, Search, Signature } from "lucide-react";
+import { FactStrip } from "../components/FactStrip";
 import { usePageMeta } from "../lib/use-page-meta";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, zeroAddress, type Address, type Hex } from "viem";
@@ -43,8 +44,11 @@ function LauncherPicker() {
       <div className="container auditor-lookup">
         <header className="stack-sm">
           <h1>Auditor view</h1>
-          <p>Paste a raise link to check who can read deposits. No wallet needed for lookup.</p>
-          <p className="meta-txt">Only the named auditor can decrypt other wallets’ deposits here. This role can’t move funds.</p>
+          <FactStrip label="Auditor permissions" items={[
+            [Search, "Look up a raise without a wallet"],
+            [KeyRound, "Only the named auditor can decrypt others’ deposits"],
+            [Ban, "Read only · Cannot move funds"],
+          ]} />
         </header>
         <form className="wb-section" onSubmit={submit} data-testid="auditor-picker">
           <label className="stack-xs">
@@ -212,9 +216,12 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
 
         <div className="well stack-sm" data-testid="auditor-scope">
           <h2>Auditor scope</h2>
-          <p className="meta-txt">
-            Reads credited contributions, not outside balances. The auditor can infer shares and dividends from public totals.
-          </p>
+          <FactStrip label="Named auditor access" items={[
+            [Eye, "Reads credited contributions, not outside balances"],
+            [Calculator, "The auditor can infer shares and dividends from public totals"],
+            [Ban, "Cannot move funds"],
+            [Signature, "Auditor signature required to decrypt"],
+          ]} />
           {raise && (
             <p className="meta-txt" data-testid="auditor-named">
               {noAuditor ? (
