@@ -52,7 +52,7 @@ test("the recorded launch abort is distinct from the pending stalled close", () 
   const rows = buildProofRows(realHashes);
   const abort = rows.find((row) => row.claim.includes("abortLaunch"));
   assert.equal(abort?.status, "testnet");
-  assert.deepEqual(abort.hashes, [realHashes.abortLaunch, realHashes.abortLaunchRefund]);
+  assert.deepEqual(abort.receipts.map(r => r.hash), [realHashes.abortLaunch, realHashes.abortLaunchRefund]);
   assert.equal(rows.find((row) => row.claim.includes("abortStalledClose"))?.status, "open");
 });
 
@@ -63,7 +63,7 @@ test("the OpenFour fork row cites run 7's launch and all three leftover claims",
   assert.equal(expected.length, 4);
   const row = buildProofRows(realHashes).find((r) => r.claim.includes("OpenFour fork"));
   assert.equal(row?.status, "testnet");
-  assert.deepEqual(row.hashes, expected.map((tx) => tx.hash));
+  assert.deepEqual(row.receipts.map(r => r.hash), expected.map((tx) => tx.hash));
 });
 
 test("the ledger links only the matched contracts from the current deployments", () => {
@@ -81,7 +81,8 @@ test("the ledger links only the matched contracts from the current deployments",
 test("every transaction key a testnet row names exists in the deployment record", () => {
   for (const spec of PROOF_SPECS) {
     if (spec.evidence.kind !== "tx") continue;
-    for (const key of spec.evidence.keys) {
+    for (const [label, key] of spec.evidence.receipts) {
+      assert.ok(label.trim(), `missing receipt label: ${key}`);
       assert.ok(realHashes[key], `missing in bsc-testnet.json: ${key}`);
     }
   }
@@ -89,7 +90,7 @@ test("every transaction key a testnet row names exists in the deployment record"
 
 test("a testnet row without a hash is reported", () => {
   const specs: ProofSpec[] = [
-    { claim: "Launches", status: "testnet", evidence: { kind: "tx", keys: ["absent"] } },
+    { claim: "Launches", status: "testnet", evidence: { kind: "tx", receipts: [["Launch", "absent"]] } },
   ];
   const found = problems(buildProofRows({}, specs));
   assert.equal(found.length, 1);
@@ -98,7 +99,7 @@ test("a testnet row without a hash is reported", () => {
 
 test("a malformed hash is reported", () => {
   const specs: ProofSpec[] = [
-    { claim: "Launches", status: "testnet", evidence: { kind: "tx", keys: ["bad"] } },
+    { claim: "Launches", status: "testnet", evidence: { kind: "tx", receipts: [["Launch", "bad"]] } },
   ];
   const found = problems(buildProofRows({ bad: "0x1234" }, specs));
   assert.match(found.join("\n"), /malformed hash/);
@@ -106,8 +107,8 @@ test("a malformed hash is reported", () => {
 
 test("a tests row without a file and an open row without a reason are reported", () => {
   const rows = [
-    { claim: "A", status: "tests" as const, hashes: [] },
-    { claim: "B", status: "open" as const, hashes: [] },
+    { claim: "A", status: "tests" as const, receipts: [] },
+    { claim: "B", status: "open" as const, receipts: [] },
   ];
   const found = problems(rows);
   assert.equal(found.length, 2);
@@ -124,5 +125,5 @@ test("the ledger shows all three labels and never calls an open claim proven", (
   const rows = buildProofRows(realHashes, undefined, record.cipherraise.verification);
   const labels = new Set(rows.map((r) => r.status));
   assert.deepEqual([...labels].sort(), ["open", "testnet", "tests"]);
-  for (const row of rows.filter((r) => r.status === "open")) assert.equal(row.hashes.length, 0);
+  for (const row of rows.filter((r) => r.status === "open")) assert.equal(row.receipts.length, 0);
 });

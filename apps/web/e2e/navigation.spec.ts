@@ -19,7 +19,7 @@ test("the first action fits on each demo page without sideways scrolling", async
       await page.setViewportSize({ width, height: 844 });
       await expect(first, `${path} at ${width}`).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width);
-      if ((index === 0 || index === 2) && (width === 390 || width === 1440)) {
+      if (width === 390 || width === 1440) {
         await page.screenshot({ path: testInfo.outputPath(`page-${index}-${width}.png`), animations: "disabled" });
       }
     }
