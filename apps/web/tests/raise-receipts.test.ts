@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { Address, Hex } from "viem";
 import { getReceipts, receiptKey, saveReceipt, subscribeReceipts, waitForRaiseTx } from "../src/lib/raise-receipts.ts";
 import { recordedSteps, workflow } from "../src/lib/raise-workflow.ts";
+import eight from "../src/data/openfour-run-8.json" with { type: "json" };
 import deployments from "../src/data/bsc-testnet.json" with { type: "json" };
 
 const launcher: Address = `0x${"a".repeat(40)}`;
@@ -113,6 +114,8 @@ test("recorded links stay scoped to the exact launcher on each target", () => {
   assert.equal(recordedSteps(runs.ev4.launcher.toLowerCase()).Launch?.[0][1], txHashes.ev4_launch);
   assert.equal(recordedSteps(runs.ev2.launcher).Refund?.length, 3);
   assert.equal(recordedSteps(openfour.run.launcher).Claim?.length, 6);
+  const steps = recordedSteps(eight.launcher.toLowerCase());
+  assert.deepEqual(Object.values(steps).flat().map(([, hash]) => hash).sort(), Object.values(eight.txHashes).sort());
   for (const run of [openfour.run, cipherraise.livePhase3E2E.run1, runs.ev1, runs.ev2, runs.ev3, runs.ev4]) {
     for (const [, tx] of Object.values(recordedSteps(run.launcher)).flat()) assert.match(tx, /^0x[a-f0-9]{64}$/i);
   }
