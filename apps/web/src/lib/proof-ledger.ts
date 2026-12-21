@@ -344,7 +344,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: {
       kind: "file",
       path: "contracts/test/echidna/",
-      note: "The finalize path and the tax vault were not covered.",
+      note: "The finalize path and the tax vault were not covered. This was not an independent audit.",
     },
   },
   {

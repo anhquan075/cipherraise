@@ -1,4 +1,3 @@
-/* Hallmark · waive 80 · .signal-core renders the CR logo on the processor · The SVG keeps the brand mark sharp at phone and desktop sizes. */
 @media (prefers-reduced-motion: no-preference) {
   .signal-core__pulse { animation: signal-travel 3.6s linear infinite; }
 }
