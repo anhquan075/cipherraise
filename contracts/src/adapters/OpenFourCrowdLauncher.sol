@@ -181,6 +181,8 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     uint64 public leftoverUnits;
     mapping(address contributor => bool done) public leftoverClaimed;
 
+    euint64 private eZero;
+
     event Contributed(address indexed contributor);
     event RaiseClosed(bytes32 indexed totalHandle);
     event UnwrapInitiated(bytes32 indexed unwrapRequestId, uint64 plainTotal);
@@ -311,9 +313,11 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         eWalletCap = FHE.asEuint64(c.walletCap);
         eHardCap = FHE.asEuint64(c.hardCap);
         totalRaised = FHE.asEuint64(0);
+        eZero = FHE.asEuint64(0);
         FHE.allowThis(eWalletCap);
         FHE.allowThis(eHardCap);
         FHE.allowThis(totalRaised);
+        FHE.allowThis(eZero);
     }
 
     /// @inheritdoc IERC7984Receiver
@@ -355,15 +359,15 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
             FHE.le(amount, FHE.sub(eHardCap, totalRaised))
         );
 
-        euint64 updatedContrib = FHE.select(ok, hasPrev ? FHE.add(prev, amount) : amount, prev);
+        euint64 amountOk = FHE.select(ok, amount, eZero);
+        euint64 updatedContrib = hasPrev ? FHE.add(prev, amountOk) : amountOk;
         contributions[from] = updatedContrib;
         FHE.allowThis(updatedContrib);
         FHE.allow(updatedContrib, from);
         address _auditor = auditor;
         if (_auditor != address(0)) FHE.allow(updatedContrib, _auditor);
 
-        euint64 curTotal = totalRaised;
-        euint64 updatedTotal = FHE.select(ok, FHE.add(curTotal, amount), curTotal);
+        euint64 updatedTotal = FHE.add(totalRaised, amountOk);
         totalRaised = updatedTotal;
         FHE.allowThis(updatedTotal);
     }
