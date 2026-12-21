@@ -214,6 +214,31 @@ contract TaxVaultTest is BaseUnitTest {
         assertEq(vault.claimNonces(bob), 1);
     }
 
+    function test_oversizedDonationDoesNotFreezeClaims() public {
+        CrowdTaxVault vault = _vaultWithRevenue(5005);
+        assertEq(vault.syncRevenue(), 250e6);
+        // Another cUSD holder, so the wrapper's own uint64 supply limit binds before the vault's.
+        _wrap(carol, 1e6);
+
+        usd.mint(address(vault), (uint256(1) << 64) * RATE);
+
+        vm.prank(alice);
+        vault.claim();
+        acl.cleanTransientStorage();
+        assertGe(_clearBalanceOf(alice), 150e6, "alice still receives her 60% of the earlier 250e6");
+
+        uint256 wrapperUnits = usd.balanceOf(address(cQuote)) / RATE;
+        assertEq(wrapperUnits, type(uint64).max, "sync fills the wrapper up to its limit");
+        assertLe(vault.totalRevenueSynced(), type(uint64).max);
+        assertGt(usd.balanceOf(address(vault)), 0, "excess stays in the vault");
+
+        assertEq(vault.syncRevenue(), 0, "no room left, so nothing more is synced");
+        vm.prank(bob);
+        vault.claim();
+        acl.cleanTransientStorage();
+        assertGe(_clearBalanceOf(bob), 100e6, "bob still receives his 40% of the earlier 250e6");
+    }
+
     /// Fixed inputs shared with the web app's typed-data builder; both sides must produce this digest.
     bytes32 internal constant VAULT_GOLDEN_DIGEST = 0x46873c4d63a247cbf83e0a7dfa50012ac4c0e9c9ea78532dc6c4d0357f564a1f;
 
