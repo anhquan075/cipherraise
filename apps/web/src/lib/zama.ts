@@ -1,6 +1,6 @@
 import type { ZamaSDK } from "@zama-fhe/sdk";
 import type { Address, Hex, PublicClient, WalletClient } from "viem";
-import { BSC_TESTNET_RPC } from "./wagmi";
+import { BSC_TESTNET_RPC } from "./contracts";
 
 let cachedKey = "";
 let cachedSdk: ZamaSDK | null = null;
