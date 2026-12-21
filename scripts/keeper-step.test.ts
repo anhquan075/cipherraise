@@ -18,6 +18,7 @@ function fixture(now: bigint, state: number = RaiseState.Unwrapping) {
   const calls: string[] = [];
   const failures = { simulation: undefined as Error | undefined, revert: "" };
   const ctx = {
+    immutables: new Map(),
     publicClient: {
       getBlock: async () => ({ timestamp: now }),
       readContract: async ({ functionName }: { functionName: string }) => {
