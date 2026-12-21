@@ -107,18 +107,29 @@ export async function inspectLauncherStep(
       functionName: "balanceOf",
       args: [launcher],
     });
-    const { abortAt, available: canAbortLaunch } = recoveryWindow(finalizedAt, abortDelay, now, underlyingBal >= neededWei);
     if (underlyingBal < neededWei) {
+      const [cQuote, reqId] = await Promise.all([
+        publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "cQuote" }),
+        publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "unwrapRequestId" }),
+      ]);
+      const supportsCancel = await publicClient
+        .readContract({ address: cQuote, abi: CQUOTE_ABI, functionName: "unwrapCancelled", args: [reqId] })
+        .then(() => true)
+        .catch(() => false);
+      const { abortAt, available: canAbortLaunch } = recoveryWindow(finalizedAt, abortDelay, now, supportsCancel);
       return {
         state,
         nextAction: "finalize-unwrap",
         abortAt,
         secondsToDeadline: 0,
         canAbortStalledClose: false,
-        canAbortLaunch: false,
-        detail: "Waiting for cQUOTE unwrap proof from Zama KMS relayer.",
+        canAbortLaunch,
+        detail: supportsCancel
+          ? "Waiting for cQUOTE unwrap proof from Zama KMS relayer (cancellable after 24 h)."
+          : "Waiting for cQUOTE unwrap proof from Zama KMS relayer.",
       };
     }
+    const { abortAt, available: canAbortLaunch } = recoveryWindow(finalizedAt, abortDelay, now, true);
     return {
       state,
       nextAction: "launch",

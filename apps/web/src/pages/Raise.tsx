@@ -164,7 +164,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
       const inspection = Number(state) === 4 ? null : inspectLauncherStep(publicClient, addr, kind).catch(() => null);
       const [
         underlyingToken, isNativeQuote, launchedPool, taxVault, vaultFactory,
-        creatorBps, vestingDuration, vestingWallet, openFourParamsHash,
+        creatorBps, vestingDuration, vestingWallet, openFourParamsHash, crowdFailed,
       ] = await Promise.all([
         publicClient.readContract({ address: quoteAdapter, abi: ADAPTER_ABI, functionName: "underlyingToken" }),
         publicClient.readContract({ address: quoteAdapter, abi: ADAPTER_ABI, functionName: "isNative" }),
@@ -174,9 +174,12 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         hasCreatorShare ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "creatorBps" }) : 0,
         hasCreatorShare ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "vestingDuration" }) : 0,
         hasCreatorShare ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "vestingWallet" }) : zeroAddress,
-        kind === "openfour" && (Number(state) === 0 || Number(state) === 3)
+        kind === "openfour" && (Number(state) === 0 || Number(state) === 3 || Number(state) === 5)
           ? publicClient.readContract({ address: addr, abi: OPENFOUR_LAUNCHER_ABI, functionName: "paramsHash" }).catch(() => undefined)
           : undefined,
+        Number(state) === 2
+          ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "crowdFailed" }).catch(() => false)
+          : false,
       ]);
 
       // Every address the write panels send funds to comes from these reads, so only a known setup gets them.
@@ -222,6 +225,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         taxVault,
         reservedUnits,
         launcherVersion,
+        crowdFailed,
         openFourParamsHash,
         creatorBps,
         vestingDuration,

@@ -16,13 +16,14 @@ export function RaiseNextStep({ data, step, templateIssue, children }: {
   const available = step?.canAbortLaunch || step?.canAbortStalledClose;
   const abortDate = step?.abortAt ? new Date(Number(step.abortAt) * 1000) : null;
   const headline = data.state === 2 && step?.finalizedAt !== undefined
-    ? `${refundReason(step.finalizedAt, data.revealedTotal, data.minRaise)}. Refunds are open.` :
+    ? `${refundReason(step.finalizedAt, data.revealedTotal, data.minRaise, data.crowdFailed)}. Refunds are open.` :
     step?.nextAction === "close" ? "Contributions closed. Start settlement." :
+    step?.nextAction === "confirm-crowd" ? "Confirm minimum material contributors before revealing the pool total." :
     step?.nextAction === "finalize" ? "Publish the pool total to determine whether the raise met its minimum." :
     pending ? "Complete the unwrap to fund the launch." :
       templateIssue ? templateIssue :
       step?.nextAction === "launch" ? "Quote received. Ready to launch." :
-      data.state === 2 ? "Refunds are open." : data.state === 4 ? "Token launched." :
+      data.state === 2 ? (data.crowdFailed ? "Minimum crowd not met. Refunds are open." : "Refunds are open.") : data.state === 4 ? "Token launched." :
       data.state === 0 && step ? "Sealed contributions are open." : "Check the current state before signing.";
   return (
     <section className="raise-card raise-next" aria-labelledby="raise-next-title" data-testid="raise-next-step">
@@ -38,12 +39,12 @@ export function RaiseNextStep({ data, step, templateIssue, children }: {
                 {available ? "Abort available" : pending ? "Time condition only" : "Earliest abort"}
               </span>
               <time className="num meta-txt" dateTime={abortDate.toISOString()}>{abortDate.toUTCString()}</time>
-              <p className="meta-txt">{pending
-                ? "No guaranteed exit. Neither launch nor abort can proceed until the full quote arrives, even after this time."
-                : `Anyone can cancel the ${data.state === 1 ? "stalled close" : "pending launch"} ${available ? "now" : "from this time"}. Each contributor then claims a refund.`}</p>
+              <p className="meta-txt">{pending && !available
+                ? "Legacy wrappers require the full quote to arrive before aborting. Cancellable v2 wrappers unlock abortLaunch() (cancelUnwrap) after 24 h."
+                : `Anyone can cancel the ${data.state === 1 || data.state === 5 ? "stalled close" : "pending launch"} ${available ? "now" : "from this time"}. Each contributor then claims a refund.`}</p>
             </div>
           )}
-          {!step && [0, 1, 3].includes(data.state) && <p className="meta-txt">Step unavailable. Refresh before acting.</p>}
+          {!step && [0, 1, 3, 5].includes(data.state) && <p className="meta-txt">Step unavailable. Refresh before acting.</p>}
           {data.state === 2 && <p className="meta-txt">Claim once per wallet. Verify the amount under Your balances after confirmation.</p>}
         </MotionSwap>
         {children}

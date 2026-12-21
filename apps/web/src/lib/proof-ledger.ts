@@ -219,11 +219,11 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     title: "Source matches on Sourcify",
-    claim: "Sourcify matched two OpenFour v1.3 contracts exactly and nine Flap contracts excluding metadata.",
+    claim: "Sourcify matched all 12 active v3.2.0 / openfour-v1.4.0 contracts (including cancellable quote wrappers and OpenFour WBNB adapter v2).",
     status: "testnet",
     evidence: {
       kind: "verification",
-      note: "21 Dec 2026 · Source matches are not audits. Neither beacon was verified.",
+      note: "21 Dec 2026 · Source matches are not audits. Neither beacon was verified; standalone OpenFour Slot-3/Slot-5 module implementations also matched.",
     },
   },
   {

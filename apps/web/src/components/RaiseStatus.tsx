@@ -31,8 +31,10 @@ export interface RaiseSnapshot {
   shareToken: `0x${string}`;
   taxVault: `0x${string}`;
   reservedUnits: bigint;
-  /** What the launcher reports from `version()`, for example "v3.0.0". */
+  /** What the launcher reports from `version()`, for example "v3.2.0". */
   launcherVersion: string;
+  /** True when `confirmCrowd()` failed `minContributors` and kept `totalRaised` sealed. */
+  crowdFailed?: boolean;
   openFourParamsHash?: `0x${string}`;
   /** Public creator share in basis points of the distributed supply, 0 when none. */
   creatorBps: number;
@@ -85,7 +87,7 @@ export function RaiseStatus({ data, children }: { data: RaiseSnapshot; children:
         <div className="raise-total">
           <span className="label-txt">Revealed total</span>
           <p className="raise-total__num num">
-            {revealed ? formatUnits6(data.revealedTotal) : data.state === 0 ? "Sealed" : "Not finalized"}
+            {revealed ? formatUnits6(data.revealedTotal) : data.state === 0 || data.state === 5 ? "Sealed" : "Not finalized"}
             {revealed && <span className="raise-total__unit">{data.quoteSymbol}</span>}
           </p>
           {revealed && (

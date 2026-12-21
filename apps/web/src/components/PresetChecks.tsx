@@ -50,7 +50,7 @@ export function PresetChecks() {
               <p className="meta-txt">
                 {flap
                   ? `Both tests created a pool and tax vault. The Portal quoted ${snapshot.saltFeeBNB} tBNB to lock a salt.`
-                  : "All three presets sold out with quote left to return. The factory rejected an empty settings hash. Run 7 used v1.1. A live launch needs the fork’s Core signer."}
+                  : "All three presets sold out with quote left to return. The factory rejected an empty settings hash. Run 7 used v1.1 and Run 8 used v1.3; new raises use v1.4 with optional MinCrowd and cancellable cWBNB. A live launch needs the fork’s Core signer."}
               </p>
               <Link className="btn btn--ghost btn--sm" to={flap ? "/proof?step=launch" : "/proof?run=7&step=launch"}>
                 Run {flap ? 4 : 7} testnet receipts <ArrowRight size={15} aria-hidden="true" />
