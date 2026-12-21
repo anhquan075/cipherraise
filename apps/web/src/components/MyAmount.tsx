@@ -2,9 +2,10 @@ import { HintButton, walletHint } from "./HintButton";
 import { useState } from "react";
 import { Eye } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
+import { zeroAddress } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import { CQUOTE_ABI, LAUNCHER_ABI, ZERO_HANDLE, shortHex } from "../lib/contracts";
-import { decryptUserHandle, formatUnits6 } from "../lib/zama";
+import { decryptUserHandles, formatUnits6 } from "../lib/zama";
 import type { RaiseSnapshot } from "./RaiseStatus";
 import { ObserverYouLens } from "./ObserverYouLens";
 import { describeError } from "../lib/friendly-error";
@@ -26,7 +27,8 @@ export function MyAmount({ raise, onChecked }: { raise: RaiseSnapshot; onChecked
     setBusy(true);
     setStatus("Requesting EIP-712 user decryption permission for your ciphertexts...");
     try {
-      const [cHandle, qHandle] = await Promise.all([
+      const hasShare = raise.shareToken !== zeroAddress;
+      const [cHandle, qHandle, sHandle] = await Promise.all([
         publicClient.readContract({
           address: raise.address,
           abi: LAUNCHER_ABI,
@@ -39,44 +41,30 @@ export function MyAmount({ raise, onChecked }: { raise: RaiseSnapshot; onChecked
           functionName: "confidentialBalanceOf",
           args: [address],
         }),
+        hasShare
+          ? publicClient.readContract({
+              address: raise.shareToken,
+              abi: CQUOTE_ABI,
+              functionName: "confidentialBalanceOf",
+              args: [address],
+            })
+          : ZERO_HANDLE,
       ]);
       setContribHandle(cHandle);
 
-      const clearContrib = await decryptUserHandle({
+      const clear = await decryptUserHandles({
         publicClient,
         walletClient,
-        handle: cHandle,
-        contractAddress: raise.address,
+        targets: [
+          { handle: cHandle, contractAddress: raise.address },
+          { handle: qHandle, contractAddress: raise.cQuote },
+          ...(hasShare ? [{ handle: sHandle, contractAddress: raise.shareToken }] : []),
+        ],
       });
+      const clearContrib = clear.get(cHandle)!;
       setMyContrib(formatUnits6(clearContrib));
-
-      const clearQuote = await decryptUserHandle({
-        publicClient,
-        walletClient,
-        handle: qHandle,
-        contractAddress: raise.cQuote,
-      });
-      setMyQuoteBal(formatUnits6(clearQuote));
-
-      if (raise.shareToken !== "0x0000000000000000000000000000000000000000") {
-        const sHandle = await publicClient.readContract({
-          address: raise.shareToken,
-          abi: CQUOTE_ABI,
-          functionName: "confidentialBalanceOf",
-          args: [address],
-        });
-        if (sHandle !== ZERO_HANDLE) {
-          const clearShare = await decryptUserHandle({
-            publicClient,
-            walletClient,
-            handle: sHandle,
-            contractAddress: raise.shareToken,
-          });
-          setMyShareBal(formatUnits6(clearShare));
-        } else {
-          setMyShareBal("0");
-        }
-      }
+      setMyQuoteBal(formatUnits6(clear.get(qHandle)!));
+      if (hasShare) setMyShareBal(formatUnits6(clear.get(sHandle)!));
 
       onChecked?.();
       setStatus(
