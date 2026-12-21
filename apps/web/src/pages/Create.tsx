@@ -6,6 +6,9 @@ import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { decodeEventLog, formatEther, zeroAddress, type Hex } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import {
+  DEPLOYMENTS,
+  addressUrl,
+  shortHex,
   ERC20_ADAPTER_ADDRESS,
   FALLBACK_LAUNCHER_SCHEMA,
   LAUNCHER_FACTORY_ABI,
@@ -29,6 +32,7 @@ import { usePageMeta } from "../lib/use-page-meta";
 import { waitForSuccess } from "../lib/wait-for-success";
 import { receiptKey, saveReceipt } from "../lib/raise-receipts";
 import { CreateOpenFour } from "../components/CreateOpenFour";
+import { launcherLabel } from "../lib/launcher-kind";
 import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { RaiseVisualPreview } from "../components/RaiseVisualPreview";
 import { FlapMark } from "../components/FlapMark";
@@ -86,6 +90,7 @@ export function Create() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const target = searchParams.get("target") === "fourmeme" ? "fourmeme" : "flap";
+  const deployment = target === "fourmeme" ? DEPLOYMENTS.openfour : DEPLOYMENTS.cipherraise;
   const { address } = useAccount();
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
@@ -358,6 +363,14 @@ export function Create() {
               <FourMemeMark className="target-pill-mark" />
               <span>Four.meme <small>OpenFour fork</small></span>
             </button>
+          </div>
+          <div className="row-between meta-txt" aria-live="polite">
+            <span>{launcherLabel(deployment.version)} · Factory{" "}
+              <a className="accent-link num" href={addressUrl(deployment.launcherFactory)} target="_blank" rel="noreferrer">
+                {shortHex(deployment.launcherFactory)}
+              </a>
+            </span>
+            <Link className="accent-link" to="/proof?view=contracts" target="_blank" rel="noreferrer">Check contracts</Link>
           </div>
         </div>
 

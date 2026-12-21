@@ -18,6 +18,9 @@
   border-radius: var(--radius-card);
 }
 .preset-checks h3 { font-size: var(--text-md); }
+.contract-record { border-top: 1px solid var(--color-rule-2); padding-top: var(--space-sm); }
+.contract-record dd { margin: 0; }
+.contract-record .row-between { padding-block: var(--space-2xs); }
 .preset-checks svg.target-pill-mark { color: var(--color-flap); }
 .preset-checks table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .preset-checks :is(th, td) { text-align: center; padding-block: var(--space-sm); }
