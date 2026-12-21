@@ -2,19 +2,20 @@ import { HintButton } from "./HintButton";
 import { useState } from "react";
 import { Check, ScanLine } from "lucide-react";
 import { addressUrl, shortHex } from "../lib/contracts";
-import { checkPermissions, checkRecordedRun, quoteRate, runFourPool, runSevenBudget, type RecordedRun } from "../lib/recorded-check";
+import { checkPermissions, checkRecordedRun, quoteRate, runFourPool, runSevenBudget, runEightBudget, type RecordedRun } from "../lib/recorded-check";
 import { MotionCollapse, MotionSwap } from "./MotionSwap";
 
 const outcomes = {
   2: "Three refund events matched encrypted transfers to the original wallets.",
   4: "10 receipts matched: contributions, launch, shares, both trades, vault sync and dividends.",
   7: "10 receipts matched: contributions, sell-out, shares and returned quote.",
+  8: "11 receipts matched, including factory creation, sell-out and returns. The v1.3 settings hash matches the preset.",
 };
 
 export function RecordedCheck({ run, primary = false }: { run: RecordedRun; primary?: boolean }) {
   const [state, setState] = useState<"idle" | "pending" | "matched" | "mismatch" | "network" | "unavailable">("idle");
   const [progress, setProgress] = useState({ count: 0, backup: false });
-  const total = run === 2 ? 3 : 10;
+  const total = run === 2 ? 3 : run === 8 ? 11 : 10;
   const messages = {
     idle: "Check public events without a wallet. Private amounts stay encrypted.",
     pending: progress.backup ? "Retrying on a second BSC Testnet node..." : "Reading BSC Testnet receipts...",
@@ -60,15 +61,15 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
             </a>{" "}
             before the vault recorded new revenue. This sequence does not establish where every tax payment came from.
           </p>
-        ) : <BudgetBreakdown />}
+        ) : <BudgetBreakdown run={run} />}
         <PermissionSample run={run} />
       </MotionCollapse>}
     </div>
   );
 }
 
-function BudgetBreakdown() {
-  const { total, leftoverWei } = runSevenBudget;
+function BudgetBreakdown({ run }: { run: 7 | 8 }) {
+  const { total, leftoverWei } = run === 8 ? runEightBudget : runSevenBudget;
   const budget = total * quoteRate;
   return (
     <div className="stack-xs">
@@ -91,7 +92,7 @@ function BudgetBreakdown() {
   );
 }
 
-function PermissionSample({ run }: { run: 4 | 7 }) {
+function PermissionSample({ run }: { run: 4 | 7 | 8 }) {
   const [result, setResult] = useState<Awaited<ReturnType<typeof checkPermissions>> | "loading" | "error" | null>(null);
   const labels = run === 4 ? ["Relayer A", "Holder B", "Wallet C"] : ["Holder 1", "Wallet 2", "Wallet 3"];
   async function read() {

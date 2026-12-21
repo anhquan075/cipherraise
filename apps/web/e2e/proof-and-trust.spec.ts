@@ -1,5 +1,19 @@
 import { expect, test } from "@playwright/test";
 
+test("the wallet-free tour distinguishes the simulation, live fork and visibility limits", async ({ page }) => {
+  await page.goto("/sandbox?tour=1");
+  await page.getByRole("button", { name: "Holder view", exact: true }).click();
+  await expect(page.getByText("350 cUSD · Returned in full")).toBeVisible();
+  await page.getByRole("link", { name: "Trace the Flap launch on testnet" }).click();
+  await page.getByRole("button", { name: "Four.meme fork" }).click();
+  await page.getByRole("button", { name: /06\s*Returns/ }).click();
+  await expect(page).toHaveURL("/proof?run=8&step=returns");
+  await page.getByRole("button", { name: "Check Run 8 on chain" }).click();
+  await expect(page.getByText(/11 receipts matched/)).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("link", { name: "What can observers infer?" }).click();
+  await expect(page).toHaveURL("/visible");
+});
+
 test("Run 4 checks live BSC Testnet receipts without a wallet", async ({ page }) => {
   await page.goto("/proof");
   const trail = page.getByRole("region", { name: "From raise to dividend" });

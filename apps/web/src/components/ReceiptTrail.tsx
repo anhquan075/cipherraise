@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ArrowRight, ExternalLink, Receipt } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import { proofHashes, RUN_FOUR, RUN_SEVEN } from "../lib/proof-ledger";
+import { proofHashes, RUN_FOUR, RUN_SEVEN, RUN_EIGHT } from "../lib/proof-ledger";
+import eight from "../data/openfour-run-8.json";
 import { FlapMark } from "./FlapMark";
 import { FourMemeMark } from "./FourMemeMark";
 import { RecordedCheck } from "./RecordedCheck";
@@ -79,14 +80,16 @@ function Milestone({ title }: { title: (typeof RUN_FOUR)[number]["title"] }) {
 
 export function ReceiptTrail() {
   const [params, setParams] = useSearchParams();
-  const fork = params.get("run") === "7";
-  const trail = fork ? RUN_SEVEN : RUN_FOUR;
+  const historical = params.get("run") === "7";
+  const fork = historical || params.get("run") === "8";
+  const number = historical ? 7 : fork ? 8 : 4;
+  const trail = historical ? RUN_SEVEN : fork ? RUN_EIGHT : RUN_FOUR;
   const index = Math.max(0, trail.findIndex(({ title }) => title.toLowerCase() === params.get("step")));
-  const run = fork ? DEPLOYMENTS.openfour.run : runs.ev4;
+  const run = historical ? DEPLOYMENTS.openfour.run : fork ? eight : runs.ev4;
   const total = trail.reduce((sum, stage) => sum + stage.receipts.length, 0);
   function select(nextFork: boolean, stage?: string) {
     const next = new URLSearchParams(params);
-    if (nextFork) next.set("run", "7");
+    if (nextFork) next.set("run", historical ? "7" : "8");
     else next.delete("run");
     if (stage) next.set("step", stage.toLowerCase());
     else next.delete("step");
@@ -105,7 +108,7 @@ export function ReceiptTrail() {
             <FourMemeMark /> Four.meme fork
           </button>
         </div>
-        <Link to={`/raise/${run.launcher}`} className="accent-link num">Run {fork ? 7 : 4}: {shortHex(run.launcher)}</Link>
+        <Link to={`/raise/${run.launcher}`} className="accent-link num">Run {number}: {shortHex(run.launcher)}</Link>
       </div>
       <h2 className="wb-section__title" id="trail-title">{fork ? "From raise to returned quote" : "From raise to dividend"}</h2>
       <div className="receipt-map" role="group" aria-label="Recorded milestones">
@@ -150,11 +153,16 @@ export function ReceiptTrail() {
           </MotionSwap>
         </div>
       </div>
-      <RecordedCheck key={run.launcher} run={fork ? 7 : 4} primary={last} />
+      <RecordedCheck key={run.launcher} run={number} primary={last} />
       <div className="row-between">
-        {fork ? <p className="meta-txt">Run 7 used {launcherLabel(DEPLOYMENTS.openfour.run.version)}. New raises use {launcherLabel(DEPLOYMENTS.openfour.version)} on our testnet fork, not production.</p>
+        {fork ? <p className="meta-txt">
+          {launcherLabel(historical ? DEPLOYMENTS.openfour.run.version : eight.version)} · Our scripted testnet fork and signer, not Four.meme production.{" "}
+          <Link className="accent-link" to={`/proof?run=${historical ? 8 : 7}&step=${step.title.toLowerCase()}`}>
+            {historical ? "View Run 8 (v1.3)" : "Compare Run 7 (v1.1)"}
+          </Link>
+        </p>
           : !last && <p className="meta-txt">Run 4 confirms the claims, not the dividend amounts.</p>}
-        <Link className="accent-link meta-txt" to={fork ? "/create?target=fourmeme" : "/sandbox"}>
+        <Link className="accent-link meta-txt" to={fork ? "/create?target=fourmeme" : "/sandbox?tour=1"}>
           {fork ? "Explore fork settings" : "Try the simulation"}
         </Link>
       </div>
@@ -196,8 +204,11 @@ function RecoveryPaths() {
               <dd>No guaranteed exit. The launcher needs the full unwrapped quote before it can launch or abort.</dd>
             </div>
             <div>
-              <dt>Quote received</dt>
-              <dd>Anyone can abort an unlaunched raise 24 hours after finalization. <Link to={`/raise/${runs.abortLaunch.launcher}`} className="accent-link">Raise A</Link>: refund confirmed, balance not checked.</dd>
+              <dt>Launch rejected after unwrap</dt>
+              <dd>Anyone can abort 24 hours after finalization if the full quote arrived and the token never launched.
+                {" "}<Link to="/raise/0xd51E6f366bB731cc9308Af6Db84Ccd07C8B48D16" className="accent-link">Run 9</Link>: launch simulation reverted after{" "}
+                <a className="accent-link" href={txUrl("0x1a9d2131346d46e5f69aefa0965c4fc81cf4417066721cc4c329775eabba6a93")} target="_blank" rel="noreferrer">unwrap</a>. No refund verified.
+                {" "}<Link to={`/raise/${runs.abortLaunch.launcher}`} className="accent-link">Raise A</Link> was deliberately left unlaunched: refund confirmed, balance not checked.</dd>
             </div>
           </dl>
           <RecordedCheck run={2} />

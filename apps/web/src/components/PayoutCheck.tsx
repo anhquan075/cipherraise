@@ -4,7 +4,7 @@ import { isHash } from "viem";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { bscTestnet } from "wagmi/chains";
 import type { RaiseSnapshot } from "./RaiseStatus";
-import type { PayoutKind } from "../lib/payout-check";
+import type { dividendRecord, PayoutKind } from "../lib/payout-check";
 import { verifyPayout } from "../lib/verify-payout";
 import { MotionSwap } from "./MotionSwap";
 
@@ -27,6 +27,7 @@ function CheckForm({ raise, kind, lastHash, owner }: Props & { owner: `0x${strin
   const [hash, setHash] = useState(lastHash ?? "");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const [record, setRecord] = useState<ReturnType<typeof dividendRecord>>();
   const checkHint = busy ? "Wait for the receipt and private balance checks to finish."
     : !walletClient ? "Connect the contributor wallet on BSC Testnet."
     : !publicClient ? "Wait for the BSC Testnet connection."
@@ -35,6 +36,7 @@ function CheckForm({ raise, kind, lastHash, owner }: Props & { owner: `0x${strin
   async function check() {
     if (!publicClient || !walletClient || !isHash(hash)) return;
     setBusy(true);
+    setRecord(undefined);
     setStatus("Checking the receipt and requesting private wallet reads…");
     try {
       const result = await verifyPayout(publicClient, walletClient, owner, raise, kind, hash);
@@ -43,7 +45,9 @@ function CheckForm({ raise, kind, lastHash, owner }: Props & { owner: `0x${strin
       } else if (result === "wrong-claim") {
         setStatus(`Not checked. Use a successful ${label} transaction from this raise that paid your own contribution to this wallet.`);
       } else {
-        setStatus(result ? `Pass: your ${label} increased your balance by the expected amount.`
+        if (typeof result === "object") setRecord(result);
+        const passed = typeof result === "object" ? result.localCheck === "pass" : result;
+        setStatus(passed ? `Pass: your ${label} increased your balance by the expected amount.`
           : kind === "leftover" ? "No matching positive return. A small allocation can round down to zero."
           : "Fail: no positive payout or the balance change did not match.");
       }
@@ -62,12 +66,19 @@ function CheckForm({ raise, kind, lastHash, owner }: Props & { owner: `0x${strin
         <label className="field-group meta-txt">
           {kind === "refund" ? "Refund" : "Claim"} transaction hash
           <input className="input num" value={hash} placeholder="0x…" autoComplete="off" disabled={busy}
-            onChange={(e) => { setHash(e.target.value.trim()); setStatus(""); }} />
+            onChange={(e) => { setHash(e.target.value.trim()); setStatus(""); setRecord(undefined); }} />
         </label>
         {hash && !isHash(hash) && <p className="meta-txt">Use 0x followed by 64 hexadecimal characters.</p>}
         <HintButton className="btn btn--secondary btn--sm" type="button" onClick={check}
           reason={checkHint}>Check balance change</HintButton>
         <div role="status"><MotionSwap swapKey={status}><p className="meta-txt">{status}</p></MotionSwap></div>
+        {record && <div className="stack-xs">
+          <a className="accent-link" download={`dividend-${hash.slice(0, 12)}.json`}
+            href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(record, null, 2))}`}>
+            Save {record.claim} claim result
+          </a>
+          <p className="meta-txt">Local check, not an independent proof. The receipt identifies the wallet. No balances or amounts are saved.</p>
+        </div>}
       </div>
     </details>
   );

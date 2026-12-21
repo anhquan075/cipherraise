@@ -479,7 +479,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                 <fieldset className="raise-deck" disabled={!!blocked}>
                   {raise.state === 0 && stepInfo?.nextAction === "wait-deadline" && (
                     <RaiseBlock title="Contribute" privacy="locked" wide>
-                      <AuditorNote auditor={raise.auditor} launcher={raise.address} />
+                      <AuditorNote auditor={raise.auditor} launcher={raise.address} fork={raise.launcherKind === "openfour"} />
                       {raise.creatorBps > 0 && (
                         <p className="meta-txt" data-testid="tranche-notice">
                           Creator share: {raise.creatorBps / 100}% of distributed supply (public, vests over{" "}
@@ -487,7 +487,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                         </p>
                       )}
                       {issue ? <p className="meta-txt">Contributions are unavailable until the template check passes.</p>
-                        : <ContributeSteps raise={raise} onSuccess={() => void loadRaise()} />}
+                        : <ContributeSteps key={`${raise.address}:${userAddr}`} raise={raise} onSuccess={() => void loadRaise()} />}
                     </RaiseBlock>
                   )}
 
