@@ -1,0 +1,103 @@
+import { getContractAddress, isAddressEqual, type Address, type PublicClient } from "viem";
+import { DEPLOYMENTS, PORTAL_ABI, PORTAL_ADDRESS } from "./contracts.ts";
+import type { LauncherKind } from "./launcher-kind.ts";
+
+interface KnownAdapter {
+  adapter: Address;
+  cQuote: Address;
+  underlyingToken: Address;
+  isNative: boolean;
+}
+
+/** A launcher factory CipherRaise deployed, with the quote adapters its launchers may use. */
+export interface KnownFactory {
+  kind: LauncherKind;
+  factory: Address;
+  adapters: KnownAdapter[];
+}
+
+interface FlapDeployment {
+  launcherFactory: string;
+  erc20QuoteAdapter: string;
+  confidentialQuoteToken: string;
+  nativeQuoteAdapter?: string;
+  confidentialWbnbToken?: string;
+}
+
+const { flap, cipherraise, previousDeployments, openfour } = DEPLOYMENTS;
+const QUOTE_USD = flap.quoteUsd as Address;
+const WBNB = flap.wbnb as Address;
+
+function flapFactory(d: FlapDeployment): KnownFactory {
+  const adapters: KnownAdapter[] = [
+    { adapter: d.erc20QuoteAdapter as Address, cQuote: d.confidentialQuoteToken as Address, underlyingToken: QUOTE_USD, isNative: false },
+  ];
+  if (d.nativeQuoteAdapter && d.confidentialWbnbToken) {
+    adapters.push({ adapter: d.nativeQuoteAdapter as Address, cQuote: d.confidentialWbnbToken as Address, underlyingToken: WBNB, isNative: true });
+  }
+  return { kind: "flap", factory: d.launcherFactory as Address, adapters };
+}
+
+/** The current Flap factory first, then the earlier ones whose raises can still be refunded or claimed. */
+export const FLAP_FACTORIES: KnownFactory[] = [cipherraise, ...Object.values(previousDeployments)].map(flapFactory);
+
+// The OpenFour WBNB adapter wraps into the same cWBNB as the Flap native adapter, but takes WBNB as an ERC-20.
+const OPENFOUR_ADAPTER: KnownAdapter = {
+  adapter: openfour.wbnbQuoteAdapter as Address,
+  cQuote: cipherraise.confidentialWbnbToken as Address,
+  underlyingToken: WBNB,
+  isNative: false,
+};
+
+export const OPENFOUR_FACTORIES: KnownFactory[] = [openfour, ...Object.values(openfour.previousFactories)].map((f) => ({
+  kind: "openfour",
+  factory: f.launcherFactory as Address,
+  adapters: [OPENFOUR_ADAPTER],
+}));
+
+/**
+ * The OpenFour factory deploys its implementation with nonce 1 in its constructor, then one clone per `create`
+ * with plain CREATE. Its launchers are therefore exactly the CREATE addresses for nonces 2 up to its current nonce.
+ */
+export function createdByOpenFourFactory(factory: Address, factoryNonce: number, launcher: Address): boolean {
+  for (let nonce = 2; nonce < factoryNonce; nonce++) {
+    if (isAddressEqual(getContractAddress({ from: factory, nonce: BigInt(nonce) }), launcher)) return true;
+  }
+  return false;
+}
+
+type ProvenanceClient = Pick<PublicClient, "readContract" | "getTransactionCount">;
+
+/**
+ * The CipherRaise factory that created `launcher`, or null when none did. Flap launchers are recorded by the Flap
+ * Portal against the factory that made them. OpenFour launchers are checked against each factory's CREATE addresses.
+ * Nothing the launcher itself reports is trusted here.
+ */
+export async function findRaiseFactory(client: ProvenanceClient, launcher: Address): Promise<KnownFactory | null> {
+  const record = await client.readContract({ address: PORTAL_ADDRESS, abi: PORTAL_ABI, functionName: "getLauncher", args: [launcher] });
+  const flapMatch = FLAP_FACTORIES.find((f) => isAddressEqual(f.factory, record.launcherFactory));
+  if (flapMatch) return flapMatch;
+  const nonces = await Promise.all(OPENFOUR_FACTORIES.map((f) => client.getTransactionCount({ address: f.factory })));
+  return OPENFOUR_FACTORIES.find((f, i) => createdByOpenFourFactory(f.factory, nonces[i], launcher)) ?? null;
+}
+
+export interface RaiseQuote {
+  kind: LauncherKind;
+  quoteAdapter: Address;
+  cQuote: Address;
+  underlyingToken: Address;
+  isNative: boolean;
+}
+
+/** Why the raise must not be offered write controls, or null when its factory and quote setup are all known. */
+export function raiseProvenanceProblem(factory: KnownFactory | null, quote: RaiseQuote): string | null {
+  if (!factory) return "No CipherRaise launcher factory created this contract.";
+  if (factory.kind !== quote.kind) return "This contract reports a different launcher type than the factory that created it.";
+  const adapter = factory.adapters.find((a) => isAddressEqual(a.adapter, quote.quoteAdapter));
+  if (!adapter) return "This raise uses a quote adapter CipherRaise did not deploy.";
+  if (!isAddressEqual(adapter.cQuote, quote.cQuote)) return "This raise's confidential quote token does not match its adapter.";
+  if (!isAddressEqual(adapter.underlyingToken, quote.underlyingToken) || adapter.isNative !== quote.isNative) {
+    return "This raise's payment token does not match its adapter.";
+  }
+  return null;
+}

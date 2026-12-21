@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { decodeFunctionData, encodeAbiParameters, encodeFunctionResult, multicall3Abi, parseEther, toFunctionSelector, zeroAddress, type AbiParameter, type Hex } from "viem";
-import { ADAPTER_ABI, ERC20_ABI, LAUNCHER_ABI, PORTAL_ABI, PORTAL_ADDRESS, VERIFIED_E2E_RUN1, WBNB_ADDRESS } from "../src/lib/contracts";
+import {
+  ADAPTER_ABI, DEPLOYMENTS, ERC20_ABI, ERC20_ADAPTER_ADDRESS, LAUNCHER_ABI, LAUNCHER_FACTORY_ADDRESS, NATIVE_ADAPTER_ADDRESS, PORTAL_ABI,
+  PORTAL_ADDRESS, VERIFIED_E2E_RUN1, WBNB_ADDRESS,
+} from "../src/lib/contracts";
 import { OPENFOUR_FACTORY_ABI, OPENFOUR_FACTORY_ADDRESS } from "../src/lib/openfour";
 
 const connect = (page: Page) => page.getByRole("button", { name: "Connect testnet", exact: true });
@@ -62,21 +65,24 @@ function installWallet(page: Page, mode: "retry" | "multiple" | "wrong-chain" | 
   }, mode);
 }
 
-async function mockRaise(page: Page, funding = false) {
+async function mockRaise(page: Page, funding = false, untrusted = false) {
   const launcher = `0x${"3".repeat(40)}`;
   const hash = `0x${"9".repeat(64)}`;
   const sender = `0x${"1".repeat(40)}`;
   const original = { hash, from: sender, to: launcher, nonce: "0x0", input: toFunctionSelector("close()"), value: "0x0", type: "0x0" };
   const replacement = { ...original, hash: `0x${"7".repeat(64)}`, blockNumber: "0x4" };
   const chain = { state: 0, mined: funding, balance: 0n, allowance: 0n, dropped: false };
-  const abi = [...LAUNCHER_ABI, ...ADAPTER_ABI, ...ERC20_ABI];
+  const abi = [...LAUNCHER_ABI, ...ADAPTER_ABI, ...ERC20_ABI, ...PORTAL_ABI.filter(f => f.type === "function" && f.name === "getLauncher")];
   function read(data: Hex) {
     const { functionName } = decodeFunctionData({ abi, data });
     const values = {
       version: "v3.0.0", name: "Test raise", symbol: "USD", meta: "", state: chain.state,
       minRaise: 2000_000000n, hardCap: 3000_000000n, walletCap: 1500_000000n,
       saleDeadline: funding ? 2000n : 1000n, closedAt: 1001n, CLOSE_TIMEOUT: 604800n, isNative: funding,
-      underlyingToken: funding ? WBNB_ADDRESS : zeroAddress, balanceOf: chain.balance, allowance: chain.allowance,
+      getLauncher: { launcherFactory: untrusted ? zeroAddress : LAUNCHER_FACTORY_ADDRESS },
+      quoteAdapter: funding ? NATIVE_ADAPTER_ADDRESS : ERC20_ADAPTER_ADDRESS,
+      cQuote: funding ? DEPLOYMENTS.cipherraise.confidentialWbnbToken : DEPLOYMENTS.cipherraise.confidentialQuoteToken,
+      underlyingToken: funding ? WBNB_ADDRESS : DEPLOYMENTS.flap.quoteUsd, balanceOf: chain.balance, allowance: chain.allowance,
     };
     const outputs: readonly AbiParameter[] = abi.find(f => f.name === functionName)!.outputs;
     const result = values[functionName as keyof typeof values] ?? (outputs[0].type === "address" ? zeroAddress : 0n);
@@ -110,12 +116,13 @@ async function mockRaise(page: Page, funding = false) {
     }
     if (method === "eth_blockNumber") return reply(chain.mined ? "0x4" : "0x3");
     if (method === "eth_chainId") return reply("0x61");
+    if (method === "eth_getTransactionCount") return reply("0x2");
     return route.abort();
   });
   await page.goto(`/raise/${launcher}`);
   await connect(page).click();
   const close = page.getByRole("button", { name: "Close raise", exact: true });
-  if (!funding) await expect(close).toBeEnabled();
+  if (!funding && !untrusted) await expect(close).toBeEnabled();
   return { close, chain, hash, replacement };
 }
 
@@ -170,6 +177,15 @@ test("Close waits for its receipt across reload and never auto-submits Finalize"
   await page.reload();
   await expect(evidence).toContainText("confirmed");
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("writes")!))).toEqual([toFunctionSelector("close()")]);
+});
+
+test("a contract no CipherRaise factory created shows no write controls", async ({ page }) => {
+  const { close } = await mockRaise(page, true, true);
+  await expect(page.getByRole("heading", { name: "Not a CipherRaise raise" })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("No CipherRaise launcher factory created this contract.");
+  await expect(page.getByRole("button", { name: "Check balance and allowance", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Encrypt and contribute", exact: true })).toHaveCount(0);
+  await expect(close).toHaveCount(0);
 });
 
 test("stale Close refreshes to Finalize without a wallet write", async ({ page }) => {
