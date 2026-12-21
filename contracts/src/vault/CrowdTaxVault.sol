@@ -267,14 +267,12 @@ contract CrowdTaxVault is DirectLaunchVaultBase, Initializable, ReentrancyGuard 
             FHE.div(FHE.mul(FHE.asEuint128(contrib), SafeCast.toUint128(accRevenuePerUnit)), uint128(ACC_PRECISION))
         );
         euint64 already = claimedTax[contributor];
-        bool hasAlready = FHE.isInitialized(already);
+        // `entitled` never decreases: `contrib` is frozen once the launcher is `Launched` (the only state that
+        // exposes it to this vault), `accRevenuePerUnit` only grows, and `claimedTax` stores a past `entitled`.
+        // So `entitled >= already`, `FHE.sub` cannot underflow, and no encrypted comparison is needed.
+        payout = FHE.isInitialized(already) ? FHE.sub(entitled, already) : entitled;
 
-        ebool hasDelta = hasAlready ? FHE.gt(entitled, already) : FHE.gt(entitled, uint64(0));
-        euint64 rawDelta = hasAlready ? FHE.sub(entitled, already) : entitled;
-        euint64 zero = FHE.asEuint64(0);
-        payout = FHE.select(hasDelta, rawDelta, zero);
-
-        euint64 newPaid = FHE.select(hasDelta, entitled, hasAlready ? already : zero);
+        euint64 newPaid = entitled;
         claimedTax[contributor] = newPaid;
         FHE.allowThis(newPaid);
         FHE.allow(newPaid, contributor);
