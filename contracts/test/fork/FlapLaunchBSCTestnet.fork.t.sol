@@ -50,7 +50,8 @@ contract FlapLaunchBSCTestnetForkTest is FlapLaunchForkBase {
             vaultFactory: address(vaultFactory),
             auditor: address(0),
             creatorBps: 0,
-            vestingDuration: 0
+            vestingDuration: 0,
+            minContributors: 0
         });
         uint256 fee = IPortal(hub).SALT_LOCK_FEE();
         vm.prank(creator);

@@ -99,7 +99,8 @@ abstract contract BaseUnitTest is Test {
             vaultFactory: address(vaultFactory),
             auditor: address(0),
             creatorBps: 0,
-            vestingDuration: 0
+            vestingDuration: 0,
+            minContributors: 0
         });
     }
 

@@ -195,7 +195,8 @@ abstract contract FlapLaunchForkBase is Test {
             vaultFactory: address(vaultFactory),
             auditor: address(0),
             creatorBps: creatorBps,
-            vestingDuration: vestingDuration
+            vestingDuration: vestingDuration,
+            minContributors: 0
         });
         uint256 fee = IPortal(hub).SALT_LOCK_FEE();
         vm.prank(creator);

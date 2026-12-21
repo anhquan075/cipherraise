@@ -36,6 +36,7 @@ interface IWBNB {
 interface IConfidentialWrapper {
     function wrap(address to, uint256 amount) external returns (euint64);
     function unwrap(address from, address to, euint64 amount) external returns (bytes32);
+    function cancelUnwrap(bytes32 unwrapRequestId) external;
     function rate() external view returns (uint256);
 }
 
@@ -58,6 +59,7 @@ struct RaiseConfig {
     address auditor; // optional read-only auditor, final once the launcher is created (address(0) to disable)
     uint16 creatorBps; // public creator tranche of the distributed supply, 0..MAX_CREATOR_BPS
     uint32 vestingDuration; // seconds the tranche vests linearly; required when creatorBps != 0
+    uint16 minContributors; // 0 disables CheckingCrowd (legacy 1-step close); >1 requires (minContributors - 1) * walletCap < hardCap
 }
 
 /// @title ConfidentialCrowdLauncher
@@ -71,7 +73,8 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         Closing,
         Refunding,
         Unwrapping,
-        Launched
+        Launched,
+        CheckingCrowd
     }
 
     uint256 public constant TOTAL_SUPPLY = 1_000_000_000 ether;
@@ -165,12 +168,20 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     /// @dev Unset on proxies upgraded from v3.0.0; `FHE.select` then substitutes a trivial zero.
     euint64 private eZero;
 
-    uint256[26] private __gap;
+    // Carved from __gap so `_contributorFlags` stays at slot 61.
+    uint16 public minContributors;
+    uint64 public minCountedUnit;
+    bool public crowdFailed;
+    euint64 public nonzeroCount;
+
+    uint256[24] private __gap;
 
     // Appended beyond the original reserved range so independent beacon extensions keep their slots.
     mapping(address contributor => uint8 flags) private _contributorFlags;
 
     event Contributed(address indexed contributor);
+    event CrowdCheckOpened(bytes32 indexed countHandle);
+    event CrowdConfirmed(uint64 plainCount, bool passed);
     event RaiseClosed(bytes32 indexed totalHandle);
     event UnwrapInitiated(bytes32 indexed unwrapRequestId, uint64 plainTotal);
     event RaiseFinalized(uint64 plainTotal, RaiseState indexed nextState);
@@ -243,17 +254,16 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         if (
             hub_ == address(0) || guardian_ == address(0) || creator_ == address(0)
                 || shareTokenDeployer_ == address(0) || c.quoteAdapter == address(0)
-        ) {
-            revert ZeroAddress();
-        }
-        if (
-            fheConfig_.ACLAddress == address(0) || fheConfig_.CoprocessorAddress == address(0)
+                || fheConfig_.ACLAddress == address(0) || fheConfig_.CoprocessorAddress == address(0)
                 || fheConfig_.KMSVerifierAddress == address(0)
         ) {
             revert ZeroAddress();
         }
         if (c.salt == bytes32(0)) revert ZeroSalt();
-        if (c.minRaise == 0 || c.hardCap < c.minRaise || c.walletCap == 0 || c.walletCap > c.hardCap) {
+        if (
+            c.minRaise == 0 || c.hardCap < c.minRaise || c.walletCap == 0 || c.walletCap > c.hardCap
+                || (c.minContributors > 1 && uint256(c.walletCap) * uint256(c.minContributors - 1) >= uint256(c.hardCap))
+        ) {
             revert InvalidCaps();
         }
         if (c.saleDuration < MIN_SALE_DURATION || c.saleDuration > MAX_SALE_DURATION) {
@@ -305,6 +315,11 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         minRaise = c.minRaise;
         hardCap = c.hardCap;
         walletCap = c.walletCap;
+        minContributors = c.minContributors;
+        if (c.minContributors != 0) {
+            uint256 unit = uint256(c.minRaise) / (uint256(c.minContributors) * 4);
+            minCountedUnit = uint64(unit == 0 ? 1 : unit);
+        }
 
         name = c.name;
         symbol = c.symbol;
@@ -314,6 +329,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         eHardCap = FHE.asEuint64(c.hardCap);
         totalRaised = FHE.asEuint64(0);
         eZero = FHE.asEuint64(0);
+        nonzeroCount = eZero;
         FHE.allowThis(eWalletCap);
         FHE.allowThis(eHardCap);
         FHE.allowThis(totalRaised);
@@ -342,13 +358,19 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         FHE.allowTransient(ok, msg.sender);
 
         if (!hasContributed(from)) {
-            if (_packedFlags) _contributorFlags[from] |= FLAG_CONTRIBUTED;
-            else _legacyContributed[from] = true;
+            _contributorFlags[from] |= FLAG_CONTRIBUTED;
             unchecked {
                 ++contributorCount;
             }
         }
         emit Contributed(from);
+    }
+
+    function _grantContribAcl(euint64 handle, address user) private {
+        FHE.allowThis(handle);
+        FHE.allow(handle, user);
+        address _auditor = auditor;
+        if (_auditor != address(0)) FHE.allow(handle, _auditor);
     }
 
     function _applyEncryptedContribution(address from, euint64 amount) private returns (ebool ok) {
@@ -365,25 +387,66 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         euint64 amountOk = FHE.select(ok, amount, eZero);
         euint64 updatedContrib = hasPrev ? FHE.add(prev, amountOk) : amountOk;
         contributions[from] = updatedContrib;
-        FHE.allowThis(updatedContrib);
-        FHE.allow(updatedContrib, from);
-        address _auditor = auditor;
-        if (_auditor != address(0)) FHE.allow(updatedContrib, _auditor);
+        _grantContribAcl(updatedContrib, from);
 
         euint64 updatedTotal = FHE.add(totalRaised, amountOk);
         totalRaised = updatedTotal;
         FHE.allowThis(updatedTotal);
+
+        if (minContributors != 0) {
+            uint64 unit = minCountedUnit;
+            euint64 prevSafe = hasPrev ? prev : eZero;
+            ebool crossed = FHE.and(FHE.lt(prevSafe, unit), FHE.ge(updatedContrib, unit));
+            euint64 nextCount = FHE.add(nonzeroCount, FHE.asEuint64(crossed));
+            nonzeroCount = nextCount;
+            FHE.allowThis(nextCount);
+        }
     }
 
-    /// @notice Permissionless close after `saleDeadline`; marks only `totalRaised` publicly decryptable.
+    function _requireState(RaiseState expected) private view {
+        if (state != expected) revert InvalidState();
+    }
+
+    function _checkU64(euint64 handle, uint64 plain, bytes calldata proof) private {
+        bytes32[] memory handles = new bytes32[](1);
+        handles[0] = euint64.unwrap(handle);
+        FHE.checkSignatures(handles, abi.encode(plain), proof);
+    }
+
+    /// @notice Permissionless close after `saleDeadline`. When `minContributors > 0`, decrypts only
+    ///         `nonzeroCount` first so `totalRaised` stays sealed on undersized raises.
     function close() external {
-        if (state != RaiseState.Open) revert InvalidState();
+        _requireState(RaiseState.Open);
         if (block.timestamp < saleDeadline) revert SaleStillOpen();
 
-        state = RaiseState.Closing;
         closedAt = uint64(block.timestamp);
-        FHE.makePubliclyDecryptable(totalRaised);
-        emit RaiseClosed(euint64.unwrap(totalRaised));
+        if (minContributors != 0) {
+            state = RaiseState.CheckingCrowd;
+            FHE.makePubliclyDecryptable(nonzeroCount);
+            emit CrowdCheckOpened(euint64.unwrap(nonzeroCount));
+        } else {
+            state = RaiseState.Closing;
+            FHE.makePubliclyDecryptable(totalRaised);
+            emit RaiseClosed(euint64.unwrap(totalRaised));
+        }
+    }
+
+    /// @notice Verify the KMS decryption of `nonzeroCount` before exposing `totalRaised`.
+    function confirmCrowd(uint64 plainCount, bytes calldata decryptionProof) external nonReentrant {
+        _requireState(RaiseState.CheckingCrowd);
+        _checkU64(nonzeroCount, plainCount, decryptionProof);
+
+        if (plainCount < minContributors) {
+            crowdFailed = true;
+            state = RaiseState.Refunding;
+            emit CrowdConfirmed(plainCount, false);
+        } else {
+            closedAt = uint64(block.timestamp);
+            state = RaiseState.Closing;
+            FHE.makePubliclyDecryptable(totalRaised);
+            emit CrowdConfirmed(plainCount, true);
+            emit RaiseClosed(euint64.unwrap(totalRaised));
+        }
     }
 
     /// @notice Permissionless finalization verifying KMS decryption proof over `totalRaised`.
@@ -392,11 +455,8 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     /// @param plainTotal Decrypted aggregate raised amount (6 decimals) signed by Zama KMS.
     /// @param decryptionProof KMS EIP-712 threshold signature bundle checked against `totalRaised`.
     function finalize(uint64 plainTotal, bytes calldata decryptionProof) external nonReentrant {
-        if (state != RaiseState.Closing) revert InvalidState();
-
-        bytes32[] memory handles = new bytes32[](1);
-        handles[0] = euint64.unwrap(totalRaised);
-        FHE.checkSignatures(handles, abi.encode(plainTotal), decryptionProof);
+        _requireState(RaiseState.Closing);
+        _checkU64(totalRaised, plainTotal, decryptionProof);
 
         revealedTotal = plainTotal;
         finalizedAt = uint64(block.timestamp);
@@ -416,7 +476,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     /// @notice Launch the token through Flap `Portal.launchTaxTokenV2` once the unwrapped quote has arrived,
     ///         then wrap all reserved distribution tokens into an ERC-7984 confidential `shareToken`.
     function launch() external nonReentrant {
-        if (state != RaiseState.Unwrapping) revert InvalidState();
+        _requireState(RaiseState.Unwrapping);
 
         IQuoteAdapter adapter = IQuoteAdapter(quoteAdapter);
         uint256 quoteWei = ShareMath.quoteToWei(revealedTotal, adapter.rate());
@@ -499,19 +559,16 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
 
     /// @notice Whether `contributor` has ever reached the contribution callback, including rejected attempts.
     function hasContributed(address contributor) public view returns (bool seen) {
-        if (!_packedFlags) return _legacyContributed[contributor];
         return _contributorFlags[contributor] & FLAG_CONTRIBUTED != 0;
     }
 
     /// @notice Whether `contributor` has already taken their refund.
     function refunded(address contributor) public view returns (bool done) {
-        if (!_packedFlags) return _legacyRefunded[contributor];
         return _contributorFlags[contributor] & FLAG_REFUNDED != 0;
     }
 
     /// @notice Whether `contributor`'s share has already been claimed.
     function claimed(address contributor) public view returns (bool done) {
-        if (!_packedFlags) return _legacyClaimed[contributor];
         return _contributorFlags[contributor] & FLAG_CLAIMED != 0;
     }
 
@@ -524,23 +581,26 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         emit FlapDistributionInitialized(token_, amount);
     }
 
-    /// @notice Safety escape hatch if unwrap completed (`quoteWei` in hand) but launch could not succeed
-    ///         within `ABORT_LAUNCH_DELAY` (24 hours) after `finalize()`. Re-wraps quote and opens refunds.
+    /// @notice Safety escape hatch after `ABORT_LAUNCH_DELAY` (24 hours). Re-wraps unwrapped quote
+    ///         if available; otherwise cancels the stalled unwrap on a cancellable wrapper.
     function abortLaunch() external nonReentrant {
-        if (state != RaiseState.Unwrapping) revert InvalidState();
+        _requireState(RaiseState.Unwrapping);
         if (block.timestamp < finalizedAt + ABORT_LAUNCH_DELAY) revert AbortDelayNotElapsed();
 
         IQuoteAdapter adapter = IQuoteAdapter(quoteAdapter);
         uint256 quoteWei = ShareMath.quoteToWei(revealedTotal, adapter.rate());
         address underlying = adapter.underlyingToken();
-        if (IERC20(underlying).balanceOf(address(this)) < quoteWei) revert QuoteNotUnwrapped();
-
-        state = RaiseState.Refunding;
         address _cQuote = cQuote;
-        SafeTransferLib.safeApproveWithRetry(underlying, _cQuote, quoteWei);
-        IConfidentialWrapper(_cQuote).wrap(address(this), quoteWei);
+        state = RaiseState.Refunding;
 
-        emit LaunchAborted(msg.sender, quoteWei);
+        if (IERC20(underlying).balanceOf(address(this)) >= quoteWei) {
+            SafeTransferLib.safeApproveWithRetry(underlying, _cQuote, quoteWei);
+            IConfidentialWrapper(_cQuote).wrap(address(this), quoteWei);
+            emit LaunchAborted(msg.sender, quoteWei);
+        } else {
+            IConfidentialWrapper(_cQuote).cancelUnwrap(unwrapRequestId);
+            emit LaunchAborted(msg.sender, 0);
+        }
     }
 
     /// @notice EIP-712 domain separator for `claimToWithSig`.
@@ -601,12 +661,11 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     }
 
     function _claim(address contributor, address recipient) private {
-        if (state != RaiseState.Launched) revert InvalidState();
+        _requireState(RaiseState.Launched);
         if (recipient == address(0)) revert ZeroAddress();
         if (claimed(contributor)) revert AlreadyClaimed();
 
-        if (_packedFlags) _contributorFlags[contributor] |= FLAG_CLAIMED;
-        else _legacyClaimed[contributor] = true;
+        _contributorFlags[contributor] |= FLAG_CLAIMED;
 
         euint64 share = ShareMath.computeShare(contributions[contributor], reservedUnits, revealedTotal);
 
@@ -630,7 +689,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
 
     /// @notice Safety escape hatch if Zama KMS decryption never finalizes within `CLOSE_TIMEOUT`.
     function abortStalledClose() external {
-        if (state != RaiseState.Closing) revert InvalidState();
+        if (state != RaiseState.Closing && state != RaiseState.CheckingCrowd) revert InvalidState();
         if (block.timestamp < closedAt + CLOSE_TIMEOUT) revert CloseNotTimedOut();
 
         state = RaiseState.Refunding;
@@ -645,14 +704,10 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         euint64 amt = contributions[msg.sender];
         if (!FHE.isInitialized(amt)) revert NothingToRefund();
 
-        if (_packedFlags) _contributorFlags[msg.sender] |= FLAG_REFUNDED;
-        else _legacyRefunded[msg.sender] = true;
-        euint64 zero = FHE.asEuint64(0);
+        _contributorFlags[msg.sender] |= FLAG_REFUNDED;
+        euint64 zero = eZero;
         contributions[msg.sender] = zero;
-        FHE.allowThis(zero);
-        FHE.allow(zero, msg.sender);
-        address _auditor = auditor;
-        if (_auditor != address(0)) FHE.allow(zero, _auditor);
+        _grantContribAcl(zero, msg.sender);
 
         address _cQuote = cQuote;
         FHE.allowTransient(amt, _cQuote);
@@ -663,7 +718,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     /// @notice Semantic implementation version for Beacon upgrade verification.
     /// @return Semantic version string of this launcher implementation.
     function version() external pure returns (string memory) {
-        return "v3.1.0";
+        return "v3.2.0";
     }
 
     /// @inheritdoc LauncherBase

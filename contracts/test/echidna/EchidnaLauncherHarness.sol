@@ -103,7 +103,8 @@ contract EchidnaLauncherHarness {
             vaultFactory: address(vaultFactory),
             auditor: address(0),
             creatorBps: 0,
-            vestingDuration: 0
+            vestingDuration: 0,
+            minContributors: 0
         });
         launcher = ConfidentialCrowdLauncher(
             payable(portal.newLauncher{value: portal.SALT_LOCK_FEE()}(address(factory), abi.encode(cfg)))

@@ -187,9 +187,10 @@ contract CreatorVestingTest is BaseUnitTest {
         string memory schema = factory.launcherDataSchema().description;
         assertFalse(_contains(schema, "only the total"));
         assertTrue(_contains(schema, "wallet addresses are public"));
-        assertEq(factory.launcherDataSchema().fields.length, 13);
+        assertEq(factory.launcherDataSchema().fields.length, 14);
         assertEq(factory.launcherDataSchema().fields[11].name, "creatorBps");
         assertEq(factory.launcherDataSchema().fields[12].name, "vestingDuration");
+        assertEq(factory.launcherDataSchema().fields[13].name, "minContributors");
     }
 
     function _contains(string memory haystack, string memory needle) internal pure returns (bool) {

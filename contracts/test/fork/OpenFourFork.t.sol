@@ -83,7 +83,8 @@ contract OpenFourForkTest is BaseUnitTest {
             presetId: t.presetId,
             maxSupply: t.initParams.maxSupply,
             saleAmount: t.initParams.saleAmount,
-            paramsHash: 0x4125a7de2b7ebb297ed101164351dbf402ccb4494075088ef534ff02b880a6c8
+            paramsHash: 0x4125a7de2b7ebb297ed101164351dbf402ccb4494075088ef534ff02b880a6c8,
+            minContributors: 0
         });
         vm.prank(creator);
         launcher = OpenFourCrowdLauncher(ofFactory.create{gas: 3_000_000}(cfg));

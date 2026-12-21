@@ -143,7 +143,7 @@ contract ConfidentialCrowdLauncherFactory is LauncherFactoryBase {
             "Confidential crowd raise: contribution amounts are encrypted via Zama FHE and wallet addresses are public; the total raised is revealed at close to launch on Flap. A creator tranche, if set, is public and vests linearly.";
         schema.isArray = false;
 
-        FieldDescriptor[] memory fields = new FieldDescriptor[](13);
+        FieldDescriptor[] memory fields = new FieldDescriptor[](14);
         fields[0] = FieldDescriptor({name: "name", fieldType: "string", description: "Token name", decimals: 0});
         fields[1] = FieldDescriptor({name: "symbol", fieldType: "string", description: "Token symbol", decimals: 0});
         fields[2] = FieldDescriptor({name: "meta", fieldType: "string", description: "Metadata URI", decimals: 0});
@@ -187,6 +187,12 @@ contract ConfidentialCrowdLauncherFactory is LauncherFactoryBase {
             name: "vestingDuration",
             fieldType: "uint32",
             description: "Seconds the creator tranche vests linearly (30 days to 4 years); 0 when creatorBps is 0",
+            decimals: 0
+        });
+        fields[13] = FieldDescriptor({
+            name: "minContributors",
+            fieldType: "uint16",
+            description: "Minimum material contributors before total is revealed (0 disables check)",
             decimals: 0
         });
         schema.fields = fields;

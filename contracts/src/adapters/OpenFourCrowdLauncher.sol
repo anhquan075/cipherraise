@@ -17,6 +17,7 @@ import {IShareTokenDeployer} from "src/ShareTokenDeployer.sol";
 interface IConfidentialWrapper {
     function wrap(address to, uint256 amount) external returns (euint64);
     function unwrap(address from, address to, euint64 amount) external returns (bytes32);
+    function cancelUnwrap(bytes32 unwrapRequestId) external;
     function rate() external view returns (uint256);
 }
 
@@ -75,6 +76,7 @@ struct OpenFourRaiseConfig {
     uint256 maxSupply; // token units (18 decimals), at most MAX_COMMITTED_SUPPLY
     uint256 saleAmount; // token units sold on the curve, at most maxSupply
     bytes32 paramsHash; // keccak256(abi.encode(the six params blobs)); required, so every raise pins its blobs
+    uint16 minContributors; // 0 disables CheckingCrowd; >1 requires (minContributors - 1) * walletCap < hardCap
 }
 
 /// @title OpenFourCrowdLauncher
@@ -94,7 +96,8 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         Closing,
         Refunding,
         Unwrapping,
-        Launched
+        Launched,
+        CheckingCrowd
     }
 
     uint32 public constant MIN_SALE_DURATION = 60;
@@ -184,8 +187,14 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     uint64 public leftoverUnits;
 
     euint64 private eZero;
+    uint16 public minContributors;
+    uint64 public minCountedUnit;
+    bool public crowdFailed;
+    euint64 public nonzeroCount;
 
     event Contributed(address indexed contributor);
+    event CrowdCheckOpened(bytes32 indexed countHandle);
+    event CrowdConfirmed(uint64 plainCount, bool passed);
     event RaiseClosed(bytes32 indexed totalHandle);
     event UnwrapInitiated(bytes32 indexed unwrapRequestId, uint64 plainTotal);
     event RaiseFinalized(uint64 plainTotal, RaiseState indexed nextState);
@@ -256,6 +265,9 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         if (c.minRaise == 0 || c.hardCap < c.minRaise || c.walletCap == 0 || c.walletCap > c.hardCap) {
             revert InvalidCaps();
         }
+        if (c.minContributors > 1 && uint256(c.walletCap) * uint256(c.minContributors - 1) >= uint256(c.hardCap)) {
+            revert InvalidCaps();
+        }
         if (c.saleDuration < MIN_SALE_DURATION || c.saleDuration > MAX_SALE_DURATION) {
             revert InvalidDuration(c.saleDuration);
         }
@@ -310,6 +322,11 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         minRaise = c.minRaise;
         hardCap = c.hardCap;
         walletCap = c.walletCap;
+        minContributors = c.minContributors;
+        if (c.minContributors != 0) {
+            uint256 unit = uint256(c.minRaise) / (uint256(c.minContributors) * 4);
+            minCountedUnit = uint64(unit == 0 ? 1 : unit);
+        }
 
         name = c.name;
         symbol = c.symbol;
@@ -319,6 +336,7 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         eHardCap = FHE.asEuint64(c.hardCap);
         totalRaised = FHE.asEuint64(0);
         eZero = FHE.asEuint64(0);
+        nonzeroCount = eZero;
         FHE.allowThis(eWalletCap);
         FHE.allowThis(eHardCap);
         FHE.allowThis(totalRaised);
@@ -376,17 +394,53 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         euint64 updatedTotal = FHE.add(totalRaised, amountOk);
         totalRaised = updatedTotal;
         FHE.allowThis(updatedTotal);
+
+        if (minContributors != 0) {
+            uint64 unit = minCountedUnit;
+            euint64 prevSafe = hasPrev ? prev : eZero;
+            ebool crossed = FHE.and(FHE.lt(prevSafe, unit), FHE.ge(updatedContrib, unit));
+            euint64 nextCount = FHE.add(nonzeroCount, FHE.asEuint64(crossed));
+            nonzeroCount = nextCount;
+            FHE.allowThis(nextCount);
+        }
     }
 
-    /// @notice Permissionless close after `saleDeadline`; marks only `totalRaised` publicly decryptable.
+    /// @notice Permissionless close after `saleDeadline`; checks `nonzeroCount` first when `minContributors > 0`.
     function close() external {
         if (state != RaiseState.Open) revert InvalidState();
         if (block.timestamp < saleDeadline) revert SaleStillOpen();
 
-        state = RaiseState.Closing;
         closedAt = uint64(block.timestamp);
-        FHE.makePubliclyDecryptable(totalRaised);
-        emit RaiseClosed(euint64.unwrap(totalRaised));
+        if (minContributors != 0) {
+            state = RaiseState.CheckingCrowd;
+            FHE.makePubliclyDecryptable(nonzeroCount);
+            emit CrowdCheckOpened(euint64.unwrap(nonzeroCount));
+        } else {
+            state = RaiseState.Closing;
+            FHE.makePubliclyDecryptable(totalRaised);
+            emit RaiseClosed(euint64.unwrap(totalRaised));
+        }
+    }
+
+    /// @notice Verify the KMS decryption of `nonzeroCount` before exposing `totalRaised`.
+    function confirmCrowd(uint64 plainCount, bytes calldata decryptionProof) external nonReentrant {
+        if (state != RaiseState.CheckingCrowd) revert InvalidState();
+
+        bytes32[] memory handles = new bytes32[](1);
+        handles[0] = euint64.unwrap(nonzeroCount);
+        FHE.checkSignatures(handles, abi.encode(plainCount), decryptionProof);
+
+        if (plainCount < minContributors) {
+            crowdFailed = true;
+            state = RaiseState.Refunding;
+            emit CrowdConfirmed(plainCount, false);
+        } else {
+            closedAt = uint64(block.timestamp);
+            state = RaiseState.Closing;
+            FHE.makePubliclyDecryptable(totalRaised);
+            emit CrowdConfirmed(plainCount, true);
+            emit RaiseClosed(euint64.unwrap(totalRaised));
+        }
     }
 
     /// @notice Permissionless finalization verifying KMS decryption proof over `totalRaised`.
@@ -549,8 +603,8 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         return (reservedTokens * creatorBps) / BPS_DENOMINATOR;
     }
 
-    /// @notice Safety escape hatch if unwrap completed (`quoteWei` in hand) but launch could not succeed
-    ///         within `ABORT_LAUNCH_DELAY` (24 hours) after `finalize()`. Re-wraps quote and opens refunds.
+    /// @notice Safety escape hatch after `ABORT_LAUNCH_DELAY` (24 hours). Re-wraps unwrapped quote
+    ///         if available; otherwise cancels the stalled unwrap on a cancellable wrapper.
     function abortLaunch() external nonReentrant {
         if (state != RaiseState.Unwrapping) revert InvalidState();
         if (block.timestamp < finalizedAt + ABORT_LAUNCH_DELAY) revert AbortDelayNotElapsed();
@@ -558,14 +612,17 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         IQuoteAdapter adapter = IQuoteAdapter(quoteAdapter);
         uint256 quoteWei = ShareMath.quoteToWei(revealedTotal, adapter.rate());
         address underlying = adapter.underlyingToken();
-        if (IERC20(underlying).balanceOf(address(this)) < quoteWei) revert QuoteNotUnwrapped();
-
-        state = RaiseState.Refunding;
         address _cQuote = cQuote;
-        SafeTransferLib.safeApproveWithRetry(underlying, _cQuote, quoteWei);
-        IConfidentialWrapper(_cQuote).wrap(address(this), quoteWei);
+        state = RaiseState.Refunding;
 
-        emit LaunchAborted(msg.sender, quoteWei);
+        if (IERC20(underlying).balanceOf(address(this)) >= quoteWei) {
+            SafeTransferLib.safeApproveWithRetry(underlying, _cQuote, quoteWei);
+            IConfidentialWrapper(_cQuote).wrap(address(this), quoteWei);
+            emit LaunchAborted(msg.sender, quoteWei);
+        } else {
+            IConfidentialWrapper(_cQuote).cancelUnwrap(unwrapRequestId);
+            emit LaunchAborted(msg.sender, 0);
+        }
     }
 
     /// @notice EIP-712 domain separator for `claimToWithSig`.
@@ -667,7 +724,7 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
 
     /// @notice Safety escape hatch if Zama KMS decryption never finalizes within `CLOSE_TIMEOUT`.
     function abortStalledClose() external {
-        if (state != RaiseState.Closing) revert InvalidState();
+        if (state != RaiseState.Closing && state != RaiseState.CheckingCrowd) revert InvalidState();
         if (block.timestamp < closedAt + CLOSE_TIMEOUT) revert CloseNotTimedOut();
 
         state = RaiseState.Refunding;
@@ -720,6 +777,6 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     /// @notice Semantic implementation version.
     /// @return Semantic version string of this launcher implementation.
     function version() external pure returns (string memory) {
-        return "openfour-v1.3.0";
+        return "openfour-v1.4.0";
     }
 }
