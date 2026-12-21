@@ -65,11 +65,13 @@ export function StealthRecipientControl({ label, onSelectRecipient }: Props) {
           Derives a fresh secp256k1 address in memory and encrypts its private key with WebCrypto PBKDF2 + AES-GCM.
           Nothing is stored in browser storage.
         </p>
-        <div className="notice notice--warn meta-txt">
-          <ShieldAlert size={14} style={{ display: "inline", marginRight: 6 }} />
-          <strong>Honest boundary:</strong> the on-chain <code>Claimed</code> event still links your contributor wallet to
-          this recipient. Use it to avoid reusing your main wallet post-claim. Moving or unwrapping tokens later requires
-          funding this stealth address with tBNB from an independent source.
+        <div className="notice-band notice-band--warn" role="note">
+          <p className="meta-txt">
+            <ShieldAlert size={14} aria-hidden="true" style={{ display: "inline", marginRight: 6, verticalAlign: "-2px" }} />
+            <strong>Honest boundary:</strong> the on-chain <code>Claimed</code> event still links your contributor wallet to
+            this recipient. Use it to avoid reusing your main wallet post-claim. Moving or unwrapping tokens later requires
+            funding this stealth address with tBNB from an independent source.
+          </p>
         </div>
         <label className="field-group meta-txt">
           Keystore passphrase (min 8 chars)
@@ -82,13 +84,14 @@ export function StealthRecipientControl({ label, onSelectRecipient }: Props) {
             autoComplete="new-password"
           />
         </label>
-        <div className="btn-row">
+        <div className="row-wrap">
           <button type="button" className="btn btn--secondary btn--sm" disabled={busy || passphrase.trim().length < 8} onClick={() => void handleGenerate()}>
             {busy ? "Generating…" : "Generate encrypted stealth key"}
           </button>
           {keystore && (
             <button type="button" className="btn btn--primary btn--sm" onClick={handleDownloadAndUse}>
-              <Download size={14} /> Download keystore &amp; use address
+              <Download size={14} aria-hidden="true" />
+              <span>Download keystore &amp; use address</span>
             </button>
           )}
         </div>
