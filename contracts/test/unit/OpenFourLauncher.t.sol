@@ -11,7 +11,9 @@ import {
     OpenFourRaiseConfig
 } from "src/adapters/OpenFourCrowdLauncher.sol";
 import {OpenFourCrowdLauncherFactory} from "src/adapters/OpenFourCrowdLauncherFactory.sol";
+import {CancellableConfidentialQuoteToken} from "src/quote/CancellableConfidentialQuoteToken.sol";
 import {ConfidentialQuoteToken} from "src/quote/ConfidentialQuoteToken.sol";
+import {Erc20QuoteAdapter} from "src/quote/Erc20QuoteAdapter.sol";
 import {MockOpenFourCore} from "../mocks/MockOpenFourCore.sol";
 import {BaseUnitTest} from "./BaseUnitTest.sol";
 
@@ -339,6 +341,175 @@ contract OpenFourLauncherTest is BaseUnitTest {
         launcher.refund();
         acl.cleanTransientStorage();
         assertEq(_clearBalanceOf(alice), 500e6, "alice got her whole contribution back");
+    }
+
+    // ---- minContributors (CheckingCrowd) and cancellable unwrap ----
+
+    function _minCrowdConfig(uint64 minRaise, uint64 hardCap, uint64 walletCap, uint16 minContrib)
+        internal
+        view
+        returns (OpenFourRaiseConfig memory cfg)
+    {
+        cfg = _config(minRaise, hardCap, walletCap, 0, 0);
+        cfg.minContributors = minContrib;
+    }
+
+    function _openCrowdCheck(OpenFourCrowdLauncher launcher) internal returns (bytes32 countHandle) {
+        vm.warp(launcher.saleDeadline());
+        launcher.close();
+        countHandle = euint64.unwrap(launcher.nonzeroCount());
+    }
+
+    function test_minContributorsRejectsTwoWhaleConfig() public {
+        // (3 - 1) * 500 == 1000 >= hardCap, so two wallets could fill the raise alone.
+        OpenFourRaiseConfig memory cfg = _minCrowdConfig(500e6, 1000e6, 500e6, 3);
+        vm.prank(creator);
+        vm.expectRevert(OpenFourCrowdLauncher.InvalidCaps.selector);
+        ofFactory.create(cfg);
+    }
+
+    function test_belowMinContributorsSealsTotalAndRefunds() public {
+        // minCountedUnit = 900e6 / (3 * 4) = 75e6
+        OpenFourCrowdLauncher launcher = _create(_minCrowdConfig(900e6, 1000e6, 400e6, 3));
+        assertEq(launcher.minCountedUnit(), 75e6);
+        _contribute(alice, launcher, 400e6);
+        _contribute(bob, launcher, 400e6);
+
+        bytes32 countHandle = _openCrowdCheck(launcher);
+        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.CheckingCrowd));
+        assertFalse(acl.isAllowedForDecryption(euint64.unwrap(launcher.totalRaised())), "total stays sealed");
+        assertEq(executor.clearValue(countHandle), 2);
+
+        launcher.confirmCrowd(2, kms.signDecryptionProof(vm, KMS_SIGNER_PK, countHandle, 2));
+        assertTrue(launcher.crowdFailed());
+        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Refunding));
+        assertFalse(acl.isAllowedForDecryption(euint64.unwrap(launcher.totalRaised())), "total remains sealed");
+
+        vm.prank(alice);
+        launcher.refund();
+        acl.cleanTransientStorage();
+        assertEq(_clearBalanceOf(alice), 400e6);
+        vm.prank(bob);
+        launcher.refund();
+        acl.cleanTransientStorage();
+        assertEq(_clearBalanceOf(bob), 400e6);
+    }
+
+    function test_dustWalletsAndRepeatDepositsCountOnceAtMost() public {
+        OpenFourCrowdLauncher launcher = _create(_minCrowdConfig(900e6, 1000e6, 400e6, 3));
+        _contribute(alice, launcher, 40e6);
+        _contribute(alice, launcher, 40e6); // crosses the 75e6 unit across two calls: counts once
+        address[4] memory dusts = [address(0xD1), address(0xD2), address(0xD3), address(0xD4)];
+        for (uint256 i; i < dusts.length; ++i) {
+            _contribute(dusts[i], launcher, 1e6);
+        }
+        assertEq(executor.clearValue(euint64.unwrap(launcher.nonzeroCount())), 1);
+    }
+
+    function test_confirmCrowdPassResetsClosedAtOpensTotalAndLetsFinalizeRun() public {
+        OpenFourCrowdLauncher launcher = _create(_minCrowdConfig(300e6, 1000e6, 400e6, 3));
+        _contribute(alice, launcher, 150e6);
+        _contribute(bob, launcher, 150e6);
+        _contribute(carol, launcher, 150e6);
+
+        bytes32 countHandle = _openCrowdCheck(launcher);
+        // Confirm just before the timeout: closedAt must restart, so an immediate abort is refused.
+        vm.warp(launcher.closedAt() + launcher.CLOSE_TIMEOUT() - 10);
+        launcher.confirmCrowd(3, kms.signDecryptionProof(vm, KMS_SIGNER_PK, countHandle, 3));
+
+        assertFalse(launcher.crowdFailed());
+        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Closing));
+        assertEq(launcher.closedAt(), uint64(block.timestamp));
+        assertTrue(acl.isAllowedForDecryption(euint64.unwrap(launcher.totalRaised())));
+        vm.expectRevert(OpenFourCrowdLauncher.CloseNotTimedOut.selector);
+        launcher.abortStalledClose();
+
+        bytes32 totalHandle = euint64.unwrap(launcher.totalRaised());
+        launcher.finalize(450e6, kms.signDecryptionProof(vm, KMS_SIGNER_PK, totalHandle, 450e6));
+        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Unwrapping));
+    }
+
+    function test_confirmCrowdRejectsAWrongCountAndAWrongState() public {
+        OpenFourCrowdLauncher launcher = _create(_minCrowdConfig(300e6, 1000e6, 400e6, 3));
+        _contribute(alice, launcher, 150e6);
+        bytes memory early = kms.signDecryptionProof(vm, KMS_SIGNER_PK, bytes32(uint256(1)), 3);
+
+        vm.expectRevert(OpenFourCrowdLauncher.InvalidState.selector);
+        launcher.confirmCrowd(3, early);
+
+        bytes32 countHandle = _openCrowdCheck(launcher);
+        // The proof signs a count of 1; claiming 3 must not verify.
+        bytes memory proofForOne = kms.signDecryptionProof(vm, KMS_SIGNER_PK, countHandle, 1);
+        vm.expectRevert();
+        launcher.confirmCrowd(3, proofForOne);
+        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.CheckingCrowd));
+    }
+
+    function test_abortStalledCloseWorksFromCheckingCrowd() public {
+        OpenFourCrowdLauncher launcher = _create(_minCrowdConfig(300e6, 1000e6, 400e6, 3));
+        _contribute(alice, launcher, 150e6);
+        _openCrowdCheck(launcher);
+
+        vm.expectRevert(OpenFourCrowdLauncher.CloseNotTimedOut.selector);
+        launcher.abortStalledClose();
+
+        vm.warp(launcher.closedAt() + launcher.CLOSE_TIMEOUT());
+        launcher.abortStalledClose();
+        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Refunding));
+        assertFalse(launcher.crowdFailed(), "a timeout abort is not a failed crowd check");
+
+        vm.prank(alice);
+        launcher.refund();
+        acl.cleanTransientStorage();
+        assertEq(_clearBalanceOf(alice), 150e6);
+    }
+
+    function test_abortLaunchCancelsAStalledUnwrapOnACancellableWrapper() public {
+        CancellableConfidentialQuoteToken cancellable =
+            new CancellableConfidentialQuoteToken("Cancellable cUSD", "ccUSD", "", IERC20(address(usd)), fheConfig);
+        Erc20QuoteAdapter cAdapter = new Erc20QuoteAdapter(address(usd), address(cancellable));
+        address[] memory adapters = new address[](1);
+        adapters[0] = address(cAdapter);
+        OpenFourCrowdLauncherFactory cFactory =
+            new OpenFourCrowdLauncherFactory(address(core), address(shareDeployer), fheConfig, adapters);
+
+        OpenFourRaiseConfig memory cfg = _config(300e6, 2000e6, 1000e6, 0, 0);
+        cfg.quoteAdapter = address(cAdapter);
+        vm.prank(creator);
+        OpenFourCrowdLauncher launcher = OpenFourCrowdLauncher(cFactory.create(cfg));
+        acl.cleanTransientStorage();
+
+        uint256 raw = uint256(500e6) * RATE;
+        usd.mint(alice, raw);
+        vm.startPrank(alice);
+        usd.approve(address(cancellable), raw);
+        euint64 wrapped = cancellable.wrap(alice, raw);
+        cancellable.confidentialTransferAndCall(address(launcher), wrapped, "");
+        vm.stopPrank();
+        acl.cleanTransientStorage();
+
+        vm.warp(launcher.saleDeadline());
+        launcher.close();
+        bytes32 totalHandle = euint64.unwrap(launcher.totalRaised());
+        launcher.finalize(500e6, kms.signDecryptionProof(vm, KMS_SIGNER_PK, totalHandle, 500e6));
+        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Unwrapping));
+        bytes32 reqId = launcher.unwrapRequestId();
+        assertTrue(reqId != bytes32(0));
+
+        // The KMS never completes finalizeUnwrap. Before the delay the abort is refused.
+        vm.expectRevert(OpenFourCrowdLauncher.AbortDelayNotElapsed.selector);
+        launcher.abortLaunch();
+
+        vm.warp(launcher.finalizedAt() + 24 hours);
+        vm.prank(carol);
+        launcher.abortLaunch();
+        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Refunding));
+        assertTrue(cancellable.unwrapCancelled(reqId));
+
+        vm.prank(alice);
+        launcher.refund();
+        acl.cleanTransientStorage();
+        assertEq(executor.clearValue(euint64.unwrap(cancellable.confidentialBalanceOf(alice))), 500e6);
     }
 
     function test_belowMinRaiseRefundsAndNeverLaunches() public {
