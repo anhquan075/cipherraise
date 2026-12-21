@@ -4,6 +4,7 @@ import { RAISE_STATE_LABELS, addressUrl, shortHex } from "../lib/contracts";
 import { formatUnits6 } from "../lib/zama";
 import { formatDuration } from "../lib/raise-form-validation";
 import { RaiseMeter } from "./RaiseMeter";
+import { launcherLabel } from "../lib/launcher-kind";
 
 export interface RaiseSnapshot {
   address: `0x${string}`;
@@ -32,6 +33,7 @@ export interface RaiseSnapshot {
   reservedUnits: bigint;
   /** What the launcher reports from `version()`, for example "v3.0.0". */
   launcherVersion: string;
+  openFourParamsHash?: `0x${string}`;
   /** Public creator share in basis points of the distributed supply, 0 when none. */
   creatorBps: number;
   /** Seconds the creator share vests over, 0 when none. */
@@ -64,16 +66,19 @@ export function RaiseStatus({ data, children }: { data: RaiseSnapshot; children:
             {stateLabel}
           </span>
         </div>
-        <a
-          href={addressUrl(data.address)}
-          target="_blank"
-          rel="noreferrer"
-          className="accent-link meta-txt raise-mono row-wrap"
-          aria-label={`Launcher ${data.address}`}
-        >
-          <span>{shortHex(data.address)}</span>
-          <ExternalLink size={12} aria-hidden="true" />
-        </a>
+        <div className="row-wrap meta-txt">
+          <span>{launcherLabel(data.launcherVersion)}</span>
+          <a
+            href={addressUrl(data.address)}
+            target="_blank"
+            rel="noreferrer"
+            className="accent-link meta-txt raise-mono row-wrap"
+            aria-label={`Launcher ${data.address}`}
+          >
+            <span>{shortHex(data.address)}</span>
+            <ExternalLink size={12} aria-hidden="true" />
+          </a>
+        </div>
       </header>
 
       <div className="raise-head__body">

@@ -1,4 +1,4 @@
-import { parseAbiItem, type Address, type PublicClient } from "viem";
+import { parseAbiItem, type AbiEvent, type Address, type PublicClient } from "viem";
 
 const CONTRIBUTED_EVENT = parseAbiItem("event Contributed(address indexed contributor)");
 
@@ -79,4 +79,47 @@ function finish(chunks: Address[][], scannedFrom: bigint, stoppedBy: Contributed
     }
   }
   return { wallets, scannedFrom, stoppedBy };
+}
+
+export const LAUNCHER_CREATED_EVENT = parseAbiItem(
+  "event ConfidentialLauncherCreated(address indexed factory, address indexed launcher, address indexed creator, bytes32 launchSalt)",
+);
+
+export const OPENFOUR_LAUNCHER_CREATED_EVENT = parseAbiItem(
+  "event OpenFourLauncherCreated(address indexed launcher, address indexed creator, address indexed quoteAdapter)",
+);
+
+/**
+ * Lists every launcher `factory` created, reading its creation `event` (which must have a `launcher` argument) forwards
+ * from the factory's deployment block to the chain head, which it returns as `scannedTo`. Throws if any window fails,
+ * so a caller never mistakes a partial list for the full set.
+ */
+export async function scanFactoryLaunchers(
+  publicClient: PublicClient,
+  factory: Address,
+  fromBlock: bigint,
+  event: AbiEvent = LAUNCHER_CREATED_EVENT,
+): Promise<{ launchers: Address[]; scannedTo: bigint }> {
+  const head = await publicClient.getBlockNumber();
+  const windows: { from: bigint; to: bigint }[] = [];
+  for (let from = fromBlock; from <= head; from += LOG_CHUNK_BLOCKS) {
+    const to = from + LOG_CHUNK_BLOCKS - 1n;
+    windows.push({ from, to: to < head ? to : head });
+  }
+  const launchers: Address[] = [];
+  for (let start = 0; start < windows.length; start += LOG_BATCH_SIZE) {
+    const batch = windows.slice(start, start + LOG_BATCH_SIZE);
+    const results = await Promise.all(
+      batch.map(({ from, to }) =>
+        publicClient.getLogs({ address: factory, event, fromBlock: from, toBlock: to }),
+      ),
+    );
+    for (const logs of results) {
+      for (const log of logs) {
+        const launcher = (log.args as { launcher?: Address }).launcher;
+        if (log.address.toLowerCase() === factory.toLowerCase() && launcher) launchers.push(launcher);
+      }
+    }
+  }
+  return { launchers, scannedTo: head };
 }

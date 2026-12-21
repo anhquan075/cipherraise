@@ -74,11 +74,24 @@ export interface LauncherOrigin {
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
+const signingOrigins: LauncherOrigin[] = [
+  deployments.openfour,
+  deployments.openfour.previousFactories.openfour_v1_2_0,
+  deployments.openfour.previousFactories.openfour_v1_1_0,
+].map(record => ({
+  implementation: record.launcherImplementation,
+  factory: record.launcherFactory,
+  factoryBlock: BigInt(record.blockNumber),
+  wbnb: deployments.flap.wbnb,
+}));
+
 // Prove the launcher came from our factory before any value it reports is trusted. Returns the quote adapter it was
 // created with, which the factory allows and which unwraps to WBNB.
-export async function verifyFactoryLauncher(client: LauncherClient, launcher: Address, origin: LauncherOrigin): Promise<Address> {
+export async function verifyFactoryLauncher(client: LauncherClient, launcher: Address, expected?: LauncherOrigin): Promise<Address> {
   const code = (await client.getCode({ address: launcher })) ?? "0x";
-  if (code.toLowerCase() !== cloneRuntimeCode(origin.implementation)) {
+  const origins = expected ? [expected] : signingOrigins;
+  const origin = origins.find(candidate => code.toLowerCase() === cloneRuntimeCode(candidate.implementation));
+  if (!origin) {
     throw new Error("this address is not a LibClone clone of our OpenFour launcher implementation; nothing was signed");
   }
   const factoryImplementation = await client.readContract({ address: origin.factory, abi: FACTORY_ABI, functionName: "implementation" });
@@ -143,12 +156,7 @@ async function main() {
   }
 
   // Only sign for a launcher our factory created: a contract that merely answers these reads the right way is refused.
-  const adapter = await verifyFactoryLauncher(client, L, {
-    implementation: deployments.openfour.launcherImplementation as Address,
-    factory: deployments.openfour.launcherFactory as Address,
-    factoryBlock: BigInt(deployments.openfour.blockNumber),
-    wbnb: deployments.flap.wbnb as Address,
-  });
+  const adapter = await verifyFactoryLauncher(client, L);
   const [launcherCore, launcherParamsHash] = await Promise.all([
     client.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "openFourCore" }).catch(() => undefined),
     client.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "paramsHash" }), // a failed read stops the script
@@ -167,7 +175,7 @@ async function main() {
       ip.tokenParams, ip.vaultParams, ip.curveParams, ip.tradeParams, ip.migrateParams, ip.customDataParams,
     ]),
   );
-  if (launcherParamsHash !== `0x${"0".repeat(64)}` && launcherParamsHash !== templateHash) {
+  if (launcherParamsHash !== templateHash) {
     throw new Error("this launcher committed to different preset blobs than the template this script holds; nothing was signed");
   }
   const state = await client.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "state" });

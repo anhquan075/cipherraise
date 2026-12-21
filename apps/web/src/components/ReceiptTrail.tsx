@@ -6,6 +6,7 @@ import { FlapMark } from "./FlapMark";
 import { FourMemeMark } from "./FourMemeMark";
 import { RecordedCheck } from "./RecordedCheck";
 import { DEPLOYMENTS, shortHex, txUrl } from "../lib/contracts";
+import { launcherLabel } from "../lib/launcher-kind";
 import { MotionCollapse, MotionSwap } from "./MotionSwap";
 
 const { runs } = DEPLOYMENTS.cipherraise.evidence;
@@ -151,7 +152,7 @@ export function ReceiptTrail() {
       </div>
       <RecordedCheck key={run.launcher} run={fork ? 7 : 4} primary={last} />
       <div className="row-between">
-        {fork ? <p className="meta-txt">Our OpenFour fork, not production. Wallet checks are not public proof.</p>
+        {fork ? <p className="meta-txt">Run 7 used {launcherLabel(DEPLOYMENTS.openfour.run.version)}. New raises use {launcherLabel(DEPLOYMENTS.openfour.version)} on our testnet fork, not production.</p>
           : !last && <p className="meta-txt">Run 4 confirms the claims, not the dividend amounts.</p>}
         <Link className="accent-link meta-txt" to={fork ? "/create?target=fourmeme" : "/sandbox"}>
           {fork ? "Explore fork settings" : "Try the simulation"}

@@ -1,7 +1,7 @@
 // pnpm exec tsx apps/web/scripts/check-demo-targets.ts
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createPublicClient, http, parseAbi, parseEther, parseUnits, zeroAddress, type Address } from "viem";
+import { createPublicClient, http, parseAbi, parseEther, parseUnits, zeroAddress, zeroHash, type Address } from "viem";
 import { bscTestnet } from "viem/chains";
 import { mineTaxTokenSalt } from "../../../scripts/mine-salt.ts";
 import snapshot from "../src/data/preset-checks.json" with { type: "json" };
@@ -84,6 +84,14 @@ for (const [label, preset] of Object.entries(FLAP_PRESETS)) {
   console.log(`Flap ${label}: newLauncher simulation passed`);
 }
 await checkQuote(OPENFOUR_QUOTE_ADAPTER_ADDRESS, CWBNB_ADDRESS, false);
+const template = openFourRequest({ ...OF_DEFAULTS, ...OF_PRESETS[0] }, account);
+await assert.rejects(client.simulateContract({
+  ...template,
+  abi: [...template.abi, ...parseAbi(["error InvalidToken()"])],
+  args: [{ ...template.args[0], paramsHash: zeroHash }],
+  blockNumber,
+}), /InvalidToken\(\)/);
+console.log("OpenFour fork: empty commitment rejected");
 for (const preset of OF_PRESETS) {
   const request = openFourRequest({ ...OF_DEFAULTS, ...preset }, account);
   const { result } = await client.simulateContract({ ...request, blockNumber });

@@ -52,7 +52,7 @@ flowchart TD
 
 **Flap v3.0.0** accepts cUSD or cWBNB. Creation requires a fresh token address ending in `7777` and the Portal salt fee. An optional public creator allocation of up to 20% vests over 30 days to four years. It earns no contributor dividend. [Launcher](contracts/src/ConfidentialCrowdLauncher.sol) · [Vault](contracts/src/vault/CrowdTaxVault.sol)
 
-**OpenFour v1.1.0** uses [our fork](scripts/openfour-fork-deploy.md), not Four.meme production. Its Core signer must authorize the launch after the total is known. The buy must sell out. Holders claim shares and unused cWBNB separately. [Adapter](contracts/src/adapters/OpenFourCrowdLauncher.sol)
+**OpenFour v1.3.0** is for new raises on [our fork](scripts/openfour-fork-deploy.md), not Four.meme production. The [factory](https://testnet.bscscan.com/address/0x024bE2441972a9F3fAf2ae22B535F3bC800bD388) requires a nonzero settings hash. The launcher checks the settings again at launch. Existing clones keep their code, including Run 7 on v1.1.0. The Core signer must authorize launch after the total is known. The buy must sell out. Holders claim shares and unused cWBNB separately. [Adapter](contracts/src/adapters/OpenFourCrowdLauncher.sol)
 
 **Recovery** depends on the stage. A stalled close and a completed unwrap followed by a failed launch have distinct timeout paths. A [keeper](docs/keeper.md) can advance eligible Flap raises, but it cannot force an unfinished unwrap to complete.
 
@@ -77,9 +77,11 @@ pnpm exec tsx apps/web/scripts/check-source-coverage.ts
 pnpm exec tsx apps/web/scripts/check-demo-targets.ts
 ```
 
-The first command checks 23 selected receipts across the three runs, including both trades in the launched Flap pool. It reconciles the public OpenFour budget against spend, rewrapped quote and rounding residue. It also checks sampled permissions, not private amounts.
+The first command checks 24 selected receipts across the three runs, including both trades in the launched Flap pool and the original Run 7 factory event. It reconciles the public OpenFour budget against spend, rewrapped quote and rounding residue. It also checks sampled permissions, not private amounts.
 
-The second follows factory pointers and compares [deployment records](contracts/deployments/bsc-testnet.json) with Sourcify. On 20 Dec 2026, 11 contracts had runtime matches, not exact metadata matches. Neither Flap beacon nor the OpenFour Core, Registry or WBNB adapter had a record. No BscScan source verification is claimed.
+The second follows factory pointers and compares [deployment records](contracts/deployments/bsc-testnet.json) with Sourcify. On 21 Dec 2026, nine Flap contracts had runtime matches and both OpenFour v1.3 contracts had exact runtime matches. Neither Flap beacon nor the OpenFour Core, Registry or WBNB adapter had a record. No BscScan source verification is claimed.
+
+The [Flap launcher v3.1.0](https://repo.sourcify.dev/97/0xeD5f45A96Ba6A74C80a347A84aA1e6C1b931Ef0A) and [vault v2.1.1](https://repo.sourcify.dev/97/0xF28E54aad9b8fC65732dD342A93Bbf6ca2Bd5D02) also have exact runtime matches. Neither is active. Only Flap's Guardian can change the beacon targets. The new vault caps each sync at the remaining capacity of both the vault and the wrapper. Do not activate the superseded v2.1.0 vault.
 
 The last command simulates creation for two Flap and three OpenFour presets. Add `--snapshot` to replay [the recorded block](apps/web/src/data/preset-checks.json) with a historical `BSC_TESTNET_RPC_URL`. A simulation does not reserve a salt or deploy a token.
 

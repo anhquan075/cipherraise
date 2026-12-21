@@ -9,8 +9,8 @@ import type { RaiseSnapshot } from "./RaiseStatus";
  * The first card of the rail: the sentence for what this raise is doing now, and the one step it can take next.
  * `children` carries the actions and the connect prompt.
  */
-export function RaiseNextStep({ data, step, children }: {
-  data: RaiseSnapshot; step: PostDeadlineInspection | null; children?: ReactNode;
+export function RaiseNextStep({ data, step, templateIssue, children }: {
+  data: RaiseSnapshot; step: PostDeadlineInspection | null; templateIssue?: string | null; children?: ReactNode;
 }) {
   const pending = step?.nextAction === "finalize-unwrap";
   const available = step?.canAbortLaunch || step?.canAbortStalledClose;
@@ -20,6 +20,7 @@ export function RaiseNextStep({ data, step, children }: {
     step?.nextAction === "close" ? "Contributions closed. Start settlement." :
     step?.nextAction === "finalize" ? "Publish the pool total to determine whether the raise met its minimum." :
     pending ? "Complete the unwrap to fund the launch." :
+      templateIssue ? templateIssue :
       step?.nextAction === "launch" ? "Quote received. Ready to launch." :
       data.state === 2 ? "Refunds are open." : data.state === 4 ? "Token launched." :
       data.state === 0 && step ? "Sealed contributions are open." : "Check the current state before signing.";
