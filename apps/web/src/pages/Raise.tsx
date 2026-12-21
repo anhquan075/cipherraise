@@ -31,7 +31,7 @@ import { MotionSwap } from "../components/MotionSwap";
 import { formatDuration } from "../lib/raise-form-validation";
 import { actionLabels, getReceipts, receiptKey, subscribeReceipts, waitForRaiseTx, type RaiseReceipt } from "../lib/raise-receipts";
 import { usePageMeta } from "../lib/use-page-meta";
-import { findRaiseFactory, raiseProvenanceProblem } from "../lib/raise-provenance";
+import { UNKNOWN_FACTORY, findRaiseFactory, raiseProvenanceProblem } from "../lib/raise-provenance";
 
 function hasTaxDividends(raise: RaiseSnapshot) {
   return raise.launcherKind === "flap" && raise.taxVault !== zeroAddress;
@@ -146,6 +146,11 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "reservedUnits" }),
         publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "auditor" }),
       ]), findRaiseFactory(publicClient, addr)]);
+      // Stop before the adapter reads, which a contract no factory made may not answer.
+      if (!factory) {
+        if (request === revision.current) setLoadError({ kind: "untrusted", message: UNKNOWN_FACTORY });
+        return;
+      }
 
       setLoadStage(1);
       const kind = launcherKindFromVersion(launcherVersion);
