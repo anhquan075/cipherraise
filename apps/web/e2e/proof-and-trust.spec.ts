@@ -48,7 +48,10 @@ test("CRFIVE separates public receipts from local checks on Home, Proof and Rais
     const panel = trail.locator(".trail-overview");
     expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
     if (width === 390 || width === 1440) {
+      await page.setViewportSize({ width, height: 1440 });
+      await panel.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
       await panel.screenshot({ path: testInfo.outputPath(`verified-${width}.png`), animations: "disabled" });
+      await trail.locator(".receipt-scene").evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
       await trail.locator(".receipt-scene").screenshot({ path: testInfo.outputPath(`dividends-${width}.png`), animations: "disabled" });
     }
   }
@@ -245,6 +248,25 @@ for (const width of [360, 1440]) {
     await expect(cap).not.toContainText("350 cUSD");
   });
 }
+
+test("the evidence ledger labels each claim and separates scope from BscScan receipts", async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/proof");
+  const first = page.getByTestId("proof-testnet").locator(".ledger-list > li").first();
+  await first.getByRole("button").press("Enter");
+  await expect(first.getByText("Scope")).toBeVisible();
+  const receipts = first.getByRole("list", { name: "BscScan receipts" });
+  await expect(receipts.getByRole("link")).toHaveCount(5);
+  await expect(receipts.getByRole("link", { name: /Wallet B · relayed/ })).toHaveAttribute("href", /5f4effd7/);
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await first.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    expect(await first.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    if (width === 390 || width === 1440) {
+      await first.screenshot({ path: testInfo.outputPath(`ledger-${width}.png`), animations: "disabled" });
+    }
+  }
+});
 
 test("the proof page separates shown, tested and not-shown claims, and every shown claim links a transaction", async ({
   page,

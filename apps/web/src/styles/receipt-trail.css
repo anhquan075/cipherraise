@@ -166,6 +166,43 @@
 .proof-ledger { padding-top: var(--space-xl); border-top: 1px solid var(--color-rule-2); }
 .proof-ledger .wb-section__title { font-size: var(--text-section); }
 .proof-ledger [role="tabpanel"] .wb-section__title { font-size: var(--text-lg); }
+.proof-ledger .evidence-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-md) var(--gap-columns);
+  max-width: none;
+  line-height: 1.55;
+}
+.evidence-detail .label-txt { display: block; margin-bottom: var(--space-xs); }
+.evidence-scope {
+  padding-inline-start: var(--space-sm);
+  border-inline-start: 2px solid var(--accent-border);
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+.proof-hashes a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--space-xs);
+  align-items: center;
+  min-height: 44px;
+  padding-block: var(--space-xs);
+  border-top: 1px solid var(--color-rule);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+.proof-hashes a:is(:focus-visible, :hover) { background: var(--accent-tint); }
+.proof-hashes :is(.num, svg) { color: var(--color-accent); }
+.proof-hashes .num { font-family: var(--font-flap); font-size: var(--text-xs); }
+.proof-ledger .data-table :is(td, code) { overflow-wrap: anywhere; }
+@media (max-width: 56rem) {
+  .proof-ledger .evidence-detail { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 30rem) {
+  .proof-hashes a { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+  .proof-hashes svg { grid-area: 1 / 2 / 3; }
+}
 .proof-tabs { align-self: start; }
 .proof-tabs button {
   position: relative;
