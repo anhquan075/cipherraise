@@ -77,9 +77,10 @@ export function matchesPayout(
 export async function checkRecordedRun(client: PublicClient, run: RecordedRun, onRead?: (count: number) => void) {
   if (await client.getChainId() !== 97) return "network";
   let count = 0;
+  let active = true;
   async function receipt(hash: string, target: string) {
     const tx = await client.getTransactionReceipt({ hash: hash as Hex });
-    onRead?.(++count);
+    if (active) onRead?.(++count);
     if (tx.status !== "success" || !same(tx.transactionHash, hash) || !same(tx.to, target)) return null;
     return tx;
   }
@@ -116,24 +117,38 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
       && matchesPayout(relayed, "TaxClaimed", taxVault, confidentialQuoteToken, b, b, a)
       ? "matched" : "mismatch";
   }
-  const address = seven.launcher as Address;
-  const tx = await receipt(seven.txHashes.launch, address);
-  if (!tx) return "mismatch";
-  const launch = parseEventLogs({ abi: forkAbi, logs: tx.logs, eventName: "TokenLaunched" });
-  const [sale, total, unused] = await Promise.all((["saleAmount", "revealedTotal", "leftoverUnits"] as const)
-    .map(functionName => client.readContract({ abi: forkAbi, address, functionName })));
-  if (sale <= 0n || total !== 1875n || unused !== 20n || !launch.some(log => same(log.address, address)
-    && same(log.args.token, seven.token) && same(log.args.shareToken, seven.shareToken)
-    && log.args.tokensBought === sale)) return "mismatch";
-  for (const [index, wallet] of (["wallet1", "wallet2", "wallet3"] as const).entries()) {
-    const owner = seven.wallets[index];
-    const [deposit, share, returned] = await Promise.all([
-      contributed(seven.txHashes[`${wallet}.contribute`], confidentialWbnbToken, address, owner),
-      receipt(seven.txHashes[`${wallet}.claimTo`], address),
-      receipt(seven.txHashes[`${wallet}.claimLeftoverTo`], address),
-    ]);
-    if (!deposit || !share || !returned || !matchesPayout(share, "Claimed", address, seven.shareToken, owner)
-      || !matchesPayout(returned, "LeftoverClaimed", address, confidentialWbnbToken, owner)) return "mismatch";
+  try {
+    return await checkRunSeven();
+  } finally {
+    active = false;
   }
-  return new Set(seven.wallets.map(w => w.toLowerCase())).size === 3 ? "matched" : "mismatch";
+  async function checkRunSeven() {
+    const address = seven.launcher as Address;
+    const wallets = (["wallet1", "wallet2", "wallet3"] as const).map((wallet, index) => {
+      const owner = seven.wallets[index];
+      return [owner, Promise.all([
+        contributed(seven.txHashes[`${wallet}.contribute`], confidentialWbnbToken, address, owner),
+        receipt(seven.txHashes[`${wallet}.claimTo`], address),
+        receipt(seven.txHashes[`${wallet}.claimLeftoverTo`], address),
+      ])] as const;
+    });
+    const launchReceipt = receipt(seven.txHashes.launch, address);
+    const fields = Promise.all((["saleAmount", "revealedTotal", "leftoverUnits"] as const)
+      .map(async functionName => client.readContract({ abi: forkAbi, address, functionName })));
+    // Reads run concurrently but are checked in order, so an early mismatch leaves later results unobserved.
+    for (const pending of [launchReceipt, fields, ...wallets.map(([, reads]) => reads)]) pending.catch(() => {});
+    const tx = await launchReceipt;
+    if (!tx) return "mismatch";
+    const launch = parseEventLogs({ abi: forkAbi, logs: tx.logs, eventName: "TokenLaunched" });
+    const [sale, total, unused] = await fields;
+    if (sale <= 0n || total !== 1875n || unused !== 20n || !launch.some(log => same(log.address, address)
+      && same(log.args.token, seven.token) && same(log.args.shareToken, seven.shareToken)
+      && log.args.tokensBought === sale)) return "mismatch";
+    for (const [owner, reads] of wallets) {
+      const [deposit, share, returned] = await reads;
+      if (!deposit || !share || !returned || !matchesPayout(share, "Claimed", address, seven.shareToken, owner)
+        || !matchesPayout(returned, "LeftoverClaimed", address, confidentialWbnbToken, owner)) return "mismatch";
+    }
+    return new Set(seven.wallets.map(w => w.toLowerCase())).size === 3 ? "matched" : "mismatch";
+  }
 }
