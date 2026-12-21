@@ -281,11 +281,11 @@ function RecoveryPaths() {
             </div>
             <div>
               <dt>Close stalled</dt>
-              <dd>Anyone can abort 7 days after close if still closing. Each wallet then claims. Testnet proof pending.</dd>
+              <dd>Anyone can abort 7 days after close if still closing or checking MinCrowd. Each wallet then claims. Testnet proof pending.</dd>
             </div>
             <div>
               <dt>Unwrap stalled</dt>
-              <dd>No guaranteed exit. The launcher needs the full unwrapped quote before it can launch or abort.</dd>
+              <dd>On v3.2.0 / openfour-v1.4.0 cancellable v2 wrappers, anyone can call abortLaunch() (cancelUnwrap) 24 hours after finalization to reopen refunds. Legacy v1 wrappers have no cancelUnwrap exit and wait on Zama’s service.</dd>
             </div>
             <div>
               <dt>Launch rejected after unwrap</dt>

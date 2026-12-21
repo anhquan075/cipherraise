@@ -24,7 +24,7 @@ flowchart TB
   subgraph Flap["Flap Track (Primary — v3.2.0)"]
     Portal["Flap Portal<br/>0x00004210...60000"]
     LFactory["ConfidentialCrowdLauncherFactory<br/>0x4AEb721D...c285"]
-    Launcher["ConfidentialCrowdLauncher Proxy<br/>24,547 / 24,576 B (slot 61 preserved)"]
+    Launcher["ConfidentialCrowdLauncher Proxy<br/>24,425 / 24,576 B at HEAD (slot 61 preserved)"]
     VFactory["CrowdTaxVaultFactory v2<br/>0x6f60a8E8...9936"]
     TaxVault["CrowdTaxVault (Beacon Proxy)"]
     DEX["PancakeSwap V2 TaxProcessorV2"]
@@ -89,7 +89,7 @@ stateDiagram-v2
 
 - **Encrypted contributions & material crowd floor:** `onConfidentialTransferReceived` checks `walletCap` and `hardCap` using overflow-safe headroom subtraction (`FHE.sub`), credits `0` on refusal, and when `minContributors > 0` updates `nonzeroCount` via `FHE.asEuint64(crossed)` across `minCountedUnit = max(1, minRaise / (minContributors * 4))` with a constant FHE op sequence (`MinCrowd.t.sol`, `Inference.t.sol`).
 - **2-whale DoS prevention:** `initialize()` rejects configs where `minContributors > 1` and `(minContributors - 1) * walletCap >= hardCap`.
-- **Storage layout safety:** `minContributors`, `minCountedUnit`, `crowdFailed`, and `nonzeroCount` are carved from `__gap` (shrunk `26 -> 24`), keeping `_contributorFlags` pinned at storage slot `61` (`LegacyFlags.t.sol`).
+- **Storage layout safety:** `minContributors`, `minCountedUnit`, `crowdFailed`, and `nonzeroCount` are carved from `__gap` (shrunk `26 -> 24`), keeping `_contributorFlags` pinned at storage slot `61` (`LegacyFlags.t.sol`). Restored `_packedFlags` branches at HEAD (`24,425 / 24,576 B`, `151 B` headroom) keep legacy `v3.0.0` proxies upgrade-safe (`LauncherUpgrade.t.sol` `2/2`, including staged candidate `0x86D21a44…3c30` at block `149782623`).
 - **On-chain unwrap recovery (CipherRaise wrappers only):** `CancellableConfidentialQuoteToken` adds timeout-gated `cancelUnwrap(bytes32)` (`UNWRAP_TIMEOUT = 24 hours`) with mutual exclusion against `finalizeUnwrap`. Unified `abortLaunch()` re-wraps if underlying balance arrived, otherwise calls `cancelUnwrap()`. Immutable third-party ERC-7984 tokens (e.g. Zama `cUSDT`) would still require upstream cancel support.
 - **OpenFour native modules (standalone):** `CipherRaiseTradeModule` (Slot 3, view-only non-reverting `evaluate()` enforcing `ctx.trader == linkedLauncher`) and `CipherRaiseCustomData` (Slot 5, `onlyFourCore` `afterHook`/`onMigrate`) match `four-meme-community/openfour-docs` ABIs and are deployed as Sourcify-verified implementations (`OpenFourNativeModulesForkTest` 5/5). Production Four.meme registration remains governed.
 

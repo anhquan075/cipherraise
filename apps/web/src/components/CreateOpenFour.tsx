@@ -222,7 +222,7 @@ export function CreateOpenFour() {
               aria-expanded={showAdvanced}
               onClick={() => setShowAdvanced((v) => !v)}
             >
-              <span>Advanced options (Auditor &amp; Creator share)</span>
+              <span>Advanced options (Auditor, Creator share &amp; MinCrowd)</span>
               <ChevronDown size={16} className="adv-toggle__chev" aria-hidden="true" />
             </button>
             <MotionCollapse open={showAdvanced}>
@@ -245,7 +245,9 @@ export function CreateOpenFour() {
                         autoComplete="off"
                         spellCheck={false}
                       />
-                      {error && <p className="meta-txt err-txt">{error}</p>}
+                      {error ? <p className="meta-txt err-txt">{error}</p>
+                        : f.name === "minContributors" ? <p className="meta-txt">0 disables MinCrowd; 2+ keeps the total sealed if fewer material wallets join.</p>
+                        : null}
                     </div>
                   );
                 })}

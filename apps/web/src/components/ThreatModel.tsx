@@ -46,9 +46,9 @@ const ATTACKS: { attacker: string; tries: string; stops: string; left: string }[
   },
   {
     attacker: "Unwrap stalls after the total is known",
-    tries: "Zama's service never finishes turning the pooled cUSD back into plain tokens.",
-    stops: "Nothing on chain. Launching and aborting both need that unwrapped quote to arrive first.",
-    left: "This is the one case with no exit. Funds wait on Zama's service.",
+    tries: "Zama's service never finishes turning the pooled cQUOTE back into plain tokens.",
+    stops: "On v3.2.0 / openfour-v1.4.0 cancellable v2 wrappers, anyone can call abortLaunch() (cancelUnwrap) 24 hours after finalization to cancel the stalled unwrap and open refunds.",
+    left: "Legacy v1 wrappers (v3.0.0 / openfour-v1.1–v1.3) and immutable third-party ERC-7984 tokens lack cancelUnwrap and wait on Zama's service.",
   },
   {
     attacker: "Launch cannot go through",
@@ -78,7 +78,7 @@ const LIMITS: { title: string; detail: string }[] = [
   },
   {
     title: "Few wallets give amounts away",
-    detail: "With one or two contributors, the public total reveals their amounts. Privacy needs several wallets.",
+    detail: "With one or two contributors, the public total reveals their amounts. v3.2.0 / openfour-v1.4.0 add optional MinCrowd (minContributors) to keep the total sealed when fewer material wallets join, though Sybil splitting remains possible.",
   },
   {
     title: "One price, not an auction",

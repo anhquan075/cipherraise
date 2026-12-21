@@ -17,9 +17,9 @@ const TRUST_ROWS = [
   },
   {
     who: "Raise creator",
-    can: "Set caps, duration, optional auditor, and optional public vesting share (up to 20%, 30d–4y) at creation.",
-    cannot: "Change auditor/share after creation, read amounts without being named auditor, or speed up vesting.",
-    source: "ConfidentialCrowdLauncher.sol:58, 280-282",
+    can: "Set caps, duration, optional auditor, optional MinCrowd (minContributors), and optional public vesting share (up to 20%, 30d–4y) at creation.",
+    cannot: "Change auditor, MinCrowd, or share after creation, read amounts without being named auditor, or speed up vesting.",
+    source: "ConfidentialCrowdLauncher.sol",
   },
   {
     who: "Named auditor",
@@ -47,7 +47,7 @@ const TRUST_ROWS = [
   },
   {
     who: "Keeper",
-    can: "Trigger permissionless lifecycle calls (close, finalize, launch, abort, revenue sync) and pay gas.",
+    can: "Trigger permissionless lifecycle calls (close, confirmCrowd, finalize, launch, abort/cancelUnwrap, revenue sync) and pay gas.",
     cannot: "Hold special rights or move anyone's funds.",
     source: "docs/keeper.md",
   },

@@ -45,7 +45,7 @@ function scrollToTop() {
 }
 
 export function SiteFooter() {
-  const { cipherraise, flap } = DEPLOYMENTS;
+  const { cipherraise, flap, openfour } = DEPLOYMENTS;
   return (
     <footer className="footer-mast">
       <div className="container footer-stack">
@@ -56,7 +56,7 @@ export function SiteFooter() {
               <Wordmark />
             </span>
             <p className="meta-txt">
-              {cipherraise.version} on BSC Testnet (chain {DEPLOYMENTS.chainId})
+              Flap {cipherraise.version} · OpenFour {openfour.version} on BSC Testnet (chain {DEPLOYMENTS.chainId})
             </p>
           </div>
 
@@ -72,7 +72,10 @@ export function SiteFooter() {
           <nav className="footer-col stack-xs" aria-label="Contracts on BSC Testnet">
             <span className="label-txt">Contracts</span>
             <a href={addressUrl(cipherraise.launcherFactory)} target="_blank" rel="noreferrer" className="footer-link">
-              Launcher factory <span className="num footer-link__hex">{shortHex(cipherraise.launcherFactory)}</span>
+              Flap launcher factory <span className="num footer-link__hex">{shortHex(cipherraise.launcherFactory)}</span>
+            </a>
+            <a href={addressUrl(openfour.launcherFactory)} target="_blank" rel="noreferrer" className="footer-link">
+              OpenFour factory <span className="num footer-link__hex">{shortHex(openfour.launcherFactory)}</span>
             </a>
             <a href={addressUrl(cipherraise.crowdTaxVaultFactory)} target="_blank" rel="noreferrer" className="footer-link">
               Tax vault factory <span className="num footer-link__hex">{shortHex(cipherraise.crowdTaxVaultFactory)}</span>

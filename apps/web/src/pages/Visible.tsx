@@ -100,12 +100,12 @@ const MISUSE_RISKS = [
   {
     risk: "Insiders quietly capturing the raise",
     mitigation:
-      "Per-wallet cap and hard cap are enforced under encryption on every deposit; creator share is public and vests. (Does not prevent Sybil wallets.)",
+      "Per-wallet cap and hard cap are enforced under encryption on every deposit; creator share is public and vests. Optional MinCrowd (v3.2.0 / openfour-v1.4.0) keeps undersized totals sealed. (Does not prevent Sybil wallets.)",
   },
   {
     risk: "Creator stalling after close",
     mitigation:
-      "Anyone can abort a stalled close after 7 days. Launch abort needs 24 hours from finalization and the full quote. Each wallet claims its own refund.",
+      "Anyone can abort a stalled close or MinCrowd check after 7 days. After 24 hours from finalization, abortLaunch() cancels a stalled unwrap on cancellable v2 wrappers (v3.2.0 / openfour-v1.4.0); legacy v1 wrappers require the full quote to arrive. Each wallet claims its own refund.",
   },
   {
     risk: "Claiming FHE provides wallet anonymity",

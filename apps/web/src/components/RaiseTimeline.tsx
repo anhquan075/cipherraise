@@ -9,7 +9,7 @@ import type { RaiseSnapshot } from "./RaiseStatus";
 
 const tips: Record<Stage, string> = {
   Fund: "Wrap quote tokens or use an existing balance, then contribute before the deadline.",
-  Close: "After the deadline, close the raise to request the public total.",
+  Close: "After the deadline, close the raise (and confirm minimum crowd if configured) to request the public total.",
   Finalize: "Publish the total. Below the minimum, the next step is refunds.",
   Unwrap: "Complete the unwrap so the launcher can receive the quote tokens.",
   Launch: "Launch the token once the quote arrives.",

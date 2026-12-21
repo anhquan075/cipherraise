@@ -1,6 +1,6 @@
 # CipherRaise gas by wallet count
 
-- **Updated:** 21 Dec 2026 (tables below recorded on 20 Dec 2026 Flap `v3.0.0`; `v3.2.0` adds optional `minContributors` using constant-trace FHE ops on `nonzeroCount` plus `confirmCrowd()`, and deploys at `24,547 / 24,576 B` with `optimizer_runs = 50` — re-measure live gas when the first `v3.2.0` raise runs)
+- **Updated:** 21 Dec 2026 (tables below recorded on 20 Dec 2026 Flap `v3.0.0`; `v3.2.0` adds optional `minContributors` using constant-trace FHE ops on `nonzeroCount` plus `confirmCrowd()`, and at HEAD deploys at `24,425 / 24,576 B` with `optimizer_runs = 50` and restored `_packedFlags` compatibility — standalone factory impl `0x0e56…4840` is `24,547 B`; re-measure live gas when the first `v3.2.0` raise runs)
 - **What this answers:** does the cost of a raise grow with the number of wallets that join it?
 - **Short answer:** in the test below it does not. The rows for 10, 50 and 100 wallets agree to within 25 gas on every step, and the 1-wallet row differs only in `claim` (about 40,000 gas lower, cause not investigated). The contract never loops over contributors. The one thing that grows with the crowd is the number of contribution transactions, and each of those is paid by the wallet that sends it.
 - **What this does not answer:** what 100 wallets cost on the live Zama service. The largest Flap run sampled here has three wallets. See [what the mock leaves out](#what-the-mock-leaves-out).

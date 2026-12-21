@@ -254,6 +254,7 @@ export function Create() {
     { label: "0x7777 salt", ok: !errors.salt },
     { label: "Contract addresses", ok: !errors.quoteAdapter && !errors.vaultFactory && !errors.auditor },
     { label: "Creator share", ok: !errors.creatorBps && !errors.vestingDuration },
+    { label: "MinCrowd", ok: !errors.minContributors },
   ];
   const readyCount = checks.filter((c) => c.ok).length;
   const duration = Number(form.saleDuration);
@@ -267,6 +268,7 @@ export function Create() {
     auditor: "Auditor address (optional)",
     creatorBps: "Creator share (basis points, 0 to 2000)",
     vestingDuration: "Vesting (seconds, 0 for none)",
+    minContributors: "Minimum material contributors (0 disables, or 2+)",
     salt: "Address salt",
   };
 
@@ -277,7 +279,9 @@ export function Create() {
         ? formatDuration(duration)
         : field.name === "salt" && !form.salt
           ? "Wallet-free · Token address ends in 7777"
-          : null;
+          : field.name === "minContributors" && !errors.minContributors
+            ? "0 disables MinCrowd; 2+ keeps the total sealed if fewer material wallets join."
+            : null;
     const warning = field.name === "walletCap" && !error ? walletLimitWarning(form) : null;
     const helpId = `create-${field.name}-help`;
     return (
