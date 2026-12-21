@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { cloneRuntimeCode, verifyFactoryLauncher, type LauncherOrigin } from "./openfour-sign-launch.ts";
+
+const origin: LauncherOrigin = {
+  implementation: "0x66fD0d04812A0c05A12a8e60f44e0771fC571901",
+  factory: "0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962",
+  factoryBlock: 100n,
+  wbnb: "0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd",
+};
+const launcher = "0x5358B50B6cC1448A979932B2472091Bc3AF5f26C";
+const adapter = "0xD329064C18AaB4338d8e4D17Adb193e268fD60A6";
+const attacker = "0x000000000000000000000000000000000000dEaD";
+
+function chain(opts: { code: string; created?: boolean; allowed?: boolean; underlying?: string; launcherAdapter?: string }) {
+  const calls: string[] = [];
+  const client = {
+    getCode: async () => opts.code,
+    getBlockNumber: async () => 25_099n,
+    getLogs: async ({ address, args, fromBlock, toBlock }: { address: string; args: { launcher: string }; fromBlock: bigint; toBlock: bigint }) => {
+      calls.push(`logs ${fromBlock}-${toBlock}`);
+      assert.ok(toBlock - fromBlock < 10_000n);
+      const createdAt = 150n;
+      if (!opts.created || createdAt < fromBlock || createdAt > toBlock) return [];
+      return [{ address, args: { launcher: args.launcher, creator: attacker, quoteAdapter: adapter } }];
+    },
+    readContract: async ({ address, functionName }: { address: string; functionName: string }) => {
+      calls.push(`${functionName}@${address}`);
+      if (functionName === "implementation") return origin.implementation;
+      if (functionName === "allowedQuoteAdapters") return opts.allowed ?? true;
+      if (functionName === "quoteAdapter") return opts.launcherAdapter ?? adapter;
+      if (functionName === "underlyingToken") return opts.underlying ?? origin.wbnb;
+      throw new Error(`unexpected read ${functionName}`);
+    },
+  };
+  return { client: client as unknown as Parameters<typeof verifyFactoryLauncher>[0], calls };
+}
+
+test("refuses a proxy to attacker code that carries the implementation bytes, before reading from it", async () => {
+  const proxy = `0x363d3d373d3d3d363d73${attacker.slice(2)}5af43d82803e903d91602b57fd5bf3`;
+  const spoof = `${proxy}${origin.implementation.slice(2)}`;
+  assert.equal((spoof.length - 2) / 2, 65);
+  const { client, calls } = chain({ code: spoof, created: true });
+  await assert.rejects(verifyFactoryLauncher(client, launcher, origin), /not a LibClone clone/);
+  assert.deepEqual(calls, []);
+});
+
+test("accepts a clone the factory created with an allowed WBNB adapter", async () => {
+  const { client, calls } = chain({ code: cloneRuntimeCode(origin.implementation), created: true });
+  assert.equal(await verifyFactoryLauncher(client, launcher, origin), adapter);
+  assert.deepEqual(calls.filter((c) => c.startsWith("logs")), ["logs 15100-25099", "logs 5100-15099", "logs 100-5099"]);
+});
+
+test("matches the clone code of the factory's run-7 launcher on BSC Testnet", () => {
+  assert.equal(
+    cloneRuntimeCode(origin.implementation),
+    "0x3d3d3d3d363d3d37363d7366fd0d04812a0c05a12a8e60f44e0771fc5719015af43d3d93803e602a57fd5bf3",
+  );
+});
+
+test("refuses a direct clone the factory never created", async () => {
+  const { client } = chain({ code: cloneRuntimeCode(origin.implementation), created: false });
+  await assert.rejects(verifyFactoryLauncher(client, launcher, origin), /never emitted OpenFourLauncherCreated/);
+});
+
+test("refuses a quote adapter the factory does not allow or that does not unwrap to WBNB", async () => {
+  const code = cloneRuntimeCode(origin.implementation);
+  await assert.rejects(verifyFactoryLauncher(chain({ code, created: true, allowed: false }).client, launcher, origin), /not one the factory allows/);
+  await assert.rejects(verifyFactoryLauncher(chain({ code, created: true, launcherAdapter: attacker }).client, launcher, origin), /not one the factory allows/);
+  await assert.rejects(verifyFactoryLauncher(chain({ code, created: true, underlying: attacker }).client, launcher, origin), /does not unwrap to WBNB/);
+});
