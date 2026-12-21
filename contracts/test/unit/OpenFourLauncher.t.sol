@@ -164,6 +164,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
 
     function test_fullRaiseCreatesTokenOnCoreBuysWithWholeTotalAndSharesProRata() public {
         OpenFourCrowdLauncher launcher = _create(_config(300e6, 2000e6, 1000e6, 0, 0));
+        assertEq(launcher.version(), "openfour-v1.2.0");
         _contribute(alice, launcher, 500e6);
         _contribute(bob, launcher, 300e6);
         _contribute(carol, launcher, 200e6);
