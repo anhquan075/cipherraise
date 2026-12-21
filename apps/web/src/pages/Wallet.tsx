@@ -1,5 +1,6 @@
 import { HintButton, walletHint } from "../components/HintButton";
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Coins, Eye, Lock, Unlock, Shield } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, parseEther, type Address } from "viem";
@@ -270,7 +271,10 @@ export function Wallet() {
   return (
     <div className="section-pad-tight">
       <div className="container stack-lg">
-        <h1>Token wallet</h1>
+        <header className="stack-xs">
+          <h1>Token wallet</h1>
+          <p>Choose an asset to wrap funds or read your encrypted balance. <Link to="/visible" className="accent-link">Wrap and unwrap amounts are public.</Link></p>
+        </header>
 
         <div className="wb-layout" data-rail-first data-testid="wallet-workbench">
           <div className="wb-main">
@@ -454,7 +458,7 @@ export function Wallet() {
           </div>
 
           <aside className="wb-rail" aria-label="Connection and result">
-            <ConnectPrompt primary>Connect to wrap tokens or check an encrypted balance on BSC Testnet.</ConnectPrompt>
+            <ConnectPrompt primary>Connect on BSC Testnet to use your wallet. <Link to="/sandbox?tour=1" className="accent-link">Try simulated balances instead</Link></ConnectPrompt>
 
             {(status || pendingReqId) && (
               <section className="raise-card">

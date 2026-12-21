@@ -346,7 +346,10 @@ export function Create() {
     <div className="section-pad-tight">
       <div className="container stack-lg create-page">
         <div className="row-between">
-          <h1>Create a raise</h1>
+          <div className="stack-xs">
+            <h1>Create a raise</h1>
+            <p>Choose where to launch, set your limits, then review before signing on BSC Testnet.</p>
+          </div>
           <Link className="btn btn--ghost btn--sm" to="/proof?view=presets" target="_blank" rel="noreferrer">
             Preset checks <ExternalLink size={15} aria-hidden="true" />
           </Link>
@@ -364,7 +367,10 @@ export function Create() {
               <span>Four.meme <small>OpenFour fork</small></span>
             </button>
           </div>
-          <div className="row-between meta-txt" aria-live="polite">
+          <p aria-live="polite">{target === "flap"
+            ? "Flap opens a trading pool. Contributors can claim tokens and trading tax dividends."
+            : "Our OpenFour fork buys from a sale. Contributors can claim tokens and unused funds. This is not Four.meme production."}</p>
+          <div className="row-between meta-txt">
             <span>{launcherLabel(deployment.version)} · Factory{" "}
               <a className="accent-link num" href={addressUrl(deployment.launcherFactory)} target="_blank" rel="noreferrer">
                 {shortHex(deployment.launcherFactory)}

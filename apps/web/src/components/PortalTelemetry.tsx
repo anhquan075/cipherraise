@@ -26,8 +26,8 @@ interface ChainTelemetry {
 
 export function PortalTelemetry() {
   const [rows, setRows] = useState<ChainTelemetry[]>([]);
-  const [launcherSpec, setLauncherSpec] = useState<string>("loading");
-  const [vaultSpec, setVaultSpec] = useState<string>("loading");
+  const [launcherSpec, setLauncherSpec] = useState<string>();
+  const [vaultSpec, setVaultSpec] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -111,14 +111,25 @@ export function PortalTelemetry() {
           <h3>Network comparison</h3>
           <p className="meta-txt">CipherRaise uses <strong className="net__highlight">BSC Testnet</strong>. Mainnet is shown for comparison.</p>
         </div>
-        <HintButton type="button" className="btn btn--ghost btn--sm" onClick={loadTelemetry} reason={loading && "Wait for the Portal data to refresh."}>
+        <HintButton type="button" className="btn btn--ghost btn--sm"
+          onClick={loadFailed ? () => window.location.reload() : loadTelemetry}
+          reason={loading && "Wait for the Portal data to refresh."}>
           <RefreshCw size={14} aria-hidden="true" />
-          <span>{loading ? "Refreshing" : "Refresh"}</span>
+          <span>{loadFailed ? "Reload page" : loading ? "Refreshing" : "Refresh"}</span>
         </HintButton>
       </div>
 
       {loadFailed ? (
-        <p role="alert">Could not load the chain reader. Reload the page to retry.</p>
+        <div className="stack-xs">
+          <p role="alert">Live data is unavailable. Reload the page or inspect the Portal on BscScan.</p>
+          <div className="row-wrap">
+            {([97, 56] as const).map(id => (
+              <a key={id} href={addressUrl(PORTAL_ADDRESS, id)} target="_blank" rel="noreferrer" className="accent-link row-wrap">
+                {id === 97 ? "BSC Testnet" : "BSC Mainnet"} Portal <ExternalLink size={14} aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        </div>
       ) : rows.length === 0 ? (
         <p role="status">Reading both chains…</p>
       ) : (
@@ -162,7 +173,7 @@ export function PortalTelemetry() {
         </div>
       )}
 
-      <dl className="net__specs meta-txt num">
+      {!loadFailed && rows.length > 0 && <dl className="net__specs meta-txt num">
         <div>
           <dt>Launcher spec</dt>
           <dd>{launcherSpec}</dd>
@@ -171,7 +182,7 @@ export function PortalTelemetry() {
           <dt>Vault spec</dt>
           <dd>{vaultSpec}</dd>
         </div>
-      </dl>
+      </dl>}
     </div>
   );
 }

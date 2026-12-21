@@ -503,7 +503,7 @@ p.meta-txt {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.57em;
+  font-size: 0.51em;
   letter-spacing: normal;
   line-height: var(--lh-heading);
 }
@@ -541,6 +541,13 @@ p.meta-txt {
 
 .hero-four {
   color: var(--color-four);
+}
+
+.hero-four small {
+  color: var(--color-ink-2);
+  font-size: max(var(--text-xs), 0.45em);
+  letter-spacing: normal;
+  vertical-align: middle;
 }
 
 .hero-flap__mark,

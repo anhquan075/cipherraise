@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useInView } from "motion/react";
-import { ArrowRight, Play } from "lucide-react";
+import { ArrowRight, Play, Receipt } from "lucide-react";
 import { parseAbiItem, type Address } from "viem";
 import { useMediaQuery } from "../lib/use-media-query";
+import { flapDemo } from "../lib/flap-demo";
 import { HeroGrid } from "../components/HeroGrid";
 import { SignalCore } from "../components/SignalCore";
 import { HeroReadout } from "../components/HeroReadout";
@@ -61,6 +62,15 @@ interface RaiseListItem {
 }
 
 const FALLBACK_RAISES: RaiseListItem[] = [
+  {
+    address: flapDemo.launcher as Address,
+    name: "CipherRaise Five",
+    symbol: "CRFIVE",
+    state: 4,
+    minRaise: 2_000_000_000n,
+    contributorCount: 5n,
+    note: "Run 10 · Scripted payout checks",
+  },
   {
     address: VERIFIED_E2E_RUN1.launcher as Address,
     name: "CipherRaiseLive",
@@ -177,7 +187,7 @@ export function Home() {
               <span>
                 Raise in <span className="hero-private">private.</span>
               </span>{" "}
-              <span className="hero-launch">Launch on</span>{" "}
+              <span className="hero-launch">Launch on BSC Testnet</span>{" "}
               <span className="hero-partners">
                 <span className="hero-flap">
                   <FlapMark className="hero-flap__mark" />
@@ -186,17 +196,19 @@ export function Home() {
                 <span className="hero-amp">&amp;</span>{" "}
                 <span className="hero-four">
                   <FourMemeMark className="hero-four__mark" />
-                  Four.meme.
+                  Four.meme <small>fork</small>
                 </span>
               </span>
             </h1>
-            <p className="lead">
-              BSC Testnet: encrypted deposits, public addresses.
-            </p>
+            <p className="lead">Encrypted amounts. Public addresses.</p>
             <div className="hero-actions">
               <Link to="/sandbox?tour=1" className="btn btn--primary">
                 <Play size={14} aria-hidden="true" />
-                <span>Open 30s sandbox</span>
+                <span>Wallet-free demo</span>
+              </Link>
+              <Link to="/proof?run=10" className="btn btn--secondary">
+                <Receipt size={16} aria-hidden="true" />
+                <span>View proof</span>
               </Link>
               <Link to="/create" className="btn btn--secondary">
                 <span>Create a raise</span>

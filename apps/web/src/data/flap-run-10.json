@@ -1,0 +1,70 @@
+{
+  "chainId": 97,
+  "launcher": "0xC94ccA2efAA914E51144142c3bD0Ff33d5D078cb",
+  "token": "0xdF75fD4999bc35427eC2C78c5F263a5C05017777",
+  "shareToken": "0x7a6e3075900bBC07829dE3006961d412e98d4ab4",
+  "pool": "0xB990694F6E6dE3658c81b09Cc48B9901b1714594",
+  "taxVault": "0xf1A5b6B646023d564e83547BdE9f4792f8A4EAF8",
+  "wallets": [
+    "0x166F7F64DC2a46CFc5c1A48508dB05674cd1F278",
+    "0xC539E6B591839c9e2aDdc62484F5653B88d48D9D",
+    "0xC5b4AA250C78450812f3f8Fdc772d11D837df746",
+    "0x3a9D574091d60E1E7131DFA607542D61d964F301",
+    "0x86D939C8382611a98de798D936368fFD2dB20C36"
+  ],
+  "txHashes": {
+    "create": "0x7b3c5797317b83e88fcf180efc6a6da615b1386ca065fbb868d790a4da5a9cc9",
+    "wallet1.contribute": "0x6f5f6084f28e6d966ff8f28e57699ee257102fc6928b590d65970b2883d36560",
+    "wallet2.contribute": "0x689e61e9c5da51296eaeeddb57e41882b78b9f974fa2b53cdeb2d93eb4c831f9",
+    "wallet3.contribute": "0xfda74cb4439465bf2f15d6a1f9e2cea3b27f1d53f249bbbeb70d5cef88475417",
+    "wallet4.contribute": "0x5b94503d38c4c6ed8f850257cc8984b0fe5e9025265d8ed63ca37258daf71d5b",
+    "wallet5.contribute": "0x0473721bc53644ed18620e36aabbec0d69615e20a2eb88b2216c37e927402734",
+    "close": "0x74265b996252ea9fdfae94ae2f889b41aae574d59218363aa2850ae9d3164399",
+    "finalize": "0xd17c2363f483fd4b78eaf7899ecc283501bd0af2edf4c648c34133fd75d15661",
+    "finalizeUnwrap": "0xe7dbbe67b6b2d51b7c14fe27913f9678343dd816890c4b84c521911f96de1d07",
+    "launch": "0x2ed10ab69ecbe2b4d5130711271135ab1efd106339a154d98eea501600d6f7d1",
+    "wallet1.claimTo": "0xe3cc365d88b5d70abd8347520a63dc98f8dd3dba7bbf3ff77dd7171aae3ec62c",
+    "wallet2.claimTo": "0x9490bc1a101ddacc6ab5b9ac20ae4e3521d8f425bd06b1e5ee64681d73128571",
+    "wallet3.claimTo": "0xbc7f2fe676fd193ba4b97fea9454ef8cf8826bb302fbe07fa8ac8177b920893d",
+    "wallet4.claimTo": "0x647278138fed0ce939dc8ff8de07664a9f068976cba5baefd83feec7836e9156",
+    "wallet5.claimTo": "0x442f8d3356f03a708495aa0f85b551496afb6df09bdd018078fa83420c515128",
+    "swap.buy": "0x82c60a4a1f47b1d004e08cb712c7a39f0425091858dd59d3306dd552f499771a",
+    "swap.sell": "0x947655b6fe0aa935bfbdda1d207c7368f75516ad3d70e94626025fb3cbc3a69e",
+    "vault.syncRevenue": "0x9028e27e3d499d9f8d7fdd29ce319204231918bfc1a6b432462eeaccade0172f",
+    "wallet1.dividend": "0x754eac1e8bf728620ae4d41bfd8523176ca7a296a3aa2457156fe8842508bf51",
+    "wallet2.dividend": "0x5f4effd748365aa31244185968dd221bc6ec0e80f0cb1c549b7759ad64d300ed",
+    "wallet3.dividend": "0x1a3f4e347659e7ca86f78f14384435fc54bf0f515071af939d8e12fcc0dac3c6",
+    "wallet4.dividend": "0x5a6e199fda04887c28dbc441cfc23aeb0bdf0fa6e38311822202278a053e045b",
+    "wallet5.dividend": "0x69fe85362d06cc226ae44456796ee7ca23d17bed4ebd91676c38102b47a2ae0a"
+  },
+  "results": [
+    {
+      "claim": "direct",
+      "localCheck": "pass",
+      "receipt": "0x754eac1e8bf728620ae4d41bfd8523176ca7a296a3aa2457156fe8842508bf51"
+    },
+    {
+      "claim": "relayed",
+      "localCheck": "pass",
+      "receipt": "0x5f4effd748365aa31244185968dd221bc6ec0e80f0cb1c549b7759ad64d300ed"
+    },
+    {
+      "claim": "direct",
+      "localCheck": "pass",
+      "receipt": "0x1a3f4e347659e7ca86f78f14384435fc54bf0f515071af939d8e12fcc0dac3c6"
+    },
+    {
+      "claim": "direct",
+      "localCheck": "pass",
+      "receipt": "0x5a6e199fda04887c28dbc441cfc23aeb0bdf0fa6e38311822202278a053e045b"
+    },
+    {
+      "claim": "direct",
+      "localCheck": "pass",
+      "receipt": "0x69fe85362d06cc226ae44456796ee7ca23d17bed4ebd91676c38102b47a2ae0a"
+    }
+  ],
+  "rule": "Positive balance increase = floor(credited units x cumulative revenue index / 1e9) - previously claimed units",
+  "roundingBoundChecked": true,
+  "permissionBlock": 149704828
+}

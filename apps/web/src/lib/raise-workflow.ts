@@ -1,5 +1,6 @@
 import deployments from "../data/bsc-testnet.json" with { type: "json" };
 import eight from "../data/openfour-run-8.json" with { type: "json" };
+import { demoHolders, flapDemo } from "./flap-demo.ts";
 import type { RaiseAction } from "./raise-receipts";
 import type { PostDeadlineActionKind } from "./post-deadline-steps";
 
@@ -30,6 +31,21 @@ export function recordedSteps(address: string): Recording {
   const { cipherraise, previousDeployments, openfour } = deployments;
   const matches = (run: { launcher: string }) => run.launcher.toLowerCase() === address.toLowerCase();
   const { runs, txHashes: t } = cipherraise.evidence;
+  if (matches(flapDemo)) {
+    const h = flapDemo.txHashes;
+    const fund: [string, string][] = [["Create", h.create]];
+    const claims: [string, string][] = [];
+    for (const { label, contribution, share } of demoHolders) {
+      fund.push([`Contribution ${label}`, h[contribution]]);
+      claims.push([`Share ${label}`, h[share]]);
+    }
+    claims.push(["Buy", h["swap.buy"]], ["Sell", h["swap.sell"]], ["Sync", h["vault.syncRevenue"]]);
+    for (const { label, dividend, result } of demoHolders) claims.push([`Dividend ${label} (${result.claim})`, h[dividend]]);
+    return {
+      Fund: fund, Close: [["Close", h.close]], Finalize: [["Finalize", h.finalize]],
+      Unwrap: [["Unwrap", h.finalizeUnwrap]], Launch: [["Launch", h.launch]], Claim: claims,
+    };
+  }
   for (const phase of [cipherraise.livePhase3E2E, previousDeployments.v2_0_0.livePhase3E2E]) {
     const h = phase.txHashes;
     if (matches(phase.run1)) return {

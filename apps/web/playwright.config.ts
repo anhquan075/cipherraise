@@ -11,7 +11,7 @@ export default defineConfig({
   timeout: 45_000,
   retries: 0,
   use: {
-    baseURL: "http://127.0.0.1:4173",
+    baseURL: `http://127.0.0.1:${process.env.PLAYWRIGHT_PREVIEW_PORT || 4173}`,
     headless: true,
     launchOptions: {
       ...(executablePath ? { executablePath } : {}),

@@ -9,6 +9,7 @@ import { ContractFlowDemo } from "../components/ContractFlowDemo";
 import { CapComparison } from "../components/CapComparison";
 import { MotionSwap } from "../components/MotionSwap";
 import { FLOW_STEPS } from "../lib/sandbox-contract-flow";
+import { dividendDemo } from "../lib/flap-demo";
 import { EVIDENCE_DEPLOYMENT, VERIFIED_E2E_RUN1, txUrl } from "../lib/contracts";
 
 interface SimStep {
@@ -146,7 +147,7 @@ export function Sandbox() {
         {tour && <>
           <header className="stack-xs">
             <h1>Two transfers. One deposit.</h1>
-            <p>Anyone can see each wallet and when it sent funds. Zama FHE checks the cap without publishing the amount.</p>
+            <p>Switch to <strong>Holder view</strong> to see why one deposit came back. Then follow a real Flap launch.</p>
           </header>
           <CapComparison />
         </>}
@@ -242,6 +243,7 @@ export function Sandbox() {
         </div>
 
         <div className="row-wrap" aria-label="Start a new testnet raise" role="group">
+          <Link className="btn btn--secondary btn--sm" to={dividendDemo}>See the five Flap payouts</Link>
           <Link className="btn btn--primary btn--sm" to="/create">Create on Flap</Link>
           <Link className="btn btn--ghost btn--sm" to="/create?target=fourmeme">Create on Four.meme fork</Link>
         </div>

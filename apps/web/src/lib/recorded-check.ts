@@ -2,6 +2,7 @@ import { padHex, parseAbi, parseEventLogs, zeroHash, type Address, type Hex, typ
 import deployment from "../data/bsc-testnet.json" with { type: "json" };
 import template from "../data/openfour-template.json" with { type: "json" };
 import eight from "../data/openfour-run-8.json" with { type: "json" };
+import { demoHolders, flapDemo } from "./flap-demo.ts";
 
 const { evidence, confidentialQuoteToken, confidentialWbnbToken } = deployment.cipherraise;
 const { ev2, ev4 } = evidence.runs;
@@ -19,6 +20,10 @@ const accessAbi = parseAbi([
   "function isAllowedForDecryption(bytes32) view returns (bool)",
 ]);
 const flapEvents = parseAbi([
+  "event ConfidentialLauncherCreated(address indexed factory,address indexed launcher,address indexed creator,bytes32 launchSalt)",
+  "event RaiseClosed(bytes32 indexed totalHandle)",
+  "event RaiseFinalized(uint64 plainTotal,uint8 indexed nextState)",
+  "event Transfer(address indexed from,address indexed to,uint256 value)",
   "event TokenLaunched(address indexed token, address indexed pool, address indexed shareToken, address taxVault, uint256 poolQuoteWei)",
   "event RevenueSynced(uint64 addedUnits, uint256 accRevenuePerUnit)",
   "event Swap(address indexed sender, uint256 amount0In, uint256 amount1In, uint256 amount0Out, uint256 amount1Out, address indexed to)",
@@ -43,7 +48,7 @@ const payouts = parseAbi([
   "event ConfidentialTransfer(address indexed from, address indexed to, bytes32 indexed amount)",
 ]);
 
-export type RecordedRun = 2 | 4 | 7 | 8;
+export type RecordedRun = 2 | 4 | 7 | 8 | 10;
 const same = (a: string | null, b: string) => a?.toLowerCase() === b.toLowerCase();
 
 export function matchesBudget(total: bigint, spent: bigint, leftoverWei: bigint, units: bigint, expected = runSevenBudget) {
@@ -51,32 +56,32 @@ export function matchesBudget(total: bigint, spent: bigint, leftoverWei: bigint,
     && spent + leftoverWei === total * quoteRate && units === leftoverWei / quoteRate;
 }
 
-export function matchesTrade(tx: TransactionReceipt, direction: "buy" | "sell") {
-  const trader = ev4.wallets[2];
+export function matchesTrade(tx: TransactionReceipt, direction: "buy" | "sell", pool = runFourPool, trader = ev4.wallets[2]) {
   const router = deployment.flap.v2Router;
   if (tx.status !== "success" || !same(tx.to, router) || !same(tx.from, trader)) return false;
   // For this recorded pair, token0 is test USD and token1 is the launched token.
   return parseEventLogs({ abi: flapEvents, logs: tx.logs, eventName: "Swap" }).some(({ address, args }) =>
-    same(address, runFourPool) && same(args.sender, router) && same(args.to, trader)
+    same(address, pool) && same(args.sender, router) && same(args.to, trader)
       && (direction === "buy"
         ? args.amount0In > 0n && args.amount1Out > 0n && args.amount1In === 0n && args.amount0Out === 0n
         : args.amount1In > 0n && args.amount0Out > 0n && args.amount0In === 0n && args.amount1Out === 0n));
 }
 
 // Sample one encrypted record. These flags do not enumerate every authorized account.
-export async function checkPermissions(client: PublicClient, run: 4 | 7 | 8) {
+export async function checkPermissions(client: PublicClient, run: Exclude<RecordedRun, 2>) {
   if (await client.getChainId() !== 97) throw new Error("Wrong network");
   const blockNumber = await client.getBlockNumber();
   const fork = run === 8 ? eight : seven;
-  const wallets = (run === 4 ? ev4 : fork).wallets as Address[];
-  if (new Set(wallets.map(w => w.toLowerCase())).size !== 3) throw new Error("Expected three wallets");
-  const owner = run === 4 ? 1 : 0;
+  const flap = run === 10 ? flapDemo : run === 4 ? ev4 : null;
+  const wallets = (flap ?? fork).wallets as Address[];
+  if (new Set(wallets.map(w => w.toLowerCase())).size !== (run === 10 ? 5 : 3)) throw new Error("Unexpected wallet count");
+  const owner = flap ? 1 : 0;
   const config = { abi: accessAbi, blockNumber };
   const [address, handle] = await Promise.all([
     client.readContract({ ...config, address: deployment.cipherraise.launcherFactory as Address, functionName: "aclAddress" }),
     client.readContract({
-      ...config, address: (run === 4 ? ev4.taxVault : fork.shareToken) as Address,
-      functionName: run === 4 ? "claimedTax" : "confidentialBalanceOf", args: [wallets[owner]],
+      ...config, address: (flap?.taxVault ?? fork.shareToken) as Address,
+      functionName: flap ? "claimedTax" : "confidentialBalanceOf", args: [wallets[owner]],
     }),
   ]);
   if (handle === zeroHash) throw new Error("No encrypted record");
@@ -105,6 +110,22 @@ export function matchesPayout(
     && "amount" in move && move.amount !== zeroHash && same(move.from, payer) && same(move.to, recipient);
 }
 
+function matchesMarket(
+  record: typeof ev4 | typeof flapDemo, pool: string, trader: string,
+  launch: TransactionReceipt, buy: TransactionReceipt, sell: TransactionReceipt, sync: TransactionReceipt,
+) {
+  const launched = parseEventLogs({ abi: flapEvents, logs: launch.logs, eventName: "TokenLaunched" });
+  const synced = parseEventLogs({ abi: flapEvents, logs: sync.logs, eventName: "RevenueSynced" });
+  const tokenWord = padHex(record.token as Address).toLowerCase();
+  return launch.logs.some(log => same(log.address, deployment.flap.portal) && log.topics[0] === portalTopic
+      && log.data.toLowerCase().startsWith(tokenWord))
+    && launched.some(({ address, args }) => same(address, record.launcher) && same(args.token, record.token)
+      && same(args.pool, pool) && same(args.shareToken, record.shareToken) && same(args.taxVault, record.taxVault))
+    && launch.blockNumber < buy.blockNumber && buy.blockNumber < sell.blockNumber && sell.blockNumber < sync.blockNumber
+    && matchesTrade(buy, "buy", pool, trader) && matchesTrade(sell, "sell", pool, trader)
+    && synced.some(({ address, args }) => same(address, record.taxVault) && args.addedUnits > 0n);
+}
+
 export async function checkRecordedRun(client: PublicClient, run: RecordedRun, onRead?: (count: number) => void) {
   if (await client.getChainId() !== 97) return "network";
   let count = 0;
@@ -117,9 +138,9 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
   }
   async function contributed(hash: string, token: string, launcher: string, wallet: string) {
     const tx = await receipt(hash, token);
-    if (!tx || !same(tx.from, wallet)) return false;
+    if (!tx || !same(tx.from, wallet)) return null;
     const logs = parseEventLogs({ abi: payouts, logs: tx.logs, eventName: "Contributed" });
-    return logs.some(log => same(log.address, launcher) && same(log.args.contributor, wallet));
+    return logs.some(log => same(log.address, launcher) && same(log.args.contributor, wallet)) ? tx : null;
   }
   const hashes = evidence.txHashes;
   if (run === 2) {
@@ -138,17 +159,8 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
       receipt(hashes.ev4_buy, deployment.flap.v2Router), receipt(hashes.ev4_sell, deployment.flap.v2Router),
     ]);
     if (!launch || !share || !relay || !sync || !direct || !relayed || !first || !second || !buy || !sell) return "mismatch";
-    const launched = parseEventLogs({ abi: flapEvents, logs: launch.logs, eventName: "TokenLaunched" });
-    const synced = parseEventLogs({ abi: flapEvents, logs: sync.logs, eventName: "RevenueSynced" });
-    const tokenWord = padHex(ev4.token as Address).toLowerCase();
-    return launch.logs.some(log => same(log.address, deployment.flap.portal) && log.topics[0] === portalTopic
-        && log.data.toLowerCase().startsWith(tokenWord))
-      && launched.some(({ address, args }) => same(address, launcher) && same(args.token, ev4.token)
-        && same(args.pool, runFourPool) && same(args.shareToken, shareToken) && same(args.taxVault, taxVault))
-      && launch.blockNumber < buy.blockNumber && buy.blockNumber < sell.blockNumber && sell.blockNumber < sync.blockNumber
+    return matchesMarket(ev4, runFourPool, c, launch, buy, sell, sync)
       && sync.blockNumber < direct.blockNumber && sync.blockNumber < relayed.blockNumber
-      && matchesTrade(buy, "buy") && matchesTrade(sell, "sell")
-      && synced.some(({ address, args }) => same(address, taxVault) && args.addedUnits > 0n)
       && matchesPayout(share, "Claimed", launcher, shareToken, a, c)
       && matchesPayout(relay, "Claimed", launcher, shareToken, b, b, a)
       && matchesPayout(direct, "TaxClaimed", taxVault, confidentialQuoteToken, a)
@@ -156,9 +168,47 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
       ? "matched" : "mismatch";
   }
   try {
+    if (run === 10) return await checkFiveWallets();
     return await checkFork(run === 8 ? eight : seven);
   } finally {
     active = false;
+  }
+  async function checkFiveWallets() {
+    const { launcher, shareToken, taxVault, pool, wallets, txHashes: h } = flapDemo;
+    const { portal, v2Router, quoteUsd } = deployment.flap;
+    const [create, close, finalize, unwrap, launch, buy, sell, sync, holders] = await Promise.all([
+      receipt(h.create, portal), receipt(h.close, launcher), receipt(h.finalize, launcher),
+      receipt(h.finalizeUnwrap, confidentialQuoteToken), receipt(h.launch, launcher),
+      receipt(h["swap.buy"], v2Router), receipt(h["swap.sell"], v2Router), receipt(h["vault.syncRevenue"], taxVault),
+      Promise.all(demoHolders.map(({ address, contribution, share, dividend }) => Promise.all([
+        contributed(h[contribution], confidentialQuoteToken, launcher, address),
+        receipt(h[share], launcher), receipt(h[dividend], taxVault),
+      ]))),
+    ]);
+    if (!create || !close || !finalize || !unwrap || !launch || !buy || !sell || !sync) return "mismatch";
+    const created = parseEventLogs({ abi: flapEvents, logs: create.logs, eventName: "ConfidentialLauncherCreated" });
+    const closed = parseEventLogs({ abi: flapEvents, logs: close.logs, eventName: "RaiseClosed" });
+    const finalized = parseEventLogs({ abi: flapEvents, logs: finalize.logs, eventName: "RaiseFinalized" });
+    const unwrapped = parseEventLogs({ abi: flapEvents, logs: unwrap.logs, eventName: "Transfer" });
+    const total = finalized.find(log => same(log.address, launcher) && log.args.nextState === 3)?.args.plainTotal;
+    if (!total) return "mismatch";
+    return new Set(wallets.map(w => w.toLowerCase())).size === 5
+      && close.blockNumber < finalize.blockNumber && finalize.blockNumber < unwrap.blockNumber
+      && unwrap.blockNumber < launch.blockNumber && same(create.from, wallets[0])
+      && created.some(({ address, args }) => same(address, deployment.cipherraise.launcherFactory)
+        && same(args.factory, address) && same(args.launcher, launcher) && same(args.creator, wallets[0]))
+      && closed.some(log => same(log.address, launcher))
+      && unwrapped.some(({ address, args }) => same(address, quoteUsd) && same(args.from, confidentialQuoteToken)
+        && same(args.to, launcher) && args.value === total * quoteRate)
+      && matchesMarket(flapDemo, pool, wallets[3], launch, buy, sell, sync)
+      && holders.every(([deposit, share, dividend], i) => deposit && share && dividend
+        && create.blockNumber < deposit.blockNumber && deposit.blockNumber < close.blockNumber
+        && launch.blockNumber < share.blockNumber && share.blockNumber < buy.blockNumber
+        && sync.blockNumber < dividend.blockNumber
+        && matchesPayout(share, "Claimed", launcher, shareToken, wallets[i])
+        && matchesPayout(dividend, "TaxClaimed", taxVault, confidentialQuoteToken,
+          wallets[i], wallets[i], i === 1 ? wallets[0] : wallets[i]))
+      ? "matched" : "mismatch";
   }
   async function checkFork(record: typeof seven | typeof eight) {
     const address = record.launcher as Address;

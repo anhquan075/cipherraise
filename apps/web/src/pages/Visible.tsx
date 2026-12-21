@@ -122,7 +122,7 @@ function SmallPoolExample() {
   return (
     <section className="wb-section stack-sm" aria-labelledby="small-pool-example">
       <div className="row-between">
-        <h3 id="small-pool-example">Can you work out another wallet’s deposit?</h3>
+        <h2 className="wb-section__title" id="small-pool-example">Can you work out another wallet’s deposit?</h2>
         <div className="seg-group" role="group" aria-label="Example pool size">
           <button type="button" className="seg-btn" aria-pressed={pair} onClick={() => setPair(true)}>2 wallets</button>
           <button type="button" className="seg-btn" aria-pressed={!pair} onClick={() => setPair(false)}>3 wallets</button>
@@ -146,12 +146,16 @@ export function Visible() {
     <div className="section-pad-tight">
       <div className="container stack-xl">
         <div className="row-between">
-          <h1>What stays visible</h1>
+          <div className="stack-xs">
+            <h1>What stays visible</h1>
+            <p>FHE hides amounts, not addresses. Switch from two wallets to three to see what the public total gives away.</p>
+          </div>
           <a href={new URL("../../../../docs/limits.md", import.meta.url).href} download="CipherRaise-limits.md" className="accent-link">
             Download limits (.md)
           </a>
         </div>
 
+        <SmallPoolExample />
         <section className="privacy-split" aria-label="Encrypted versus public on-chain data">
           <div className="privacy-split__col" data-kind="encrypted">
             <div className="privacy-split__head">
@@ -264,7 +268,6 @@ export function Visible() {
             {tab === "limits" && (
               <section id="visible-panel-limits" role="tabpanel" tabIndex={0} aria-labelledby="visible-tab-limits" className="stack-md">
                 <h2 id="visible-list-title" className="wb-section__title">What an observer can still learn</h2>
-                <SmallPoolExample />
                 <ObserverLimits />
               </section>
             )}
