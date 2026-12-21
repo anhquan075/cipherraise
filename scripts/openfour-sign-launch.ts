@@ -86,7 +86,7 @@ const templateHash = keccak256(
     ip.tokenParams, ip.vaultParams, ip.curveParams, ip.tradeParams, ip.migrateParams, ip.customDataParams,
   ]),
 );
-if (launcherParamsHash !== `0x${"0".repeat(64)}` && launcherParamsHash !== templateHash) {
+if (launcherParamsHash !== templateHash) {
   throw new Error("this launcher committed to different preset blobs than the template this script holds; nothing was signed");
 }
 const state = await client.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "state" });

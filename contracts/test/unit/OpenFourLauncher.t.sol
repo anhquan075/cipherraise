@@ -55,7 +55,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
             presetId: PRESET_ID,
             maxSupply: MAX_SUPPLY,
             saleAmount: SALE_AMOUNT,
-            paramsHash: bytes32(0)
+            paramsHash: keccak256(abi.encode(bytes(""), bytes(""), bytes(""), bytes(""), bytes(""), bytes("")))
         });
     }
 
@@ -580,6 +580,14 @@ contract OpenFourLauncherTest is BaseUnitTest {
 
         cfg = _config(300e6, 2000e6, 1000e6, 0, 0);
         cfg.saleAmount = cfg.maxSupply + 1;
+        vm.expectRevert(OpenFourCrowdLauncher.InvalidToken.selector);
+        ofFactory.create(cfg);
+    }
+
+    function test_createWithZeroParamsHashReverts() public {
+        OpenFourRaiseConfig memory cfg = _config(300e6, 2000e6, 1000e6, 0, 0);
+        cfg.paramsHash = bytes32(0);
+        vm.prank(creator);
         vm.expectRevert(OpenFourCrowdLauncher.InvalidToken.selector);
         ofFactory.create(cfg);
     }
