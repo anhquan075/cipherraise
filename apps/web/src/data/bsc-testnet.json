@@ -31,6 +31,20 @@
     "vaultBeacon": "0xf9357be4A6507ccb7fb3E78832438f5546529D93",
     "launcherFactory": "0x0E1265A330C048B074a93E33Ee24273F33f01342",
     "launcherBeacon": "0xC45750eec31a07E1A060683F7605FB2bba082861",
+    "pendingGuardianApproval": {
+      "launcher": {
+        "version": "v3.1.0",
+        "address": "0xeD5f45A96Ba6A74C80a347A84aA1e6C1b931Ef0A",
+        "txHash": "0x1234617d01a95a2f4565b536bd95defd299f7730923d5f86bdce191c2d96fdc4",
+        "blockNumber": 149689008
+      },
+      "vault": {
+        "version": "v2.1.0",
+        "address": "0x0973034bF55a1a23007F18A71D120cCb2A703994",
+        "txHash": "0x1f96077c234d15c96e7548f3b89355df2bbd347693693125ba76eb6a6aba089b",
+        "blockNumber": 149689017
+      }
+    },
     "blockNumber": 149229044,
     "txHashes": {
       "shareTokenDeployer": "0x2cb494b896552769304c168d206f543cbe77b393f99eb9109bf5193af57ccb04",
@@ -618,18 +632,28 @@
     }
   },
   "openfour": {
-    "note": "Our own fork of OpenFour's Core and Registry (see scripts/openfour-fork-deploy.md), not OpenFour's production deployment. The Core, Registry and WBNB adapter date from 19 Dec 2026; the launcher factory (openfour-v1.1.0, which requires the buy to sell the curve out and returns the unspent quote to contributors) was deployed on 20 Dec 2026 by the CipherRaise deployer.",
+    "note": "Our own OpenFour fork, not Four.meme production. Only new raises use v1.2.0. Run 7 remains on the immutable v1.1.0 implementation.",
     "core": "0x4C4ED54F3c9277d7284b115F42E02C4427B02999",
     "registry": "0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50",
     "wbnbQuoteAdapter": "0xD329064C18AaB4338d8e4D17Adb193e268fD60A6",
-    "launcherFactory": "0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962",
-    "launcherImplementation": "0x66fD0d04812A0c05A12a8e60f44e0771fC571901",
+    "launcherFactory": "0x01A8a773Bd268563DA3ECEa12993E6A79be135B5",
+    "launcherImplementation": "0xDC195F2C0cF68dffbBcefcc640929491462F4f79",
     "shareTokenDeployer": "0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384",
     "txHashes": {
-      "launcherFactory": "0x6080f82ec85c02bc9e62ba0e32ca74c055d2765eae6bb58900be5a856686c5cb"
+      "launcherFactory": "0x6c76b4628d01764f6c8c848b56d7e5ae509f8c3e62e87967e71f26ad62eaebbe"
     },
-    "blockNumber": 149565424,
+    "blockNumber": 149689025,
     "previousFactories": {
+      "openfour_v1_1_0": {
+        "version": "openfour-v1.1.0",
+        "deployedOn": "2026-12-20",
+        "launcherFactory": "0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962",
+        "launcherImplementation": "0x66fD0d04812A0c05A12a8e60f44e0771fC571901",
+        "txHashes": {
+          "launcherFactory": "0x6080f82ec85c02bc9e62ba0e32ca74c055d2765eae6bb58900be5a856686c5cb"
+        },
+        "blockNumber": 149565424
+      },
       "openfour_v1_0_0": {
         "launcherFactory": "0x435F0FD04AB2eBd785F295F7C6ED2D932EeFCdF4",
         "launcherImplementation": "0xAC655E6c80157561ec5BbC1337aC5f4bCcE5Acb4",
@@ -658,28 +682,29 @@
         "note": "First OpenFour launcher factory (19 Dec 2026). Its launcher accepted a buy that did not sell the curve out and had no way to return unspent quote, so it was replaced the next day. Run 5 below ran on it."
       }
     },
-    "version": "openfour-v1.1.0",
-    "deployedOn": "2026-12-20",
+    "version": "openfour-v1.2.0",
+    "deployedOn": "2026-12-21",
     "verification": {
       "verifier": "sourcify",
-      "checkedOn": "2026-12-20",
-      "launcherImplementation": "match (runtime bytecode matches the repository source)",
-      "launcherFactory": "match (creation and runtime bytecode match the repository source)",
+      "checkedOn": "2026-12-21",
+      "launcherImplementation": "exact_match (runtime only)",
+      "launcherFactory": "exact_match (creation and runtime)",
       "contracts": {
         "openFourFactory": {
           "contract": "OpenFourCrowdLauncherFactory",
-          "address": "0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962",
-          "url": "https://repo.sourcify.dev/97/0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962"
+          "address": "0x01A8a773Bd268563DA3ECEa12993E6A79be135B5",
+          "url": "https://repo.sourcify.dev/97/0x01A8a773Bd268563DA3ECEa12993E6A79be135B5"
         },
         "openFourImplementation": {
           "contract": "OpenFourCrowdLauncher",
-          "address": "0x66fD0d04812A0c05A12a8e60f44e0771fC571901",
-          "url": "https://repo.sourcify.dev/97/0x66fD0d04812A0c05A12a8e60f44e0771fC571901"
+          "address": "0xDC195F2C0cF68dffbBcefcc640929491462F4f79",
+          "url": "https://repo.sourcify.dev/97/0xDC195F2C0cF68dffbBcefcc640929491462F4f79"
         }
       }
     },
     "run": {
       "folder": "evidence/testnet-run-7-openfour",
+      "factory": "0x4F9f6ed703e94b90b1b1D8235E72e2256c95e962",
       "version": "openfour-v1.1.0",
       "launcher": "0x5358B50B6cC1448A979932B2472091Bc3AF5f26C",
       "token": "0x65c2dBf446Ecf2893Aa795cD339D8eC04c3FF5Ff",
