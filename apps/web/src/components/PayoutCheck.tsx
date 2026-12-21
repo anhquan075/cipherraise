@@ -42,6 +42,8 @@ function CheckForm({ raise, kind, lastHash, owner }: Props & { owner: `0x${strin
       const result = await verifyPayout(publicClient, walletClient, owner, raise, kind, hash);
       if (result === "ambiguous") {
         setStatus("Inconclusive. The block changed or contains other activity that prevents isolating this payout.");
+      } else if (result === "third-party-recipient") {
+        setStatus(`Claim confirmed for your contribution to a separate/stealth recipient. Unlock that keystore in /wallet to inspect its private balance.`);
       } else if (result === "wrong-claim") {
         setStatus(`Not checked. Use a successful ${label} transaction from this raise that paid your own contribution to this wallet.`);
       } else {

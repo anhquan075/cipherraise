@@ -1,5 +1,6 @@
 import { HintButton, walletHint } from "./HintButton";
 import { PayoutCheck } from "./PayoutCheck";
+import { StealthRecipientControl } from "./StealthRecipientControl";
 import { useState } from "react";
 import { AlertTriangle, Send, FileSignature } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
@@ -44,7 +45,8 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
     }
   }
 
-  const canSignClaims = majorVersion(raise.launcherVersion) >= LAUNCHER_BOUND_RELAYER_MAJOR;
+  const canSignClaims =
+    raise.launcherKind === "openfour" || majorVersion(raise.launcherVersion) >= LAUNCHER_BOUND_RELAYER_MAJOR;
   const isLaunched = raise.state === 4 && raise.shareToken !== "0x0000000000000000000000000000000000000000";
   const shareHint = !isLaunched ? "Wait for the token to launch before claiming shares."
     : !address ? "Select Connect testnet and choose the wallet you used to contribute."
@@ -217,6 +219,8 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
             </div>
             )}
           </div>
+
+          <StealthRecipientControl label="share" onSelectRecipient={(addr) => setRecipient(addr)} />
 
           {!canSignClaims && (
             <p className="meta-txt" data-testid="legacy-signed-claim-note">

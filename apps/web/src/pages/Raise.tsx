@@ -209,7 +209,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         walletCap,
         contributorCount,
         revealedTotal,
-        totalFinalized: Number(state) >= 3 || (Number(state) === 2 && (revealedTotal > 0n || (info?.state === 2 && !!info.finalizedAt))),
+        totalFinalized: Number(state) === 3 || Number(state) === 4 || (Number(state) === 2 && (revealedTotal > 0n || (info?.state === 2 && !!info.finalizedAt))),
         creator,
         auditor,
         cQuote,

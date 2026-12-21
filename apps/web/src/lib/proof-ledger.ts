@@ -480,7 +480,17 @@ export const PROOF_SPECS: ProofSpec[] = [
 ];
 
 export function verifiedSources({ cipherraise, openfour }: typeof import("../data/bsc-testnet.json")) {
-  return { contracts: { ...cipherraise.verification.contracts, ...openfour.verification.contracts } };
+  return {
+    contracts: {
+      ...cipherraise.verification.contracts,
+      ...openfour.verification.contracts,
+      openFourWbnbAdapter: {
+        contract: "Erc20QuoteAdapter",
+        address: openfour.wbnbQuoteAdapter,
+        url: `https://repo.sourcify.dev/97/${openfour.wbnbQuoteAdapter}`,
+      },
+    },
+  };
 }
 
 export function unmatchedSources({ cipherraise, openfour }: typeof import("../data/bsc-testnet.json")) {
@@ -489,7 +499,6 @@ export function unmatchedSources({ cipherraise, openfour }: typeof import("../da
     ["Flap vault beacon", cipherraise.vaultBeacon],
     ["OpenFour Core", openfour.core],
     ["OpenFour Registry", openfour.registry],
-    ["OpenFour WBNB adapter", openfour.wbnbQuoteAdapter],
   ] as const;
 }
 

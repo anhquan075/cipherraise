@@ -1,8 +1,9 @@
 import { HintButton } from "./HintButton";
 import { useCallback, useEffect, useState } from "react";
-import { createClient, formatEther, http } from "viem";
+import { createClient, formatEther } from "viem";
 import { getBlockNumber, getChainId, readContract } from "viem/actions";
 import { RefreshCw, ExternalLink } from "lucide-react";
+import { createDynamicRpcTransport } from "../lib/nym-transport";
 import {
   addressUrl,
   BSC_MAINNET_RPC,
@@ -33,8 +34,8 @@ async function fetchPortal(chainId: 56 | 97): Promise<ChainTelemetry> {
   const testnet = chainId === 97;
   const label = testnet ? "BSC Testnet" : "BSC Mainnet";
   const client = createClient({
-    transport: http(testnet ? BSC_TESTNET_RPC : BSC_MAINNET_RPC, {
-      batch: true, retryCount: 0, timeout: 8000,
+    transport: createDynamicRpcTransport(testnet ? BSC_TESTNET_RPC : BSC_MAINNET_RPC, {
+      batch: true, retryCount: 0,
     }),
   });
   const portal = { address: PORTAL_ADDRESS, abi: PORTAL_ABI };

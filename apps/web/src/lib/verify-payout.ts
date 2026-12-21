@@ -32,9 +32,11 @@ export async function readPayoutEvidence(
   const mine = events.filter(({ args }) => isAddressEqual(args.contributor, owner));
   const moves = transfers.filter(({ args }) => isAddressEqual(args.from, owner) || isAddressEqual(args.to, owner));
   if (mine.length > 1 || moves.length > 1 || syncs.some((s) => s.transactionIndex > receipt.transactionIndex)) return "ambiguous";
-  if (mine[0]?.transactionHash !== receipt.transactionHash ||
-      ("recipient" in mine[0].args && !isAddressEqual(mine[0].args.recipient, owner)) ||
-      moves[0]?.transactionHash !== receipt.transactionHash ||
+  if (mine[0]?.transactionHash !== receipt.transactionHash) return "wrong-claim";
+  if ("recipient" in mine[0].args && !isAddressEqual(mine[0].args.recipient, owner)) {
+    return "third-party-recipient";
+  }
+  if (moves[0]?.transactionHash !== receipt.transactionHash ||
       !isAddressEqual(moves[0].args.from, payer) || !isAddressEqual(moves[0].args.to, owner)) return "wrong-claim";
 
   const credit = (blockNumber: bigint) => publicClient.readContract({

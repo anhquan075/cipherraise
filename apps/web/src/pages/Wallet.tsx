@@ -26,6 +26,7 @@ import { walletAmount } from "../lib/wallet-amount";
 import { ConnectPrompt } from "../components/ConnectPrompt";
 import { QuoteMark } from "../components/QuoteMark";
 import { MotionSwap } from "../components/MotionSwap";
+import { StealthBalanceViewer } from "../components/StealthBalanceViewer";
 import { usePageMeta } from "../lib/use-page-meta";
 import { waitForSuccess } from "../lib/wait-for-success";
 
@@ -484,6 +485,7 @@ export function Wallet() {
                 </div>
               </section>
             )}
+            <StealthBalanceViewer defaultToken={activeConfidentialToken} />
           </aside>
         </div>
       </div>

@@ -41,19 +41,31 @@ function flapFactory(d: FlapDeployment): KnownFactory {
 /** The current Flap factory first, then the earlier ones whose raises can still be refunded or claimed. */
 export const FLAP_FACTORIES: KnownFactory[] = [cipherraise, ...Object.values(previousDeployments)].map(flapFactory);
 
-// The OpenFour WBNB adapter wraps into the same cWBNB as the Flap native adapter, but takes WBNB as an ERC-20.
-const OPENFOUR_ADAPTER: KnownAdapter = {
-  adapter: openfour.wbnbQuoteAdapter as Address,
-  cQuote: cipherraise.confidentialWbnbToken as Address,
+interface OpenFourDeployment {
+  launcherFactory: string;
+  wbnbQuoteAdapter?: string;
+  confidentialWbnbToken?: string;
+}
+
+const LEGACY_OPENFOUR_ADAPTER: KnownAdapter = {
+  adapter: (openfour.previousFactories.openfour_v1_3_0?.wbnbQuoteAdapter ?? openfour.wbnbQuoteAdapter) as Address,
+  cQuote: (openfour.previousFactories.openfour_v1_3_0?.confidentialWbnbToken ?? previousDeployments.v3_0_0?.confidentialWbnbToken ?? cipherraise.confidentialWbnbToken) as Address,
   underlyingToken: WBNB,
   isNative: false,
 };
 
-export const OPENFOUR_FACTORIES: KnownFactory[] = [openfour, ...Object.values(openfour.previousFactories)].map((f) => ({
-  kind: "openfour",
-  factory: f.launcherFactory as Address,
-  adapters: [OPENFOUR_ADAPTER],
-}));
+function openFourFactory(f: OpenFourDeployment): KnownFactory {
+  const adapter: KnownAdapter = f.wbnbQuoteAdapter && f.confidentialWbnbToken
+    ? { adapter: f.wbnbQuoteAdapter as Address, cQuote: f.confidentialWbnbToken as Address, underlyingToken: WBNB, isNative: false }
+    : LEGACY_OPENFOUR_ADAPTER;
+  return {
+    kind: "openfour",
+    factory: f.launcherFactory as Address,
+    adapters: [adapter],
+  };
+}
+
+export const OPENFOUR_FACTORIES: KnownFactory[] = [openfour, ...Object.values(openfour.previousFactories)].map(openFourFactory);
 
 /**
  * The OpenFour factory deploys its implementation with nonce 1 in its constructor, then one clone per `create`

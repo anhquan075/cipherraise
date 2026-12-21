@@ -16,7 +16,7 @@ export const OF_PRESETS = [
   { label: "Large", minRaise: "0.05", hardCap: "0.2", walletCap: "0.08" },
 ] as const;
 
-const defaults = { saleDuration: "300", auditor: zeroAddress, creatorBps: "0", vestingDuration: "0" };
+const defaults = { saleDuration: "300", auditor: zeroAddress, creatorBps: "0", vestingDuration: "0", minContributors: "0" };
 export const FLAP_DEFAULTS = {
   ...defaults, ...FLAP_PRESETS.cUSD, name: "CipherRaiseToken", symbol: "CIPHER",
   meta: "ipfs://cipherraise-raise", salt: "", vaultFactory: VAULT_FACTORY_ADDRESS,
@@ -36,11 +36,12 @@ function terms(form: Record<string, string>) {
     auditor: (form.auditor.trim() || zeroAddress) as Address,
     creatorBps: Number(form.creatorBps),
     vestingDuration: Number(form.vestingDuration),
+    minContributors: Number((form.minContributors ?? "0").trim() || "0"),
   };
 }
 
 const flapConfig = parseAbiParameters(
-  "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration)",
+  "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration, uint16 minContributors)",
 );
 
 export function flapRequest(form: Record<string, string>, account: Address, fee: bigint) {

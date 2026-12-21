@@ -9,6 +9,7 @@ import { recoveryWindow } from "./recovery";
 export type PostDeadlineActionKind =
   | "wait-deadline"
   | "close"
+  | "confirm-crowd"
   | "finalize"
   | "finalize-unwrap"
   | "launch"
@@ -61,6 +62,19 @@ export async function inspectLauncherStep(
       canAbortStalledClose: false,
       canAbortLaunch: false,
       detail: "Deadline reached. Ready to close and mark totalRaised publicly decryptable.",
+    };
+  }
+
+  if (state === 5) {
+    const { abortAt, available: canAbortStalledClose } = recoveryWindow(closedAt, closeTimeout, now, true);
+    return {
+      state,
+      nextAction: "confirm-crowd",
+      secondsToDeadline: 0,
+      canAbortStalledClose,
+      abortAt,
+      canAbortLaunch: false,
+      detail: "Raise is checking minimum material contributors before revealing the total.",
     };
   }
 
@@ -173,6 +187,38 @@ export async function runPostDeadlineStep(params: {
         account: acct,
         chain: walletClient.chain,
         gas: 1_200_000n,
+      });
+      return confirm(hash);
+    }
+
+    case "confirm-crowd": {
+      const countHandle = await publicClient.readContract({
+        address: launcher,
+        abi: LAUNCHER_ABI,
+        functionName: "nonzeroCount",
+      });
+      const { clearValue, decryptionProof } = await decryptPublicHandleWithRetry({
+        publicClient,
+        walletClient,
+        handle: countHandle,
+        label: "nonzeroCount",
+        onAttempt: (a, max, err) =>
+          onStatus(
+            err
+              ? `Relayer decrypt nonzeroCount retry ${a}/${max} (${err})...`
+              : `Requesting Zama KMS public decryption for nonzeroCount (${a}/${max})...`
+          ),
+      });
+      await checkStep();
+      onStatus("Review confirming minimum crowd size in your wallet.");
+      const hash = await walletClient.writeContract({
+        address: launcher,
+        abi: LAUNCHER_ABI,
+        functionName: "confirmCrowd",
+        args: [clearValue, decryptionProof],
+        account: acct,
+        chain: walletClient.chain,
+        gas: 1_600_000n,
       });
       return confirm(hash);
     }

@@ -18,7 +18,7 @@ export const NATIVE_ADAPTER_ADDRESS = deploymentsJson.cipherraise.nativeQuoteAda
 export const LAUNCHER_FACTORY_ADDRESS = deploymentsJson.cipherraise.launcherFactory as Address;
 export const VAULT_FACTORY_ADDRESS = deploymentsJson.cipherraise.crowdTaxVaultFactory as Address;
 
-export const RAISE_STATE_LABELS = ["Open", "Closing", "Refunding", "Unwrapping", "Launched"] as const;
+export const RAISE_STATE_LABELS = ["Open", "Closing", "Refunding", "Unwrapping", "Launched", "CheckingCrowd"] as const;
 
 export function addressUrl(addr: string, chainId: 97 | 56 = 97): string {
   return chainId === 56
@@ -83,6 +83,10 @@ export const LAUNCHER_ABI = parseAbi([
   "function minRaise() view returns (uint64)",
   "function hardCap() view returns (uint64)",
   "function walletCap() view returns (uint64)",
+  "function minContributors() view returns (uint16)",
+  "function minCountedUnit() view returns (uint64)",
+  "function crowdFailed() view returns (bool)",
+  "function nonzeroCount() view returns (bytes32)",
   "function contributorCount() view returns (uint64)",
   "function totalRaised() view returns (bytes32)",
   "function revealedTotal() view returns (uint64)",
@@ -101,6 +105,7 @@ export const LAUNCHER_ABI = parseAbi([
   "function refunded(address) view returns (bool)",
   "function claimNonces(address) view returns (uint256)",
   "function close()",
+  "function confirmCrowd(uint64 plainCount, bytes decryptionProof)",
   "function finalize(uint64 plainTotal, bytes decryptionProof)",
   "function launch()",
   "function abortLaunch()",
@@ -159,6 +164,8 @@ export const CQUOTE_ABI = parseAbi([
   "function wrap(address to, uint256 amount) returns (bytes32)",
   "function unwrap(address from, address to, uint64 amount) returns (bytes32)",
   "function finalizeUnwrap(bytes32 unwrapRequestId, uint64 unwrapAmountCleartext, bytes decryptionProof)",
+  "function cancelUnwrap(bytes32 unwrapRequestId)",
+  "function unwrapCancelled(bytes32 unwrapRequestId) view returns (bool)",
   "function confidentialTransferAndCall(address to, bytes32 encryptedAmount, bytes inputProof, bytes data) returns (bytes32)",
 ]);
 
@@ -201,6 +208,7 @@ export const FALLBACK_LAUNCHER_SCHEMA: LauncherFieldSchema[] = [
   { name: "auditor", fieldType: "address", description: "Optional auditor wallet that can decrypt each wallet's credited amount, never shares or dividends. Contributors see it before they send, and it is final once the raise is created. Zero for none.", decimals: 0 },
   { name: "creatorBps", fieldType: "uint16", description: "Creator share of the distributed supply in basis points (0 to 2000), public and vested. 0 for none.", decimals: 0 },
   { name: "vestingDuration", fieldType: "uint32", description: "Vesting length of the creator share in seconds (30 days to 4 years). 0 when there is no creator share.", decimals: 0 },
+  { name: "minContributors", fieldType: "uint16", description: "Optional minimum material contributors required before revealing the total (0 disables the check).", decimals: 0 },
 ];
 
 /** The live end-to-end runs and the source verification of the current deployment. The 18 Dec v2.0.0 run is kept under `previousDeployments`. */

@@ -22,7 +22,7 @@ export function RaiseActions({ state, stepInfo, busy, connected, onRefund, refun
   const refund = state === 2;
   const reason = walletHint(busy, connected);
   const step = stepInfo?.nextAction;
-  const label = step === "close" ? "Close raise" : step === "finalize" ? "Finalize total" :
+  const label = step === "close" ? "Close raise" : step === "confirm-crowd" ? "Confirm crowd" : step === "finalize" ? "Finalize total" :
     step === "finalize-unwrap" ? "Complete unwrap" : step === "launch" && !openFour ? "Launch on Flap" : null;
   const waiting = stepInfo?.nextAction === "wait-deadline";
   const abortClose = stepInfo?.canAbortStalledClose === true;

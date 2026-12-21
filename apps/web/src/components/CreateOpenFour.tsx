@@ -39,6 +39,7 @@ const ADV_FIELDS: { name: string; label: string; wide?: boolean }[] = [
   { name: "auditor", label: "Auditor address (optional)", wide: true },
   { name: "creatorBps", label: "Creator share (basis points, 0 for none)" },
   { name: "vestingDuration", label: "Creator share vesting (seconds, 0 for none)" },
+  { name: "minContributors", label: "Minimum material contributors (0 disables, or 2+)" },
 ];
 
 const FIELDS = [...CORE_FIELDS, ...ADV_FIELDS];

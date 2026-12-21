@@ -10,7 +10,12 @@ const of = deploymentsJson.openfour;
 
 export const OPENFOUR_CORE_ADDRESS = of.core as Address;
 export const OPENFOUR_FACTORY_ADDRESS = of.launcherFactory as Address;
-const SIGNABLE_FACTORIES = [of, of.previousFactories.openfour_v1_2_0, of.previousFactories.openfour_v1_1_0];
+const SIGNABLE_FACTORIES = [
+  of,
+  of.previousFactories.openfour_v1_3_0,
+  of.previousFactories.openfour_v1_2_0,
+  of.previousFactories.openfour_v1_1_0,
+].filter(Boolean);
 export const OPENFOUR_QUOTE_ADAPTER_ADDRESS = of.wbnbQuoteAdapter as Address;
 
 /** New raises pin the six preset blobs on chain. Older factories permitted a zero commitment. */
@@ -23,7 +28,7 @@ export const OPENFOUR_TEMPLATE = {
 };
 
 export const OPENFOUR_FACTORY_ABI = parseAbi([
-  "function create((string name, string symbol, string meta, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address auditor, uint16 creatorBps, uint32 vestingDuration, uint256 presetId, uint256 maxSupply, uint256 saleAmount, bytes32 paramsHash) c) returns (address launcher)",
+  "function create((string name, string symbol, string meta, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address auditor, uint16 creatorBps, uint32 vestingDuration, uint256 presetId, uint256 maxSupply, uint256 saleAmount, bytes32 paramsHash, uint16 minContributors) c) returns (address launcher)",
   "event OpenFourLauncherCreated(address indexed launcher, address indexed creator, address indexed quoteAdapter)",
 ]);
 

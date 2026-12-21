@@ -7,7 +7,7 @@ import eight from "../src/data/openfour-run-8.json" with { type: "json" };
 import { runEightBudget } from "../src/lib/recorded-check.ts";
 
 test("Run 8 uses the v1.3 factory and reconciles the exact budget separately from Run 7", () => {
-  assert.equal(eight.factory, deployment.openfour.launcherFactory);
+  assert.equal(eight.factory, deployment.openfour.previousFactories.openfour_v1_3_0.launcherFactory);
   assert.equal(eight.version, "openfour-v1.3.0");
   assert.equal(new Set(Object.values(eight.txHashes)).size, 14);
   assert.equal(matchesBudget(1614n, 1596245999999996n, 17754000000004n, 17n, runEightBudget), true);

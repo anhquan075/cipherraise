@@ -27,10 +27,10 @@ export function PrivacyMap({ data }: { data: RaiseSnapshot }) {
   const cells: Cell[] = [
     {
       key: "total",
-      access: data.state === 0 ? "locked" : "public",
+      access: data.state === 0 || data.state === 5 ? "locked" : "public",
       label: "Pool total",
       value: revealed ? `${formatUnits6(data.revealedTotal)} ${data.quoteSymbol}` : "Not finalized",
-      why: data.state === 0 ? "Sealed until close." : revealed ? undefined : "Publicly decryptable after close.",
+      why: data.state === 0 ? "Sealed until close." : data.state === 5 ? "Sealed until minimum crowd is confirmed." : revealed ? undefined : "Publicly decryptable after close.",
     },
     {
       key: "wallets",

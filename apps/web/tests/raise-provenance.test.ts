@@ -76,14 +76,22 @@ test("OpenFour launchers are the factory's CREATE addresses after its implementa
   const currentLauncher = getContractAddress({ from: openfour.launcherFactory as Address, nonce: 2n });
   assert.equal(await findRaiseFactory(fakeClient({}), currentLauncher), OPENFOUR_FACTORIES[0]);
   assert.equal(await findRaiseFactory(fakeClient({}, 2), currentLauncher), null);
-  const quote: RaiseQuote = {
+  const legacyQuote: RaiseQuote = {
+    kind: "openfour",
+    quoteAdapter: openfour.previousFactories.openfour_v1_3_0.wbnbQuoteAdapter as Address,
+    cQuote: openfour.previousFactories.openfour_v1_3_0.confidentialWbnbToken as Address,
+    underlyingToken: flap.wbnb as Address,
+    isNative: false,
+  };
+  assert.equal(raiseProvenanceProblem(factory, legacyQuote), null);
+  const currentQuote: RaiseQuote = {
     kind: "openfour",
     quoteAdapter: openfour.wbnbQuoteAdapter as Address,
     cQuote: cipherraise.confidentialWbnbToken as Address,
     underlyingToken: flap.wbnb as Address,
     isNative: false,
   };
-  assert.equal(raiseProvenanceProblem(factory, quote), null);
+  assert.equal(raiseProvenanceProblem(OPENFOUR_FACTORIES[0], currentQuote), null);
   assert.equal(await findRaiseFactory(fakeClient({}), openfour.launcherImplementation as Address), null);
   // Before the factory has made its first launcher (nonce 2), that address is not accepted yet.
   assert.equal(await findRaiseFactory(fakeClient({}, 2), OPENFOUR_LAUNCHER), null);

@@ -1,6 +1,7 @@
 import type { ZamaSDK } from "@zama-fhe/sdk";
 import type { Address, Hex, PublicClient, WalletClient } from "viem";
 import { BSC_TESTNET_RPC } from "./contracts";
+import { getRpcMode } from "./nym-transport";
 
 let cachedKey = "";
 let cachedSdk: ZamaSDK | null = null;
@@ -11,8 +12,9 @@ async function buildSdk(publicClient: PublicClient, walletClient?: WalletClient)
     import("@zama-fhe/sdk/viem"),
     import("@zama-fhe/sdk/web"),
   ]);
+  const mode = getRpcMode();
   const acct = walletClient?.account?.address ?? "readonly";
-  const nextKey = `${BSC_TESTNET_RPC}:${acct}`;
+  const nextKey = `${mode}:${BSC_TESTNET_RPC}:${acct}`;
   if (cachedSdk && cachedKey === nextKey) {
     return cachedSdk;
   }
@@ -26,7 +28,8 @@ async function buildSdk(publicClient: PublicClient, walletClient?: WalletClient)
       walletClient: walletClient as never,
       relayers: {
         [bscTestnet.id]: web({
-          offloadEncrypt: "auto",
+          // In Nym mode keep encryption on the main thread so Blob workers cannot bypass routedFetch.
+          offloadEncrypt: mode === "nym" ? false : "auto",
         }),
       },
       storage: indexedDBStorage,

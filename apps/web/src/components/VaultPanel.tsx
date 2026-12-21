@@ -1,6 +1,7 @@
 import { HintButton, walletHint } from "./HintButton";
 import { useCallback, useEffect, useState } from "react";
 import { PayoutCheck } from "./PayoutCheck";
+import { StealthRecipientControl } from "./StealthRecipientControl";
 import type { RaiseSnapshot } from "./RaiseStatus";
 import { RefreshCw, Send, FileSignature, ExternalLink } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
@@ -305,6 +306,8 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
             </div>
             )}
           </div>
+
+          <StealthRecipientControl label="dividend" onSelectRecipient={(addr) => setRecipient(addr)} />
 
           {vaultState && !canSignClaims && (
             <p className="meta-txt" data-testid="legacy-vault-signed-claim-note">

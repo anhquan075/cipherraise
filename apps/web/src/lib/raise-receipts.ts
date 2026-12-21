@@ -5,7 +5,7 @@ import {
 
 export const actionLabels = {
   create: "Create raise", mint: "Mint test USD", deposit: "Deposit BNB", approve: "Approve wrapper",
-  wrap: "Wrap quote", contribute: "Contribution", close: "Close raise", finalize: "Finalize total",
+  wrap: "Wrap quote", contribute: "Contribution", close: "Close raise", "confirm-crowd": "Confirm crowd", finalize: "Finalize total",
   "finalize-unwrap": "Complete unwrap", launch: "Launch token", share: "Claim share",
   relayShare: "Relay share", sync: "Sync revenue", dividend: "Claim dividends", relayDividend: "Relay dividends",
   leftover: "Claim returned quote", abortLaunch: "Abort launch", abortStalledClose: "Abort close", refund: "Claim refund",

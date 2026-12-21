@@ -26,9 +26,15 @@ export interface TrustedCToken {
 
 export type CTokenCheck = { status: "trusted"; token: TrustedCToken } | { status: "untrusted"; reason: string };
 
+const { openfour, previousDeployments } = DEPLOYMENTS;
+const flapV2 = previousDeployments.v2_0_0;
+const flapV3 = previousDeployments.v3_0_0;
+
 const KNOWN_QUOTE_TOKENS: ReadonlyArray<{ token: Address; underlying: Address }> = [
   { token: CUSD_ADDRESS, underlying: QUOTE_USD_ADDRESS },
   { token: CWBNB_ADDRESS, underlying: WBNB_ADDRESS },
+  ...(flapV3?.confidentialQuoteToken ? [{ token: flapV3.confidentialQuoteToken as Address, underlying: QUOTE_USD_ADDRESS }] : []),
+  ...(flapV3?.confidentialWbnbToken ? [{ token: flapV3.confidentialWbnbToken as Address, underlying: WBNB_ADDRESS }] : []),
 ];
 
 const same = (a: Address, b: Address) => a.toLowerCase() === b.toLowerCase();
@@ -46,8 +52,6 @@ export interface ProvenanceSource {
   quoteTokens: ReadonlyArray<{ token: Address; underlying: Address }>;
 }
 
-const { openfour, previousDeployments: { v2_0_0: flapV2 } } = DEPLOYMENTS;
-
 export const DEPLOYED_PROVENANCE: ProvenanceSource = {
   factories: [
     {
@@ -56,6 +60,12 @@ export const DEPLOYED_PROVENANCE: ProvenanceSource = {
       fromBlock: BigInt(DEPLOYMENTS.cipherraise.blockNumber),
       event: LAUNCHER_CREATED_EVENT,
     },
+    ...(flapV3 ? [{
+      name: launcherLabel(flapV3.version),
+      address: flapV3.launcherFactory as Address,
+      fromBlock: BigInt(flapV3.blockNumber),
+      event: LAUNCHER_CREATED_EVENT,
+    }] : []),
     {
       name: launcherLabel(flapV2.version),
       address: flapV2.launcherFactory as Address,

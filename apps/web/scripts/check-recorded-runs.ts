@@ -53,10 +53,13 @@ async function checkKeeperAuditor() {
     assert.equal(receipt.status, "success");
     return receipt;
   }));
+  const historicalV3 = DEPLOYMENTS.previousDeployments.v3_0_0;
+  const historicalFactory = historicalV3.launcherFactory as Address;
+  const historicalCUsd = historicalV3.confidentialQuoteToken as Address;
   assert.ok(creation.to && isAddressEqual(creation.to, PORTAL_ADDRESS));
   const launches = parseEventLogs({
     logs: creation.logs, abi: LAUNCHER_FACTORY_ABI, eventName: "ConfidentialLauncherCreated",
-  }).filter(log => isAddressEqual(log.address, LAUNCHER_FACTORY_ADDRESS));
+  }).filter(log => isAddressEqual(log.address, historicalFactory));
   assert.equal(launches.length, 1);
   const address = launches[0].args.launcher;
   const abi = parseAbi([
@@ -67,7 +70,7 @@ async function checkKeeperAuditor() {
   ]);
   assert.ok(!isAddressEqual(first.from, second.from));
   for (const tx of [first, second]) {
-    assert.ok(tx.to && isAddressEqual(tx.to, CUSD_ADDRESS));
+    assert.ok(tx.to && isAddressEqual(tx.to, historicalCUsd));
     const events = parseEventLogs({ logs: tx.logs, abi, eventName: "Contributed" });
     assert.ok(events.some(log => isAddressEqual(log.address, address) && isAddressEqual(log.args.contributor, tx.from)));
   }
@@ -75,7 +78,7 @@ async function checkKeeperAuditor() {
   const raise = { address, abi: LAUNCHER_ABI, blockNumber };
   const [auditor, acl, a, b] = await Promise.all([
     client.readContract({ ...raise, functionName: "auditor" }),
-    client.readContract({ address: LAUNCHER_FACTORY_ADDRESS, abi, blockNumber, functionName: "aclAddress" }),
+    client.readContract({ address: historicalFactory, abi, blockNumber, functionName: "aclAddress" }),
     client.readContract({ ...raise, functionName: "contributions", args: [first.from] }),
     client.readContract({ ...raise, functionName: "contributions", args: [second.from] }),
   ]);

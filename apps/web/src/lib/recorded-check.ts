@@ -4,7 +4,9 @@ import template from "../data/openfour-template.json" with { type: "json" };
 import eight from "../data/openfour-run-8.json" with { type: "json" };
 import { demoHolders, flapDemo } from "./flap-demo.ts";
 
-const { evidence, confidentialQuoteToken, confidentialWbnbToken } = deployment.cipherraise;
+const { evidence } = deployment.cipherraise;
+const { confidentialQuoteToken, confidentialWbnbToken, launcherFactory: historicalFlapFactory } = deployment.previousDeployments.v3_0_0;
+const historicalOpenFour = deployment.openfour.previousFactories.openfour_v1_3_0;
 const { ev2, ev4 } = evidence.runs;
 const seven = deployment.openfour.run;
 export const runFourPool = "0x208c9e67b54824fe11ce30f06fb02338346c644e";
@@ -195,7 +197,7 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
     return new Set(wallets.map(w => w.toLowerCase())).size === 5
       && close.blockNumber < finalize.blockNumber && finalize.blockNumber < unwrap.blockNumber
       && unwrap.blockNumber < launch.blockNumber && same(create.from, wallets[0])
-      && created.some(({ address, args }) => same(address, deployment.cipherraise.launcherFactory)
+      && created.some(({ address, args }) => same(address, historicalFlapFactory)
         && same(args.factory, address) && same(args.launcher, launcher) && same(args.creator, wallets[0]))
       && closed.some(log => same(log.address, launcher))
       && unwrapped.some(({ address, args }) => same(address, quoteUsd) && same(args.from, confidentialQuoteToken)
@@ -215,10 +217,10 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
     const budget = run === 8 ? runEightBudget : runSevenBudget;
     if (run === 8) {
       const creation = await receipt(record.txHashes.create, record.factory);
-      if (!creation || !same(record.factory, deployment.openfour.launcherFactory)) return "mismatch";
+      if (!creation || !same(record.factory, historicalOpenFour.launcherFactory)) return "mismatch";
       const created = parseEventLogs({ abi: forkAbi, logs: creation.logs, eventName: "OpenFourLauncherCreated" });
       if (!created.some(log => same(log.address, record.factory) && same(log.args.launcher, address)
-        && same(log.args.creator, creation.from) && same(log.args.quoteAdapter, deployment.openfour.wbnbQuoteAdapter))) return "mismatch";
+        && same(log.args.creator, creation.from) && same(log.args.quoteAdapter, historicalOpenFour.wbnbQuoteAdapter))) return "mismatch";
       const config = { abi: forkAbi, address };
       const [core, commitment, version] = await Promise.all([
         client.readContract({ ...config, functionName: "openFourCore" }),

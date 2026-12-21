@@ -15,17 +15,19 @@ import { validateRaiseForm } from "../src/lib/raise-form-validation.ts";
 const account = "0x1111111111111111111111111111111111111111";
 const salt = VERIFIED_E2E_RUN1.salt as Hex;
 
-test("Create uses v1.3 while existing launches retain their own labels and template checks", () => {
+test("Create uses v3.2/v1.4 while existing launches retain their own labels and template checks", () => {
   const { openfour, cipherraise } = DEPLOYMENTS;
-  assert.equal(launcherLabel(cipherraise.version), "Flap v3.0.0");
-  assert.equal(launcherLabel(openfour.version), "OpenFour v1.3.0");
+  assert.equal(launcherLabel(cipherraise.version), "Flap v3.2.0");
+  assert.equal(launcherLabel(openfour.version), "OpenFour v1.4.0");
+  const previousV13 = openfour.previousFactories.openfour_v1_3_0;
   const previous = openfour.previousFactories.openfour_v1_2_0;
+  assert.equal(launcherLabel(previousV13.version), "OpenFour v1.3.0");
   assert.equal(launcherLabel(previous.version), "OpenFour v1.2.0");
   assert.notEqual(OPENFOUR_FACTORY_ADDRESS, previous.launcherFactory);
   assert.equal(launcherLabel(openfour.run.version), "OpenFour v1.1.0");
   assert.equal(OPENFOUR_FACTORY_ADDRESS, openfour.launcherFactory);
   assert.notEqual(OPENFOUR_FACTORY_ADDRESS, openfour.run.factory);
-  for (const version of [openfour.version, previous.version, openfour.run.version]) {
+  for (const version of [openfour.version, previousV13.version, previous.version, openfour.run.version]) {
     assert.equal(templateIssue(version, OPENFOUR_TEMPLATE.paramsHash), null);
     assert.match(templateIssue(version)!, /Refresh step/);
     for (const digit of ["0", "f"]) assert.match(templateIssue(version, `0x${digit.repeat(64)}`)!, /does not match/);

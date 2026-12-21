@@ -58,7 +58,7 @@ const CREATOR_SHARE_CHIPS = [
   { label: "20%", bps: "2000", vest: "2592000" },
 ] as const;
 
-const ADVANCED_FIELDS = new Set(["meta", "quoteAdapter", "vaultFactory", "auditor", "creatorBps", "vestingDuration"]);
+const ADVANCED_FIELDS = new Set(["meta", "quoteAdapter", "vaultFactory", "auditor", "creatorBps", "vestingDuration", "minContributors"]);
 
 const GROUPS = [
   {

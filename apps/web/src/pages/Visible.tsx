@@ -8,6 +8,7 @@ import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
 import { VERIFIED_E2E_RUN1 } from "../lib/contracts";
 import { TrustAssumptions } from "../components/TrustAssumptions";
+import { RoutingReport } from "../components/RoutingReport";
 
 /** Aggregate figures from the verified BSC Testnet run, stored with 6 decimals. */
 const REVEALED_POOL_TOTAL = Number(VERIFIED_E2E_RUN1.revealedTotal) / 1_000_000;
@@ -77,7 +78,21 @@ const VISIBLE_ITEMS = [
     kind: "trust",
     tag: "Trust boundary",
     detail:
-      "Zama KMS handles threshold decryption (mitigated by a 7-day abortStalledClose timeout); Flap's Guardian controls factory Beacon upgrades.",
+      "Zama KMS handles threshold decryption (7-day abortStalledClose timeout; cancellable ConfidentialQuoteToken v2 handles unwrap stalls on CipherRaise wrappers only, not immutable third-party ERC-7984 tokens); Flap's Guardian controls factory Beacon upgrades.",
+  },
+  {
+    title: "Wallet-extension broadcasts vs Nym app RPC",
+    kind: "public",
+    tag: "MetaMask clearnet",
+    detail:
+      "The Nym toggle covers app-originated RPC reads only. Injected wallet extensions (MetaMask/Rabby) broadcast writeContract() calls through the wallet's own RPC unless pointed at a Nym proxy.",
+  },
+  {
+    title: "Stealth claimTo recipients",
+    kind: "public",
+    tag: "Recipient link",
+    detail:
+      "Stealth addresses generated in this app use PBKDF2+AES-GCM encrypted keystores and avoid reusing your main wallet post-claim, but the on-chain Claimed event still links contributor and recipient, and unwrapping requires independent tBNB gas funding.",
   },
 ];
 
@@ -282,6 +297,8 @@ export function Visible() {
             )}
           </MotionSwap>
         </div>
+
+        <RoutingReport />
 
         <Link id="visible-next-title" to="/sandbox" className="accent-link row-wrap">
           <Play size={14} aria-hidden="true" />

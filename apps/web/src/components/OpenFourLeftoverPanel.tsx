@@ -1,9 +1,11 @@
 import { HintButton, walletHint } from "./HintButton";
 import { useCallback, useEffect, useState } from "react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
+import { isAddress } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import type { RaiseSnapshot } from "./RaiseStatus";
 import { PayoutCheck } from "./PayoutCheck";
+import { StealthRecipientControl } from "./StealthRecipientControl";
 import { txUrl } from "../lib/contracts";
 import { OPENFOUR_LAUNCHER_ABI } from "../lib/openfour";
 import { describeError } from "../lib/friendly-error";
@@ -20,6 +22,7 @@ export function OpenFourLeftoverPanel({ raise }: { raise: RaiseSnapshot }) {
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
   const [units, setUnits] = useState<bigint | null>(null);
+  const [recipient, setRecipient] = useState("");
   const [claimed, setClaimed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -40,8 +43,13 @@ export function OpenFourLeftoverPanel({ raise }: { raise: RaiseSnapshot }) {
 
   const claim = async () => {
     if (!walletClient || !publicClient || !address) return;
+    const dest = recipient.trim() || address;
+    if (!isAddress(dest)) {
+      setStatus("Enter a valid recipient address.");
+      return;
+    }
     setBusy(true);
-    setStatus("Claiming your share of the returned quote...");
+    setStatus(`Claiming your share of the returned quote to ${dest}...`);
     try {
       if (await publicClient.readContract({ address: launcher, abi: OPENFOUR_LAUNCHER_ABI, functionName: "leftoverClaimed", args: [address] })) {
         setClaimed(true);
@@ -52,14 +60,14 @@ export function OpenFourLeftoverPanel({ raise }: { raise: RaiseSnapshot }) {
         address: launcher,
         abi: OPENFOUR_LAUNCHER_ABI,
         functionName: "claimLeftoverTo",
-        args: [address],
+        args: [dest],
         account: address,
         chain: bscTestnet,
         gas: 3_000_000n,
       });
       setLastHash(await waitForRaiseTx(publicClient, launcher, address, "leftover", hash));
       setClaimed(true);
-      setStatus("Claim confirmed. Check your balance change below.");
+      setStatus(`Claim confirmed to ${dest}. Check your balance change below.`);
       await load();
     } catch (err) {
       setStatus(describeError(err, "Could not confirm the returned quote"));
@@ -75,6 +83,18 @@ export function OpenFourLeftoverPanel({ raise }: { raise: RaiseSnapshot }) {
         The curve sold out. Your share of the unused funds is paid in encrypted c{quoteSymbol},
         rounded down. The total returned and recipient addresses are public.
       </p>
+      <label className="field-group meta-txt">
+        Returned quote recipient (leave empty for connected wallet)
+        <input
+          type="text"
+          className="input num"
+          placeholder={address ?? "0x..."}
+          value={recipient}
+          onChange={(e) => setRecipient(e.target.value)}
+          disabled={claimed || busy}
+        />
+      </label>
+      <StealthRecipientControl label="returned quote" onSelectRecipient={(addr) => setRecipient(addr)} />
       <HintButton type="button" className="btn btn--primary" reason={claimed ? "This wallet already claimed its returned quote." : walletHint(busy, address)} onClick={() => void claim()}>
         {claimed ? "Returned quote claimed" : busy ? "Claiming" : "Claim returned quote"}
       </HintButton>

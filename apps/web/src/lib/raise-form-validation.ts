@@ -90,6 +90,14 @@ export function validateRaiseForm(form: Record<string, string>): Record<string, 
     errors.vestingDuration = "Enter whole seconds, or 0 for none.";
   }
 
+  const minContribText = get("minContributors") || "0";
+  const minContrib = /^\d+$/.test(minContribText) ? Number(minContribText) : NaN;
+  if (Number.isNaN(minContrib) || minContrib === 1 || minContrib > 65535) {
+    errors.minContributors = "Enter 0 (disabled) or a whole number of at least 2 contributors.";
+  } else if (minContrib > 1 && !errors.walletCap && !errors.hardCap && wallet! * BigInt(minContrib - 1) >= max!) {
+    errors.minContributors = "With this minimum crowd, (minContributors - 1) × wallet limit must be below the maximum raise.";
+  }
+
   if (!isAddress(get("quoteAdapter"))) errors.quoteAdapter = "Enter a valid contract address.";
   for (const key of ["vaultFactory", "auditor"]) {
     if (get(key) && !isAddress(get(key))) errors[key] = "Enter a valid address, or leave it empty.";

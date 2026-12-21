@@ -20,6 +20,7 @@ export function workflow(state: number, next: PostDeadlineActionKind | undefined
   else path.push("Launch", "Claim");
   const current: Stage = state === 4 ? "Claim" : state === 2 ? "Refund" :
     state === 3 ? next === "launch" ? "Launch" : "Unwrap" :
+    state === 5 ? "Close" :
     state === 1 ? "Finalize" : next === "close" ? "Close" : "Fund";
   return { path, current };
 }

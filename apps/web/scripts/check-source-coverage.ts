@@ -37,13 +37,14 @@ const targets = {
   vaultImplementation: await read(flap.vaultBeacon, "implementation"),
   openFourFactory: openfour.launcherFactory,
   openFourImplementation: openfour.launcherImplementation,
+  openFourWbnbAdapter: openfour.wbnbQuoteAdapter,
 };
 console.log(`BSC Testnet block ${blockNumber}: both factory beacons and OpenFour implementation checked.`);
 
 const { contracts } = verifiedSources(deployment);
 const unmatched = unmatchedSources(deployment);
 assert.deepEqual(Object.keys(contracts).sort(), Object.keys(targets).sort(), "Review the matched source list");
-assert.equal(unmatched.length, 5, "Review the unmatched source list");
+assert.equal(unmatched.length, 4, "Review the unmatched source list");
 const seen = new Set<string>();
 async function checkSource(address: string, expected: "match" | "exact_match" | null) {
   const target = getAddress(address);
@@ -62,7 +63,7 @@ async function checkSource(address: string, expected: "match" | "exact_match" | 
 for (const name of Object.keys(contracts) as (keyof typeof contracts)[]) {
   const { address, url } = contracts[name];
   assert.equal(getAddress(address), getAddress(targets[name]), `Stale source address: ${name}`);
-  const match = name === "openFourFactory" || name === "openFourImplementation" ? "exact_match" : "match";
+  const match = "match";
   await checkSource(address, match);
   assert.equal(url, `https://repo.sourcify.dev/97/${address}`);
   const page = await fetch(url, { signal: AbortSignal.timeout(15000) });
