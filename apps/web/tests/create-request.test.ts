@@ -8,11 +8,27 @@ import {
 import snapshot from "../src/data/preset-checks.json" with { type: "json" };
 import { FLAP_DEFAULTS, FLAP_PRESETS, OF_DEFAULTS, OF_PRESETS, flapRequest, openFourRequest } from "../src/lib/create-request.ts";
 import { tokenPredictor } from "../src/lib/flap-token.ts";
-import { OPENFOUR_FACTORY_ADDRESS, OPENFOUR_QUOTE_ADAPTER_ADDRESS } from "../src/lib/openfour.ts";
+import { OPENFOUR_FACTORY_ADDRESS, OPENFOUR_QUOTE_ADAPTER_ADDRESS, OPENFOUR_TEMPLATE, templateIssue } from "../src/lib/openfour.ts";
+import { launcherLabel } from "../src/lib/launcher-kind.ts";
 import { validateRaiseForm } from "../src/lib/raise-form-validation.ts";
 
 const account = "0x1111111111111111111111111111111111111111";
 const salt = VERIFIED_E2E_RUN1.salt as Hex;
+
+test("Create uses v1.2 while existing launches retain their own labels and template checks", () => {
+  const { openfour, cipherraise } = DEPLOYMENTS;
+  assert.equal(launcherLabel(cipherraise.version), "Flap v3.0.0");
+  assert.equal(launcherLabel(openfour.version), "OpenFour v1.2.0");
+  assert.equal(launcherLabel(openfour.run.version), "OpenFour v1.1.0");
+  assert.equal(OPENFOUR_FACTORY_ADDRESS, openfour.launcherFactory);
+  assert.notEqual(OPENFOUR_FACTORY_ADDRESS, openfour.run.factory);
+  for (const version of [openfour.version, openfour.run.version]) {
+    assert.equal(templateIssue(version, OPENFOUR_TEMPLATE.paramsHash), null);
+    assert.match(templateIssue(version)!, /Refresh step/);
+    for (const digit of ["0", "f"]) assert.match(templateIssue(version, `0x${digit.repeat(64)}`)!, /does not match/);
+  }
+  assert.match(templateIssue("openfour-v1.0.0", OPENFOUR_TEMPLATE.paramsHash)!, /does not support/);
+});
 
 test("the recorded preset checks cover the active factories and minimums", () => {
   for (const [record, deployment] of [

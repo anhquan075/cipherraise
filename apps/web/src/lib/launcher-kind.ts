@@ -4,6 +4,12 @@
  */
 export type LauncherKind = "flap" | "openfour";
 
+export function launcherLabel(version: string): string {
+  return launcherKindFromVersion(version) === "openfour"
+    ? `OpenFour ${version.trim().slice("openfour-".length)}`
+    : `Flap ${version.trim()}`;
+}
+
 export function launcherKindFromVersion(version: string): LauncherKind {
   return version.trim().toLowerCase().startsWith("openfour-") ? "openfour" : "flap";
 }

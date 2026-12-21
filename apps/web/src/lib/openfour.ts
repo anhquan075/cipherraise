@@ -12,7 +12,7 @@ export const OPENFOUR_CORE_ADDRESS = of.core as Address;
 export const OPENFOUR_FACTORY_ADDRESS = of.launcherFactory as Address;
 export const OPENFOUR_QUOTE_ADAPTER_ADDRESS = of.wbnbQuoteAdapter as Address;
 
-/** What every OpenFour raise commits to at creation; `launch` must then use exactly these (scripts/openfour-template.ts). */
+/** The Create form commits to this template; the deployed factory also accepts an empty hash. */
 export const OPENFOUR_TEMPLATE = {
   presetId: BigInt(template.presetId),
   maxSupply: BigInt(template.maxSupply),
@@ -28,6 +28,7 @@ export const OPENFOUR_FACTORY_ABI = parseAbi([
 
 export const OPENFOUR_LAUNCHER_ABI = parseAbi([
   "function launch(bytes createArgs, bytes signature)",
+  "function paramsHash() view returns (bytes32)",
   "function openFourCore() view returns (address)",
   "function reservedTokens() view returns (uint256)",
   "function leftoverUnits() view returns (uint64)",
@@ -41,3 +42,14 @@ export const OPENFOUR_LAUNCHER_ABI = parseAbi([
 
 /** Gas for `launch`: it creates the token and buys on the curve in one call. */
 export const OPENFOUR_LAUNCH_GAS = 12_000_000n;
+
+export function templateIssue(version: string, hash?: Hex): string | null {
+  if (version !== of.version && version !== of.previousFactories.openfour_v1_1_0.version) {
+    return "The signing script does not support this launcher version. Choose a supported raise.";
+  }
+  if (!hash) return "Could not read the template hash. Select Refresh step to retry.";
+  if (hash.toLowerCase() !== OPENFOUR_TEMPLATE.paramsHash.toLowerCase()) {
+    return "The template hash does not match. The signing script will refuse this raise. Choose a different raise.";
+  }
+  return null;
+}

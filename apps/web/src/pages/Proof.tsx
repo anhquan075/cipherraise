@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronDown, FileCheck2, ListChecks, Receipt } from "lucide-react";
+import { ChevronDown, FileCheck2, ListChecks, Receipt, ScanLine } from "lucide-react";
+import { DeploymentChecks } from "../components/DeploymentChecks";
 import { PresetChecks } from "../components/PresetChecks";
 import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { ReceiptTrail } from "../components/ReceiptTrail";
@@ -111,9 +112,10 @@ function EvidenceEntry({ row }: { row: ProofRow }) {
 export function Proof() {
   const [params] = useSearchParams();
   const presets = params.get("view") === "presets";
+  const contracts = params.get("view") === "contracts";
   const [active, setActive] = useState<ProofStatus>("testnet");
   usePageMeta(
-    presets ? "Preset checks" : "Proof",
+    contracts ? "Contract checks" : presets ? "Preset checks" : "Proof",
     "What CipherRaise has shown on BSC testnet, what only passes in tests, and what is not shown yet, each with its evidence.",
   );
 
@@ -126,19 +128,21 @@ export function Proof() {
         <header className="row-between">
           <div className="stack-xs">
             <h1>Proof</h1>
-            <p className="meta-txt">{presets ? "Simulation and fork tests" : "BSC Testnet · Recorded with a local build"}</p>
+            <p className="meta-txt">{contracts ? "BSC Testnet · Contract checks" : presets ? "Simulation and fork tests" : "BSC Testnet · Recorded with a local build"}</p>
           </div>
-          {presets ? (
-            <Link className="btn btn--ghost btn--sm" to="/proof">
+          <nav className="row-wrap" aria-label="Proof views">
+            {(presets || contracts) && <Link className="btn btn--ghost btn--sm" to="/proof">
               <Receipt size={16} aria-hidden="true" /> Recorded runs
-            </Link>
-          ) : (
-            <Link className="btn btn--ghost btn--sm" to="/proof?view=presets">
+            </Link>}
+            {!presets && <Link className="btn btn--ghost btn--sm" to="/proof?view=presets">
               <ListChecks size={16} aria-hidden="true" /> Preset checks
-            </Link>
-          )}
+            </Link>}
+            {!contracts && <Link className="btn btn--ghost btn--sm" to="/proof?view=contracts">
+              <ScanLine size={16} aria-hidden="true" /> Contracts
+            </Link>}
+          </nav>
         </header>
-        {presets ? <PresetChecks /> : <ReceiptTrail />}
+        {contracts ? <DeploymentChecks /> : presets ? <PresetChecks /> : <ReceiptTrail />}
         <div className="stack-md">
           <div className="row-between">
             <h2 className="wb-section__title">All evidence</h2>
