@@ -16,7 +16,7 @@
 //   addresses.json         launcher, share token, vault, token, and the test wallets' addresses. Safe to commit.
 //   transactions.json      step, wallet label, hash, status. Safe to commit.
 //   transactions.md        the same as a table with explorer links.
-//   wallets.private.json   the test wallets' keys.            git-ignored (*.private.json): never commit
+//   accounts.private.json  run salt and addresses. Resume with the same deployer. Never commit.
 //   amounts.private.json   the plain contribution, wrap and (after the claims) share amounts of each wallet. git-ignored: read by check-no-amount-leak.ts
 // Amounts are never printed or written to a committed file (the wraps are public on chain but are kept out too). Every wallet wraps the same amount, the wallet limit, so a public wrap says nothing about
 // the contribution. Do not run a keeper on the factory during a recorded run: two senders for one step make
@@ -44,7 +44,8 @@ import {
   type Address,
   type Hex,
 } from "viem";
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { privateKeyToAccount } from "viem/accounts";
+import { evidenceWallets } from "./evidence-wallets.ts";
 import { gasPriceWithFloor, LAUNCH_GAS_LIMIT, RaiseState as State } from "./keeper-decision.ts";
 import { abortBudget, prepareAbort } from "./evidence-abort.ts";
 import { MAX_SALE_SECONDS, MIN_SALE_SECONDS } from "../apps/web/src/lib/raise-form-validation.ts";
@@ -106,7 +107,7 @@ const chain = {
   nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 },
   rpcUrls: { default: { http: [rpc] } },
 } as const;
-const publicClient = createPublicClient({ chain, transport: http(rpc) });
+const publicClient = createPublicClient({ chain, transport: http(rpc), pollingInterval: 1000 });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Wallet = ReturnType<typeof createWalletClient>;
 const walletFor = (pk: Hex) => createWalletClient({ account: privateKeyToAccount(pk), chain, transport: http(rpc) });
@@ -148,7 +149,7 @@ class Run {
   /**
    * Sends one transaction as step `step`, once. The hash is on disk before the receipt is awaited.
    * A step recorded as "ok" is skipped. One recorded as "sent" is looked up by hash, not sent again. One recorded as
-   * "failed" (it reverted, or its transaction is gone) is sent again and its attempt count goes up.
+   * "failed" (it reverted) is sent again and its attempt count goes up.
    */
   async tx(step: string, label: string, send: (gasPrice: bigint) => Promise<Hex>) {
     let known = this.steps.find((s) => s.step === step);
@@ -158,21 +159,10 @@ class Run {
     }
     if (known?.status === "sent") {
       console.log(`[resume] ${step} was sent as ${known.hash}`);
-      const receipt = await publicClient.getTransactionReceipt({ hash: known.hash }).catch((err) => {
-        if (err.name !== "TransactionReceiptNotFoundError") throw err;
-        return undefined;
-      });
-      if (receipt) return this.settle(known, receipt);
-      // No receipt: the transaction is either still pending or gone. Only a transaction the node no longer knows is sent again.
-      const pending = await publicClient.getTransaction({ hash: known.hash }).catch((err) => {
-        if (err.name !== "TransactionNotFoundError") throw err;
-        return undefined;
-      });
-      if (pending) return this.settle(known, await publicClient.waitForTransactionReceipt({ hash: known.hash }));
-      known.status = "failed";
-      this.save();
+      return this.settle(known, await publicClient.waitForTransactionReceipt({ hash: known.hash }));
     }
     const gasPrice = gasPriceWithFloor(await publicClient.getGasPrice());
+    if (gasPrice > 200_000_000n) throw new Error("Gas exceeds the testnet evidence budget");
     const hash = await send(gasPrice);
     if (known) {
       known.previous = [...(known.previous ?? []), known.hash];
@@ -299,13 +289,8 @@ async function main(mode: "launch" | "refund" | "abort", dir: string, n: number,
   }
 
   // Wallets and amounts are made once and kept, so a resumed run uses the same ones.
-  const stored = run.readJson<{ keys: Hex[] }>("wallets.private.json", { keys: [] });
-  if (run.steps.length && (stored.keys.length !== n || !existsSync(run.file("amounts.private.json")))) {
-    throw new Error("restore the original private wallet and amount files before resuming");
-  }
-  while (stored.keys.length < n) stored.keys.push(generatePrivateKey());
-  run.writeJson("wallets.private.json", stored);
-  const wallets = stored.keys.slice(0, n).map(walletFor);
+  const wallets = evidenceWallets(run.dir, pk, mode === "abort" ? n + 1 : n, run.steps.length > 0).map(walletFor);
+  const caller = mode === "abort" ? wallets.pop() : undefined;
   const names = wallets.map((_, i) => `wallet${i + 1}`);
 
   type Amounts = { contributions: Record<string, string>; wraps: Record<string, string>; shares?: Record<string, string> };
@@ -328,6 +313,7 @@ async function main(mode: "launch" | "refund" | "abort", dir: string, n: number,
   let launcher = addrs.launcher as Address | undefined;
   if (!launcher) {
     const saltLockFee = await publicClient.readContract({ address: portal, abi: PORTAL_ABI, functionName: "SALT_LOCK_FEE" });
+    if (saltLockFee > parseEther("0.005")) throw new Error("Salt fee exceeds the testnet evidence budget");
     const cfg = encodeAbiParameters(
       parseAbiParameters(
         "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration)",
@@ -368,7 +354,7 @@ async function main(mode: "launch" | "refund" | "abort", dir: string, n: number,
       }
     }
     if (!launcher) throw new Error("ConfidentialLauncherCreated event not found");
-    addrs = { factory, launcher, wallets: wallets.map((w) => w.account!.address) };
+    addrs = { factory, launcher, wallets: wallets.map((w) => w.account!.address), abortCaller: caller?.account!.address };
     run.writeJson("addresses.json", addrs);
   }
 
@@ -460,7 +446,11 @@ async function main(mode: "launch" | "refund" | "abort", dir: string, n: number,
         process.exitCode = 3;
         return;
       }
-      await run.tx("abortLaunch", "creator", call(creator, { ...launcher, functionName: "abortLaunch", gas: 1_500_000n }));
+      if (!caller || caller.account!.address !== addrs.abortCaller) throw new Error("Missing original third-party caller");
+      await run.tx("caller.fundGas", "creator", (gasPrice) =>
+        creator.sendTransaction({ to: caller.account!.address, value: parseEther("0.001"), gasPrice } as never),
+      );
+      await run.tx("abortLaunch", "caller", call(caller, { ...launcher, functionName: "abortLaunch", gas: 1_500_000n }));
     }
   }
 

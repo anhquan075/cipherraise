@@ -1,6 +1,6 @@
 import { HintButton } from "../components/HintButton";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ExternalLink, Eye, Lock, Pause, Play, RotateCcw } from "lucide-react";
 import { SandboxIntro } from "../components/SandboxIntro";
 import { usePageMeta } from "../lib/use-page-meta";
@@ -100,6 +100,8 @@ function CallNavigation({ stepIdx, callIdx, onPrev, onNext }: CallNavigationProp
 
 export function Sandbox() {
   usePageMeta("Sandbox", "Follow two simulated deposits from funding through dividends. No wallet required.");
+  const [params] = useSearchParams();
+  const tour = params.get("tour") === "1";
   const [stepIdx, setStepIdx] = useState(0);
   const [callIdx, setCallIdx] = useState(0);
   const [autoPlaying, setAutoPlaying] = useState(false);
@@ -141,7 +143,14 @@ export function Sandbox() {
   return (
     <div className="sandbox">
       <div className="container container--wide stack-lg">
-        <SandboxIntro realRaiseHref={`/raise/${VERIFIED_E2E_RUN1.launcher}`} />
+        {tour && <>
+          <header className="stack-xs">
+            <h1>Two transfers. One deposit.</h1>
+            <p>Anyone can see each wallet and when it sent funds. Zama FHE checks the cap without publishing the amount.</p>
+          </header>
+          <CapComparison />
+        </>}
+        <SandboxIntro tour={tour} realRaiseHref={`/raise/${VERIFIED_E2E_RUN1.launcher}`} />
 
         <div className="stack-md" data-testid="sandbox-stepper">
           <div className="flow-tabs" role="group" aria-label="Choose a step">
@@ -236,7 +245,7 @@ export function Sandbox() {
           <Link className="btn btn--primary btn--sm" to="/create">Create on Flap</Link>
           <Link className="btn btn--ghost btn--sm" to="/create?target=fourmeme">Create on Four.meme fork</Link>
         </div>
-        <CapComparison />
+        {!tour && <CapComparison />}
         <TechnicalProofs />
       </div>
     </div>

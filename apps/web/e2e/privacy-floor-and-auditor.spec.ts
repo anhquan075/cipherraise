@@ -146,12 +146,15 @@ test.describe("privacy floor meter and auditor view", () => {
     });
   });
 
-  test("a raise with no auditor says only the contributor can read their amount", async ({ page }) => {
+  test("a raise with no auditor still explains public amounts and inference", async ({ page }) => {
     await showRaiseAs(page, { state: 0 });
     await page.goto(`/raise/${LAUNCHER}`);
     const note = page.getByTestId("auditor-note");
     await expect(note).toBeVisible({ timeout: 20_000 });
     await expect(note).toContainText("No auditor was named");
+    await expect(note).toContainText("wrap and unwrap amounts");
+    await expect(note).toContainText("subtract their own deposits");
+    await expect(note).toContainText("creator has no special access");
     await expect(page.getByTestId("raise-details")).toContainText("None");
   });
 
@@ -161,6 +164,8 @@ test.describe("privacy floor meter and auditor view", () => {
     const note = page.getByTestId("auditor-note");
     await expect(note).toBeVisible({ timeout: 20_000 });
     await expect(note).toContainText(FAKE_AUDITOR, { ignoreCase: true });
+    await expect(note).toContainText("every wallet’s credit and refund amount");
+    await expect(note).toContainText("One person can control several wallets");
     await expect(note).toContainText("can calculate both from your contribution and public figures");
     await note.getByRole("link", { name: "Open the auditor view" }).click();
     await expect(page).toHaveURL(new RegExp(`/auditor/${LAUNCHER}$`));
