@@ -6,7 +6,18 @@
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     }
   ],
+  "redirects": [
+    {
+      "source": "/open",
+      "destination": "/raise/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351",
+      "permanent": false
+    }
+  ],
   "rewrites": [
+    {
+      "source": "/raise/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351",
+      "destination": "/open-raise.html"
+    },
     {
       "source": "/((?!api/).*)",
       "destination": "/index.html"

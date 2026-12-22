@@ -46,3 +46,15 @@ test("a visitor starts on an amount that counts toward the minimum crowd", async
   await expect(steps.getByText(/will not count toward the minimum crowd/)).toBeVisible();
   await expect(page.getByTestId("raise-details")).toContainText("Minimum crowd3 wallets");
 });
+
+test("a visitor who arrives on the shared link gets the normal title back on the home page", async ({ page }) => {
+  const shared = await (await page.request.get("/open-raise.html")).text();
+  expect(shared).toContain('<meta name="twitter:card" content="summary_large_image" />');
+  await page.route(`**/raise/${open.launcher}`, (route) => route.fulfill({ contentType: "text/html", body: shared }));
+  await page.goto(`/raise/${open.launcher}`);
+  await expect(page).toHaveTitle("CipherRaise Open (CROPEN) | CipherRaise", { timeout: 20_000 });
+  await page.getByRole("link", { name: /CipherRaise/ }).first().click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveTitle("CipherRaise | Confidential token launches on BSC Testnet");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^Explore encrypted contributions/);
+});
