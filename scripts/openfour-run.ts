@@ -33,6 +33,7 @@ import {
   type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import { OPENFOUR_FACTORY_ABI } from "../apps/web/src/lib/openfour.ts";
 import { evidenceWallets } from "./evidence-wallets.ts";
 import { verifyFactoryLauncher } from "./openfour-sign-launch.ts";
 import { gasPriceWithFloor, LAUNCH_GAS_LIMIT } from "./keeper-decision.ts";
@@ -44,10 +45,6 @@ const cWbnb = deployments.cipherraise.confidentialWbnbToken as Address;
 const of = deployments.openfour as { core: Address; launcherFactory: Address; wbnbQuoteAdapter: Address; shareTokenDeployer: Address };
 if (!of?.launcherFactory) throw new Error("contracts/deployments/bsc-testnet.json has no `openfour` section yet: deploy first");
 
-const FACTORY_ABI = parseAbi([
-  "function create((string name, string symbol, string meta, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address auditor, uint16 creatorBps, uint32 vestingDuration, uint256 presetId, uint256 maxSupply, uint256 saleAmount, bytes32 paramsHash) c) returns (address launcher)",
-  "event OpenFourLauncherCreated(address indexed launcher, address indexed creator, address indexed quoteAdapter)",
-]);
 const CORE_ABI = parseAbi(["function signer() view returns (address)"]);
 const LAUNCHER_ABI = parseAbi([
   "function saleDeadline() view returns (uint64)",
@@ -79,7 +76,6 @@ const WRAPPER_ABI = parseAbi([
 const CREATE_ARGS_TYPE = parseAbiParameters(
   "(uint256 requestId, uint256 presetId, uint256 validTimestamp, uint256 createFee, uint256 presaleQuote, bool antiSniperEnabled, address partner, (string name, string symbol, string tokenUri, uint256 maxSupply, uint256 saleAmount, uint256 raiseAmount, address quoteAsset, bytes32 tokenSalt, bytes tokenParams, bytes vaultParams, bytes curveParams, bytes tradeParams, bytes migrateParams, bytes customDataParams) initParams)",
 );
-const State = { Open: 0, Closing: 1, Refunding: 2, Unwrapping: 3, Launched: 4 } as const;
 // Confidential units have 6 decimals; WBNB has 18. The raise is small on purpose: the deployer holds little tBNB.
 const WALLET_CAP = 2_000n; // 0.002 WBNB, the wallet limit and the hard cap
 const MIN_RAISE = 1_000n; // 0.001 WBNB
@@ -274,7 +270,7 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
   if (!launcher) {
     const created = await run.tx("create", "creator", call(creator, {
       address: of.launcherFactory,
-      abi: FACTORY_ABI,
+      abi: OPENFOUR_FACTORY_ABI,
       functionName: "create",
       args: [{
         name: "CipherRaise OpenFour",
@@ -292,13 +288,14 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
         maxSupply: ip.maxSupply,
         saleAmount: ip.saleAmount,
         paramsHash,
+        minContributors: 0,
       }],
       gas: 3_000_000n,
     }));
     for (const log of created.logs) {
       if (log.address.toLowerCase() !== of.launcherFactory.toLowerCase()) continue;
       try {
-        const d = decodeEventLog({ abi: FACTORY_ABI, data: log.data, topics: log.topics });
+        const d = decodeEventLog({ abi: OPENFOUR_FACTORY_ABI, data: log.data, topics: log.topics });
         if (d.eventName === "OpenFourLauncherCreated") launcher = d.args.launcher;
       } catch {
         /* another event */

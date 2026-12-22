@@ -37,7 +37,6 @@ import {
   http,
   keccak256,
   parseAbi,
-  parseAbiParameters,
   parseEther,
   toHex,
   zeroAddress,
@@ -48,6 +47,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { evidenceWallets } from "./evidence-wallets.ts";
 import { gasPriceWithFloor, LAUNCH_GAS_LIMIT, RaiseState as State } from "./keeper-decision.ts";
 import { abortBudget, prepareAbort } from "./evidence-abort.ts";
+import { FLAP_RAISE_CONFIG } from "../apps/web/src/lib/create-request.ts";
 import { MAX_SALE_SECONDS, MIN_SALE_SECONDS } from "../apps/web/src/lib/raise-form-validation.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -315,9 +315,7 @@ async function main(mode: "launch" | "refund" | "abort", dir: string, n: number,
     const saltLockFee = await publicClient.readContract({ address: portal, abi: PORTAL_ABI, functionName: "SALT_LOCK_FEE" });
     if (saltLockFee > parseEther("0.005")) throw new Error("Salt fee exceeds the testnet evidence budget");
     const cfg = encodeAbiParameters(
-      parseAbiParameters(
-        "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration)",
-      ),
+      FLAP_RAISE_CONFIG,
       [
         {
           name: `CipherRaise ${mode}`,
@@ -333,6 +331,7 @@ async function main(mode: "launch" | "refund" | "abort", dir: string, n: number,
           auditor: zeroAddress,
           creatorBps: 0,
           vestingDuration: 0,
+          minContributors: 0,
         },
       ],
     );

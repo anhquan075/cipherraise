@@ -28,7 +28,6 @@ import {
   http,
   keccak256,
   parseAbi,
-  parseAbiParameters,
   parseEther,
   toHex,
   type Address,
@@ -36,6 +35,7 @@ import {
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { gasPriceWithFloor } from "./keeper-decision.ts";
+import { FLAP_RAISE_CONFIG } from "../apps/web/src/lib/create-request.ts";
 
 const deployments = JSON.parse(
   readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../contracts/deployments/bsc-testnet.json"), "utf8"),
@@ -132,9 +132,7 @@ async function setup(statePath: string, pk: Hex) {
 
   // Same limits as the recorded runs: floor 2,000, cap 3,000, per-wallet 1,500. The auditor is named at creation.
   const cfg = encodeAbiParameters(
-    parseAbiParameters(
-      "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration)",
-    ),
+    FLAP_RAISE_CONFIG,
     [
       {
         name: "CipherRaiseKeeperRun",
@@ -150,6 +148,7 @@ async function setup(statePath: string, pk: Hex) {
         auditor: alice.address,
         creatorBps: 0,
         vestingDuration: 0,
+        minContributors: 0,
       },
     ],
   );

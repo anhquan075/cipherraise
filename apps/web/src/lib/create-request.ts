@@ -40,12 +40,13 @@ function terms(form: Record<string, string>) {
   };
 }
 
-const flapConfig = parseAbiParameters(
+/** `RaiseConfig` in ConfidentialCrowdLauncher.sol. The live-run scripts import it; scripts/raise-config.test.ts compares the two. */
+export const FLAP_RAISE_CONFIG = parseAbiParameters(
   "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration, uint16 minContributors)",
 );
 
 export function flapRequest(form: Record<string, string>, account: Address, fee: bigint) {
-  const data = encodeAbiParameters(flapConfig, [{
+  const data = encodeAbiParameters(FLAP_RAISE_CONFIG, [{
     ...terms(form),
     meta: form.meta.trim(),
     salt: form.salt.trim() as Hex,

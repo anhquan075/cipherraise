@@ -13,7 +13,6 @@ import {
   http,
   keccak256,
   parseAbi,
-  parseAbiParameters,
   parseEther,
   toHex,
   zeroAddress,
@@ -22,6 +21,7 @@ import {
   type Hex,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { FLAP_RAISE_CONFIG } from "../apps/web/src/lib/create-request.ts";
 import { claimTypedData } from "../apps/web/src/lib/claim-typed-data.ts";
 
 interface DeploymentsJson {
@@ -279,9 +279,7 @@ async function main() {
     console.log("[Run 1] Mined 0x7777 salt:", mined1.salt, "predictedToken:", mined1.predictedToken);
 
     const cfg1 = encodeAbiParameters(
-      parseAbiParameters(
-        "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration)"
-      ),
+      FLAP_RAISE_CONFIG,
       [
         {
           name: "CipherRaiseLive",
@@ -297,6 +295,7 @@ async function main() {
           auditor: zeroAddress,
           creatorBps: CREATOR_BPS,
           vestingDuration: VESTING_SECONDS,
+          minContributors: 0,
         },
       ]
     );
@@ -311,7 +310,7 @@ async function main() {
     });
     const launcher1 = decodeCreatedLauncher(r1NewReceipt);
     const ver1 = await publicClient.readContract({ address: launcher1, abi: LAUNCHER_ABI, functionName: "version" });
-    if (ver1 !== "v3.0.0") throw new Error(`Expected launcher version v3.0.0, got ${ver1}`);
+    if (ver1 !== deployments.cipherraise.version) throw new Error(`Expected launcher version ${deployments.cipherraise.version}, got ${ver1}`);
     const deadline1 = await publicClient.readContract({ address: launcher1, abi: LAUNCHER_ABI, functionName: "saleDeadline" });
     console.log("[Run 1] Created Launcher:", launcher1, "version:", ver1, "saleDeadline:", deadline1.toString());
 
@@ -697,9 +696,7 @@ async function main() {
     // =========================================================================
     const mined2 = mineTaxTokenSalt(portal, tokenImpl);
     const cfg2 = encodeAbiParameters(
-      parseAbiParameters(
-        "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration)"
-      ),
+      FLAP_RAISE_CONFIG,
       [
         {
           name: "CipherRefund",
@@ -715,6 +712,7 @@ async function main() {
           auditor: zeroAddress,
           creatorBps: 0,
           vestingDuration: 0,
+          minContributors: 0,
         },
       ]
     );

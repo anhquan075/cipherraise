@@ -28,7 +28,6 @@ import {
   http,
   keccak256,
   parseAbi,
-  parseAbiParameters,
   parseEther,
   toHex,
   zeroAddress,
@@ -36,8 +35,9 @@ import {
   type Hex,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { FLAP_RAISE_CONFIG } from "../apps/web/src/lib/create-request.ts";
 import { claimTypedData } from "../apps/web/src/lib/claim-typed-data.ts";
-import { gasPriceWithFloor } from "./keeper-decision.ts";
+import { gasPriceWithFloor, RaiseState } from "./keeper-decision.ts";
 
 const deployments = JSON.parse(
   readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../contracts/deployments/bsc-testnet.json"), "utf8"),
@@ -101,7 +101,6 @@ const ROUTER_ABI = parseAbi([
   "function swapExactTokensForTokensSupportingFeeOnTransferTokens(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline)",
 ]);
 
-const RaiseState = { Open: 0, Closing: 1, Refunding: 2, Unwrapping: 3, Launched: 4 } as const;
 const ABORT_LAUNCH_DELAY = 24n * 3600n;
 const CLOSE_TIMEOUT = 7n * 24n * 3600n;
 
@@ -182,9 +181,7 @@ async function createAndFund(label: string, alice: Wallet, sdk: ZamaSDK, duratio
   const addr = alice.account!.address;
   const saltLockFee = await publicClient.readContract({ address: portal, abi: PORTAL_ABI, functionName: "SALT_LOCK_FEE" });
   const cfg = encodeAbiParameters(
-    parseAbiParameters(
-      "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration)",
-    ),
+    FLAP_RAISE_CONFIG,
     [
       {
         name: `CipherRaise ${label}`,
@@ -200,6 +197,7 @@ async function createAndFund(label: string, alice: Wallet, sdk: ZamaSDK, duratio
         auditor: zeroAddress,
         creatorBps: 0,
         vestingDuration: 0,
+        minContributors: 0,
       },
     ],
   );
