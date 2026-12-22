@@ -207,6 +207,7 @@ for (const width of [320, 1440]) {
 test("source matches and unmatched address links stay separate on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("/proof");
+  await page.getByRole("button", { name: /^Show all/ }).click();
   await page.getByRole("button", { name: /Source matches on Sourcify/ }).click();
   const matched = Object.keys(verifiedSources(deployment).contracts).length;
   const unmatched = unmatchedSources(deployment).length;
@@ -339,8 +340,12 @@ test("the proof page separates shown, tested and not-shown claims, and every sho
 
   // Every row in the "shown" section carries at least one explorer link to a full transaction hash.
   const shownRows = shown.locator(".ledger-list > li");
+  await expect(shownRows).toHaveCount(8);
+  await shown.getByRole("button", { name: /^Show all/ }).click();
   const rowCount = await shownRows.count();
-  expect(rowCount).toBeGreaterThan(0);
+  expect(rowCount, "the button shows every counted result").toBe(
+    Number(await page.getByRole("tab", { name: "Shown on testnet" }).locator(".num").innerText()),
+  );
   for (let i = 0; i < rowCount; i++) {
     const toggle = shownRows.nth(i).getByRole("button");
     await toggle.click();
@@ -406,7 +411,7 @@ test("the visibility page lists who can do what, each row with its source file",
   await expect(trust).toBeVisible();
   await expect(trust.getByRole("heading", { name: "Who can do what" })).toBeVisible();
 
-  const rows = trust.locator("tbody tr");
+  const rows = trust.locator(".ledger-list > li");
   expect(await rows.count()).toBe(9);
   for (const who of [
     "Public observer",
@@ -419,9 +424,10 @@ test("the visibility page lists who can do what, each row with its source file",
     "Keeper",
     "Claim relayer",
   ]) {
-    await expect(trust.getByRole("cell", { name: who, exact: true })).toBeVisible();
+    const row = rows.filter({ has: page.getByRole("button", { name: who, exact: true }) });
+    await row.getByRole("button").click();
+    for (const term of ["Can", "Cannot", "Source"]) await expect(row.getByText(term, { exact: true })).toBeVisible();
+    await expect(row.locator("code"), `${who} names its source`).toHaveText(/\S/);
   }
-  // Every row names a source, and none claims anonymity.
-  expect(await trust.locator("tbody code").count()).toBe(9);
   await expect(trust).not.toContainText(/anonymous|untraceable|unlinkable/i);
 });
