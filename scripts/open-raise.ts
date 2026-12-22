@@ -1,0 +1,83 @@
+// Creates the raise that visitors can join on BSC Testnet (chain 97), and records it for the web app.
+//
+//   PRIVATE_KEY=0x... tsx scripts/open-raise.ts          simulate only, sends nothing
+//   PRIVATE_KEY=0x... tsx scripts/open-raise.ts --send   create it and write apps/web/src/data/open-raise.json
+//
+// It refuses to send while the recorded raise is still open. No amounts are involved: contributions come from visitors.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  createPublicClient, createWalletClient, encodeAbiParameters, formatEther, http, parseAbi, parseEther, parseEventLogs,
+  zeroAddress, type Address, type Hex,
+} from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { bscTestnet } from "viem/chains";
+import { FLAP_RAISE_CONFIG } from "../apps/web/src/lib/create-request.ts";
+import { openRaiseTerms } from "./evidence-terms.ts";
+import { gasPriceWithFloor } from "./keeper-decision.ts";
+import { mineTaxTokenSalt } from "./mine-salt.ts";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const recordPath = resolve(here, "../apps/web/src/data/open-raise.json");
+const { flap, cipherraise } = JSON.parse(readFileSync(resolve(here, "../contracts/deployments/bsc-testnet.json"), "utf8"));
+const portal = flap.portal as Address;
+const factory = cipherraise.launcherFactory as Address;
+
+const PORTAL_ABI = parseAbi([
+  "function SALT_LOCK_FEE() view returns (uint256)",
+  "function newLauncher(address launcherFactory, bytes data) payable returns (address launcher)",
+]);
+const FACTORY_ABI = parseAbi([
+  "event ConfidentialLauncherCreated(address indexed factory, address indexed launcher, address indexed creator, bytes32 launchSalt)",
+]);
+const LAUNCHER_ABI = parseAbi([
+  "function saleDeadline() view returns (uint64)", "function state() view returns (uint8)", "function version() view returns (string)",
+]);
+
+const key = process.env.PRIVATE_KEY as Hex | undefined;
+if (!key) throw new Error("set PRIVATE_KEY to a funded BSC testnet account");
+const transport = http(process.env.BSC_TESTNET_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com");
+const client = createPublicClient({ chain: bscTestnet, transport });
+const wallet = createWalletClient({ account: privateKeyToAccount(key), chain: bscTestnet, transport });
+if (await client.getChainId() !== bscTestnet.id) throw new Error("expected BSC testnet (97)");
+
+const send = process.argv.includes("--send");
+if (send && existsSync(recordPath)) {
+  const { closesAt } = JSON.parse(readFileSync(recordPath, "utf8")) as { closesAt: number };
+  if (closesAt * 1000 > Date.now()) throw new Error("the recorded raise is still open");
+}
+
+const fee = await client.readContract({ address: portal, abi: PORTAL_ABI, functionName: "SALT_LOCK_FEE" });
+if (fee > parseEther("0.02")) throw new Error(`the salt fee is ${formatEther(fee)} tBNB, more than expected`);
+const name = "CipherRaise Open";
+const symbol = "CROPEN";
+const data = encodeAbiParameters(FLAP_RAISE_CONFIG, [{
+  ...openRaiseTerms, name, symbol, meta: "ipfs://cipherraise-open-raise", salt: mineTaxTokenSalt({ portal, tokenImpl: flap.tokenImpl }).salt,
+  quoteAdapter: cipherraise.erc20QuoteAdapter, vaultFactory: cipherraise.crowdTaxVaultFactory, auditor: zeroAddress,
+  creatorBps: 0, vestingDuration: 0,
+}]);
+const { request, result } = await client.simulateContract({
+  account: wallet.account, address: portal, abi: PORTAL_ABI, functionName: "newLauncher", args: [factory, data],
+  value: fee, gas: 1_800_000n, gasPrice: gasPriceWithFloor(await client.getGasPrice()),
+});
+console.log(`simulation passed: launcher ${result}, salt fee ${formatEther(fee)} tBNB`);
+
+if (send) {
+  const createTx = await wallet.writeContract(request);
+  console.log(`sent ${createTx}`);
+  const receipt = await client.waitForTransactionReceipt({ hash: createTx });
+  if (receipt.status !== "success") throw new Error("the transaction reverted");
+  const [created] = parseEventLogs({ abi: FACTORY_ABI, logs: receipt.logs.filter((log) => log.address.toLowerCase() === factory.toLowerCase()) });
+  if (!created) throw new Error("ConfidentialLauncherCreated event not found");
+  const address = created.args.launcher;
+  const [closesAt, version] = await Promise.all([
+    client.readContract({ address, abi: LAUNCHER_ABI, functionName: "saleDeadline" }),
+    client.readContract({ address, abi: LAUNCHER_ABI, functionName: "version" }),
+  ]);
+  writeFileSync(recordPath, `${JSON.stringify({
+    launcher: address, name, symbol, version, createTx, blockNumber: Number(receipt.blockNumber), closesAt: Number(closesAt),
+    minRaise: openRaiseTerms.minRaise.toString(), minContributors: openRaiseTerms.minContributors,
+  }, null, 2)}\n`);
+  console.log(`open until ${new Date(Number(closesAt) * 1000).toISOString()} at ${address}`);
+}

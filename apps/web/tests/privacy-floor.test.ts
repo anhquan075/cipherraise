@@ -71,3 +71,15 @@ test("a raise that missed its minimum crowd never published a total, so nothing 
 test("while the crowd is being checked the total is not described as published", () => {
   assert.doesNotMatch(reading(3, 5).inference, /the published pool total/);
 });
+
+test("while too few wallets have tried an open raise with a minimum crowd, it says the total would stay sealed", () => {
+  for (const n of [0, 1, 2]) {
+    const r = readPrivacyFloor({ state: 0, contributorCount: BigInt(n), minContributors: 3 });
+    assert.match(r.inference, /fewer than 3 wallets count.*stays sealed.*refund/, `${n} wallets`);
+    assert.doesNotMatch(r.inference, /subtract|is its amount|reveals that amount/);
+    assert.notEqual(r.level, "exposed");
+  }
+  // Enough wallets have tried, so the total may be opened and the usual warning applies again.
+  assert.match(readPrivacyFloor({ state: 0, contributorCount: 3n, minContributors: 3 }).inference, /subtract/);
+  assert.match(readPrivacyFloor({ state: 0, contributorCount: 1n, minContributors: 0 }).inference, /is its amount/);
+});

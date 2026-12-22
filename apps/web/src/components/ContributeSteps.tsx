@@ -12,7 +12,7 @@ import { Stepper, StepperContent, StepperItem, StepperTrigger } from "./Stepper"
 import { describeError } from "../lib/friendly-error";
 import { waitForRaiseTx } from "../lib/raise-receipts";
 import { walletAmount } from "../lib/wallet-amount";
-import { firstContribution, standardWrap } from "../lib/standard-wrap";
+import { crowdContribution, firstContribution, standardWrap } from "../lib/standard-wrap";
 
 const amountHint = "Enter a positive amount with up to six decimals. Use 1500 for thousands or 1.5 for a fraction.";
 
@@ -44,7 +44,8 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   const wrapField = useRef<HTMLInputElement>(null);
   const [wrapInput, setWrapInput] = useState(suggestedWrap);
   const [contribInput, setContribInput] = useState(() =>
-    firstContribution(smallDefaults ? "0.004" : depositFirst ? "1" : "50", suggestedWrap));
+    raise.minContributors > 1 ? crowdContribution(raise)
+      : firstContribution(smallDefaults ? "0.004" : depositFirst ? "1" : "50", suggestedWrap));
   const [next, setNext] = useState<"check" | "deposit" | "approve" | "wrap">("check");
   const [status, setStatus] = useState("");
   const [lastHash, setLastHash] = useState<string | null>(null);
@@ -57,6 +58,10 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   const wrapAmount = positiveAmount(wrapInput);
   const contribution = positiveAmount(contribInput);
   const standsOut = !!wrapAmount && parseUnits6(wrapAmount) !== parseUnits6(suggestedWrap);
+  const crowdMinimum = raise.minContributors > 1 ? raise.minCountedUnit : 0n;
+  // Rounded up to a whole token where there is one, so the number shown always counts.
+  const crowdMinimumLabel = `${formatUnits6(crowdMinimum >= 1_000_000n ? (crowdMinimum + 999_999n) / 1_000_000n * 1_000_000n : crowdMinimum)} ${raise.quoteSymbol}`;
+  const belowCrowd = !!contribution && parseUnits6(contribution) < crowdMinimum;
   const sameAsWrap = !!contribution && parseUnits6(contribution) === wrappedUnits;
 
   async function checkOpen() {
@@ -227,6 +232,11 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
         ]} />
       </div>
 
+      <p className="meta-txt">
+        Each step costs a little test BNB for gas.{" "}
+        <a className="accent-link" href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noreferrer">Get test BNB</a>
+      </p>
+
       <Stepper value={currentStep} onValueChange={setCurrentStep} label="Contribution steps" followScroll>
         <StepperItem step={1} completed={wrappedUnits !== undefined}>
           <StepperTrigger>Step 1: wrap quote tokens</StepperTrigger>
@@ -298,13 +308,18 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
                   type="text"
                   inputMode="decimal"
                   aria-invalid={!contribution}
-                  aria-describedby={!contribution ? "contrib-format" : sameAsWrap ? "wrap-warning" : undefined}
+                  aria-describedby={!contribution ? "contrib-format" : sameAsWrap ? "wrap-warning" : crowdMinimum ? "crowd-minimum" : undefined}
                   className="input num"
                   value={contribInput}
                   onChange={(e) => setContribInput(e.target.value)}
                   disabled={busy || !isOpen}
                 />
                 {!contribution && <p id="contrib-format" className="meta-txt">{amountHint}</p>}
+                {contribution && crowdMinimum > 0n && <p id="crowd-minimum" className="meta-txt" role={belowCrowd ? "status" : undefined}>
+                  {belowCrowd
+                    ? `Under ${crowdMinimumLabel}, your wallet will not count toward the minimum crowd of ${raise.minContributors}.`
+                    : `Put in at least ${crowdMinimumLabel} to count toward the minimum crowd of ${raise.minContributors}. This starting amount is random, so change it freely.`}
+                </p>}
                 {sameAsWrap && <p id="wrap-warning" className="meta-txt" role="status">
                   This matches the public wrap amount. Someone watching both transactions could guess your contribution.
                 </p>}

@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useInView } from "motion/react";
-import { ArrowRight, Play, Receipt } from "lucide-react";
+import { ArrowRight, Lock, Play, Receipt } from "lucide-react";
 import { parseAbiItem, type Address } from "viem";
 import { useMediaQuery } from "../lib/use-media-query";
+import { acceptsContributions, openRaise, openRaiseClosing, raisesToLoad } from "../lib/open-raise";
 import { recordedRaises } from "../lib/recorded-raises";
 import { HeroGrid } from "../components/HeroGrid";
 import { SignalCore } from "../components/SignalCore";
@@ -53,13 +54,15 @@ interface RaiseListItem {
   address: Address;
   name: string;
   symbol: string;
-  state: number;
+  /** Missing until the chain answers. Finished raises carry their recorded values. */
+  state?: number;
   minRaise: bigint;
-  contributorCount: bigint;
+  contributorCount?: bigint;
   note: string;
 }
 
-const FALLBACK_RAISES: RaiseListItem[] = recordedRaises;
+const openRaiseNote = `Minimum crowd ${openRaise.minContributors} · Contributions close ${openRaiseClosing}`;
+const FALLBACK_RAISES: RaiseListItem[] = [{ ...openRaise, note: openRaiseNote }, ...recordedRaises];
 
 export function Home() {
   const [raises, setRaises] = useState<RaiseListItem[]>(FALLBACK_RAISES);
@@ -77,6 +80,7 @@ export function Home() {
         const latestBlock = await client.getBlockNumber();
         const deployBlock = BigInt(DEPLOYMENTS.cipherraise.blockNumber);
         const fromBlock = latestBlock - deployBlock > 40_000n ? latestBlock - 40_000n : deployBlock;
+        // A refused log search must not hide the open raise.
         const logs = await client.getLogs({
           address: LAUNCHER_FACTORY_ADDRESS,
           event: parseAbiItem(
@@ -84,18 +88,16 @@ export function Home() {
           ),
           fromBlock,
           toBlock: latestBlock,
-        });
+        }).catch(() => []);
 
-        if (logs.length === 0) return;
-
-        const uniqueAddrs = Array.from(
+        const uniqueAddrs = raisesToLoad(Array.from(
           new Set(
             logs
               .map((l) => l.args.launcher)
               .filter((x): x is Address => Boolean(x))
               .reverse()
           )
-        ).slice(0, 6);
+        ));
 
         const loaded = await Promise.all(
           uniqueAddrs.map(async (addr): Promise<RaiseListItem> => {
@@ -113,11 +115,11 @@ export function Home() {
               state: Number(st),
               minRaise,
               contributorCount: count,
-              note: "Latest factory events",
+              note: addr === openRaise.address ? openRaiseNote : "Latest factory events",
             };
           })
         );
-        if (loaded.length > 0) setRaises(loaded);
+        setRaises(logs.length > 0 ? loaded : [...loaded, ...recordedRaises]);
       } catch {
         // Public RPC log range limits gracefully fall back to verified deployment records.
       }
@@ -176,6 +178,12 @@ export function Home() {
                 <Play size={14} aria-hidden="true" />
                 <span>Wallet-free demo</span>
               </Link>
+              {acceptsContributions() && (
+                <Link to={`/raise/${openRaise.address}`} className="btn btn--secondary hero-join">
+                  <Lock size={14} aria-hidden="true" />
+                  <span>Join the open raise</span>
+                </Link>
+              )}
               <Link to="/proof?run=10" className="btn btn--secondary">
                 <Receipt size={16} aria-hidden="true" />
                 <span>View proof</span>
@@ -217,8 +225,8 @@ export function Home() {
                 </div>
                 <div className="row-wrap num">
                   <span className="meta-txt">Min {formatUnits6(item.minRaise)}</span>
-                  <span className="meta-txt">Wallets {item.contributorCount.toString()}</span>
-                  <span>{RAISE_STATE_LABELS[item.state] ?? "Unknown"}</span>
+                  {item.contributorCount !== undefined && <span className="meta-txt">Wallets {item.contributorCount.toString()}</span>}
+                  <span>{item.state === undefined ? "Not checked yet" : RAISE_STATE_LABELS[item.state] ?? "Unknown"}</span>
                 </div>
               </div>
             ))}

@@ -22,6 +22,8 @@ export interface FloorInput {
   contributorCount: bigint;
   /** True when the minimum crowd was missed, which ends the raise without ever publishing its total. */
   crowdFailed?: boolean;
+  /** The raise's minimum crowd, 0 when it set none. */
+  minContributors?: number;
 }
 
 export interface FloorReading {
@@ -54,10 +56,21 @@ export const FLOOR_ALWAYS_PUBLIC: readonly { title: string; text: string }[] = [
 
 const SEALED_TOTAL = "The minimum crowd was not met, so the pool total stayed sealed. Addresses and the number of counted wallets are public.";
 
-export function readPrivacyFloor({ state, contributorCount, crowdFailed = false }: FloorInput): FloorReading {
+export function readPrivacyFloor({ state, contributorCount, crowdFailed = false, minContributors = 0 }: FloorInput): FloorReading {
   const revealed = state >= 2 && state <= 4;
   const total = revealed ? "the published pool total" : "the pool total, which is published when the raise closes,";
   const n = Number(contributorCount);
+
+  // The count is an upper bound, so a raise short of its minimum here would keep its total sealed if it closed now.
+  if (state === 0 && minContributors > 1 && n < minContributors) {
+    return {
+      level: n === 0 ? "empty" : "thin",
+      filled: n === 0 ? 0 : 1,
+      label: n === 0 ? "Not started" : "Thin",
+      headline: n === 0 ? "No wallet has sent anything yet." : n === 1 ? "One wallet has tried." : `${n} wallets have tried.`,
+      inference: `If fewer than ${minContributors} wallets count at the deadline, the pool total stays sealed and every wallet can claim a refund.`,
+    };
+  }
 
   if (n === 0) {
     return {

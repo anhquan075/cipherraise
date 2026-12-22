@@ -18,7 +18,8 @@ A public presale shows everyone how much a wallet put in. CipherRaise checks cap
 
 1. Open the [Sandbox tour](https://cipherraise.vercel.app/sandbox?tour=1) without a wallet. Switch from **Public view** to **Holder view**. These are simulated balances.
 2. Open [Proof](https://cipherraise.vercel.app/proof?run=10) to follow the five-wallet launch. View [CRFIVE on Flap](https://testnet.flap.sh/bnb-testnet/0xdf75fd4999bc35427ec2c78c5f263a5c05017777) or check the public receipts against BSC Testnet.
-3. Read [what stays visible](https://cipherraise.vercel.app/visible). Addresses, timing, wraps, recipients and the final total are public. A small pool or a full unwrap can reveal an individual amount. A named auditor can decrypt contributions and infer payouts.
+3. Join the [open raise](https://cipherraise.vercel.app/raise/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351) with a testnet wallet and a little test BNB, until 21 January 2027, 06:08 UTC. The page mints the test USD. The raise needs three wallets that each put in at least 167 test USD, and 2,000 in total. If fewer wallets count, the total stays sealed and everyone can claim a refund.
+4. Read [what stays visible](https://cipherraise.vercel.app/visible). Addresses, timing, wraps, recipients and the final total are public. A small pool or a full unwrap can reveal an individual amount. A named auditor can decrypt contributions and infer payouts.
 
 > **Testnet only.** No independent audit. Do not use real funds. On `v3.2.0` / `openfour-v1.4.0` raises using CipherRaise's `CancellableConfidentialQuoteToken` v2 wrappers, `abortLaunch()` can cancel a stalled unwrap after 24 h; legacy `v3.0.0`/`v1.3.0` and immutable third-party ERC-7984 wrappers still have no on-chain exit. See [architecture](docs/architecture.md), [threat model](docs/threat-model.md), and [mainnet blockers](docs/mainnet-readiness.md).
 

@@ -31,6 +31,10 @@ export interface RaiseSnapshot {
   shareToken: `0x${string}`;
   taxVault: `0x${string}`;
   reservedUnits: bigint;
+  /** Wallets needed before the total is opened, 0 when the raise set no minimum crowd. */
+  minContributors: number;
+  /** Smallest credited amount, in 6-decimal units, that counts a wallet toward that crowd. */
+  minCountedUnit: bigint;
   /** What the launcher reports from `version()`, for example "v3.2.0". */
   launcherVersion: string;
   /** True when `confirmCrowd()` failed `minContributors` and kept `totalRaised` sealed. */
@@ -150,6 +154,12 @@ export function RaiseDetails({ data }: { data: RaiseSnapshot }) {
             {formatUnits6(data.hardCap)} {data.quoteSymbol}
           </span>
         </div>
+        {data.minContributors > 1 && (
+          <div className="fact-row">
+            <span className="label-txt">Minimum crowd</span>
+            <span className="num raise-mono">{data.minContributors} wallets</span>
+          </div>
+        )}
         <div className="fact-row">
           <span className="label-txt">Deadline</span>
           <span className="num raise-mono" title={deadline}>

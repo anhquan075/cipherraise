@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import openRaise from "../src/data/open-raise.json" with { type: "json" };
 
 const VERIFIED_RUN1_LAUNCHER = "0xA379fB1eD945acd2859D83678e77009dC05D7bFa";
 
@@ -125,7 +126,7 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     await expect(heading).toBeVisible();
     await expect(page.getByRole("link", { name: "Wallet-free demo" })).toBeInViewport();
     await expect(page.getByText("Encrypted amounts. Public addresses.")).toBeInViewport();
-    await expect(page.locator(".hero-copy a")).toHaveCount(3);
+    await expect(page.locator(".hero-copy a")).toHaveCount(Date.now() < openRaise.closesAt * 1000 ? 4 : 3);
 
     const box = await heading.boundingBox();
     expect(box).not.toBeNull();

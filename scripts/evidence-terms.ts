@@ -18,3 +18,11 @@ export function raiseTerms(mode: Mode, wallets: number) {
   }
   return mode === "launch" ? base : { ...base, low: 500, high: 900 };
 }
+
+/**
+ * The raise anyone can join, for as long as the contract allows. The wallet limit equals one press of the site's test
+ * USD button, and the cap leaves room for a hundred full wallets.
+ */
+export const openRaiseTerms = {
+  minRaise: 2_000n * TOKEN, hardCap: 200_000n * TOKEN, walletCap: 2_000n * TOKEN, minContributors: 3, saleDuration: 30 * 24 * 60 * 60,
+};

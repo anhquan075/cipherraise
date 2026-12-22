@@ -15,3 +15,20 @@ export function firstContribution(preferred: string, wrap: string): string {
   if (parseUnits(preferred, 6) < cap) return preferred;
   return formatUnits(cap > 1n ? cap / 2n : cap, 6);
 }
+
+/**
+ * A starting contribution for a raise with a minimum crowd. The usual small default would not count toward the crowd,
+ * so this starts between an even share of the minimum raise and 90% of the wallet limit. It is random for each visitor:
+ * one shared default would tell an observer what most wallets put in.
+ */
+export function crowdContribution(
+  { minRaise, minContributors, walletCap }: { minRaise: bigint; minContributors: number; walletCap: bigint },
+  random: () => number = Math.random,
+): string {
+  const crowd = BigInt(minContributors);
+  const unit = 1_000_000n;
+  const low = (minRaise + crowd * unit - 1n) / (crowd * unit);
+  const high = (walletCap * 9n) / (10n * unit);
+  if (high <= low) return firstContribution(formatUnits(walletCap, 6), formatUnits(walletCap, 6));
+  return (low + BigInt(Math.floor(random() * Number(high - low + 1n)))).toString();
+}

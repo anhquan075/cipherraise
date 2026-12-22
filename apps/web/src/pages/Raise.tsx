@@ -164,7 +164,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
       const inspection = Number(state) === 4 ? null : inspectLauncherStep(publicClient, addr, kind).catch(() => null);
       const [
         underlyingToken, isNativeQuote, launchedPool, taxVault, vaultFactory,
-        creatorBps, vestingDuration, vestingWallet, openFourParamsHash, crowdFailed,
+        creatorBps, vestingDuration, vestingWallet, openFourParamsHash, crowdFailed, minContributors, minCountedUnit,
       ] = await Promise.all([
         publicClient.readContract({ address: quoteAdapter, abi: ADAPTER_ABI, functionName: "underlyingToken" }),
         publicClient.readContract({ address: quoteAdapter, abi: ADAPTER_ABI, functionName: "isNative" }),
@@ -180,6 +180,11 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         Number(state) === 2
           ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "crowdFailed" }).catch(() => false)
           : false,
+        // Only an open raise uses these, and launchers before v3.2.0 / openfour-v1.4.0 do not have them.
+        Number(state) === 0
+          ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "minContributors" }).catch(() => 0) : 0,
+        Number(state) === 0
+          ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "minCountedUnit" }).catch(() => 0n) : 0n,
       ]);
 
       // Every address the write panels send funds to comes from these reads, so only a known setup gets them.
@@ -226,6 +231,8 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         reservedUnits,
         launcherVersion,
         crowdFailed,
+        minContributors,
+        minCountedUnit,
         openFourParamsHash,
         creatorBps,
         vestingDuration,
@@ -538,7 +545,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                 <PrivacyMap data={raise} />
                 <div className="raise-context">
                   <RaiseBlock title="What an observer can infer" plain>
-                    <PrivacyFloor state={raise.state} contributorCount={raise.contributorCount} crowdFailed={raise.crowdFailed} />
+                    <PrivacyFloor state={raise.state} contributorCount={raise.contributorCount} crowdFailed={raise.crowdFailed} minContributors={raise.minContributors} />
                   </RaiseBlock>
                   <RaiseDetails data={raise} />
                 </div>

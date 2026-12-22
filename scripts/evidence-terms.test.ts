@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { raiseTerms } from "./evidence-terms.ts";
+import { crowdContribution } from "../apps/web/src/lib/standard-wrap.ts";
+import { MAX_SALE_SECONDS } from "../apps/web/src/lib/raise-form-validation.ts";
+import { openRaiseTerms, raiseTerms } from "./evidence-terms.ts";
 
 // The rule `initialize` applies in ConfidentialCrowdLauncher.sol.
-const accepted = (t: ReturnType<typeof raiseTerms>) =>
+const accepted = (t: Pick<ReturnType<typeof raiseTerms>, "minRaise" | "hardCap" | "walletCap" | "minContributors">) =>
   t.hardCap >= t.minRaise && t.walletCap <= t.hardCap
   && (t.minContributors < 2 || t.walletCap * BigInt(t.minContributors - 1) < t.hardCap);
 
@@ -38,4 +40,16 @@ test("every crowd contribution is large enough for the contract to count its wal
     const countedUnit = t.minRaise / BigInt(t.minContributors * 4);
     assert.ok(BigInt(Math.floor(t.low / wallets)) * 1_000_000n >= countedUnit, mode);
   }
+});
+
+test("the open raise lasts as long as the contract allows and accepts its own terms", () => {
+  assert.ok(accepted(openRaiseTerms));
+  assert.equal(openRaiseTerms.saleDuration, MAX_SALE_SECONDS);
+});
+
+test("the minimum crowd fills the open raise when each visitor keeps the smallest suggested amount", () => {
+  const smallest = BigInt(crowdContribution(openRaiseTerms, () => 0)) * 1_000_000n;
+  assert.ok(smallest * BigInt(openRaiseTerms.minContributors) >= openRaiseTerms.minRaise);
+  assert.equal(openRaiseTerms.walletCap, 2_000_000_000n, "one press of Mint 2,000 test USD covers the suggested wrap");
+  assert.ok(openRaiseTerms.hardCap >= openRaiseTerms.walletCap * 100n, "a hundred full wallets fit");
 });
