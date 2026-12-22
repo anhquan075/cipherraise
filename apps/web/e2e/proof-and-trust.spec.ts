@@ -133,7 +133,7 @@ test("Run 7 reconciles the recorded budget and separates rounding from claim amo
   await expect(page.locator("dl.access-sample dd")).toHaveText([
     "1,875,000,000,000,000", "1,854,374,999,999,998", "20,000,000,000,000", "625,000,000,002",
   ], { timeout: 20_000 });
-  await expect(page.getByText(/fictional 25%/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "About rounding" })).toHaveAccessibleDescription(/fictional 25%/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 

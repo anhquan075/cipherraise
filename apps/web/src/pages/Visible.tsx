@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronDown, Eye, Lock, Play } from "lucide-react";
+import { ArrowRight, Eye, Lock, Play } from "lucide-react";
 import { Odometer } from "../components/Odometer";
 import { FactStrip } from "../components/FactStrip";
 import { AccessPreview } from "../components/AccessPreview";
-import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
+import { MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
 import { crowdRevealedTotal, metRaise, refundedRaise } from "../lib/recorded-raises";
 import { TrustAssumptions } from "../components/TrustAssumptions";
 import { RoutingReport } from "../components/RoutingReport";
+import { Ledger } from "../components/Ledger";
+import { Hint } from "../components/HintButton";
 
 type VisibleTab = "limits" | "risks" | "trust";
 
@@ -110,26 +112,6 @@ const MISUSE_RISKS = [
   },
 ];
 
-function ObserverLimits() {
-  const [expanded, setExpanded] = useState<number | null>(0);
-  return (
-    <ul className="ledger-list" data-testid="visible-list">
-      {VISIBLE_ITEMS.map((item, i) => (
-        <li key={item.title}>
-          <button type="button" aria-expanded={expanded === i} onClick={() => setExpanded(i === expanded ? null : i)}>
-            <span className="vis-tag" data-kind={item.kind}>{item.tag}</span>
-            <span>{item.title}</span>
-            <ChevronDown size={18} aria-hidden="true" />
-          </button>
-          <MotionCollapse open={expanded === i}>
-            <p className="ledger-entry">{item.detail}</p>
-          </MotionCollapse>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function SmallPoolExample() {
   const [pair, setPair] = useState(true);
   return (
@@ -142,7 +124,9 @@ function SmallPoolExample() {
         </div>
       </div>
       <div className="row-between">
-        <span className="meta-txt">Fictional pool · Public total</span>
+        <span className="meta-txt with-hint">Fictional pool · Public total
+          <Hint label="About this example">Public wraps and withdrawals can reveal more.</Hint>
+        </span>
         <strong className="num">2,000 cUSD</strong>
       </div>
       <div aria-live="polite" aria-atomic="true">
@@ -161,7 +145,6 @@ function SmallPoolExample() {
           <strong>{pair ? "The other wallet contributed 1,200 cUSD." : "1,200 cUSD combined. Individual deposits are uncertain."}</strong>
         </MotionSwap>
       </div>
-      <span className="meta-txt">Public wraps and withdrawals can reveal more.</span>
     </section>
   );
 }
@@ -259,30 +242,14 @@ export function Visible() {
           <MotionSwap swapKey={tab}>
             {tab === "limits" && (
               <section id="visible-panel-limits" role="tabpanel" tabIndex={0} aria-labelledby="visible-tab-limits" className="stack-md">
-                <h2 id="visible-list-title" className="wb-section__title">What an observer can still learn</h2>
-                <ObserverLimits />
+                <Ledger testId="visible-list" first={6} items={VISIBLE_ITEMS.map(({ detail, ...item }) => ({ ...item, body: detail }))} />
               </section>
             )}
 
             {tab === "risks" && (
               <section id="visible-panel-risks" role="tabpanel" tabIndex={0} aria-labelledby="visible-tab-risks" className="wb-section">
                 <h2 id="visible-risks-title" className="wb-section__title">Misuse risks &amp; mitigations</h2>
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Risk scenario</th>
-                      <th>Protocol mitigation</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {MISUSE_RISKS.map((r) => (
-                      <tr key={r.risk}>
-                        <td>{r.risk}</td>
-                        <td>{r.mitigation}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <Ledger items={MISUSE_RISKS.map((r) => ({ title: r.risk, body: r.mitigation }))} />
               </section>
             )}
 

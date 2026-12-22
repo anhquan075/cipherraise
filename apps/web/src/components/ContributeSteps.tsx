@@ -1,4 +1,4 @@
-import { HintButton, walletHint } from "./HintButton";
+import { Hint, HintButton, walletHint } from "./HintButton";
 import { useRef, useState } from "react";
 import { Eye, Lock, ShieldCheck } from "lucide-react";
 import { FactStrip } from "./FactStrip";
@@ -239,8 +239,8 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
       <div className="stack-xs">
         <h3>Contribute in two steps</h3>
         <FactStrip label="Contribution privacy" items={[
-          [Eye, "Step 1 is public: anyone can see the amount you wrap"],
-          [Lock, raise.auditor === zeroAddress ? "Step 2 is encrypted: only you can read the amount you put in" : "Step 2 is encrypted: only you and the named auditor can read the amount"],
+          [Eye, <span className="with-hint">Step 1 is public<Hint label="About step 1">Anyone can see the amount you wrap.</Hint></span>],
+          [Lock, <span className="with-hint">Step 2 is encrypted<Hint label="About step 2">{raise.auditor === zeroAddress ? "Only you can read the amount you put in." : "Only you and the named auditor can read the amount you put in."}</Hint></span>],
         ]} />
       </div>
 
@@ -272,10 +272,14 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
                   }}
                 />
                 {!wrapAmount && <p id="wrap-format" className="meta-txt">{amountHint}</p>}
-                {wrapAmount && <p id="wrap-standard" className="meta-txt">
+                {wrapAmount && <p id="wrap-standard" className="meta-txt with-hint">
                   {standsOut
-                    ? `This public amount differs from the ${suggestedLabel} suggested to every wallet in this raise, so it can hint at your deposit.`
-                    : `Suggested to every wallet in this raise: ${suggestedLabel}, the most one wallet can put in. You can contribute less. Keep what is left encrypted, because unwrapping it shows the difference.`}
+                    ? `Differs from the suggested ${suggestedLabel}, so it can hint at your deposit.`
+                    : `Suggested: ${suggestedLabel}, the wallet limit`}
+                  <Hint label="About the amount to wrap">
+                    Every wallet gets the same suggestion, so this public amount gives less away. You can contribute less than you wrap.
+                    Keep what is left encrypted, because unwrapping it shows the difference.
+                  </Hint>
                 </p>}
                 {standsOut && (
                   <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => {
@@ -324,13 +328,16 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
                   disabled={busy || !isOpen}
                 />
                 {!contribution && <p id="contrib-format" className="meta-txt">{amountHint}</p>}
-                {contribution && crowdMinimum > 0n && <p id="crowd-minimum" className="meta-txt" role={belowCrowd ? "status" : undefined}>
+                {contribution && crowdMinimum > 0n && <p id="crowd-minimum" className="meta-txt with-hint" role={belowCrowd ? "status" : undefined}>
                   {belowCrowd
                     ? `Under ${crowdMinimumLabel}, your wallet will not count toward the minimum crowd of ${raise.minContributors}.`
-                    : `Put in at least ${crowdMinimumLabel} to count toward the minimum crowd of ${raise.minContributors}. This starting amount is random, so change it freely.`}
+                    : `At least ${crowdMinimumLabel} to count toward the crowd of ${raise.minContributors}`}
+                  {!belowCrowd && <Hint label="About the starting amount">
+                    The raise needs {raise.minContributors} wallets that each put in at least this much. The starting amount is random, so change it freely.
+                  </Hint>}
                 </p>}
                 {sameAsWrap && <p id="wrap-warning" className="meta-txt" role="status">
-                  This matches the public wrap amount. Someone watching both transactions could guess your contribution.
+                  Same as the public wrap amount, so others could guess it.
                 </p>}
               </div>
               <div className="row-wrap">

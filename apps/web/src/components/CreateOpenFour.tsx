@@ -1,7 +1,7 @@
-import { HintButton, walletHint } from "./HintButton";
+import { Hint, HintButton, walletHint } from "./HintButton";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronDown, Eye, Rocket, Signature, TicketCheck } from "lucide-react";
+import { ChevronDown, Eye, Rocket } from "lucide-react";
 import { FactStrip } from "./FactStrip";
 import { TokenSplit } from "./TokenSplit";
 import { DetailRows } from "./DetailRows";
@@ -138,12 +138,12 @@ export function CreateOpenFour() {
         <section className="wb-section" aria-labelledby="create-of-note">
           <header className="stack-xs" data-testid="openfour-note">
             <h2 id="create-of-note" className="wb-section__title">OpenFour on BSC Testnet</h2>
-            <p className="meta-txt">Runs on our own fork of OpenFour, not on OpenFour production.</p>
-            <FactStrip label="Fork requirements" items={[
-              [Signature, "Core signer approval required"],
-              [TicketCheck, "Sell-out required · cWBNB returns · No tax vault"],
-              [Eye, "Public: wraps, addresses and final total"],
-            ]} />
+            <p className="meta-txt with-hint">Our own fork of OpenFour, not production
+              <Hint label="About the fork">
+                A launch needs the fork’s Core signer and a full sell-out. Unused cWBNB is returned. There is no tax vault. Wraps, addresses and
+                the final total are public.
+              </Hint>
+            </p>
           </header>
           <div className="stack-xs">
             <span className="label-txt">Set limits by raise size</span>
@@ -222,7 +222,7 @@ export function CreateOpenFour() {
               aria-expanded={showAdvanced}
               onClick={() => setShowAdvanced((v) => !v)}
             >
-              <span>Advanced options (Auditor, Creator share &amp; MinCrowd)</span>
+              <span>Advanced options</span>
               <ChevronDown size={16} className="adv-toggle__chev" aria-hidden="true" />
             </button>
             <MotionCollapse open={showAdvanced}>
@@ -231,9 +231,14 @@ export function CreateOpenFour() {
                   const error = touched[f.name] || submitted ? errors[f.name] : undefined;
                   return (
                     <div key={f.name} className={`field-group${f.wide ? " wb-field--wide" : ""}`}>
-                      <label htmlFor={`create-of-${f.name}`} className="label-txt">
-                        {f.label}
-                      </label>
+                      <div className="with-hint">
+                        <label htmlFor={`create-of-${f.name}`} className="label-txt">
+                          {f.label}
+                        </label>
+                        {f.name === "minContributors" && <Hint label="About the minimum crowd">
+                          0 for none. With 2 or more, the total stays sealed if fewer wallets put in enough.
+                        </Hint>}
+                      </div>
                       <input
                         id={`create-of-${f.name}`}
                         type="text"
@@ -246,15 +251,15 @@ export function CreateOpenFour() {
                         spellCheck={false}
                       />
                       {error ? <p className="meta-txt err-txt">{error}</p>
-                        : f.name === "minContributors" ? <p className="meta-txt">0 disables MinCrowd; 2+ keeps the total sealed if fewer material wallets join.</p>
                         : null}
                     </div>
                   );
                 })}
               </div>
               <FactStrip label="Auditor rights" items={[
-                [Signature, "Auditor fixed at creation · Zero address for none"],
-                [Eye, "Reads all credits and refunds · Can infer shares and returns"],
+                [Eye, <span className="with-hint">An auditor reads every wallet’s amounts<Hint label="About the auditor">
+                  It can also infer shares and returns. It is fixed at creation. Use the zero address for none.
+                </Hint></span>],
               ]} />
               {!errors.creatorBps && !errors.vestingDuration &&
                 <TokenSplit bps={Number(form.creatorBps)} seconds={Number(form.vestingDuration)} />}

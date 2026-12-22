@@ -1,4 +1,4 @@
-import { HintButton } from "./HintButton";
+import { Hint, HintButton } from "./HintButton";
 import { useState } from "react";
 import { Check, ExternalLink, ScanLine } from "lucide-react";
 import { FactStrip } from "./FactStrip";
@@ -88,7 +88,13 @@ function BudgetBreakdown({ run }: { run: 7 | 8 | 13 }) {
   const budget = total * quoteRate;
   return (
     <div className="stack-xs">
-      <h3>Where the WBNB went</h3>
+      <div className="with-hint">
+        <h3>Where the WBNB went</h3>
+        <Hint label="About rounding">
+          The launcher rewrapped {String(leftoverWei / quoteRate)} whole cWBNB base units. Each claim rounds down separately.
+          For example, a fictional 25% stake in a 19-unit return gets 4 units, not 4.75. The remainder stays in the contract.
+        </Hint>
+      </div>
       <dl className="access-sample">
         {([
           ["Budget (wei)", budget],
@@ -99,10 +105,6 @@ function BudgetBreakdown({ run }: { run: 7 | 8 | 13 }) {
           <div key={label}><dt>{label}</dt><dd className="num">{value.toLocaleString("en-US")}</dd></div>
         ))}
       </dl>
-      <p className="meta-txt">
-        The launcher rewrapped {String(leftoverWei / quoteRate)} whole cWBNB base units. Each claim rounds down separately.
-        For example, a fictional 25% stake in a 19-unit return gets 4 units, not 4.75. The remainder stays in the contract.
-      </p>
     </div>
   );
 }

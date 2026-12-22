@@ -1,3 +1,6 @@
+import { DetailRows } from "./DetailRows";
+import { Ledger } from "./Ledger";
+
 /**
  * Who can do what in a CipherRaise raise. Every row cites the file that backs it, so a reader
  * can check the claim. Facts come from the contracts and from docs/mainnet-readiness.md.
@@ -61,35 +64,12 @@ const TRUST_ROWS = [
 
 export function TrustAssumptions() {
   return (
-    <section className="wb-section" aria-labelledby="trust-title" data-testid="trust-assumptions">
-      <div className="stack-xs">
-        <h2 id="trust-title" className="wb-section__title">Who can do what</h2>
-        <p className="meta-txt">
-          Trust boundaries per role, backed by contract and doc citations. Addresses stay public in every row.
-        </p>
-      </div>
-      <table className="data-table data-table--stack">
-        <thead>
-          <tr>
-            <th>Role</th>
-            <th>Can</th>
-            <th>Cannot</th>
-            <th>Source</th>
-          </tr>
-        </thead>
-        <tbody>
-          {TRUST_ROWS.map((r) => (
-            <tr key={r.who}>
-              <td data-label="Role">{r.who}</td>
-              <td data-label="Can">{r.can}</td>
-              <td data-label="Cannot">{r.cannot}</td>
-              <td data-label="Source">
-                <code>{r.source}</code>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <section className="wb-section stack-sm" aria-labelledby="trust-title" data-testid="trust-assumptions">
+      <h2 id="trust-title" className="wb-section__title">Who can do what</h2>
+      <Ledger items={TRUST_ROWS.map((r) => ({
+        title: r.who,
+        body: <DetailRows rows={[["Can", r.can], ["Cannot", r.cannot], ["Source", <code>{r.source}</code>]]} />,
+      }))} />
     </section>
   );
 }

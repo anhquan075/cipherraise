@@ -1,4 +1,4 @@
-import { HintButton, walletHint } from "./HintButton";
+import { Hint, HintButton, walletHint } from "./HintButton";
 import { useCallback, useEffect, useState } from "react";
 import { PayoutCheck } from "./PayoutCheck";
 import { StealthRecipientControl } from "./StealthRecipientControl";
@@ -292,9 +292,10 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
             </div>
             {canSignClaims && (
             <div className="field-group">
-              <label htmlFor="vault-relayer" className="meta-txt">
-                Relayer wallet (the only address that can submit the voucher)
-              </label>
+              <div className="with-hint">
+                <label htmlFor="vault-relayer" className="meta-txt">Relayer wallet</label>
+                <Hint label="About the relayer">Only this address can submit the voucher.</Hint>
+              </div>
               <input
                 id="vault-relayer"
                 type="text"

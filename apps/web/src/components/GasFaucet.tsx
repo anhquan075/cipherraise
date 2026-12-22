@@ -6,6 +6,7 @@ import { useAccount, useBalance } from "wagmi";
 import { bscTestnet } from "wagmi/chains";
 import { ConnectButton } from "./WalletConnection";
 import { txUrl } from "../lib/contracts";
+import { Hint } from "./HintButton";
 
 /** What the wallet must hold to be allowed to send the contribution, the costliest step, at 0.2 gwei. */
 const GAS_FOR_STEPS = parseEther("0.001");
@@ -58,15 +59,17 @@ export function GasFaucet() {
     return <p className="meta-txt" role="status">This wallet has {held} test BNB, enough for the gas.</p>;
   }
   const refused = status in REFUSALS;
-  const elsewhere = open === false || (refused && status !== "enough");
+  const elsewhere = gas && (open === false || (refused && status !== "enough"));
   return (
     <section className="gas-step" aria-labelledby="gas-step-title">
-      <h4 id="gas-step-title"><Fuel size={16} aria-hidden="true" /> Get test BNB first</h4>
-      <p className="meta-txt">
-        {gas ? `This wallet has ${gas.value === 0n ? "no" : "too little"} test BNB, and each step needs some for gas. ` : "Each step needs a little test BNB for gas. "}
-        {open && !refused && (address ? "We can send it 0.002, enough for the whole raise. It is free, and works once: one wallet per person."
-          : "Connect a wallet with none and we can send it 0.002 for free.")}
-      </p>
+      <div className="with-hint">
+        <h4 id="gas-step-title"><Fuel size={16} aria-hidden="true" /> Get test BNB first</h4>
+        <Hint label="About test BNB">
+          Every step pays a small network fee in test BNB, which has no value. 0.002 covers the whole raise.
+          {open && " We send it for free, once: one wallet per person."}
+        </Hint>
+      </div>
+      {gas && <p className="meta-txt">This wallet has {gas.value === 0n ? "no" : "too little"} test BNB.</p>}
       {!address && <ConnectButton />}
       {address && open && !refused && (
         <button type="button" className="btn btn--primary btn--sm" disabled={status === "sending" || status === "sent"} onClick={request}>
@@ -76,10 +79,10 @@ export function GasFaucet() {
       {status === "sent" && <p className="meta-txt" role="status">
         Waiting for it to show in your balance. <a className="accent-link" href={txUrl(hash as `0x${string}`)} target="_blank" rel="noreferrer">View transaction</a>
       </p>}
-      {status === "busy" && <p className="err-txt" role="status">The test BNB was not sent. Wait a few seconds and try again.</p>}
+      {status === "busy" && <p className="err-txt" role="status">Not sent. Wait a few seconds and try again.</p>}
       {refused && <p className="meta-txt" role="status">{REFUSALS[status]}</p>}
       {elsewhere && <p className="meta-txt">
-        The <a className="accent-link" href={OFFICIAL} target="_blank" rel="noreferrer">BNB Chain faucet</a> gives 0.3 a day. It asks for 0.002 BNB on BSC Mainnet, and lists other faucets.
+        The <a className="accent-link" href={OFFICIAL} target="_blank" rel="noreferrer">BNB Chain faucet</a> needs 0.002 BNB on BSC Mainnet.
       </p>}
     </section>
   );

@@ -17,9 +17,7 @@ import {
   LAUNCHER_ABI,
   LAUNCHER_FACTORY_ADDRESS,
   RAISE_STATE_LABELS,
-  shortHex,
 } from "../lib/contracts";
-import { formatUnits6 } from "../lib/zama";
 import { FlapMark } from "../components/FlapMark";
 import { FourMemeMark } from "../components/FourMemeMark";
 import { HomeHowItWorks, HomeProof, HomeVisibility } from "../components/HomeSections";
@@ -219,12 +217,9 @@ export function Home() {
                       {item.name} ({item.symbol})
                     </strong>
                   </Link>
-                  <span className="meta-txt num">
-                    {shortHex(item.address)} · {item.note}
-                  </span>
+                  <span className="meta-txt num">{item.note}</span>
                 </div>
                 <div className="row-wrap num">
-                  <span className="meta-txt">Min {formatUnits6(item.minRaise)}</span>
                   {item.contributorCount !== undefined && <span className="meta-txt">Wallets {item.contributorCount.toString()}</span>}
                   <span>{item.state === undefined ? "Not checked yet" : RAISE_STATE_LABELS[item.state] ?? "Unknown"}</span>
                 </div>

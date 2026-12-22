@@ -6,7 +6,7 @@ import { dividendDemo, flapDemo, flapTokenUrl } from "../lib/flap-demo";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, zeroAddress, type Address } from "viem";
 import { bscTestnet } from "wagmi/chains";
-import { ActionBlock, HintButton } from "../components/HintButton";
+import { Hint, ActionBlock, HintButton } from "../components/HintButton";
 import { ADAPTER_ABI, ERC20_ABI, LAUNCHER_ABI, shortHex, txUrl } from "../lib/contracts";
 import { inspectLauncherStep, runPostDeadlineStep, type OpenFourLaunchInput, type PostDeadlineInspection } from "../lib/post-deadline-steps";
 import { RaiseDetails, RaiseStatus, type RaiseSnapshot } from "../components/RaiseStatus";
@@ -482,7 +482,9 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
               <>
                 <RaiseNextStep data={raise} step={stepInfo} templateIssue={issue}>
                   {checkTemplate && raise.openFourParamsHash && !issue && (
-                    <p className="meta-txt">Template hash {shortHex(raise.openFourParamsHash)} matches. The signer must still verify the factory and quote adapter.</p>
+                    <p className="meta-txt with-hint">Template hash {shortHex(raise.openFourParamsHash)} matches
+                      <Hint label="About the template hash">The signer must still verify the factory and quote adapter.</Hint>
+                    </p>
                   )}
                   {actions}
                   {userAddr && !issue && stepInfo?.nextAction === "wait-deadline" && (

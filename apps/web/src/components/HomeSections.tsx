@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ExternalLink, Eye, Lock, Rocket, Receipt, Wallet, Undo2, Scale, Users } from "lucide-react";
+import { ArrowRight, ExternalLink, Eye, Lock, Rocket, Wallet, Undo2, Scale, Users } from "lucide-react";
 import { FactStrip } from "./FactStrip";
 import { MotionSwap } from "./MotionSwap";
 import { HomeLens } from "./HomeLens";
 import { DEPLOYMENTS, txUrl } from "../lib/contracts";
 import { refundedRaise } from "../lib/recorded-raises";
 import { dividendDemo, flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
+import { Hint } from "./HintButton";
 
 const OUTCOMES = [
   {
@@ -74,9 +75,9 @@ export function HomeProof() {
         <div className="stack-sm">
           <h2>CRFIVE on BSC Testnet</h2>
           <FactStrip label="Dividend evidence" items={[
-            [Receipt, "Public claims, not amounts"],
-            [Wallet, "Scripted wallet checks"],
-            [Rocket, `Run on v3.0.0 · New raises use ${DEPLOYMENTS.cipherraise.version}`],
+            [Wallet, <span className="with-hint">Our own scripted wallets<Hint label="About this run">
+              The claims are public, their amounts are not. This run used v3.0.0; new raises use {DEPLOYMENTS.cipherraise.version}.
+            </Hint></span>],
           ]} />
         </div>
         <dl className="home-figures">

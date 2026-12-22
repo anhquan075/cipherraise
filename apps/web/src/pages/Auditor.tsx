@@ -1,4 +1,4 @@
-import { HintButton } from "../components/HintButton";
+import { Hint, HintButton } from "../components/HintButton";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, Ban, Calculator, Eye, Plus, Search, Signature } from "lucide-react";
@@ -252,18 +252,14 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
           <div className="row-between">
             <div className="stack-xs">
               <h2>Wallets that tried</h2>
-              <p className="meta-txt">
-                {scan
-                  ? scan.scannedFrom > 0n
-                    ? `Read from block ${scan.scannedFrom.toString()} on. ${
-                        scan.stoppedBy === "pruned"
-                          ? "The node has no older history,"
-                          : scan.stoppedBy === "error"
-                            ? "Reading older blocks failed,"
-                            : "The scan limit was reached,"
-                      } so earlier wallets may be missing. Add them below if you have their addresses.`
-                    : "Every block was read."
-                  : "Scanning recent blocks for wallets that sent to this raise..."}
+              <p className="meta-txt with-hint">
+                {!scan ? "Scanning recent blocks..." : scan.scannedFrom === 0n ? "Every block was read."
+                  : `Read from block ${scan.scannedFrom.toString()} on. Earlier wallets may be missing.`}
+                {scan && scan.scannedFrom > 0n && <Hint label="About this scan">
+                  {scan.stoppedBy === "pruned" ? "The node has no older history."
+                    : scan.stoppedBy === "error" ? "Reading older blocks failed." : "The scan limit was reached."}
+                  {" "}Add earlier wallets below if you have their addresses.
+                </Hint>}
               </p>
             </div>
             <HintButton

@@ -28,8 +28,7 @@ test("the Create page switches between the Flap and the Four.meme target", async
   await expect(page).toHaveURL(/target=fourmeme/);
   await expect(page.getByTestId("create-openfour-form")).toBeVisible();
   await expect(page.getByTestId("create-raise-form")).toHaveCount(0);
-  await expect(page.getByTestId("openfour-note")).toContainText("our own fork of OpenFour");
-  await expect(page.getByTestId("openfour-note")).toContainText("not on OpenFour");
+  await expect(page.getByTestId("openfour-note")).toContainText("Our own fork of OpenFour, not production");
   // No salt to mine on this target: the token is created later by launch.
   await expect(page.locator("#create-salt")).toHaveCount(0);
 

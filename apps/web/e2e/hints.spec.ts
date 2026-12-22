@@ -95,3 +95,43 @@ test.describe("touch hints", () => {
     await expect(tip).toBeHidden();
   });
 });
+
+test("an info hint explains a term by mouse, keyboard and screen reader, and stays out of the way", async ({ page }) => {
+  await page.goto("/raise/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351");
+  const steps = page.getByTestId("contribute-steps");
+  const info = steps.getByRole("button", { name: "About the amount to wrap" });
+  await expect(info).toHaveAccessibleDescription(/Every wallet gets the same suggestion/, { timeout: 20_000 });
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toHaveCount(0);
+  await info.hover();
+  await expect(tip).toContainText("unwrapping it shows the difference");
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  await page.mouse.move(0, 0);
+  await expect(tip).toHaveCount(0);
+  await info.focus();
+  await expect(tip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tip).toHaveCount(0);
+  await expect(page).toHaveURL(/0xC8AF/);
+});
+
+// Explanations belong in a hint or behind a click. This is what a visitor sees before touching anything.
+for (const [path, limit] of [["/", 365], ["/sandbox", 290], ["/proof", 245], ["/raise/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351", 255],
+  ["/raise/0xB01b12EcF0eaFdeBF3821872094fac3a9DBE1169", 230], ["/create", 150], ["/create?target=fourmeme", 138], ["/wallet", 140], ["/visible", 255], ["/auditor", 78]] as const) {
+  test(`${path} keeps its visible text short`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator("main h1, main h2").first()).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(2_500);
+    const { words, long } = await page.locator("main").evaluate((main: HTMLElement) => {
+      // A rolling counter holds every digit it can show.
+      main.querySelectorAll(".odo__cells").forEach((counter) => counter.remove());
+      return {
+        words: main.innerText.trim().split(/\s+/).length,
+        long: [...main.querySelectorAll<HTMLElement>("p, li, dd, td")].filter((el) => !el.querySelector("p, li, dd, div"))
+          .map((el) => el.innerText.trim()).filter((text) => text.split(/\s+/).length > 18),
+      };
+    });
+    expect(long).toEqual([]);
+    expect(words).toBeLessThanOrEqual(limit);
+  });
+}

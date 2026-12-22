@@ -4,6 +4,7 @@ import { addressUrl } from "../lib/contracts";
 import { DetailRows } from "./DetailRows";
 import { Eye, Users } from "lucide-react";
 import { FactStrip } from "./FactStrip";
+import { Hint } from "./HintButton";
 
 /**
  * Who, if anyone, can decrypt each wallet's amount in this raise, stated before a wallet sends. The creator can
@@ -20,16 +21,18 @@ export function AuditorNote({ auditor, launcher, fork }: { auditor: `0x${string}
         ["Named auditor", <a href={addressUrl(auditor)} target="_blank" rel="noreferrer" className="accent-link raise-mono">
           {auditor}
         </a>],
-        ["You", "Can decrypt your own credit and refund"],
-        ["Auditor", "Can decrypt every wallet’s credit and refund amount"],
-        ["Shares + " + (fork ? "returns" : "dividends"), "No direct auditor access. The auditor can calculate both from your contribution and public figures."],
+        ["You", "Read your own amounts"],
+        ["Auditor", <span className="with-hint">Reads every wallet’s amounts<Hint label="About the auditor">
+          The auditor can decrypt every wallet’s credit and refund. It cannot open shares or {fork ? "returns" : "dividends"}, but it can calculate both from your
+          contribution and public figures.
+        </Hint></span>],
       ] : [
-        ["You", "Can decrypt your own credit and refund"],
-        ["Auditor", "No auditor was named. The creator has no special access."],
+        ["You", "Read your own amounts"],
+        ["Auditor", <span className="with-hint">None<Hint label="About the auditor">No auditor was named. The creator has no special access.</Hint></span>],
       ]} />
       <FactStrip label="Public exposure" items={[
-        [Eye, "Public: addresses, timing, wrap and unwrap amounts, final total"],
-        [Users, "Small pools: others can subtract their own deposits to infer yours. One person can control several wallets."],
+        [Eye, <span className="with-hint">Your address is public<Hint label="About what is public">Addresses, timing, wrap and unwrap amounts, and the final total are public.</Hint></span>],
+        [Users, <span className="with-hint">A small pool can reveal you<Hint label="About small pools">Others can subtract their own deposits from the total to infer yours. One person can control several wallets.</Hint></span>],
       ]} />
       <div className="row-wrap meta-txt">
         {named && <Link to={`/auditor/${launcher}`} className="accent-link">Open the auditor view</Link>}

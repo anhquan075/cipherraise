@@ -4,7 +4,7 @@ import { ScanLine } from "lucide-react";
 import { addressUrl, DEPLOYMENTS, shortHex, txUrl } from "../lib/contracts";
 import { launcherLabel } from "../lib/launcher-kind";
 import { checkDeployments, targets } from "../lib/deployment-check";
-import { HintButton } from "./HintButton";
+import { Hint, HintButton } from "./HintButton";
 import { FlapMark } from "./FlapMark";
 import { FourMemeMark } from "./FourMemeMark";
 
@@ -76,8 +76,8 @@ export function DeploymentChecks() {
                 </div>
               ))}
               {isFlap ? <>
-                <strong>Waiting for Flap’s Guardian · Not active on legacy beacon</strong>
-                <p className="meta-txt">Only the Guardian can switch the beacons. Launcher {flap.pendingGuardianApproval.launcher.version} is staged for the legacy v3.0.0 beacon (preserves legacy flags alongside MinCrowd and cancellable unwrap). Vault {flap.pendingGuardianApproval.vault.version} limits how much revenue syncs at once and replaces the unused {flap.supersededVault.version} candidate.</p>
+                <div className="with-hint"><strong>Waiting for Flap’s Guardian · Not active on legacy beacon</strong>
+                <Hint label="About the Guardian">Only the Guardian can switch the beacons. Launcher {flap.pendingGuardianApproval.launcher.version} is staged for the legacy v3.0.0 beacon (preserves legacy flags alongside MinCrowd and cancellable unwrap). Vault {flap.pendingGuardianApproval.vault.version} limits how much revenue syncs at once and replaces the unused {flap.supersededVault.version} candidate.</Hint></div>
                 <div className="row-wrap">
                   {Object.entries(flap.pendingGuardianApproval).map(([name, candidate]) => (
                     <span key={name} className="row-wrap">
@@ -91,8 +91,8 @@ export function DeploymentChecks() {
                   ))}
                 </div>
               </> : <>
-                <p className="meta-txt">New raises use the <a className="accent-link" href={txUrl(openfour.txHashes.launcherFactory)} target="_blank" rel="noreferrer">new {launcherLabel(openfour.version)} factory</a> on our testnet fork, not Four.meme production (adds optional MinCrowd and cancellable cWBNB). Existing raises keep their original code.</p>
-                <p className="meta-txt">New raises require a nonzero settings hash on chain. Launch must use the same settings. The signer also checks the factory, quote adapter and exact preset hash for supported versions (v1.1 through v1.4).</p>
+                <p className="meta-txt with-hint"><span>New raises use the <a className="accent-link" href={txUrl(openfour.txHashes.launcherFactory)} target="_blank" rel="noreferrer">new {launcherLabel(openfour.version)} factory</a> on our testnet fork, not Four.meme production.</span>
+                <Hint label="About the fork factory">It adds an optional minimum crowd and cancellable cWBNB. Existing raises keep their original code. New raises require a nonzero settings hash on chain. Launch must use the same settings. The signer also checks the factory, quote adapter and exact preset hash for supported versions (v1.1 through v1.4).</Hint></p>
                 <Link className="accent-link" to="/proof?run=13">Run 13 receipts · {launcherLabel(openfour.version)}</Link>
               </>}
             </article>

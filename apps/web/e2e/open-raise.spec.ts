@@ -51,7 +51,7 @@ test("a visitor starts on an amount that counts toward the minimum crowd", async
   const faucet = steps.getByRole("region", { name: "Get test BNB first" });
   await expect(faucet.getByRole("button", { name: "Connect testnet wallet" })).toBeVisible();
   await steps.getByRole("button", { name: "Step 2: send your encrypted amount" }).click();
-  await expect(steps.getByText(/at least 167 .* minimum crowd of 3/)).toBeVisible();
+  await expect(steps.getByText(/At least 167 .* crowd of 3/)).toBeVisible();
   const first = Number(await steps.locator("#contrib-amt").inputValue());
   expect(first).toBeGreaterThanOrEqual(667);
   expect(first).toBeLessThan(2000);

@@ -1,4 +1,4 @@
-import { HintButton, walletHint } from "../components/HintButton";
+import { Hint, HintButton, walletHint } from "../components/HintButton";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Coins, Eye, Lock, Unlock, Shield, Signature, ArrowLeftRight, ChevronDown } from "lucide-react";
@@ -422,14 +422,14 @@ export function Wallet() {
                 <div>
                   <h2 id="wallet-sec-actions" className="wb-section__title">Wallet actions</h2>
                   <p className="meta-txt" id="wallet-action-hint" aria-live="polite">
-                    {actionHint}
+                    {address ? actionHint : null}
                   </p>
                 </div>
               </header>
               <MotionSwap swapKey={assetMode} className="wb-actions">
                 {assetMode === "cusd" && (
                   <div className="wb-action">
-                    <p className="meta-txt">Testnet only. No monetary value.</p>
+                    <p className="meta-txt">No monetary value</p>
                     <HintButton type="button" className="btn btn--secondary btn--sm" reason={walletHint(busy, address)} onClick={handleMintUsd}>
                       <Coins size={14} aria-hidden="true" />
                       Mint 2,000 test USD
@@ -452,8 +452,8 @@ export function Wallet() {
                 </div>
                 <div className="wb-action">
                   <div className="stack-xs">
-                    <FactStrip label="Unwrap" items={[[ArrowLeftRight, "2 transactions"], [Eye, "Public amount"]]} />
-                    <p className="meta-txt">A full unwrap can reveal your deposit. So can unwrapping what was left after you contributed.</p>
+                    <FactStrip label="Unwrap" items={[[ArrowLeftRight, "2 transactions"], [Eye, <span className="with-hint">Public amount
+                      <Hint label="About unwrapping">A full unwrap can reveal your deposit. So can unwrapping what was left after you contributed.</Hint></span>]]} />
                   </div>
                   <HintButton type="button" className="btn btn--secondary btn--sm" reason={amountHint} onClick={handleUnwrapTwoStep}>
                     <Unlock size={14} aria-hidden="true" />
@@ -465,7 +465,7 @@ export function Wallet() {
           </div>
 
           <aside className="wb-rail" aria-label="Connection and result">
-            <ConnectPrompt primary>Connect on BSC Testnet to use your wallet. <Link to="/sandbox?tour=1" className="accent-link">Try simulated balances instead</Link></ConnectPrompt>
+            <ConnectPrompt primary><Link to="/sandbox?tour=1" className="accent-link">Try simulated balances instead</Link></ConnectPrompt>
 
             {(status || pendingReqId) && (
               <section className="raise-card">

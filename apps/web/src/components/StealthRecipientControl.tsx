@@ -7,6 +7,7 @@ import {
   generateStealthMetaKeys,
   type EncryptedStealthKeystore,
 } from "../lib/stealth";
+import { Hint } from "./HintButton";
 
 interface Props {
   label: string;
@@ -61,16 +62,15 @@ export function StealthRecipientControl({ label, onSelectRecipient }: Props) {
         Generate fresh stealth {label} address
       </summary>
       <div className="advanced__body stack-sm">
-        <p className="meta-txt">
-          Derives a fresh secp256k1 address in memory and encrypts its private key with WebCrypto PBKDF2 + AES-GCM.
-          Nothing is stored in browser storage.
-        </p>
         <div className="notice-band notice-band--warn" role="note">
           <p className="meta-txt">
             <ShieldAlert size={14} aria-hidden="true" style={{ display: "inline", marginRight: 6, verticalAlign: "-2px" }} />
-            <strong>Honest boundary:</strong> the on-chain <code>Claimed</code> event still links your contributor wallet to
-            this recipient. Use it to avoid reusing your main wallet post-claim. Moving or unwrapping tokens later requires
-            funding this stealth address with tBNB from an independent source.
+            The claim still links your wallet to this address on chain.{" "}
+            <Hint label="About stealth addresses">
+              The Claimed event names both wallets. A fresh address only avoids reusing your main wallet afterwards. To move or unwrap
+              tokens later, fund it with tBNB from an independent source. Its key is made in memory, encrypted with PBKDF2 and AES-GCM,
+              and never kept in browser storage.
+            </Hint>
           </p>
         </div>
         <label className="field-group meta-txt">

@@ -6,6 +6,7 @@ import { actionLabels, type RaiseReceipt } from "../lib/raise-receipts";
 import { recordedSteps, stages, workflow, type Stage } from "../lib/raise-workflow";
 import type { PostDeadlineActionKind } from "../lib/post-deadline-steps";
 import type { RaiseSnapshot } from "./RaiseStatus";
+import { Hint } from "./HintButton";
 
 const tips: Record<Stage, string> = {
   Fund: "Wrap your tokens, then send an encrypted contribution before the deadline.",
@@ -88,7 +89,9 @@ export function RaiseTimeline({ data, next, receipts, onRecheck }: {
           ))}
         </>}
         {past.length > 0 && <>
-          <span className="meta-txt">Recorded run · {past.length} {past.length === 1 ? "transaction" : "transactions"}</span>
+          <span className="meta-txt with-hint">Recorded run · {past.length} {past.length === 1 ? "transaction" : "transactions"}
+            <Hint label="About these receipts">Receipts show transactions, not private amounts or credited balances.</Hint>
+          </span>
           <ul className="receipt-grid">
             {shown.map(([label, hash]) => <li key={hash}><ReceiptLink label={label} hash={hash} /></li>)}
           </ul>
@@ -101,7 +104,6 @@ export function RaiseTimeline({ data, next, receipts, onRecheck }: {
         </>}
         {past.length > 0 && selected === "Launch" && data.state === 4 && (
           <p className="meta-txt">
-            This token has launched.{" "}
             <Link className="accent-link" to={data.launcherKind === "openfour" ? "/create?target=fourmeme" : "/create"}>
               Start a new testnet raise
             </Link>
@@ -110,7 +112,6 @@ export function RaiseTimeline({ data, next, receipts, onRecheck }: {
         {!mine.length && !past.length && <p className="meta-txt">
           {path.indexOf(selected) < path.indexOf(current) ? "No receipt saved in this tab for this step." : tips[selected]}
         </p>}
-        {(mine.length > 0 || past.length > 0) && <p className="meta-txt">Receipts show transactions, not private amounts or credited balances.</p>}
       </section>
     </div>
   );

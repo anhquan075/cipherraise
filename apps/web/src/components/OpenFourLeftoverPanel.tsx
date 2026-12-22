@@ -1,4 +1,4 @@
-import { HintButton, walletHint } from "./HintButton";
+import { Hint, HintButton, walletHint } from "./HintButton";
 import { useCallback, useEffect, useState } from "react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress } from "viem";
@@ -79,9 +79,11 @@ export function OpenFourLeftoverPanel({ raise }: { raise: RaiseSnapshot }) {
   if (units === null || units === 0n) return null;
   return (
     <div className="stack-xs" data-testid="openfour-leftover-panel">
-      <p className="meta-txt">
-        The curve sold out. Your share of the unused funds is paid in encrypted c{quoteSymbol},
-        rounded down. The total returned and recipient addresses are public.
+      <p className="meta-txt with-hint">
+        Your share of the unused funds, in encrypted c{quoteSymbol}
+        <Hint label="About the returned quote">
+          The curve sold out, so what it did not use comes back, rounded down. The total returned and recipient addresses are public.
+        </Hint>
       </p>
       <label className="field-group meta-txt">
         Returned quote recipient (leave empty for connected wallet)

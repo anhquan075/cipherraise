@@ -1,4 +1,4 @@
-import { HintButton, walletHint } from "./HintButton";
+import { Hint, HintButton, walletHint } from "./HintButton";
 import { PayoutCheck } from "./PayoutCheck";
 import { StealthRecipientControl } from "./StealthRecipientControl";
 import { useState } from "react";
@@ -168,9 +168,11 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
       <div className="claim-actions">
         <div className="claim-warning meta-txt">
           <AlertTriangle size={16} aria-hidden="true" />
-          <p>
-            <strong>Unwrap amounts are public.</strong> A full c{raise.symbol} unwrap, dividend or refund can reveal your
-            contribution, even at a fresh address.
+          <p className="with-hint">
+            Unwrap amounts are public
+            <Hint label="About unwrapping">
+              A full c{raise.symbol} unwrap, dividend or refund can reveal your contribution, even at a fresh address.
+            </Hint>
           </p>
         </div>
         <HintButton
@@ -189,9 +191,10 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
         <div className="stack-md advanced__body">
           <div className="grid-2">
             <div className="field-group">
-              <label htmlFor="claim-recipient" className="meta-txt">
-                Recipient address (leave empty for connected wallet)
-              </label>
+              <div className="with-hint">
+                <label htmlFor="claim-recipient" className="meta-txt">Recipient address</label>
+                <Hint label="About the recipient">Leave empty to use the connected wallet.</Hint>
+              </div>
               <input
                 id="claim-recipient"
                 type="text"
@@ -204,9 +207,10 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
             </div>
             {canSignClaims && (
             <div className="field-group">
-              <label htmlFor="claim-relayer" className="meta-txt">
-                Relayer wallet (the only address that can submit the voucher)
-              </label>
+              <div className="with-hint">
+                <label htmlFor="claim-relayer" className="meta-txt">Relayer wallet</label>
+                <Hint label="About the relayer">Only this address can submit the voucher.</Hint>
+              </div>
               <input
                 id="claim-relayer"
                 type="text"
@@ -243,9 +247,10 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
           </div>
 
           <div className="field-group">
-            <label htmlFor="claim-voucher" className="meta-txt">
-              EIP-712 relay voucher JSON (sign above or paste from another wallet)
-            </label>
+            <div className="with-hint">
+              <label htmlFor="claim-voucher" className="meta-txt">EIP-712 relay voucher JSON</label>
+              <Hint label="About the voucher">Sign one above, or paste one from another wallet.</Hint>
+            </div>
             <textarea
               id="claim-voucher"
               rows={4}

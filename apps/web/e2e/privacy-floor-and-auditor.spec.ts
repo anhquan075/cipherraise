@@ -164,7 +164,7 @@ test.describe("privacy floor meter and auditor view", () => {
     const note = page.getByTestId("auditor-note");
     await expect(note).toBeVisible({ timeout: 20_000 });
     await expect(note).toContainText(FAKE_AUDITOR, { ignoreCase: true });
-    await expect(note).toContainText("every wallet’s credit and refund amount");
+    await expect(note).toContainText("decrypt every wallet’s credit and refund");
     await expect(note).toContainText("One person can control several wallets");
     await expect(note).toContainText("can calculate both from your contribution and public figures");
     await note.getByRole("link", { name: "Open the auditor view" }).click();
@@ -185,7 +185,7 @@ test.describe("privacy floor meter and auditor view", () => {
     // Decryption stays off without the named auditor's wallet.
     await expect(page.getByRole("button", { name: /Decrypt all amounts/ })).toBeDisabled();
     // The public node keeps only recent blocks, and the page says its wallet list can be incomplete.
-    await expect(page.getByTestId("auditor-wallets")).toContainText("earlier wallets may be missing", { timeout: 60_000 });
+    await expect(page.getByTestId("auditor-wallets")).toContainText("Earlier wallets may be missing", { timeout: 60_000 });
     expect(errors).toEqual([]);
   });
 

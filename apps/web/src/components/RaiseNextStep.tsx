@@ -4,6 +4,7 @@ import type { PostDeadlineInspection } from "../lib/post-deadline-steps";
 import { refundReason } from "../lib/recovery";
 import { MotionSwap } from "./MotionSwap";
 import type { RaiseSnapshot } from "./RaiseStatus";
+import { Hint } from "./HintButton";
 
 /**
  * The first card of the rail: the sentence for what this raise is doing now, and the one step it can take next.
@@ -39,13 +40,16 @@ export function RaiseNextStep({ data, step, templateIssue, children }: {
                 {available ? "Abort available" : pending ? "Time condition only" : "Earliest abort"}
               </span>
               <time className="num meta-txt" dateTime={abortDate.toISOString()}>{abortDate.toUTCString()}</time>
-              <p className="meta-txt">{pending && !available
-                ? "Legacy wrappers require the full quote to arrive before aborting. Cancellable v2 wrappers unlock abortLaunch() (cancelUnwrap) after 24 h."
-                : `Anyone can cancel the ${data.state === 1 || data.state === 5 ? "stalled close" : "pending launch"} ${available ? "now" : "from this time"}. Each contributor then claims a refund.`}</p>
+              <p className="meta-txt with-hint">
+                {pending && !available ? "Depends on the token wrapper" : `Anyone can cancel ${available ? "now" : "from this time"}`}
+                <Hint label="About cancelling">{pending && !available
+                  ? "Legacy wrappers require the full quote to arrive before aborting. Cancellable v2 wrappers unlock abortLaunch() (cancelUnwrap) after 24 h."
+                  : `This cancels the ${data.state === 1 || data.state === 5 ? "stalled close" : "pending launch"}. Each contributor then claims a refund.`}</Hint>
+              </p>
             </div>
           )}
           {!step && [0, 1, 3, 5].includes(data.state) && <p className="meta-txt">Step unavailable. Refresh before acting.</p>}
-          {data.state === 2 && <p className="meta-txt">Claim once per wallet. Verify the amount under Your balances after confirmation.</p>}
+          {data.state === 2 && <p className="meta-txt">Claim once per wallet, then check Your balances.</p>}
         </MotionSwap>
         {children}
       </div>

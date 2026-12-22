@@ -1,4 +1,4 @@
-import { HintButton, walletHint } from "../components/HintButton";
+import { Hint, HintButton, walletHint } from "../components/HintButton";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronDown, Circle, Coins, Cpu, ExternalLink, Lock, Rocket, Signature, Wallet } from "lucide-react";
@@ -84,6 +84,12 @@ const WIDE_FIELDS = new Set(["meta", "salt", "quoteAdapter", "vaultFactory", "au
 function groupOf(name: string): (typeof GROUPS)[number]["key"] {
   return GROUPS.find((g) => (g.names as readonly string[]).includes(name))?.key ?? "launch";
 }
+
+const FIELD_HINTS: Record<string, string> = {
+  salt: "Flap token addresses end in 7777. Your browser searches for a salt that gives one.",
+  minContributors: "If fewer wallets put in enough, the total stays sealed and everyone can claim a refund.",
+  auditor: "One address that can decrypt every wallet’s credit and refund, and infer shares and dividends. It cannot be changed later. Use the zero address for none.",
+};
 
 export function Create() {
   usePageMeta(
@@ -268,7 +274,7 @@ export function Create() {
     auditor: "Auditor address (optional)",
     creatorBps: "Creator share (basis points, 0 to 2000)",
     vestingDuration: "Vesting (seconds, 0 for none)",
-    minContributors: "Minimum material contributors (0 disables, or 2+)",
+    minContributors: "Minimum crowd (0 for none, or 2+)",
     salt: "Address salt",
   };
 
@@ -278,17 +284,18 @@ export function Create() {
       field.name === "saleDuration" && !errors.saleDuration
         ? formatDuration(duration)
         : field.name === "salt" && !form.salt
-          ? "Wallet-free · Token address ends in 7777"
-          : field.name === "minContributors" && !errors.minContributors
-            ? "0 disables MinCrowd; 2+ keeps the total sealed if fewer material wallets join."
-            : null;
+          ? "No wallet needed"
+          : null;
     const warning = field.name === "walletCap" && !error ? walletLimitWarning(form) : null;
     const helpId = `create-${field.name}-help`;
     return (
       <div key={field.name} className={`field-group${WIDE_FIELDS.has(field.name) ? " wb-field--wide" : ""}${field.name === "salt" ? " wb-field--salt" : ""}`}>
-        <label htmlFor={`create-${field.name}`} className="label-txt">
-          {fieldLabels[field.name] ?? (field.description || field.name)}
-        </label>
+        <div className="with-hint">
+          <label htmlFor={`create-${field.name}`} className="label-txt">
+            {fieldLabels[field.name] ?? (field.description || field.name)}
+          </label>
+          {FIELD_HINTS[field.name] && <Hint label={`About ${field.name}`}>{FIELD_HINTS[field.name]}</Hint>}
+        </div>
         <div className="row-wrap">
           <input
             id={`create-${field.name}`}
@@ -460,8 +467,7 @@ export function Create() {
                     {fields.filter((f) => ADVANCED_FIELDS.has(f.name)).map(renderField)}
                   </div>
                   <FactStrip label="Auditor rights" items={[
-                    [Lock, "Auditor fixed at creation · Zero address for none"],
-                    [Wallet, "Reads all credits and refunds · Can infer shares and dividends"],
+                    [Wallet, "An auditor reads every wallet’s amounts"],
                   ]} />
                   {!errors.creatorBps && !errors.vestingDuration && <TokenSplit bps={creatorShareBps} seconds={vestingSeconds} />}
                 </section>

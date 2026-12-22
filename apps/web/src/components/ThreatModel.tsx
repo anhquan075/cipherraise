@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { ChevronDown, Eye, ShieldAlert, TriangleAlert } from "lucide-react";
+import { DetailRows } from "./DetailRows";
+import { Ledger } from "./Ledger";
 import { MotionCollapse } from "./MotionSwap";
 import { RichText } from "./RichText";
 
 /** Who can read each piece of data, taken from the launcher's access rules (`FHE.allow` calls) and its close step. */
 const READERS: { data: string; who: string; when: string }[] = [
-  { data: "Your contribution amount", who: "You, and an auditor only if the creator named one when creating the raise", when: "Always encrypted" },
-  { data: "The pool total", who: "Everyone", when: "Only after the raise closes" },
-  { data: "Your share of the tokens", who: "You", when: "Always encrypted" },
+  { data: "Your contribution", who: "You and a named auditor", when: "Always encrypted" },
+  { data: "Pool total", who: "Everyone", when: "After close" },
+  { data: "Your token share", who: "You", when: "Always encrypted" },
   { data: "Your tax dividends", who: "You, or the wallet you name", when: "Always encrypted" },
-  { data: "Which wallets took part, and when", who: "Everyone", when: "Always public" },
+  { data: "Wallets and timing", who: "Everyone", when: "Always public" },
 ];
 
 /** What an attacker tries, what stops it in the contracts, and what honestly remains. */
@@ -146,28 +148,10 @@ export function ThreatModel() {
           </button>
         </h3>
         <MotionCollapse open={attacks}>
-          <table className="data-table data-table--stack">
-            <thead>
-              <tr>
-                <th>Risk</th>
-                <th>Scenario</th>
-                <th>Response</th>
-                <th>What is left</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ATTACKS.map((a) => (
-                <tr key={a.attacker}>
-                  <td data-label="Risk">{a.attacker}</td>
-                  <td data-label="Scenario">{a.tries}</td>
-                  <td data-label="Response">
-                    <RichText>{a.stops}</RichText>
-                  </td>
-                  <td data-label="What is left">{a.left}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Ledger items={ATTACKS.map((a) => ({
+            title: a.attacker,
+            body: <DetailRows rows={[["Scenario", a.tries], ["Response", <RichText>{a.stops}</RichText>], ["What is left", a.left]]} />,
+          }))} />
         </MotionCollapse>
       </section>
 
@@ -180,14 +164,7 @@ export function ThreatModel() {
           </button>
         </h3>
         <MotionCollapse open={limits}>
-          <ul className="threat__limits">
-            {LIMITS.map((limit) => (
-              <li key={limit.title} className="threat__limit">
-                <strong className="threat__limit-title">{limit.title}</strong>
-                <span className="threat__limit-detail">{limit.detail}</span>
-              </li>
-            ))}
-          </ul>
+          <Ledger items={LIMITS.map(({ title, detail }) => ({ title, body: detail }))} />
         </MotionCollapse>
       </section>
     </div>

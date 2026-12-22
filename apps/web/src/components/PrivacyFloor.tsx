@@ -1,4 +1,5 @@
 import { FLOOR_ALWAYS_PUBLIC, PRIVACY_FLOOR_WIDER_FROM, readPrivacyFloor } from "../lib/privacy-floor";
+import { Hint } from "./HintButton";
 
 /**
  * What an observer can work out about this raise from public data alone, read from the number of wallets that
@@ -22,14 +23,18 @@ export function PrivacyFloor({ state, contributorCount, crowdFailed, minContribu
       </div>
 
       <div className="stack-xs">
-        <p className="floor__headline" data-testid="privacy-floor-headline">
-          {reading.headline}
-        </p>
-        <p data-testid="privacy-floor-inference">{reading.inference}</p>
+        <div className="with-hint">
+          <p className="floor__headline" data-testid="privacy-floor-headline">
+            {reading.headline}
+          </p>
+          <Hint label="About what this crowd reveals" testId="privacy-floor-inference">
+            {reading.inference} This is a rule of thumb, not a guarantee. It reads wider from {PRIVACY_FLOOR_WIDER_FROM} wallets.
+          </Hint>
+        </div>
       </div>
 
       <details className="floor__facts">
-        <summary>What stays public whatever the count</summary>
+        <summary>What is always public</summary>
         <dl className="stack-sm">
           {FLOOR_ALWAYS_PUBLIC.map((fact) => (
             <div key={fact.title} className="stack-xs">
@@ -39,10 +44,6 @@ export function PrivacyFloor({ state, contributorCount, crowdFailed, minContribu
           ))}
         </dl>
       </details>
-
-      <p className="meta-txt">
-        A rule of thumb, not a guarantee. Reads wider from {PRIVACY_FLOOR_WIDER_FROM} wallets.
-      </p>
     </div>
   );
 }

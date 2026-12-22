@@ -8,6 +8,7 @@ import {
   setRpcModeWithReload,
   type RpcMode,
 } from "../lib/nym-transport";
+import { Hint } from "./HintButton";
 
 /**
  * Opt-in Nym Mixnet toggle + 4-part Routing Report for app-originated RPC reads.
@@ -40,6 +41,10 @@ export function RoutingReport() {
         <h2 id="routing-report-title" className="wb-section__title row-wrap">
           {mode === "nym" ? <ShieldCheck size={18} aria-hidden="true" /> : <Shield size={18} aria-hidden="true" />}
           <span>App RPC routing: {mode === "nym" ? "Nym Mixnet (fail-closed)" : "Direct RPC"}</span>
+          <Hint label="About app RPC routing">
+            This covers the reads this app makes. MetaMask and Rabby send transactions through their own RPC unless you point them at a
+            Nym proxy. Switching reloads the tab so the tunnel starts cleanly.
+          </Hint>
         </h2>
         <div className="seg-group" role="group" aria-label="App RPC routing mode">
           <button
@@ -60,11 +65,6 @@ export function RoutingReport() {
           </button>
         </div>
       </div>
-      <p className="meta-txt">
-        App-originated RPC reads only. Injected wallet extensions (MetaMask/Rabby) broadcast <code>writeContract()</code>{" "}
-        transactions through the wallet&apos;s own RPC unless pointed at a Nym proxy. Switching modes reloads the tab so
-        the WASM tunnel initializes cleanly.
-      </p>
       {mode === "nym" && !adapterConnected && (
         <div className="notice-band notice-band--warn" role="status">
           <p className="meta-txt">

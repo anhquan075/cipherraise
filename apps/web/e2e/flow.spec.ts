@@ -351,7 +351,9 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
 
     await page.goto("/visible");
     const limits = page.getByTestId("visible-list");
+    await limits.getByRole("button", { name: /Wallet addresses & timestamps/ }).click();
     await expect(limits).toContainText("Zama FHE hides amounts, not addresses");
+    await page.getByRole("button", { name: /^Show all/ }).click();
     await limits.getByRole("button", { name: /Optional read-only auditor/ }).click();
     await expect(limits).toContainText("permanently decrypt");
     await expect(limits).not.toContainText("Zama FHE hides amounts, not addresses");

@@ -3,6 +3,7 @@ import { DESIGNS, STAGES, type StageKey } from "../lib/design-comparison";
 import { HighlightedCall } from "./HighlightedCall";
 import { ChevronDown } from "lucide-react";
 import { MotionCollapse } from "./MotionSwap";
+import { Hint } from "./HintButton";
 
 export function LeakComparator() {
   const [showCalls, setShowCalls] = useState(false);
@@ -102,8 +103,7 @@ export function LeakComparator() {
           return (
             <article key={design.key} className="cmp__row" data-design={design.key} style={{ "--col": column } as CSSProperties}>
               <h4>{design.name}</h4>
-              <strong>{reading.outcome}</strong>
-              <p>{reading.visibility}</p>
+              <strong className="with-hint">{reading.outcome}<Hint label={`About ${design.name}`}>{reading.visibility}</Hint></strong>
               <MotionCollapse open={showCalls} className="cmp__detail">
                 <HighlightedCall source={reading.calldata} />
               </MotionCollapse>

@@ -9,6 +9,7 @@ import { decryptStealthKeystore, type EncryptedStealthKeystore } from "../lib/st
 import { decryptUserHandle, formatUnits6 } from "../lib/zama";
 import { usePublicClient } from "wagmi";
 import { describeError } from "../lib/friendly-error";
+import { Hint } from "./HintButton";
 
 /**
  * In-app local-signer stealth balance viewer on `/wallet`.
@@ -85,12 +86,14 @@ export function StealthBalanceViewer({ defaultToken }: { defaultToken: Address |
           <KeyRound size={18} aria-hidden="true" />
           <span>Stealth balance viewer</span>
         </h2>
-        <span className="meta-txt">In-memory · Not persisted</span>
+        <span className="meta-txt with-hint">
+          Key stays in memory
+          <Hint label="About the stealth balance viewer">
+            Load a CipherRaise stealth keystore to read its private balance without importing the key into MetaMask. The unlocked key exists
+            only in memory for this call.
+          </Hint>
+        </span>
       </div>
-      <p className="meta-txt">
-        Load a CipherRaise encrypted stealth keystore JSON to read its private ERC-7984 balance without importing the
-        key into MetaMask. Unlocked keys exist only in memory for this call.
-      </p>
 
       <div className="row-wrap">
         <label className="btn btn--secondary btn--sm" style={{ cursor: "pointer" }}>
@@ -141,9 +144,12 @@ export function StealthBalanceViewer({ defaultToken }: { defaultToken: Address |
           />
         </div>
         <div className="field-group">
-          <label htmlFor="stealth-token" className="label-txt">
-            Confidential token (optional)
-          </label>
+          <div className="with-hint">
+            <label htmlFor="stealth-token" className="label-txt">
+              Confidential token (optional)
+            </label>
+            <Hint label="About the token">Leave empty to use the asset selected above.</Hint>
+          </div>
           <input
             id="stealth-token"
             type="text"
@@ -154,7 +160,6 @@ export function StealthBalanceViewer({ defaultToken }: { defaultToken: Address |
             autoComplete="off"
             spellCheck={false}
           />
-          <p className="meta-txt">Defaults to the selected wallet asset above.</p>
         </div>
       </div>
 

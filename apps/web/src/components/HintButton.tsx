@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState, type ComponentProps, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
 
@@ -17,9 +17,8 @@ export function HintButton({ reason, ...props }: Props) {
   return blocked ? <DisabledButton {...props} reason={blocked} /> : <button {...props} />;
 }
 
-// Keep the native button disabled, including implicit form submission with Enter.
-function DisabledButton({ reason, ...props }: Props & { reason: string }) {
-  const id = useId();
+/** The bubble both hints share: it opens on hover, tap and focus, stays on screen, and closes on Escape or a scroll. */
+function useBubble(text: ReactNode) {
   const anchor = useRef<HTMLSpanElement>(null);
   const tip = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
@@ -42,7 +41,7 @@ function DisabledButton({ reason, ...props }: Props & { reason: string }) {
       const now = anchor.current?.getBoundingClientRect();
       if (!now || Math.abs(now.top - box.top) > 1 || Math.abs(now.left - box.left) > 1) close();
     };
-    const outside = (event: PointerEvent) => {
+    const outside = (event: globalThis.PointerEvent) => {
       if (!anchor.current?.contains(event.target as Node)) close();
     };
     const escape = (event: KeyboardEvent) => {
@@ -61,25 +60,52 @@ function DisabledButton({ reason, ...props }: Props & { reason: string }) {
       window.removeEventListener("scroll", scrolled, true);
       window.removeEventListener("resize", close);
     };
-  }, [open, reason]);
+  }, [open, text]);
+
+  return {
+    anchor,
+    handlers: {
+      onFocus: () => setOpen(true),
+      onBlur: () => setOpen(false),
+      onPointerEnter: (event: PointerEvent) => { if (event.pointerType === "mouse") setOpen(true); },
+      onPointerLeave: (event: PointerEvent) => { if (event.pointerType === "mouse") setOpen(false); },
+      onClick: () => setOpen(true),
+    },
+    bubble: open && createPortal(
+      <span role="tooltip" className="button-hint" ref={tip}>{text}</span>,
+      anchor.current?.closest("dialog") ?? document.body,
+    ),
+  };
+}
+
+/** An info mark beside a term. The page keeps the short version; this holds the reason. Text only, no links. */
+export function Hint({ label, children, testId }: { label: string; children: ReactNode; testId?: string }) {
+  const id = useId();
+  const { anchor, handlers, bubble } = useBubble(children);
+  return (
+    <span ref={anchor} className="info-hint" {...handlers}>
+      <button type="button" aria-label={label} aria-describedby={id}><Info size={15} aria-hidden="true" /></button>
+      <span id={id} hidden data-testid={testId}>{children}</span>
+      {bubble}
+    </span>
+  );
+}
+
+// Keep the native button disabled, including implicit form submission with Enter.
+function DisabledButton({ reason, ...props }: Props & { reason: string }) {
+  const id = useId();
+  const { anchor, handlers, bubble } = useBubble(reason);
 
   return (
     <span ref={anchor} className="hint-anchor" tabIndex={0} role="group" aria-labelledby={props.id ?? id}
-      aria-describedby={`${id}-reason`}
-      onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
-      onPointerEnter={event => { if (event.pointerType === "mouse") setOpen(true); }}
-      onPointerLeave={event => { if (event.pointerType === "mouse") setOpen(false); }}
-      onClick={() => setOpen(true)}>
+      aria-describedby={`${id}-reason`} {...handlers}>
       <button {...props} id={props.id ?? id} disabled aria-describedby={`${id}-reason`}>
         {props.children}
         {props.className?.split(" ").includes("btn") && !props["aria-label"] &&
           <Info className="hint-icon" size={14} aria-hidden="true" />}
       </button>
       <span id={`${id}-reason`} hidden>{reason}</span>
-      {open && createPortal(
-        <span role="tooltip" className="button-hint" ref={tip}>{reason}</span>,
-        anchor.current?.closest("dialog") ?? document.body,
-      )}
+      {bubble}
     </span>
   );
 }

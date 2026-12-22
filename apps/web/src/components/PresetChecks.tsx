@@ -4,6 +4,7 @@ import snapshot from "../data/preset-checks.json";
 import { addressUrl } from "../lib/contracts";
 import { FlapMark } from "./FlapMark";
 import { FourMemeMark } from "./FourMemeMark";
+import { Hint } from "./HintButton";
 
 export function PresetChecks() {
   return (
@@ -17,7 +18,9 @@ export function PresetChecks() {
           </a>
         </span>
       </div>
-      <p>All five presets passed creation simulation and launched at their minimums on local forks. No transactions were sent.</p>
+      <p className="with-hint">All five presets passed on local forks. No transactions were sent.
+        <Hint label="About these checks">Each preset passed creation simulation and launched at its minimum.</Hint>
+      </p>
       <div className="preset-checks">
         {(["flap", "openfour"] as const).map(target => {
           const { version, factory, minimums } = snapshot[target];
@@ -47,10 +50,13 @@ export function PresetChecks() {
                   ))}
                 </tbody>
               </table>
-              <p className="meta-txt">
-                {flap
-                  ? `Both tests created a pool and tax vault. The Portal quoted ${snapshot.saltFeeBNB} tBNB to lock a salt.`
-                  : "All three presets sold out with quote left to return. The factory rejected an empty settings hash. New raises use v1.4, with an optional minimum crowd and cancellable cWBNB. Run 13 launched on v1.4 with a separate preset of our own. A live launch needs the fork’s Core signer."}
+              <p className="meta-txt with-hint">
+                {flap ? "Both created a pool and tax vault" : "All three sold out with quote left to return"}
+                <Hint label={`About the ${name} checks`}>
+                  {flap
+                    ? `The Portal quoted ${snapshot.saltFeeBNB} tBNB to lock a salt.`
+                    : "The factory rejected an empty settings hash. New raises use v1.4, with an optional minimum crowd and cancellable cWBNB. Run 13 launched on v1.4 with a separate preset of our own. A live launch needs the fork’s Core signer."}
+                </Hint>
               </p>
               <Link className="btn btn--ghost btn--sm" to={`/proof?run=${flap ? 10 : 13}&step=launch`}>
                 Run {flap ? 10 : 13} testnet receipts <ArrowRight size={15} aria-hidden="true" />

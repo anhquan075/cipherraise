@@ -13,6 +13,7 @@ import deployment from "../data/bsc-testnet.json";
 import { addressUrl, shortHex, txUrl } from "../lib/contracts";
 import { buildProofRows, proofHashes, unmatchedSources, verifiedSources, type ProofRow, type ProofStatus } from "../lib/proof-ledger";
 import "../styles/receipt-trail.css";
+import { Hint } from "../components/HintButton";
 
 const ROWS = buildProofRows(
   proofHashes(deployment),
@@ -117,6 +118,9 @@ function EvidenceEntry({ row }: { row: ProofRow }) {
   );
 }
 
+/** Enough rows to see the range without a wall of them. */
+const FIRST_ROWS = 8;
+
 export function Proof() {
   const reduced = useReducedMotion();
   const [params] = useSearchParams();
@@ -130,6 +134,7 @@ export function Proof() {
 
   const section = SECTIONS.find((s) => s.status === active) ?? SECTIONS[0];
   const rows = ROWS.filter((r) => r.status === section.status);
+  const [all, setAll] = useState(false);
 
   return (
     <div className="section-pad-tight">
@@ -137,8 +142,7 @@ export function Proof() {
         <header className="proof-header row-between">
           <div className="stack-xs">
             <h1>Proof</h1>
-            {(contracts || presets) && <p className="meta-txt">{contracts ? "Compare deployed contracts with BSC Testnet." : "Check which launch settings work before creating a raise."}</p>}
-          </div>
+                      </div>
           <nav aria-label="Proof views">
             <Link aria-current={!presets && !contracts ? "page" : undefined} to="/proof">
               <Receipt size={16} aria-hidden="true" /> Recorded runs
@@ -155,11 +159,14 @@ export function Proof() {
         {acceptsContributions() && !contracts && !presets && (
           <section className="notice-band row-between" aria-labelledby="proof-join">
             <div className="stack-xs">
-              <h2 id="proof-join" className="wb-section__title">Test it yourself</h2>
-              <p className="meta-txt">
-                Connect a testnet wallet and send an encrypted amount to our open raise. The page helps you get free test USD and test BNB. Then check on BscScan
-                that the amount you contributed is not there. Open until {openRaiseClosing}.
-              </p>
+              <div className="with-hint">
+                <h2 id="proof-join" className="wb-section__title">Test it yourself</h2>
+                <Hint label="About the open raise">
+                  Connect a testnet wallet and send an encrypted amount. The page helps you get free test USD and test BNB. Then check on
+                  BscScan that the amount you contributed is not there.
+                </Hint>
+              </div>
+              <p className="meta-txt">Open until {openRaiseClosing}</p>
             </div>
             <div className="row-wrap">
               <Link className="btn btn--primary" to={`/raise/${openRaise.address}`}>Join the open raise</Link>
@@ -169,10 +176,12 @@ export function Proof() {
         )}
         <div className="proof-ledger stack-md">
           <div className="row-between">
-            <h2 className="wb-section__title">All evidence</h2>
-            <p className="meta-txt" data-testid="proof-deployment-note">
-              19 to 22 Dec 2026: Flap {deployment.cipherraise.version} (runs on v3.0.0 and v3.2.0) and OpenFour fork ({deployment.openfour.version}; runs on v1.1, v1.3 and v1.4)
-            </p>
+            <div className="with-hint">
+              <h2 className="wb-section__title">All evidence</h2>
+              <Hint label="About the versions" testId="proof-deployment-note">
+                19 to 22 Dec 2026: Flap {deployment.cipherraise.version} (runs on v3.0.0 and v3.2.0) and OpenFour fork ({deployment.openfour.version}; runs on v1.1, v1.3 and v1.4)
+              </Hint>
+            </div>
           </div>
           {/* Podie ericts segmented tabs, with persistent labels for discoverability. */}
           <div className="proof-tabs" role="tablist" aria-label="Proof category">
@@ -224,9 +233,14 @@ export function Proof() {
             >
               <h2 className="wb-section__title">{section.lead}</h2>
               {active === "testnet" ? (
-                <ul className="ledger-list">
-                  {rows.map(row => <EvidenceEntry key={row.claim} row={row} />)}
-                </ul>
+                <div className="stack-md">
+                  <ul className="ledger-list">
+                    {rows.slice(0, all ? undefined : FIRST_ROWS).map(row => <EvidenceEntry key={row.claim} row={row} />)}
+                  </ul>
+                  <button type="button" className="btn btn--secondary btn--sm show-all" aria-expanded={all} onClick={() => setAll(!all)}>
+                    {all ? "Show fewer" : `Show all ${rows.length}`}
+                  </button>
+                </div>
               ) : (
               <table className="data-table data-table--stack">
                 <thead>

@@ -44,7 +44,7 @@ test("Nym mode blocks direct app-originated RPC egress under strict CSP and expo
   const widget = page.getByTestId("routing-report");
   await expect(widget).toBeVisible();
   await expect(widget).toContainText("Direct RPC");
-  await expect(widget).toContainText("MetaMask/Rabby");
+  await expect(widget).toContainText("MetaMask and Rabby send transactions through their own RPC");
 
   // 2. Enable Nym mode via sessionStorage and reload under the strict CSP.
   await page.evaluate(() => sessionStorage.setItem("cipherraise.rpcMode", "nym"));

@@ -28,7 +28,7 @@ const PROOFS: Proof[] = [
   {
     id: "threat",
     title: "Threat model",
-    summary: "Who can read what, and which attacks stop where.",
+    summary: "Who can read what.",
     icon: <ShieldAlert size={18} aria-hidden="true" />,
     panel: (
       <>
@@ -54,7 +54,7 @@ const PROOFS: Proof[] = [
   {
     id: "compare",
     title: "Design comparison",
-    summary: "A plain presale, a commit-reveal and CipherRaise, stage by stage.",
+    summary: "Three presale designs, side by side.",
     icon: <Columns3 size={18} aria-hidden="true" />,
     panel: <LeakComparator />,
   },

@@ -231,12 +231,12 @@ test("the wrap step suggests one amount for the whole raise and says when yours 
   const steps = page.getByTestId("contribute-steps");
   const amount = page.locator("#wrap-amt");
   await expect(amount).toHaveValue("2");
-  await expect(steps).toContainText("Suggested to every wallet in this raise: 2 BNB");
+  await expect(steps).toContainText("Suggested: 2 BNB");
   const reset = steps.getByRole("button", { name: "Use 2 BNB" });
   await expect(reset).toHaveCount(0);
   await amount.fill("1.37");
   await expect(steps).toContainText("can hint at your deposit");
-  await expect(amount).toHaveAccessibleDescription(/2 BNB suggested/);
+  await expect(amount).toHaveAccessibleDescription(/suggested 2 BNB/);
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -270,7 +270,7 @@ test("a wallet without test BNB gets some on the page, once", async ({ page }) =
   await expect(faucet).toContainText("This wallet has no test BNB", { timeout: 15_000 });
   const get = faucet.getByRole("button", { name: "Get 0.002 test BNB" });
   await get.click();
-  await expect(faucet).toContainText("was not sent");
+  await expect(faucet).toContainText("Not sent");
   reply = [200, { hash: `0x${"b".repeat(64)}` }];
   await get.click();
   await expect(steps).toContainText("This wallet has 0.002 test BNB, enough for the gas.", { timeout: 15_000 });
@@ -281,7 +281,7 @@ test("a wallet without test BNB gets some on the page, once", async ({ page }) =
   chain.gas = 0n;
   await page.reload();
   await expect(faucet).toContainText("It is once per person", { timeout: 15_000 });
-  await expect(faucet.getByRole("button")).toHaveCount(0);
+  await expect(faucet.getByRole("button", { name: /^Get/ })).toHaveCount(0);
   await expect(faucet.getByRole("link", { name: "BNB Chain faucet" })).toBeVisible();
 });
 
@@ -291,7 +291,7 @@ test("without our faucet the page names the official one and what it asks for", 
   const faucet = page.getByRole("region", { name: "Get test BNB first" });
   await expect(faucet.getByRole("link", { name: "BNB Chain faucet" })).toHaveAttribute("href", "https://www.bnbchain.org/en/testnet-faucet", { timeout: 15_000 });
   await expect(faucet).toContainText("0.002 BNB on BSC Mainnet");
-  await expect(faucet.getByRole("button")).toHaveCount(0);
+  await expect(faucet.getByRole("button", { name: /^Get/ })).toHaveCount(0);
 });
 
 test("funding resumes from WBNB balance and allowance without repeating a deposit", async ({ page }) => {
