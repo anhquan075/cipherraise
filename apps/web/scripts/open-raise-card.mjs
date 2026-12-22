@@ -43,10 +43,10 @@ try {
       html, body { margin: 0; overflow: hidden; background: #040302; }
       .card { position: relative; width: 1200px; height: 630px; overflow: hidden; color: #f7f5f0; font-family: Geologica, sans-serif;
         background: linear-gradient(#ffffff0a 1px, transparent 1px) 0 -1px / 70px 70px, linear-gradient(90deg, #ffffff0a 1px, transparent 1px) -1px 0 / 70px 70px, #040302; }
-      .card > svg { position: absolute !important; inset: auto !important; left: 470px !important; color: #f6c04a !important; -webkit-mask-image: linear-gradient(90deg, transparent 10%, #000 28%, #000 66%, transparent 96%); top: 82px !important; width: 600px !important; height: 492px !important; max-width: none !important; opacity: 1 !important; transform: none !important; }
-      .card figure { position: absolute; right: 52px; top: 161px; margin: 0; padding: 22px 22px 14px; border-radius: 22px; background: #fff; color: #090806; }
-      .card figure svg { display: block; width: 236px; height: 236px; }
-      .card figcaption { margin-top: 12px; text-align: center; font-size: 26px; font-weight: 500; }
+      .card > svg { position: absolute !important; inset: auto !important; left: 540px !important; color: #f6c04a !important; -webkit-mask-image: linear-gradient(90deg, transparent 4%, #000 26%, #000 80%, transparent); top: 32px !important; width: 640px !important; height: 525px !important; max-width: none !important; opacity: 1 !important; transform: none !important; }
+      .card figure { position: absolute; right: 40px; bottom: 40px; margin: 0; padding: 14px 14px 9px; border-radius: 16px; background: #fff; color: #090806; }
+      .card figure svg { display: block; width: 145px; height: 145px; }
+      .card figcaption { margin-top: 7px; text-align: center; font-size: 20px; font-weight: 500; }
       .copy { position: absolute; inset: 0 auto 0 64px; display: flex; flex-direction: column; justify-content: center; }
       .brand { display: flex; align-items: center; gap: 14px; font-size: 34px; font-weight: 400; }
       .brand img { width: 52px; height: 52px; }
