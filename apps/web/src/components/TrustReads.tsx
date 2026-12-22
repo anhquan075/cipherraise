@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { getAddress } from "viem";
 import { Check, ExternalLink, TriangleAlert } from "lucide-react";
-import { LAUNCHER_ABI, PORTAL_ADDRESS, VERIFIED_E2E_RUN1, addressUrl, shortHex } from "../lib/contracts";
+import { LAUNCHER_ABI, PORTAL_ADDRESS, addressUrl, shortHex } from "../lib/contracts";
+import { currentRaise } from "../lib/recorded-raises";
 import { describeError } from "../lib/friendly-error";
 
 /** The Guardian address Flap documents for Pool Launch; the live read below is checked against it. */
@@ -23,7 +24,7 @@ export function TrustReads() {
 
   useEffect(() => {
     let live = true;
-    const address = VERIFIED_E2E_RUN1.launcher as `0x${string}`;
+    const address = currentRaise.address;
     import("../lib/public-reads")
       .then(({ testnetClient }) => Promise.all([
         testnetClient.readContract({ address, abi: LAUNCHER_ABI, functionName: "version" }),
@@ -45,7 +46,7 @@ export function TrustReads() {
       <div className="stack-xs">
         <h3>Who can change the launcher</h3>
         <p className="meta-txt">
-          Read live from the verified raise on BSC Testnet. The upgrade key is Flap&apos;s Guardian, the same for every Flap
+          Read live from Run 11 on BSC Testnet. The upgrade key is Flap&apos;s Guardian, the same for every Flap
           launcher.
         </p>
       </div>

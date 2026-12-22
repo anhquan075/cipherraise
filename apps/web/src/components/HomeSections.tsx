@@ -4,7 +4,8 @@ import { ArrowRight, ExternalLink, Eye, Lock, Rocket, Receipt, Wallet, Undo2, Sc
 import { FactStrip } from "./FactStrip";
 import { MotionSwap } from "./MotionSwap";
 import { HomeLens } from "./HomeLens";
-import { txUrl, VERIFIED_E2E_RUN2 } from "../lib/contracts";
+import { DEPLOYMENTS, txUrl } from "../lib/contracts";
+import { refundedRaise } from "../lib/recorded-raises";
 import { dividendDemo, flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
 
 const OUTCOMES = [
@@ -19,9 +20,9 @@ const OUTCOMES = [
     action: "Try both deposits", href: "/sandbox?tour=1",
   },
   {
-    label: "Below goal",
-    steps: [[Lock, "Contribute", "Encrypted deposit"], [Eye, "Reveal total", "Below minimum"], [Undo2, "Claim refund", "Original wallet"]],
-    action: "View refund raise", href: `/raise/${VERIFIED_E2E_RUN2.launcher}`,
+    label: "Minimum missed",
+    steps: [[Lock, "Contribute", "Encrypted deposit"], [Users, "Check minimums", "Too few wallets or funds"], [Undo2, "Claim refund", "Original wallet"]],
+    action: "View refund raise", href: `/raise/${refundedRaise.address}`,
   },
 ] as const;
 
@@ -75,6 +76,7 @@ export function HomeProof() {
           <FactStrip label="Dividend evidence" items={[
             [Receipt, "Public claims, not amounts"],
             [Wallet, "Scripted wallet checks"],
+            [Rocket, `Run on v3.0.0 · New raises use ${DEPLOYMENTS.cipherraise.version}`],
           ]} />
         </div>
         <dl className="home-figures">

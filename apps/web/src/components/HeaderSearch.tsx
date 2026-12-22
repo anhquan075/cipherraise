@@ -3,15 +3,10 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { ArrowRight, Rocket, RotateCcw, Search, X } from "lucide-react";
-import { shortHex, VERIFIED_E2E_RUN1, VERIFIED_E2E_RUN2 } from "../lib/contracts";
+import { shortHex } from "../lib/contracts";
 import { checkLauncherInput } from "../lib/launcher-address";
-import { flapDemo } from "../lib/flap-demo";
-
-const VERIFIED_RAISES = [
-  { name: "CipherRaise Five", symbol: "CRFIVE", outcome: "Launched", address: flapDemo.launcher },
-  { name: "CipherRaiseLive", outcome: "Launched", address: VERIFIED_E2E_RUN1.launcher },
-  { name: "CipherRefund", outcome: "Refunded", address: VERIFIED_E2E_RUN2.launcher },
-];
+import { launcherLabel } from "../lib/launcher-kind";
+import { recordedRaises } from "../lib/recorded-raises";
 
 /** True when the key press is going into a text field, so the "/" shortcut must not steal it. */
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -32,7 +27,7 @@ export function HeaderSearch({ onOpen }: { onOpen: () => void }) {
   const helpId = useId();
 
   const query = value.trim().toLowerCase();
-  const match = VERIFIED_RAISES.find(({ name, symbol }) => name.toLowerCase() === query || symbol?.toLowerCase() === query);
+  const match = recordedRaises.find(({ name, symbol }) => name.toLowerCase() === query || symbol.toLowerCase() === query);
   const result = checkLauncherInput(match?.address ?? value);
 
   useLayoutEffect(() => {
@@ -182,10 +177,10 @@ export function HeaderSearch({ onOpen }: { onOpen: () => void }) {
         <div className="search-panel__list">
           <p className="label-txt">Verified on BSC Testnet</p>
           <ul>
-            {VERIFIED_RAISES.map((raise) => (
+            {recordedRaises.map((raise) => (
               <li key={raise.address}>
                 <Link to={`/raise/${raise.address}`} className="search-panel__item" onClick={() => panelRef.current?.close()}>
-                  <span>{raise.name}<span className="num meta-txt">{shortHex(raise.address)}</span></span>
+                  <span>{raise.name}<span className="num meta-txt">{shortHex(raise.address)} · {launcherLabel(raise.version)}</span></span>
                   <span className="search-result-state">
                     {raise.outcome === "Launched" ? <Rocket size={14} aria-hidden="true" /> : <RotateCcw size={14} aria-hidden="true" />}
                     {raise.outcome}

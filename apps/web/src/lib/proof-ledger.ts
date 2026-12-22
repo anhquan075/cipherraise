@@ -48,6 +48,7 @@ type RunStep = {
   facts: [label: string, value: string][];
   receipts: [string, keyof typeof import("../data/bsc-testnet.json").cipherraise.evidence.txHashes
     | `run10.${keyof typeof flapDemo.txHashes}`
+    | `run13.${keyof typeof modules.txHashes}`
     | `${"openfour" | "run8"}.${keyof typeof import("../data/bsc-testnet.json").openfour.run.txHashes}`][];
 };
 
@@ -124,12 +125,15 @@ export const RUN_FOUR: RunStep[] = [
   },
 ];
 
-function forkTrail(prefix: "openfour" | "run8", total: string, unused: string): RunStep[] {
+function forkTrail(prefix: "openfour" | "run8" | "run13", total: string, unused: string): RunStep[] {
+  const current = prefix === "run13";
   return [
   {
     title: "Raise",
     route: ["Three wallets", "OpenFour launcher"],
-    facts: prefix === "run8"
+    facts: current
+      ? [["Factory", "The one new raises use"], ["Modules", "Our trade and custom-data modules"]]
+      : prefix === "run8"
       ? [["Factory", "Recorded launcher and WBNB adapter"], ["Preset hash", "Fixed at creation · Required at launch"]]
       : [["Deposits", "Encrypted cWBNB"], ["Core", "Our testnet fork and signer"]],
     receipts: [
@@ -140,8 +144,9 @@ function forkTrail(prefix: "openfour" | "run8", total: string, unused: string): 
   {
     title: "Close",
     route: ["Encrypted pool", "Public total"],
-    facts: [["Pool total", `${total} cWBNB base units`], ["Deposits", "Individually encrypted"]],
-    receipts: [["Close", `${prefix}.close`], ["Finalize", `${prefix}.finalize`]],
+    facts: [...(current ? [["Minimum crowd", "3 wallets counted before the total was revealed"] as [string, string]] : []),
+      ["Pool total", `${total} cWBNB base units`], ["Deposits", "Individually encrypted"]],
+    receipts: [["Close", `${prefix}.close`], ...(current ? [["Count wallets", "run13.confirmCrowd"] as RunStep["receipts"][number]] : []), ["Finalize", `${prefix}.finalize`]],
   },
   {
     title: "Unwrap",
@@ -152,7 +157,7 @@ function forkTrail(prefix: "openfour" | "run8", total: string, unused: string): 
   {
     title: "Launch",
     route: ["Launcher", "Sold-out curve"],
-    facts: [["Purchased", "Full sale allocation"], ["Returned", "Unused WBNB"], ["Migration", "Not checked"]],
+    facts: [["Purchased", "Full sale allocation"], ["Returned", "Unused WBNB"], ["Migration", current ? "Core opened a PancakeSwap pool" : "Not checked"]],
     receipts: [["Launch", `${prefix}.launch`]],
   },
   {
@@ -172,6 +177,7 @@ function forkTrail(prefix: "openfour" | "run8", total: string, unused: string): 
 
 export const RUN_SEVEN = forkTrail("openfour", "1,875", "20");
 export const RUN_EIGHT = forkTrail("run8", BigInt(eight.total).toLocaleString("en-US"), String(BigInt(eight.leftoverWei) / 10n ** 12n));
+export const RUN_THIRTEEN = forkTrail("run13", BigInt(modules.total).toLocaleString("en-US"), String(BigInt(modules.leftoverWei) / 10n ** 12n));
 
 export function proofHashes(record: typeof import("../data/bsc-testnet.json")): Record<string, string> {
   const { livePhase3E2E, evidence } = record.cipherraise;

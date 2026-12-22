@@ -4,7 +4,7 @@ import { useInView } from "motion/react";
 import { ArrowRight, Play, Receipt } from "lucide-react";
 import { parseAbiItem, type Address } from "viem";
 import { useMediaQuery } from "../lib/use-media-query";
-import { flapDemo } from "../lib/flap-demo";
+import { recordedRaises } from "../lib/recorded-raises";
 import { HeroGrid } from "../components/HeroGrid";
 import { SignalCore } from "../components/SignalCore";
 import { HeroReadout } from "../components/HeroReadout";
@@ -16,8 +16,6 @@ import {
   LAUNCHER_ABI,
   LAUNCHER_FACTORY_ADDRESS,
   RAISE_STATE_LABELS,
-  VERIFIED_E2E_RUN1,
-  VERIFIED_E2E_RUN2,
   shortHex,
 } from "../lib/contracts";
 import { formatUnits6 } from "../lib/zama";
@@ -61,35 +59,7 @@ interface RaiseListItem {
   note: string;
 }
 
-const FALLBACK_RAISES: RaiseListItem[] = [
-  {
-    address: flapDemo.launcher as Address,
-    name: "CipherRaise Five",
-    symbol: "CRFIVE",
-    state: 4,
-    minRaise: 2_000_000_000n,
-    contributorCount: 5n,
-    note: "Run 10 · Scripted payout checks",
-  },
-  {
-    address: VERIFIED_E2E_RUN1.launcher as Address,
-    name: "CipherRaiseLive",
-    symbol: "CRLIVE",
-    state: 4,
-    minRaise: 1_600_000_000n,
-    contributorCount: 2n,
-    note: "Launch and tax vault verified",
-  },
-  {
-    address: VERIFIED_E2E_RUN2.launcher as Address,
-    name: "CipherRefund",
-    symbol: "CREF",
-    state: 2,
-    minRaise: 1_600_000_000n,
-    contributorCount: 1n,
-    note: "Refund verified",
-  },
-];
+const FALLBACK_RAISES: RaiseListItem[] = recordedRaises;
 
 export function Home() {
   const [raises, setRaises] = useState<RaiseListItem[]>(FALLBACK_RAISES);

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { buildProofRows, problems, PROOF_SPECS, proofHashes, RUN_FOUR, RUN_SEVEN, type ProofSpec } from "../src/lib/proof-ledger.ts";
+import { buildProofRows, problems, PROOF_SPECS, proofHashes, RUN_FOUR, RUN_SEVEN, RUN_THIRTEEN, type ProofSpec } from "../src/lib/proof-ledger.ts";
 
 import { RUN_TEN, verifiedSources } from "../src/lib/proof-ledger.ts";
+import modules from "../src/data/openfour-run-13.json" with { type: "json" };
 import { flapDemo, flapTokenUrl, matchedDividends } from "../src/lib/flap-demo.ts";
 
 const record = JSON.parse(readFileSync(new URL("../src/data/bsc-testnet.json", import.meta.url), "utf8"));
@@ -33,6 +34,20 @@ test("the OpenFour trail follows all recorded milestones and pairs shares with u
   assert.notEqual(record.openfour.launcherFactory, original.launcherFactory);
   assert.deepEqual(record.openfour.run.wallets, addresses.wallets);
   assert.deepEqual(trail, expected.map(tx => tx.hash));
+});
+
+test("the main OpenFour trail is a run on the version new raises use, and follows every step of that raise", () => {
+  const source = new URL("../../../evidence/testnet-run-13-openfour-modules/", import.meta.url);
+  const read = (name: string) => JSON.parse(readFileSync(new URL(name, source), "utf8"));
+  const addresses = read("addresses.json");
+  assert.equal(modules.version, record.openfour.version);
+  assert.equal(modules.factory, record.openfour.launcherFactory);
+  for (const key of ["factory", "core", "launcher", "wallets", "token", "shareToken"] as const) assert.deepEqual(modules[key], addresses[key], key);
+  const trail = RUN_THIRTEEN.flatMap(step => step.receipts.map(([, key]) => realHashes[key]));
+  assert.equal(trail.length, 15);
+  const own = read("transactions.json").filter((tx: { step: string }) =>
+    Object.hasOwn(modules.txHashes, tx.step) && !/^(openCurve|outsider)\./.test(tx.step));
+  assert.deepEqual(trail, own.map((tx: { hash: string }) => tx.hash));
 });
 
 test("the walkthrough follows one recorded launch through both dividend receipts in order", () => {

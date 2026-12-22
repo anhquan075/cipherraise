@@ -2,6 +2,7 @@ import { padHex, parseAbi, parseEventLogs, zeroHash, type Address, type Hex, typ
 import deployment from "../data/bsc-testnet.json" with { type: "json" };
 import template from "../data/openfour-template.json" with { type: "json" };
 import eight from "../data/openfour-run-8.json" with { type: "json" };
+import thirteen from "../data/openfour-run-13.json" with { type: "json" };
 import { demoHolders, flapDemo } from "./flap-demo.ts";
 
 const { evidence } = deployment.cipherraise;
@@ -13,6 +14,7 @@ export const runFourPool = "0x208c9e67b54824fe11ce30f06fb02338346c644e";
 export const quoteRate = 10n ** 12n;
 export const runSevenBudget = { total: 1875n, leftoverWei: 20_625_000_000_002n };
 export const runEightBudget = { total: BigInt(eight.total), leftoverWei: BigInt(eight.leftoverWei) };
+export const runThirteenBudget = { total: BigInt(thirteen.total), leftoverWei: BigInt(thirteen.leftoverWei) };
 const portalTopic = "0x1cd955dcdd7a83382ee57896bcbc339565a84f9c8a35d2f70cf6c797bcce3aad";
 const accessAbi = parseAbi([
   "function aclAddress() view returns (address)",
@@ -31,6 +33,7 @@ const flapEvents = parseAbi([
   "event Swap(address indexed sender, uint256 amount0In, uint256 amount1In, uint256 amount0Out, uint256 amount1Out, address indexed to)",
 ]);
 const forkAbi = parseAbi([
+  "event CrowdConfirmed(uint64 plainCount, bool passed)",
   "event OpenFourLauncherCreated(address indexed launcher, address indexed creator, address indexed quoteAdapter)",
   "function paramsHash() view returns (bytes32)",
   "function openFourCore() view returns (address)",
@@ -50,7 +53,7 @@ const payouts = parseAbi([
   "event ConfidentialTransfer(address indexed from, address indexed to, bytes32 indexed amount)",
 ]);
 
-export type RecordedRun = 2 | 4 | 7 | 8 | 10;
+export type RecordedRun = 2 | 4 | 7 | 8 | 10 | 13;
 const same = (a: string | null, b: string) => a?.toLowerCase() === b.toLowerCase();
 
 export function matchesBudget(total: bigint, spent: bigint, leftoverWei: bigint, units: bigint, expected = runSevenBudget) {
@@ -59,8 +62,15 @@ export function matchesBudget(total: bigint, spent: bigint, leftoverWei: bigint,
 }
 
 // Compare with the recording, not with the current deployment: new raises use a later version.
-export function matchesRunEightSettings(core: string, commitment: string, version: string) {
-  return same(core, eight.core) && commitment === template.paramsHash && version === eight.version;
+export function matchesForkSettings(record: typeof eight | typeof thirteen, core: string, commitment: string, version: string) {
+  const paramsHash = "paramsHash" in record ? record.paramsHash : template.paramsHash;
+  return same(core, record.core) && commitment === paramsHash && version === record.version;
+}
+
+/** The launcher's own event says the wallet count was decrypted and reached the minimum. */
+export function matchesCrowd(tx: TransactionReceipt, launcher: string) {
+  return parseEventLogs({ abi: forkAbi, logs: tx.logs, eventName: "CrowdConfirmed" })
+    .some(log => same(log.address, launcher) && log.args.passed);
 }
 
 export function matchesTrade(tx: TransactionReceipt, direction: "buy" | "sell", pool = runFourPool, trader = ev4.wallets[2]) {
@@ -78,7 +88,7 @@ export function matchesTrade(tx: TransactionReceipt, direction: "buy" | "sell", 
 export async function checkPermissions(client: PublicClient, run: Exclude<RecordedRun, 2>) {
   if (await client.getChainId() !== 97) throw new Error("Wrong network");
   const blockNumber = await client.getBlockNumber();
-  const fork = run === 8 ? eight : seven;
+  const fork = run === 13 ? thirteen : run === 8 ? eight : seven;
   const flap = run === 10 ? flapDemo : run === 4 ? ev4 : null;
   const wallets = (flap ?? fork).wallets as Address[];
   if (new Set(wallets.map(w => w.toLowerCase())).size !== (run === 10 ? 5 : 3)) throw new Error("Unexpected wallet count");
@@ -176,7 +186,7 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
   }
   try {
     if (run === 10) return await checkFiveWallets();
-    return await checkFork(run === 8 ? eight : seven);
+    return await checkFork(run === 13 ? thirteen : run === 8 ? eight : seven);
   } finally {
     active = false;
   }
@@ -217,27 +227,34 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
           wallets[i], wallets[i], i === 1 ? wallets[0] : wallets[i]))
       ? "matched" : "mismatch";
   }
-  async function checkFork(record: typeof seven | typeof eight) {
+  async function checkFork(record: typeof seven | typeof eight | typeof thirteen) {
     const address = record.launcher as Address;
-    const budget = run === 8 ? runEightBudget : runSevenBudget;
-    if (run === 8) {
+    const budget = run === 13 ? runThirteenBudget : run === 8 ? runEightBudget : runSevenBudget;
+    // Run 13 used the current factory and cWBNB; Runs 7 and 8 used the ones recorded with them.
+    const deployed = run === 13 ? deployment.openfour : historicalOpenFour;
+    const quoteToken = run === 13 ? deployment.openfour.confidentialWbnbToken : confidentialWbnbToken;
+    if ("core" in record) {
       const creation = await receipt(record.txHashes.create, record.factory);
-      if (!creation || !same(record.factory, historicalOpenFour.launcherFactory)) return "mismatch";
+      if (!creation || !same(record.factory, deployed.launcherFactory)) return "mismatch";
       const created = parseEventLogs({ abi: forkAbi, logs: creation.logs, eventName: "OpenFourLauncherCreated" });
       if (!created.some(log => same(log.address, record.factory) && same(log.args.launcher, address)
-        && same(log.args.creator, creation.from) && same(log.args.quoteAdapter, historicalOpenFour.wbnbQuoteAdapter))) return "mismatch";
+        && same(log.args.creator, creation.from) && same(log.args.quoteAdapter, deployed.wbnbQuoteAdapter))) return "mismatch";
       const config = { abi: forkAbi, address };
       const [core, commitment, version] = await Promise.all([
         client.readContract({ ...config, functionName: "openFourCore" }),
         client.readContract({ ...config, functionName: "paramsHash" }),
         client.readContract({ ...config, functionName: "version" }),
       ]);
-      if (!matchesRunEightSettings(core, commitment, version)) return "mismatch";
+      if (!matchesForkSettings(record, core, commitment, version)) return "mismatch";
+    }
+    if ("confirmCrowd" in record.txHashes) {
+      const crowd = await receipt(record.txHashes.confirmCrowd, address);
+      if (!crowd || !matchesCrowd(crowd, address)) return "mismatch";
     }
     const wallets = (["wallet1", "wallet2", "wallet3"] as const).map((wallet, index) => {
       const owner = record.wallets[index];
       return [owner, Promise.all([
-        contributed(record.txHashes[`${wallet}.contribute`], confidentialWbnbToken, address, owner),
+        contributed(record.txHashes[`${wallet}.contribute`], quoteToken, address, owner),
         receipt(record.txHashes[`${wallet}.claimTo`], address),
         receipt(record.txHashes[`${wallet}.claimLeftoverTo`], address),
       ])] as const;
@@ -257,7 +274,7 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
     for (const [owner, reads] of wallets) {
       const [deposit, share, returned] = await reads;
       if (!deposit || !share || !returned || !matchesPayout(share, "Claimed", address, record.shareToken, owner)
-        || !matchesPayout(returned, "LeftoverClaimed", address, confidentialWbnbToken, owner)) return "mismatch";
+        || !matchesPayout(returned, "LeftoverClaimed", address, quoteToken, owner)) return "mismatch";
     }
     return new Set(record.wallets.map(w => w.toLowerCase())).size === 3 ? "matched" : "mismatch";
   }

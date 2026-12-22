@@ -9,8 +9,8 @@ import { ContractFlowDemo } from "../components/ContractFlowDemo";
 import { CapComparison } from "../components/CapComparison";
 import { MotionSwap } from "../components/MotionSwap";
 import { FLOW_STEPS } from "../lib/sandbox-contract-flow";
-import { dividendDemo } from "../lib/flap-demo";
-import { EVIDENCE_DEPLOYMENT, VERIFIED_E2E_RUN1, txUrl } from "../lib/contracts";
+import { dividendDemo, flapDemo } from "../lib/flap-demo";
+import { txUrl } from "../lib/contracts";
 
 interface SimStep {
   short: string;
@@ -18,6 +18,8 @@ interface SimStep {
   visible: string;
   encrypted: string;
   liveTx?: string;
+  /** How the recorded transaction differs from the step it illustrates. */
+  liveNote?: string;
 }
 
 const SIM_STEPS: SimStep[] = [
@@ -26,35 +28,36 @@ const SIM_STEPS: SimStep[] = [
     title: "Contribute privately",
     visible: "Addresses",
     encrypted: "Amounts",
-    liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_aliceContribute1250,
+    liveTx: flapDemo.txHashes["wallet1.contribute"],
   },
   {
     short: "Reveal",
     title: "Close and reveal the total",
     visible: "Total raised",
     encrypted: "Deposits",
-    liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_finalize,
+    liveTx: flapDemo.txHashes.finalize,
   },
   {
     short: "Launch",
     title: "Launch on Flap",
     visible: "Token",
     encrypted: "Shares",
-    liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_launch,
+    liveTx: flapDemo.txHashes.launch,
   },
   {
     short: "Claim",
     title: "Claim into a fresh wallet",
     visible: "Recipient",
     encrypted: "Balance",
-    liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_bobClaimToWithSig,
+    liveTx: flapDemo.txHashes["wallet1.claimTo"],
+    liveNote: "sent to the contributing wallet",
   },
   {
     short: "Earn",
     title: "Trading tax pays dividends",
     visible: "Tax revenue",
     encrypted: "Dividends",
-    liveTx: EVIDENCE_DEPLOYMENT.livePhase3E2E.txHashes.run1_vaultAliceClaimTo,
+    liveTx: flapDemo.txHashes["wallet1.dividend"],
   },
 ];
 
@@ -151,7 +154,7 @@ export function Sandbox() {
           </header>
           <CapComparison />
         </>}
-        <SandboxIntro tour={tour} realRaiseHref={`/raise/${VERIFIED_E2E_RUN1.launcher}`} />
+        <SandboxIntro tour={tour} realRaiseHref={`/raise/${flapDemo.launcher}`} />
 
         <div className="stack-md" data-testid="sandbox-stepper">
           <div className="flow-tabs" role="group" aria-label="Choose a step">
@@ -236,7 +239,7 @@ export function Sandbox() {
 
           {step.liveTx && (
             <a href={txUrl(step.liveTx)} target="_blank" rel="noreferrer" className="accent-link meta-txt num row-wrap">
-              <span>View the recorded {step.short.toLowerCase()} transaction</span>
+              <span>View Run 10’s {step.short.toLowerCase()} transaction{step.liveNote && ` (${step.liveNote})`}</span>
               <ExternalLink size={12} aria-hidden="true" />
             </a>
           )}

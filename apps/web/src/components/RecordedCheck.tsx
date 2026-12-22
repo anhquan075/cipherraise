@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Check, ExternalLink, ScanLine } from "lucide-react";
 import { FactStrip } from "./FactStrip";
 import { addressUrl, shortHex } from "../lib/contracts";
-import { checkPermissions, checkRecordedRun, quoteRate, runFourPool, runSevenBudget, runEightBudget, type RecordedRun } from "../lib/recorded-check";
+import { checkPermissions, checkRecordedRun, quoteRate, runFourPool, runSevenBudget, runEightBudget, runThirteenBudget, type RecordedRun } from "../lib/recorded-check";
 import { MotionCollapse, MotionSwap } from "./MotionSwap";
 import { flapDemo } from "../lib/flap-demo";
 
@@ -13,12 +13,13 @@ const outcomes = {
   7: "10 receipts matched",
   8: "11 receipts matched · v1.3 settings confirmed",
   10: "23 receipts matched",
+  13: "12 receipts matched · v1.4 settings confirmed",
 };
 
 export function RecordedCheck({ run, primary = false }: { run: RecordedRun; primary?: boolean }) {
   const [state, setState] = useState<"idle" | "pending" | "matched" | "mismatch" | "network" | "unavailable">("idle");
   const [progress, setProgress] = useState({ count: 0, backup: false });
-  const total = run === 2 ? 3 : run === 8 ? 11 : run === 10 ? 23 : 10;
+  const total = run === 2 ? 3 : run === 8 ? 11 : run === 10 ? 23 : run === 13 ? 12 : 10;
   const pool = run === 10 ? flapDemo.pool : runFourPool;
   const messages = {
     idle: `Check ${total} public receipts. No wallet needed.`,
@@ -82,8 +83,8 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
   );
 }
 
-function BudgetBreakdown({ run }: { run: 7 | 8 }) {
-  const { total, leftoverWei } = run === 8 ? runEightBudget : runSevenBudget;
+function BudgetBreakdown({ run }: { run: 7 | 8 | 13 }) {
+  const { total, leftoverWei } = run === 13 ? runThirteenBudget : run === 8 ? runEightBudget : runSevenBudget;
   const budget = total * quoteRate;
   return (
     <div className="stack-xs">

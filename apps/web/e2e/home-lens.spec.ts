@@ -8,7 +8,7 @@ test("the raise outcome changes the path and destination together", async ({ pag
     await page.setViewportSize({ width, height: 850 });
     for (const [name, outcome, link] of [
       ["Over cap", "Full return", "/sandbox?tour=1"],
-      ["Below goal", "Claim refund", "/raise/0x"],
+      ["Minimum missed", "Claim refund", "/raise/0x4DcA5f7f"],
       ["Goal met", "Claim shares", "/proof?run=10&step=shares"],
     ]) {
       const button = path.getByRole("button", { name });

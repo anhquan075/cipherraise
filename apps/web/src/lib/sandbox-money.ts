@@ -1,5 +1,3 @@
-import { VERIFIED_E2E_RUN1 } from "./contracts";
-
 /** Who can read a value: one contributor, everyone, or nobody (only the contract can use it). */
 export type Reader = "alice" | "bob" | "nobody" | "everyone";
 
@@ -31,15 +29,13 @@ export function reading(chip: Chip, view: View): Reading {
   return chip.reader === view ? "yours" : "hidden";
 }
 
-/** The amounts, taken from the verified run: its transactions are named for Alice's 1,250 and Bob's 750. */
+/** Example amounts. They are not the amounts of any recorded raise. */
 const ALICE_IN = 1250;
 const BOB_IN = 750;
 const fmt = (n: number) => n.toLocaleString("en-US");
 
-/** The total the launcher revealed, from the verified run record. */
-const TOTAL = Number(VERIFIED_E2E_RUN1.revealedTotal) / 1_000_000;
-/** Tax revenue the vault synced, cut (not rounded) to cents so it never overstates. */
-const REVENUE = Math.floor(Number(VERIFIED_E2E_RUN1.vaultTotalRevenueSynced) / 10_000) / 100;
+const TOTAL = ALICE_IN + BOB_IN;
+const REVENUE = 120;
 const pct = (n: number) => `${((n / TOTAL) * 100).toFixed(1)}%`;
 
 export const CHIPS = {

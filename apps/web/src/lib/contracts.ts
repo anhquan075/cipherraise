@@ -214,5 +214,4 @@ export const FALLBACK_LAUNCHER_SCHEMA: LauncherFieldSchema[] = [
 /** The live end-to-end runs and the source verification of the current deployment. The 18 Dec v2.0.0 run is kept under `previousDeployments`. */
 export const EVIDENCE_DEPLOYMENT = deploymentsJson.cipherraise;
 export const VERIFIED_E2E_RUN1 = EVIDENCE_DEPLOYMENT.livePhase3E2E.run1;
-export const VERIFIED_E2E_RUN2 = EVIDENCE_DEPLOYMENT.livePhase3E2E.run2;
 export const ZERO_HANDLE = "0x0000000000000000000000000000000000000000000000000000000000000000" as Hex;

@@ -154,7 +154,7 @@ export function Proof() {
           <div className="row-between">
             <h2 className="wb-section__title">All evidence</h2>
             <p className="meta-txt" data-testid="proof-deployment-note">
-              19 to 22 Dec 2026: Flap {deployment.cipherraise.version} (runs on v3.0.0 and v3.2.0) and OpenFour fork ({deployment.openfour.version}; runs on v1.1 and v1.3)
+              19 to 22 Dec 2026: Flap {deployment.cipherraise.version} (runs on v3.0.0 and v3.2.0) and OpenFour fork ({deployment.openfour.version}; runs on v1.1, v1.3 and v1.4)
             </p>
           </div>
           {/* Podie ericts segmented tabs, with persistent labels for discoverability. */}

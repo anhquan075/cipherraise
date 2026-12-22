@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { encodeAbiParameters, encodeEventTopics, parseAbi, parseAbiParameters, zeroHash, type PublicClient, type TransactionReceipt } from "viem";
-import { checkRecordedRun, matchesBudget, matchesPayout, matchesRunEightSettings, matchesTrade, runFourPool } from "../src/lib/recorded-check.ts";
+import { checkRecordedRun, matchesBudget, matchesCrowd, matchesPayout, matchesForkSettings, matchesTrade, runFourPool, runThirteenBudget } from "../src/lib/recorded-check.ts";
 import deployment from "../src/data/bsc-testnet.json" with { type: "json" };
 import eight from "../src/data/openfour-run-8.json" with { type: "json" };
+import thirteen from "../src/data/openfour-run-13.json" with { type: "json" };
 import template from "../src/data/openfour-template.json" with { type: "json" };
 import { runEightBudget } from "../src/lib/recorded-check.ts";
 
@@ -17,10 +18,31 @@ test("Run 8 uses the v1.3 factory and reconciles the exact budget separately fro
 
 test("Run 8 is checked against its own version, not the version of new raises", () => {
   assert.notEqual(deployment.openfour.version, eight.version);
-  assert.equal(matchesRunEightSettings(eight.core, template.paramsHash, "openfour-v1.3.0"), true);
-  assert.equal(matchesRunEightSettings(eight.core, template.paramsHash, deployment.openfour.version), false);
-  assert.equal(matchesRunEightSettings(eight.core, zeroHash, "openfour-v1.3.0"), false);
-  assert.equal(matchesRunEightSettings(eight.launcher, template.paramsHash, "openfour-v1.3.0"), false);
+  assert.equal(matchesForkSettings(eight, eight.core, template.paramsHash, "openfour-v1.3.0"), true);
+  assert.equal(matchesForkSettings(eight, eight.core, template.paramsHash, deployment.openfour.version), false);
+  assert.equal(matchesForkSettings(eight, eight.core, zeroHash, "openfour-v1.3.0"), false);
+  assert.equal(matchesForkSettings(eight, eight.launcher, template.paramsHash, "openfour-v1.3.0"), false);
+});
+
+test("Run 13 is checked against the current version, its own sealed preset and its own budget", () => {
+  assert.equal(thirteen.version, deployment.openfour.version);
+  assert.notEqual(thirteen.paramsHash, template.paramsHash);
+  assert.equal(matchesForkSettings(thirteen, thirteen.core, thirteen.paramsHash, "openfour-v1.4.0"), true);
+  assert.equal(matchesForkSettings(thirteen, thirteen.core, template.paramsHash, "openfour-v1.4.0"), false);
+  assert.equal(matchesForkSettings(thirteen, thirteen.core, thirteen.paramsHash, "openfour-v1.3.0"), false);
+  assert.equal(matchesBudget(2764n, 2733595999999998n, 30404000000002n, 30n, runThirteenBudget), true);
+  assert.equal(matchesBudget(2764n, 2733595999999998n, 30404000000002n, 30n), false);
+});
+
+test("Run 13 needs a crowd receipt that says the minimum was met", () => {
+  const event = parseAbi(["event CrowdConfirmed(uint64 plainCount, bool passed)"]);
+  const log = (met: boolean, address = thirteen.launcher) => ({
+    address, topics: encodeEventTopics({ abi: event, eventName: "CrowdConfirmed" }),
+    data: encodeAbiParameters(parseAbiParameters("uint64,bool"), [3n, met]),
+  });
+  const receipt = (logs: object[]) => ({ status: "success", logs }) as unknown as TransactionReceipt;
+  assert.equal(matchesCrowd(receipt([log(true)]), thirteen.launcher), true);
+  for (const logs of [[], [log(false)], [log(true, thirteen.core)]]) assert.equal(matchesCrowd(receipt(logs), thirteen.launcher), false);
 });
 
 const owner = "0x1111111111111111111111111111111111111111";
@@ -89,7 +111,7 @@ test("wrong chain, mismatched hashes and RPC errors never count as matches", asy
     getChainId: async () => chain, getTransactionReceipt: read,
   }) as unknown as PublicClient;
   const offline = async () => { throw new Error("offline"); };
-  for (const run of [2, 4, 7] as const) {
+  for (const run of [2, 4, 7, 13] as const) {
     assert.equal(await checkRecordedRun(mock(56, offline), run), "network");
     assert.equal(await checkRecordedRun(mock(97, async () => ({ ...tx, transactionHash: zeroHash })), run), "mismatch");
     await assert.rejects(checkRecordedRun(mock(97, offline), run), /offline/);

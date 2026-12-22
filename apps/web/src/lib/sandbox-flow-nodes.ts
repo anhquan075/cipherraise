@@ -1,5 +1,6 @@
 import { CircleDollarSign, Coins, DoorOpen, KeyRound, LockKeyhole, Rocket, Users, Vault, Wallet, type LucideIcon } from "lucide-react";
-import { CUSD_ADDRESS, PORTAL_ADDRESS, VERIFIED_E2E_RUN1 } from "./contracts";
+import { CUSD_ADDRESS, PORTAL_ADDRESS } from "./contracts";
+import { flapDemo } from "./flap-demo";
 
 export type NodeKey = "alice" | "bob" | "anyone" | "cusd" | "launcher" | "kms" | "portal" | "pool" | "ctoken" | "vault";
 
@@ -66,7 +67,7 @@ export const FLOW_NODES: Record<NodeKey, FlowNode> = {
     role: "Runs the raise",
     about:
       "Collects contributions, closes the raise, launches the token on Flap and pays out each person's share. Its state only moves forward.",
-    address: VERIFIED_E2E_RUN1.launcher,
+    address: flapDemo.launcher,
   },
   kms: {
     key: "kms",
@@ -94,8 +95,8 @@ export const FLOW_NODES: Record<NodeKey, FlowNode> = {
     name: "Token pool",
     role: "Where people trade",
     about: "The launched token, whose address ends in 7777, and its Pancake V2 trading pool. Both are public.",
-    address: VERIFIED_E2E_RUN1.launchedPool,
-    extra: { label: "Token", address: VERIFIED_E2E_RUN1.launchedToken },
+    address: flapDemo.pool,
+    extra: { label: "Token", address: flapDemo.token },
     createdAt: { step: 2, call: 1 },
   },
   ctoken: {
@@ -105,7 +106,7 @@ export const FLOW_NODES: Record<NodeKey, FlowNode> = {
     name: "cTOKEN",
     role: "Encrypted shares",
     about: "The encrypted version of the token. Each contributor's share sits here as an encrypted balance.",
-    address: VERIFIED_E2E_RUN1.shareToken,
+    address: flapDemo.shareToken,
     createdAt: { step: 2, call: 3 },
   },
   vault: {
@@ -115,7 +116,7 @@ export const FLOW_NODES: Record<NodeKey, FlowNode> = {
     name: "Tax vault",
     role: "Pays dividends",
     about: "Collects the token's trading tax and pays each contributor an encrypted dividend.",
-    address: VERIFIED_E2E_RUN1.taxVault,
+    address: flapDemo.taxVault,
     createdAt: { step: 2, call: 1 },
   },
 };

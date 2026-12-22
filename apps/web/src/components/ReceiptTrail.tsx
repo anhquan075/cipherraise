@@ -4,9 +4,12 @@ import { ArrowRight, ChevronDown, ExternalLink, Receipt, Users, Lock, Wallet, Se
 import { FactStrip } from "./FactStrip";
 import { DetailRows } from "./DetailRows";
 import { Link, useSearchParams } from "react-router-dom";
-import { proofHashes, RUN_FOUR, RUN_SEVEN, RUN_EIGHT, RUN_TEN } from "../lib/proof-ledger";
+import { proofHashes, RUN_FOUR, RUN_SEVEN, RUN_EIGHT, RUN_TEN, RUN_THIRTEEN } from "../lib/proof-ledger";
 import { demoHolders, dividendDemo, flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
+import crowd from "../data/flap-crowd-runs.json";
 import eight from "../data/openfour-run-8.json";
+import thirteen from "../data/openfour-run-13.json";
+import { currentRaise } from "../lib/recorded-raises";
 import { FlapMark } from "./FlapMark";
 import { FourMemeMark } from "./FourMemeMark";
 import { RecordedCheck } from "./RecordedCheck";
@@ -17,6 +20,14 @@ import { MotionCollapse, MotionSwap } from "./MotionSwap";
 
 const { runs } = DEPLOYMENTS.cipherraise.evidence;
 const txHashes = proofHashes(DEPLOYMENTS);
+
+/** The tabs open Runs 10 and 13. Runs 4, 7 and 8 used older contracts and open only from links already shared. */
+const forkRuns = {
+  7: { trail: RUN_SEVEN, run: DEPLOYMENTS.openfour.run },
+  8: { trail: RUN_EIGHT, run: eight },
+  13: { trail: RUN_THIRTEEN, run: thirteen },
+};
+const flapVersion = "v3.0.0";
 
 const glyphs = {
     Close: <>
@@ -113,17 +124,17 @@ export function ReceiptTrail() {
   const reduced = useReducedMotion();
   const timeline = useRef<HTMLDivElement>(null);
   const [params, setParams] = useSearchParams();
-  const historical = params.get("run") === "7";
-  const fork = historical || params.get("run") === "8";
+  const forkNumber = ([7, 8, 13] as const).find(n => params.get("run") === String(n));
+  const fork = forkNumber !== undefined;
   const legacy = params.get("run") === "4" || (!params.has("run") && params.has("step"));
-  const number = historical ? 7 : fork ? 8 : legacy ? 4 : 10;
-  const trail = historical ? RUN_SEVEN : fork ? RUN_EIGHT : legacy ? RUN_FOUR : RUN_TEN;
+  const number = forkNumber ?? (legacy ? 4 : 10);
+  const trail = forkNumber ? forkRuns[forkNumber].trail : legacy ? RUN_FOUR : RUN_TEN;
   const index = Math.max(0, trail.findIndex(({ title }) => title.toLowerCase() === params.get("step")));
-  const run = historical ? DEPLOYMENTS.openfour.run : fork ? eight : legacy ? runs.ev4 : flapDemo;
+  const run = forkNumber ? forkRuns[forkNumber].run : legacy ? runs.ev4 : flapDemo;
   const total = trail.reduce((sum, stage) => sum + stage.receipts.length, 0);
   function select(nextFork: boolean, stage?: string) {
     const next = new URLSearchParams(params);
-    if (nextFork) next.set("run", historical ? "7" : "8");
+    if (nextFork) next.set("run", String(forkNumber ?? 13));
     else if (stage || legacy) next.set("run", legacy ? "4" : "10");
     else next.delete("run");
     if (stage) next.set("step", stage.toLowerCase());
@@ -155,7 +166,7 @@ export function ReceiptTrail() {
       </div>
       <div className="trail-overview">
         <div className="stack-sm">
-          <p className="trail-kicker num">BSC Testnet · Run {number} · {total} receipts</p>
+          <p className="trail-kicker num">BSC Testnet · Run {number}{!fork && ` · ${launcherLabel(flapVersion)}`} · {total} receipts</p>
           <h2>{number === 10 ? (
             <a href={flapTokenUrl(flapDemo.token)} target="_blank" rel="noreferrer">
               CRFIVE on Flap <ExternalLink size={20} aria-hidden="true" />
@@ -167,7 +178,7 @@ export function ReceiptTrail() {
             [Lock, "Payout amounts checked locally only"],
           ]} /> : <FactStrip label="Scope of verification" items={fork ? [
             [Users, "3 scripted wallets · Our fork and signer"],
-            [Lock, `${launcherLabel(historical ? DEPLOYMENTS.openfour.run.version : eight.version)} · Not Four.meme production`],
+            [Lock, `${launcherLabel(forkRuns[forkNumber].run.version)} · Not Four.meme production`],
           ] : [
             [Users, "Injected test wallets"],
             [Receipt, "Dividend amounts unchecked"],
@@ -239,13 +250,10 @@ export function ReceiptTrail() {
         </div>
       </div>
       <div className="row-between">
-        {fork ?
-          <Link className="accent-link" to={`/proof?run=${historical ? 8 : 7}&step=${step.title.toLowerCase()}`}>
-            {historical ? "View Run 8 (v1.3)" : "Compare Run 7 (v1.1)"}
-          </Link>
-          : <Link className="accent-link" to={legacy ? dividendDemo : `/proof?run=4&step=${step.title.toLowerCase()}`}>
-            {legacy ? "See five checked payouts in Run 10" : "Compare Run 4 (two claims)"}
-          </Link>}
+        {number === 13 ? <span className="meta-txt">New raises use the same factory and version.</span>
+          : fork ? <Link className="accent-link" to={`/proof?run=13&step=${step.title.toLowerCase()}`}>See Run 13 on the current version</Link>
+          : legacy ? <Link className="accent-link" to={dividendDemo}>See five checked payouts in Run 10</Link>
+          : <Link className="accent-link" to={`/raise/${currentRaise.address}`}>See a raise on {launcherLabel(currentRaise.version)}</Link>}
         <Link className="accent-link meta-txt" to={fork ? "/create?target=fourmeme" : "/sandbox?tour=1"}>
           {fork ? "Explore fork settings" : "Try the simulation"}
         </Link>
@@ -269,6 +277,16 @@ function RecoveryPaths() {
         <section className="stack-sm" aria-label="Recovery paths">
           <h3>Recovery paths from other raises</h3>
           <dl className="recovery-paths">
+            <div>
+              <dt>Too few wallets</dt>
+              <dd>
+                Refunds open without revealing the total. <Link to={`/raise/${crowd.run12.launcher}`} className="accent-link">Run 12</Link>: three of five needed wallets joined, and all three verified their restored balances.
+                <div className="row-wrap">
+                  {([1, 2, 3] as const).map(n =>
+                    <a key={n} className="accent-link" target="_blank" rel="noreferrer" href={txUrl(crowd.run12.txHashes[`wallet${n}.refund`])}>Refund {n}</a>)}
+                </div>
+              </dd>
+            </div>
             <div>
               <dt>Minimum missed</dt>
               <dd>

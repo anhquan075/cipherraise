@@ -1,10 +1,10 @@
-import { flapDemo } from "./flap-demo";
+import { currentRaise } from "./recorded-raises";
 
 export const PAGES = [
   { label: "Home", path: "/" },
   { label: "Sandbox", path: "/sandbox" },
   { label: "Proof", path: "/proof" },
-  { label: "Raise", path: "/raise", to: `/raise/${flapDemo.launcher}` },
+  { label: "Raise", path: "/raise", to: `/raise/${currentRaise.address}` },
   { label: "Create", path: "/create" },
   { label: "Wallet", path: "/wallet" },
   { label: "Visibility", path: "/visible" },

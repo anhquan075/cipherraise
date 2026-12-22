@@ -6,13 +6,9 @@ import { FactStrip } from "../components/FactStrip";
 import { AccessPreview } from "../components/AccessPreview";
 import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
-import { VERIFIED_E2E_RUN1 } from "../lib/contracts";
+import { crowdRevealedTotal, currentRaise, refundedRaise } from "../lib/recorded-raises";
 import { TrustAssumptions } from "../components/TrustAssumptions";
 import { RoutingReport } from "../components/RoutingReport";
-
-/** Aggregate figures from the verified BSC Testnet run, stored with 6 decimals. */
-const REVEALED_POOL_TOTAL = Number(VERIFIED_E2E_RUN1.revealedTotal) / 1_000_000;
-const VAULT_REVENUE_SYNCED = Number(VERIFIED_E2E_RUN1.vaultTotalRevenueSynced) / 1_000_000;
 
 type VisibleTab = "limits" | "risks" | "trust";
 
@@ -36,7 +32,7 @@ const VISIBLE_ITEMS = [
     kind: "public",
     tag: "Public once",
     detail:
-      "Closing lets anyone decrypt the total, even if finalization stalls.",
+      "Closing lets anyone decrypt the total, even if finalization stalls. With a minimum crowd, that happens only once enough wallets are counted. The count is public.",
   },
   {
     title: "Deposits in small pools",
@@ -50,7 +46,7 @@ const VISIBLE_ITEMS = [
     kind: "size",
     tag: "Reveals total",
     detail:
-      "A failed raise still exposes its total after close. With one contributor, that reveals the deposit.",
+      "A raise that misses its funding goal still exposes its total. With one contributor, that reveals the deposit. A raise that misses its minimum crowd keeps the total sealed.",
   },
   {
     title: "Hard-cap probing",
@@ -197,25 +193,25 @@ export function Visible() {
 
         <section className="stack-md" data-testid="visible-figures" aria-labelledby="visible-figs-title">
           <div className="row-between">
-            <h2 id="visible-figs-title" className="wb-section__title">What two wallets revealed</h2>
-            <Link to={`/raise/${VERIFIED_E2E_RUN1.launcher}`} className="accent-link row-wrap">
-              Inspect Run 1 <ArrowRight size={14} aria-hidden="true" />
-            </Link>
+            <h2 id="visible-figs-title" className="wb-section__title">What two raises revealed</h2>
           </div>
           <div className="vis-figures">
             <div className="vis-fig">
-              <span className="label-txt">Pool total at close</span>
+              <span className="label-txt">Enough wallets · Pool total</span>
               <span className="vis-fig__value fig">
-                <Odometer value={REVEALED_POOL_TOTAL} width={String(REVEALED_POOL_TOTAL).length} />
+                <Odometer value={crowdRevealedTotal} decimals={2} />
                 <span className="vis-fig__unit">cUSD</span>
               </span>
+              <Link to={`/raise/${currentRaise.address}`} className="accent-link row-wrap">
+                Inspect Run 11 <ArrowRight size={14} aria-hidden="true" />
+              </Link>
             </div>
             <div className="vis-fig">
-              <span className="label-txt">Trading tax sent to the vault</span>
-              <span className="vis-fig__value fig">
-                <Odometer value={VAULT_REVENUE_SYNCED} decimals={2} />
-                <span className="vis-fig__unit">cUSD</span>
-              </span>
+              <span className="label-txt">Too few wallets · Pool total</span>
+              <span className="vis-fig__value fig">Sealed</span>
+              <Link to={`/raise/${refundedRaise.address}`} className="accent-link row-wrap">
+                Inspect Run 12 <ArrowRight size={14} aria-hidden="true" />
+              </Link>
             </div>
           </div>
         </section>

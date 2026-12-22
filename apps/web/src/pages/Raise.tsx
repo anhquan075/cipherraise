@@ -427,7 +427,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
           <div className="stack-xs" data-testid="openfour-raise-note">
             <strong>Four.meme testnet · our own fork of OpenFour</strong>
             <FactStrip label="Fork terms" items={[
-              [Signature, "Core signer approval · No launch pool or tax vault"],
+              [Signature, "Core signer approval · No tax vault"],
               [Lock, "Encrypted deposits"],
               [Eye, "Public addresses, timing and final total"],
             ]} />
@@ -538,7 +538,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                 <PrivacyMap data={raise} />
                 <div className="raise-context">
                   <RaiseBlock title="What an observer can infer" plain>
-                    <PrivacyFloor state={raise.state} contributorCount={raise.contributorCount} />
+                    <PrivacyFloor state={raise.state} contributorCount={raise.contributorCount} crowdFailed={raise.crowdFailed} />
                   </RaiseBlock>
                   <RaiseDetails data={raise} />
                 </div>

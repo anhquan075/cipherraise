@@ -4,6 +4,8 @@ import type { Address, Hex } from "viem";
 import { getReceipts, receiptKey, saveReceipt, subscribeReceipts, waitForRaiseTx } from "../src/lib/raise-receipts.ts";
 import { recordedSteps, workflow } from "../src/lib/raise-workflow.ts";
 import eight from "../src/data/openfour-run-8.json" with { type: "json" };
+import crowd from "../src/data/flap-crowd-runs.json" with { type: "json" };
+import modules from "../src/data/openfour-run-13.json" with { type: "json" };
 import deployments from "../src/data/bsc-testnet.json" with { type: "json" };
 
 const launcher: Address = `0x${"a".repeat(40)}`;
@@ -118,5 +120,20 @@ test("recorded links stay scoped to the exact launcher on each target", () => {
   assert.deepEqual(Object.values(steps).flat().map(([, hash]) => hash).sort(), Object.values(eight.txHashes).sort());
   for (const run of [openfour.run, cipherraise.livePhase3E2E.run1, runs.ev1, runs.ev2, runs.ev3, runs.ev4]) {
     for (const [, tx] of Object.values(recordedSteps(run.launcher)).flat()) assert.match(tx, /^0x[a-f0-9]{64}$/i);
+  }
+});
+
+test("the runs on the current contracts link every receipt of their own raise, and nothing else", () => {
+  const paths = [
+    [crowd.run11, ["Fund", "Close", "Finalize", "Unwrap", "Launch", "Claim"]],
+    [crowd.run12, ["Fund", "Close", "Refund"]],
+    [modules, ["Fund", "Close", "Finalize", "Unwrap", "Launch", "Claim"]],
+  ] as const;
+  for (const [run, stagesShown] of paths) {
+    const steps = recordedSteps(run.launcher.toLowerCase());
+    assert.deepEqual(Object.keys(steps), stagesShown);
+    // The open-curve token and the refused buy are a separate check, not part of Run 13's raise.
+    const own = Object.entries(run.txHashes).filter(([step]) => !/^(openCurve|outsider)\./.test(step)).map(([, hash]) => hash);
+    assert.deepEqual(Object.values(steps).flat().map(([, hash]) => hash).sort(), own.sort());
   }
 });

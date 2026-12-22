@@ -93,8 +93,7 @@ export function DeploymentChecks() {
               </> : <>
                 <p className="meta-txt">New raises use the <a className="accent-link" href={txUrl(openfour.txHashes.launcherFactory)} target="_blank" rel="noreferrer">new {launcherLabel(openfour.version)} factory</a> on our testnet fork, not Four.meme production (adds optional MinCrowd and cancellable cWBNB). Existing raises keep their original code.</p>
                 <p className="meta-txt">New raises require a nonzero settings hash on chain. Launch must use the same settings. The signer also checks the factory, quote adapter and exact preset hash for supported versions (v1.1 through v1.4).</p>
-                <Link className="accent-link" to="/proof?run=8">Run 8 receipts · OpenFour v1.3.0</Link>
-                <Link className="accent-link" to="/proof?run=7">Run 7 receipts · {launcherLabel(openfour.run.version)}</Link>
+                <Link className="accent-link" to="/proof?run=13">Run 13 receipts · {launcherLabel(openfour.version)}</Link>
               </>}
             </article>
           );

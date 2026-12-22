@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
-import deployments from "../src/data/bsc-testnet.json" with { type: "json" };
+import crowd from "../src/data/flap-crowd-runs.json" with { type: "json" };
 import run10 from "../src/data/flap-run-10.json" with { type: "json" };
 
-const { run2 } = deployments.cipherraise.livePhase3E2E;
-const paths = ["/", "/sandbox", "/proof", `/raise/${run10.launcher}`, "/create", "/wallet", "/visible", "/auditor"];
+const paths = ["/", "/sandbox", "/proof", `/raise/${crowd.run11.launcher}`, "/create", "/wallet", "/visible", "/auditor"];
 
 test("Wallet expands verified custom contracts and clears them on token change", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 820 });
@@ -41,7 +40,7 @@ test("the first action fits on each demo page without sideways scrolling", async
       expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width);
       if (path.startsWith("/raise/")) {
         const total = page.locator(".raise-total__num");
-        await expect(total).toContainText("2,517.649839");
+        await expect(total).toContainText("2,584.866913");
         expect(await total.evaluate(el => {
           const range = document.createRange();
           range.selectNodeContents(el.firstChild!);
@@ -230,9 +229,9 @@ test("search validates an address and supports keyboard selection of a verified 
   await input.press("Enter");
   await expect(input).toHaveAttribute("aria-invalid", "true");
   await input.press("ArrowUp");
-  await expect(dialog.getByRole("link", { name: /CipherRefund/ })).toBeFocused();
+  await expect(dialog.getByRole("link", { name: /crowd-miss/ })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(`/raise/${run2.launcher}`);
+  await expect(page).toHaveURL(`/raise/${crowd.run12.launcher}`);
   await expect(dialog).toBeHidden();
   await page.keyboard.press("Control+k");
   await expect(input).toHaveValue("");

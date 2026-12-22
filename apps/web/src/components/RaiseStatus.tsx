@@ -87,7 +87,7 @@ export function RaiseStatus({ data, children }: { data: RaiseSnapshot; children:
         <div className="raise-total">
           <span className="label-txt">Revealed total</span>
           <p className="raise-total__num num">
-            {revealed ? formatUnits6(data.revealedTotal) : data.state === 0 || data.state === 5 ? "Sealed" : "Not finalized"}
+            {revealed ? formatUnits6(data.revealedTotal) : data.state === 0 || data.state === 5 || data.crowdFailed ? "Sealed" : "Not finalized"}
             {revealed && <span className="raise-total__unit">{data.quoteSymbol}</span>}
           </p>
           {revealed && (

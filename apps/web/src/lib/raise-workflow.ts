@@ -1,5 +1,7 @@
 import deployments from "../data/bsc-testnet.json" with { type: "json" };
 import eight from "../data/openfour-run-8.json" with { type: "json" };
+import crowd from "../data/flap-crowd-runs.json" with { type: "json" };
+import modules from "../data/openfour-run-13.json" with { type: "json" };
 import { demoHolders, flapDemo } from "./flap-demo.ts";
 import type { RaiseAction } from "./raise-receipts";
 import type { PostDeadlineActionKind } from "./post-deadline-steps";
@@ -61,6 +63,23 @@ export function recordedSteps(address: string): Recording {
       Close: [["Close", h.run2_close]], Finalize: [["Finalize", h.run2_finalize]], Refund: [["Refund", h.run2_refund]],
     };
   }
+  if (matches(crowd.run11)) {
+    const h = crowd.run11.txHashes;
+    return {
+      Fund: [["Create", h.create], ...([1, 2, 3, 4, 5] as const).map((n): [string, string] => [`Contribution ${n}`, h[`wallet${n}.contribute`]])],
+      Close: [["Close", h.close], ["Count wallets", h.confirmCrowd]], Finalize: [["Finalize", h.finalize]],
+      Unwrap: [["Unwrap", h.finalizeUnwrap]], Launch: [["Launch", h.launch]],
+      Claim: ([1, 2, 3, 4, 5] as const).map(n => [`Share ${n}`, h[`wallet${n}.claimTo`]]),
+    };
+  }
+  if (matches(crowd.run12)) {
+    const h = crowd.run12.txHashes;
+    return {
+      Fund: [["Create", h.create], ...([1, 2, 3] as const).map((n): [string, string] => [`Contribution ${n}`, h[`wallet${n}.contribute`]])],
+      Close: [["Close", h.close], ["Count wallets", h.confirmCrowd]],
+      Refund: ([1, 2, 3] as const).map(n => [`Refund ${n}`, h[`wallet${n}.refund`]]),
+    };
+  }
   if (matches(runs.abortLaunch)) return { Refund: [["Abort launch", t.abortLaunch], ["Refund", t.abortLaunchRefund]] };
   for (const id of ["ev1", "ev2", "ev3", "ev4"] as const) {
     if (!matches(runs[id])) continue;
@@ -83,11 +102,12 @@ export function recordedSteps(address: string): Recording {
     }
     return result;
   }
-  for (const run of [eight, openfour.run, openfour.previousFactories.openfour_v1_0_0.run]) {
+  for (const run of [modules, eight, openfour.run, openfour.previousFactories.openfour_v1_0_0.run]) {
     if (!matches(run)) continue;
     const h = run.txHashes;
     const result: Recording = {
-      Fund: [["Create", h.create]], Close: [["Close", h.close]], Finalize: [["Finalize", h.finalize]],
+      Fund: [["Create", h.create]], Close: [["Close", h.close], ...("confirmCrowd" in h ? [["Count wallets", h.confirmCrowd] as [string, string]] : [])],
+      Finalize: [["Finalize", h.finalize]],
       Unwrap: [["Unwrap", h.finalizeUnwrap]], Launch: [["Launch", h.launch]], Claim: [],
     };
     for (const n of [1, 2, 3] as const) {

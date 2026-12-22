@@ -21,16 +21,17 @@ const ZERO = "0x0000000000000000000000000000000000000000";
  */
 export function PrivacyMap({ data }: { data: RaiseSnapshot }) {
   const revealed = data.totalFinalized;
+  const sealed = data.state === 0 || data.state === 5 || data.crowdFailed;
   const hasVault = data.state === 4 && data.taxVault !== ZERO;
   const hasAuditor = data.auditor.toLowerCase() !== ZERO;
 
   const cells: Cell[] = [
     {
       key: "total",
-      access: data.state === 0 || data.state === 5 ? "locked" : "public",
+      access: sealed ? "locked" : "public",
       label: "Pool total",
       value: revealed ? `${formatUnits6(data.revealedTotal)} ${data.quoteSymbol}` : "Not finalized",
-      why: data.state === 0 ? "Sealed until close." : data.state === 5 ? "Sealed until minimum crowd is confirmed." : revealed ? undefined : "Publicly decryptable after close.",
+      why: data.crowdFailed ? "Never revealed. Too few wallets joined." : data.state === 0 ? "Sealed until close." : data.state === 5 ? "Sealed until minimum crowd is confirmed." : revealed ? undefined : "Publicly decryptable after close.",
     },
     {
       key: "wallets",

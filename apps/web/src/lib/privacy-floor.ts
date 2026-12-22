@@ -16,10 +16,12 @@ export const PRIVACY_FLOOR_WIDER_FROM = 5;
 export type FloorLevel = "empty" | "exposed" | "thin" | "wider";
 
 export interface FloorInput {
-  /** Raise state as the contract numbers it: 0 Open, 1 Closing, 2 Refunding, 3 Unwrapping, 4 Launched. */
+  /** Raise state as the contract numbers it: 0 Open, 1 Closing, 2 Refunding, 3 Unwrapping, 4 Launched, 5 CheckingCrowd. */
   state: number;
   /** Wallets that sent the quote token to the raise, accepted or not. */
   contributorCount: bigint;
+  /** True when the minimum crowd was missed, which ends the raise without ever publishing its total. */
+  crowdFailed?: boolean;
 }
 
 export interface FloorReading {
@@ -50,8 +52,10 @@ export const FLOOR_ALWAYS_PUBLIC: readonly { title: string; text: string }[] = [
   },
 ];
 
-export function readPrivacyFloor({ state, contributorCount }: FloorInput): FloorReading {
-  const revealed = state >= 2;
+const SEALED_TOTAL = "The minimum crowd was not met, so the pool total stayed sealed. Addresses and the number of counted wallets are public.";
+
+export function readPrivacyFloor({ state, contributorCount, crowdFailed = false }: FloorInput): FloorReading {
+  const revealed = state >= 2 && state <= 4;
   const total = revealed ? "the published pool total" : "the pool total, which is published when the raise closes,";
   const n = Number(contributorCount);
 
@@ -71,7 +75,7 @@ export function readPrivacyFloor({ state, contributorCount }: FloorInput): Floor
       filled: 1,
       label: "Exposed",
       headline: "One wallet has tried.",
-      inference: `If that wallet's amount was accepted, ${total} is its amount. Nothing is left to hide.`,
+      inference: crowdFailed ? SEALED_TOTAL : `If that wallet's amount was accepted, ${total} is its amount. Nothing is left to hide.`,
     };
   }
 
@@ -81,7 +85,7 @@ export function readPrivacyFloor({ state, contributorCount }: FloorInput): Floor
       filled: 2,
       label: "Thin",
       headline: `${n} wallets have tried.`,
-      inference: `Anyone who controls all but one of these wallets can subtract their own amounts from ${total} and read the last one.`,
+      inference: crowdFailed ? SEALED_TOTAL : `Anyone who controls all but one of these wallets can subtract their own amounts from ${total} and read the last one.`,
     };
   }
 
@@ -90,6 +94,6 @@ export function readPrivacyFloor({ state, contributorCount }: FloorInput): Floor
     filled: 3,
     label: "Wider",
     headline: `${n} wallets have tried.`,
-    inference: `The count includes refused attempts and several wallets may belong to one person. Anyone who knows all but one deposit can infer the last from ${revealed ? "the published pool total" : "the final total"}.`,
+    inference: crowdFailed ? SEALED_TOTAL : `The count includes refused attempts and several wallets may belong to one person. Anyone who knows all but one deposit can infer the last from ${revealed ? "the published pool total" : "the final total"}.`,
   };
 }

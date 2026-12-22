@@ -201,7 +201,7 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     await page.getByRole("button", { name: /^Step 5/ }).click();
     await expect(page.getByTestId("sandbox-stepper")).toContainText("Trading tax pays dividends");
     await page.getByRole("button", { name: /^Call 2/ }).click();
-    await expect(page.getByTestId("contract-flow")).toContainText("123.74");
+    await expect(page.getByTestId("contract-flow")).toContainText("120.00");
     await page.getByRole("button", { name: /^Call 4/ }).click();
     await expect(page.getByTestId("launcher-writes")).toContainText("Nothing yet");
 

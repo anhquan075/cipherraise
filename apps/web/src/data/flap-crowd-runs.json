@@ -1,7 +1,9 @@
 {
   "chainId": 97,
+  "version": "v3.2.0",
   "run11": {
     "launcher": "0xba80cbED708CcCE5549028e3EB51d699c9C6EC4E",
+    "revealedTotal": "2584866913",
     "txHashes": {
       "create": "0x4e6fad632e5b02ae5378a0fe8447e1336fa6064198eeb2f4050dd80eecd8646e",
       "wallet1.contribute": "0xcc00bcb83a7e9738811c0d151d94ca3ec86c648df56c5644a366cef93a29586c",

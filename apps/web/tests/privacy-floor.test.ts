@@ -58,3 +58,16 @@ test("facts that hold at every size state that addresses and wrap amounts are pu
   assert.match(all, /Transfer event/);
   assert.match(all, /refused/);
 });
+
+test("a raise that missed its minimum crowd never published a total, so nothing can be subtracted from it", () => {
+  for (const n of [1, 3, 6]) {
+    const r = readPrivacyFloor({ state: 2, contributorCount: BigInt(n), crowdFailed: true });
+    assert.match(r.inference, /stayed sealed/);
+    assert.doesNotMatch(r.inference, /published pool total|subtract/);
+  }
+  assert.match(reading(3, 2).inference, /the published pool total/);
+});
+
+test("while the crowd is being checked the total is not described as published", () => {
+  assert.doesNotMatch(reading(3, 5).inference, /the published pool total/);
+});
