@@ -5,6 +5,7 @@
   <p>
     <a href="https://cipherraise.vercel.app/sandbox"><strong>Try the Sandbox</strong></a> &nbsp;·&nbsp;
     <a href="https://cipherraise.vercel.app/proof">Inspect receipts</a> &nbsp;·&nbsp;
+    <a href="#for-judges">For judges</a> &nbsp;·&nbsp;
     <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
     <a href="#run-locally">Quick start</a> &nbsp;·&nbsp;
     <a href="docs/limits.md">Privacy limits</a>
@@ -22,6 +23,30 @@ A public presale shows everyone how much a wallet put in. CipherRaise checks cap
 4. Read [what stays visible](https://cipherraise.vercel.app/visible). Addresses, timing, wraps, recipients and the final total are public. A small pool or a full unwrap can reveal an individual amount. A named auditor can decrypt contributions and infer payouts.
 
 > **Testnet only.** No independent audit. Do not use real funds. On `v3.2.0` / `openfour-v1.4.0` raises using CipherRaise's `CancellableConfidentialQuoteToken` v2 wrappers, `abortLaunch()` can cancel a stalled unwrap after 24 h; legacy `v3.0.0`/`v1.3.0` and immutable third-party ERC-7984 wrappers still have no on-chain exit. See [architecture](docs/architecture.md), [threat model](docs/threat-model.md), and [mainnet blockers](docs/mainnet-readiness.md).
+
+## For judges
+
+**What is new:** a raise that launches a real token through Flap, or through our OpenFour fork, while each contribution stays encrypted. The creator can set a minimum number of wallets. If fewer take part, even the total stays sealed and everyone can claim a refund.
+
+**Videos (mp4):** [the idea, 2:18](https://assets.hackquest.io/hackathons/projects/demoVideo/cf7J3amf8f8I4O7FGhxVE.mp4) · [product walkthrough, 2:37](https://assets.hackquest.io/hackathons/projects/pitchVideo/qvyGgmEIPs6CUH0pD7Gjj.mp4). Both were recorded on an earlier version. They say the total always becomes public and that dividend amounts are unchecked. Since then we added the minimum crowd ([Run 12](https://cipherraise.vercel.app/raise/0x4DcA5f7f5B01805444f72FFFA92E3AC916d1e201)), and five wallets checked their dividends ([Run 10](https://cipherraise.vercel.app/proof?run=10&step=dividends)).
+
+CipherRaise is entered for the Flap and Four.meme tracks. Zama's rules are included because every private amount depends on its protocol. The Four.meme weights are provisional.
+
+| Track | What it asks | Where to check |
+| :--- | :--- | :--- |
+| Flap | Pool Launch combined with privacy technology | [Launch](https://testnet.bscscan.com/tx/0x889e5a5911ef8fb29c6c85046129d3ed54a43f2ab76816220b577bee2502bbe9) from encrypted contributions · [launcher contract](contracts/src/ConfidentialCrowdLauncher.sol) |
+| Flap | A working prototype | [Run 15](evidence/testnet-run-15-auditor/): create, contribute, launch and claim on the live site · [open raise](https://cipherraise.vercel.app/raise/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351) to try yourself |
+| Four.meme | Privacy and threat model, 30% | [Threat model](docs/threat-model.md), with misuse risks · [known limits](docs/limits.md) · [who can see what](#what-stays-encrypted-and-who-can-decrypt-it) |
+| Four.meme | Ecosystem fit, 25% | [Our two OpenFour modules](evidence/testnet-run-13-openfour-modules/) running in a launch. This is on our fork, and the web app cannot use them yet |
+| Four.meme | Innovation, 20% | [A missed minimum crowd](evidence/testnet-run-12-crowd-miss/): Zama refused to open the total, and all three wallets were refunded |
+| Four.meme | Execution, tests and security reasoning, 15% | [CI runs](https://github.com/anhquan075/cipherraise/actions) · [how to run the tests](#tests) · [security properties](docs/architecture.md#key-contract--security-properties) |
+| Four.meme | User experience, 10% | [Sandbox tour](https://cipherraise.vercel.app/sandbox?tour=1), no wallet needed |
+| Zama | Is confidentiality essential? | With public amounts, anyone could copy or front-run large contributors, and a failed raise would expose its total. [Compare both views](https://cipherraise.vercel.app/sandbox?tour=1) |
+| Zama | What stays encrypted, and who can decrypt it? | [Table below](#what-stays-encrypted-and-who-can-decrypt-it) · [named auditor test](https://cipherraise.vercel.app/proof?row=auditor-read) |
+| Zama | Does it work end to end on BSC Testnet? | [Evidence](#evidence), including a [50-wallet run](evidence/testnet-run-14-large-crowd/) |
+| Zama | Is it ready for mainnet? | Not yet. [What blocks it and what comes next](docs/mainnet-readiness.md) |
+
+All recorded runs used our own scripted wallets. No outside contributor and no real wallet extension has been tested yet.
 
 ## Evidence
 
