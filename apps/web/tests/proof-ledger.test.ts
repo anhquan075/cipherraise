@@ -128,3 +128,19 @@ test("the ledger shows all three labels and never calls an open claim proven", (
   assert.deepEqual([...labels].sort(), ["open", "testnet", "tests"]);
   for (const row of rows.filter((r) => r.status === "open")) assert.equal(row.receipts.length, 0);
 });
+
+test("the minimum-crowd rows cite the recorded v3.2.0 runs that met and missed it", () => {
+  const recorded = (dir: string, steps: string[]) => {
+    const all: { step: string; status: string; hash: string }[] =
+      JSON.parse(readFileSync(new URL(`../../../evidence/${dir}/transactions.json`, import.meta.url), "utf8"));
+    return steps.map((step) => all.find((t) => t.step === step && t.status === "ok")?.hash);
+  };
+  const rows = buildProofRows(realHashes);
+  const met = rows.find((r) => r.title === "Minimum crowd met");
+  const missed = rows.find((r) => r.title === "Minimum crowd missed, total sealed");
+  assert.equal(met?.status, "testnet");
+  assert.equal(missed?.status, "testnet");
+  assert.deepEqual(met.receipts.map((r) => r.hash), recorded("testnet-run-11-crowd", ["close", "confirmCrowd", "finalize", "launch"]));
+  assert.deepEqual(missed.receipts.map((r) => r.hash),
+    recorded("testnet-run-12-crowd-miss", ["close", "confirmCrowd", "wallet1.refund", "wallet2.refund", "wallet3.refund"]));
+});

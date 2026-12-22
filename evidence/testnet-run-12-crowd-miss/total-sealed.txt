@@ -1,0 +1,4 @@
+the contract refunded because of the crowd: yes
+the contract stores no revealed total: yes
+Zama's access list keeps the total closed to the public: yes
+public decryption of the total: refused

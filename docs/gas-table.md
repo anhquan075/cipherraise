@@ -1,6 +1,6 @@
 # CipherRaise gas by wallet count
 
-- **Updated:** 21 Dec 2026 (tables below recorded on 20 Dec 2026 Flap `v3.0.0`; `v3.2.0` adds optional `minContributors` using constant-trace FHE ops on `nonzeroCount` plus `confirmCrowd()`, and at HEAD deploys at `24,425 / 24,576 B` with `optimizer_runs = 50` and restored `_packedFlags` compatibility — standalone factory impl `0x0e56…4840` is `24,547 B`; re-measure live gas when the first `v3.2.0` raise runs)
+- **Updated:** 22 Dec 2026 (tables below recorded on 20 Dec 2026 Flap `v3.0.0`; `v3.2.0` adds optional `minContributors` using constant-trace FHE ops on `nonzeroCount` plus `confirmCrowd()`, and at HEAD deploys at `24,425 / 24,576 B` with `optimizer_runs = 50` and restored `_packedFlags` compatibility — standalone factory impl `0x0e56…4840` is `24,547 B`; live `v3.2.0` figures are [below](#live-on-v320-with-a-minimum-crowd))
 - **What this answers:** does the cost of a raise grow with the number of wallets that join it?
 - **Short answer:** in the test below it does not. The rows for 10, 50 and 100 wallets agree to within 25 gas on every step, and the 1-wallet row differs only in `claim` (about 40,000 gas lower, cause not investigated). The contract never loops over contributors. The one thing that grows with the crowd is the number of contribution transactions, and each of those is paid by the wallet that sends it.
 - **What this does not answer:** what 100 wallets cost on the live Zama service. The largest Flap run sampled here has three wallets. See [what the mock leaves out](#what-the-mock-leaves-out).
@@ -56,6 +56,22 @@ Recorded on 19 Dec 2026 on the `v3.0.0` launcher. The relayer-bound `claimToWith
 | Vault dividend `claimTo` | 738,528 |
 | `finalize` (refund path), run 2 | 406,315 |
 | `refund` | 507,706 |
+
+#### Live on v3.2.0 with a minimum crowd
+
+Recorded on 22 Dec 2026 by `scripts/evidence-run.ts`. Run 11 had five wallets against a minimum of three and launched. Run 12 had three wallets against a minimum of five and refunded. Transactions: [Run 11](../evidence/testnet-run-11-crowd/transactions.md), [Run 12](../evidence/testnet-run-12-crowd-miss/transactions.md).
+
+| Step | Run 11 (met) | Run 12 (missed) |
+|---|---|---|
+| Create the raise (`newLauncher`) | 1,016,272 | 1,017,010 |
+| Contribute, first wallet | 1,369,885 | 1,369,885 |
+| Contribute, later wallets (highest) | 1,330,137 | 1,330,125 |
+| `close` | 100,438 | 100,438 |
+| `confirmCrowd` | 445,937 | 387,123 |
+| `finalize` | 845,092 | n/a |
+| `launch`, no creator share | 7,824,170 | n/a |
+| `claimTo` | 511,912 | n/a |
+| `refund` | n/a | 461,082 |
 
 On 20 Dec 2026, [raise A](https://testnet.bscscan.com/tx/0x43f911ec22f87c58a4d46d18e6b1044d6bb05919af8ba4048d0f675990f84b8d) used 384,503 gas for `abortLaunch` and 507,706 gas for the subsequent refund. These are receipt figures, not HCU measurements.
 

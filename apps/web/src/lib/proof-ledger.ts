@@ -7,6 +7,7 @@
  *  - "open": not shown yet. Needs the reason and the owner of the next step.
  */
 
+import crowd from "../data/flap-crowd-runs.json" with { type: "json" };
 import eight from "../data/openfour-run-8.json" with { type: "json" };
 import { demoHolders, flapDemo } from "./flap-demo.ts";
 
@@ -179,6 +180,9 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
   }
   for (const [step, hash] of Object.entries(eight.txHashes)) hashes[`run8.${step}`] = hash;
   for (const [step, hash] of Object.entries(flapDemo.txHashes)) hashes[`run10.${step}`] = hash;
+  for (const run of ["run11", "run12"] as const) {
+    for (const [step, hash] of Object.entries(crowd[run].txHashes)) hashes[`${run}.${step}`] = hash;
+  }
   return hashes;
 }
 
@@ -191,6 +195,26 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: {
       kind: "tx", receipts: demoHolders.map(({ dividend, label, result }) => [`Wallet ${label} · ${result.claim}`, `run10.${dividend}`]),
       note: "Run 10 · One operator, five scripted wallets. Receipts confirm claims, not amounts.",
+    },
+  },
+  {
+    title: "Minimum crowd missed, total sealed",
+    claim: "Three wallets joined a raise that needed five. It refunded all three, and the pool total was never opened.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Close", "run12.close"], ["Count wallets", "run12.confirmCrowd"], ["Refund 1", "run12.wallet1.refund"], ["Refund 2", "run12.wallet2.refund"], ["Refund 3", "run12.wallet3.refund"]],
+      note: "Run 12 · v3.2.0 · One operator, three scripted wallets. Zama refused to decrypt the total. Each wallet checked its restored balance locally.",
+    },
+  },
+  {
+    title: "Minimum crowd met",
+    claim: "Five wallets joined a raise that needed three. The contract confirmed the count before opening the pool total, then launched.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Close", "run11.close"], ["Count wallets", "run11.confirmCrowd"], ["Reveal total", "run11.finalize"], ["Launch", "run11.launch"]],
+      note: "Run 11 · v3.2.0 · One operator, five scripted wallets. All five claimed shares. No trades or dividends in this run.",
     },
   },
   {
