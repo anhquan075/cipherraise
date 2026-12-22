@@ -182,7 +182,7 @@ export function Home() {
                   <span>Join the open raise</span>
                 </Link>
               )}
-              <Link to="/proof?run=10" className="btn btn--secondary">
+              <Link to="/proof?run=23" className="btn btn--secondary">
                 <Receipt size={16} aria-hidden="true" />
                 <span>View proof</span>
               </Link>

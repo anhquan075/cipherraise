@@ -22,6 +22,8 @@ Recorded on 22 Dec 2026 with scripted wallets of ours. Transactions: [Run 16](..
 | `claimTo`, highest | 516,779 | 913,910 | n/a | n/a |
 | `refund`, highest | n/a | n/a | 461,481 | 461,481 |
 
+Dividends, from [Run 23](../evidence/testnet-run-23-dividends/transactions.md) with five wallets: moving the trading tax into the vault (`syncRevenue`) 644,326, a direct dividend `claim` 678,908, a claim sent by a relayer (`claimToWithSig`) 711,432.
+
 **OpenFour v1.5.0, on our fork**
 
 | Step | Run 22 (our modules) | Run 20 (above the cap) | Run 21 (refunded) |

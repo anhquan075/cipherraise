@@ -147,7 +147,7 @@ export function HeaderSearch({ onOpen }: { onOpen: () => void }) {
               ref={inputRef}
               type="text"
               className="input num"
-              placeholder="Address, link or CRFIVE"
+              placeholder="Address, link or CRDIV"
               value={value}
               onChange={(e) => {
                 setValue(e.target.value);

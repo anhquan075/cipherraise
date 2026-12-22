@@ -4,7 +4,7 @@ import { ArrowRight, ExternalLink, Eye, Lock, Rocket, Wallet, Undo2, Scale, User
 import { FactStrip } from "./FactStrip";
 import { MotionSwap } from "./MotionSwap";
 import { HomeLens } from "./HomeLens";
-import { DEPLOYMENTS, txUrl } from "../lib/contracts";
+import { txUrl } from "../lib/contracts";
 import { oversubscribedRaise, refundedRaise } from "../lib/recorded-raises";
 import { dividendDemo, flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
 import { Hint } from "./HintButton";
@@ -13,7 +13,7 @@ const OUTCOMES = [
   {
     label: "Goal met",
     steps: [[Lock, "Contribute", "Encrypted deposit"], [Eye, "Reveal total", "Minimum met"], [Rocket, "Launch", "Claim shares"]],
-    action: "See Flap claims", href: "/proof?run=10&step=shares",
+    action: "See Flap claims", href: "/proof?run=23&step=shares",
   },
   {
     label: "Above the cap",
@@ -78,10 +78,10 @@ export function HomeProof() {
     <section className="band-2" data-reveal>
       <div className="container stack-lg">
         <div className="stack-sm">
-          <h2>CRFIVE on BSC Testnet</h2>
+          <h2>{flapDemo.symbol} on BSC Testnet</h2>
           <FactStrip label="Dividend evidence" items={[
             [Wallet, <span className="with-hint">Our own scripted wallets<Hint label="About this run">
-              The claims are public, their amounts are not. This run used v3.0.0; new raises use {DEPLOYMENTS.cipherraise.version}.
+              The claims are public, their amounts are not. This run used {flapDemo.version}, the version new raises use.
             </Hint></span>],
           ]} />
         </div>
@@ -98,7 +98,7 @@ export function HomeProof() {
         <div className="row-wrap">
           <Link to={dividendDemo} className="btn btn--primary btn--sm">Inspect dividends</Link>
           <a href={flapTokenUrl(flapDemo.token)} target="_blank" rel="noreferrer" className="btn btn--secondary btn--sm">
-            CRFIVE on Flap <ExternalLink size={14} aria-hidden="true" />
+            {flapDemo.symbol} on Flap <ExternalLink size={14} aria-hidden="true" />
           </a>
           <Link to={`/raise/${flapDemo.launcher}`} className="accent-link row-wrap">
             <span>View raise</span>

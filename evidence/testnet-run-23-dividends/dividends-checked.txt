@@ -1,0 +1,6 @@
+wallet1 (direct): its cUSD went up by exactly its dividend: yes
+wallet2 (relayed by wallet1): its cUSD went up by exactly its dividend: yes
+wallet3 (direct): its cUSD went up by exactly its dividend: yes
+wallet4 (direct): its cUSD went up by exactly its dividend: yes
+wallet5 (direct): its cUSD went up by exactly its dividend: yes
+block 149997746: only its owner, among the five wallets and the public, may open each dividend record: yes

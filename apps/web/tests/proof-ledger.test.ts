@@ -3,23 +3,43 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { buildProofRows, problems, PROOF_SPECS, proofHashes, RUN_FOUR, RUN_SEVEN, RUN_THIRTEEN, RUN_TWENTY_TWO, type ProofSpec } from "../src/lib/proof-ledger.ts";
 
-import { RUN_TEN, verifiedSources } from "../src/lib/proof-ledger.ts";
+import { RUN_TEN, RUN_TWENTY_THREE, verifiedSources } from "../src/lib/proof-ledger.ts";
 import thirteen from "../src/data/openfour-run-13.json" with { type: "json" };
 import modules from "../src/data/openfour-run-22.json" with { type: "json" };
 import { currentRuns } from "../src/lib/current-runs.ts";
-import { flapDemo, flapTokenUrl, matchedDividends } from "../src/lib/flap-demo.ts";
+import { flapDemo, flapRuns, flapTokenUrl, holdersOf, matchedDividends } from "../src/lib/flap-demo.ts";
 
 const record = JSON.parse(readFileSync(new URL("../src/data/bsc-testnet.json", import.meta.url), "utf8"));
 const realHashes = proofHashes(record);
 
-test("Run 10 pairs each local check with its public claim in the complete Flap trail", () => {
-  const trail = RUN_TEN.flatMap(step => step.receipts.map(([, key]) => realHashes[key]));
-  assert.equal(new Set(trail).size, 23);
-  assert.deepEqual(trail, Object.values(flapDemo.txHashes));
+test("both dividend trails pair each local check with its public claim", () => {
+  for (const [run, steps] of [[10, RUN_TEN], [23, RUN_TWENTY_THREE]] as const) {
+    const { txHashes, results } = flapRuns[run];
+    const trail = steps.flatMap(step => step.receipts.map(([, key]) => realHashes[key]));
+    assert.equal(new Set(trail).size, 23);
+    assert.deepEqual(trail, Object.values(txHashes));
+    assert.equal(holdersOf(run).filter(holder => holder.matched).length, 5);
+    assert.deepEqual(results.map(r => r.receipt), trail.slice(-5));
+    assert.deepEqual(results.map(r => r.claim), ["direct", "relayed", "direct", "direct", "direct"]);
+  }
+  assert.equal(flapTokenUrl(flapRuns[10].token), "https://testnet.flap.sh/bnb-testnet/0xdf75fd4999bc35427ec2c78c5f263a5c05017777");
+});
+
+test("the dividend run the site features is on the version new raises use, and matches its evidence folder", () => {
+  assert.equal(flapDemo, flapRuns[23]);
   assert.equal(matchedDividends, 5);
-  assert.deepEqual(flapDemo.results.map(r => r.receipt), trail.slice(-5));
-  assert.deepEqual(flapDemo.results.map(r => r.claim), ["direct", "relayed", "direct", "direct", "direct"]);
-  assert.equal(flapTokenUrl(flapDemo.token), "https://testnet.flap.sh/bnb-testnet/0xdf75fd4999bc35427ec2c78c5f263a5c05017777");
+  assert.equal(flapDemo.version, record.cipherraise.version);
+  assert.equal(flapDemo.factory, record.cipherraise.launcherFactory);
+  assert.equal(flapDemo.quoteToken, record.cipherraise.confidentialQuoteToken);
+  const addresses = evidence("testnet-run-23-dividends", "addresses.json");
+  for (const key of ["launcher", "token", "shareToken", "taxVault"] as const) {
+    assert.equal(flapDemo[key].toLowerCase(), addresses[key].toLowerCase(), key);
+  }
+  assert.deepEqual(flapDemo.wallets, addresses.wallets);
+  const sent: { step: string; status: string; hash: string }[] = evidence("testnet-run-23-dividends", "transactions.json");
+  for (const [step, hash] of Object.entries(flapDemo.txHashes)) {
+    assert.equal(sent.find(tx => tx.step === step && tx.status === "ok")?.hash, hash, step);
+  }
 });
 
 test("the OpenFour trail follows all recorded milestones and pairs shares with unused quote claims", () => {

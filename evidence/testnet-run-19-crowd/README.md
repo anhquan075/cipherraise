@@ -19,5 +19,5 @@ What happened, in order:
 
 What this does not show:
 
-- **No trades and no dividends.** [Run 10](../../apps/web/src/data/flap-run-10.json) has those, on `v3.0.0`.
+- **No trades and no dividends.** [Run 23](../testnet-run-23-dividends/) has those, on the same version.
 - **One operator, scripted wallets.** All of them are ours. Not through the web app, and not outside participants.

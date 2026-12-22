@@ -15,7 +15,7 @@ import modules from "../data/openfour-run-13.json" with { type: "json" };
 import twentyTwo from "../data/openfour-run-22.json" with { type: "json" };
 import { currentRuns } from "./current-runs.ts";
 import eight from "../data/openfour-run-8.json" with { type: "json" };
-import { demoHolders, flapDemo } from "./flap-demo.ts";
+import { demoHolders, flapRuns, holdersOf, type FlapRun } from "./flap-demo.ts";
 
 export type ProofStatus = "testnet" | "tests" | "open";
 
@@ -55,45 +55,52 @@ type RunStep = {
   title: "Raise" | "Launch" | "Shares" | "Trade" | "Vault" | "Dividends" | "Close" | "Unwrap" | "Returns";
   facts: [label: string, value: string][];
   receipts: [string, keyof typeof import("../data/bsc-testnet.json").cipherraise.evidence.txHashes
-    | `run10.${keyof typeof flapDemo.txHashes}`
+    | `run${FlapRun}.${keyof typeof flapRuns[23]["txHashes"]}`
     | `run13.${keyof typeof modules.txHashes}`
     | `run22.${keyof typeof twentyTwo.txHashes}`
     | `${"openfour" | "run8"}.${keyof typeof import("../data/bsc-testnet.json").openfour.run.txHashes}`][];
 };
 
-export const RUN_TEN: RunStep[] = [
-  {
-    title: "Raise", route: ["Five wallets", "One pool"],
-    facts: [["Encrypted", "cUSD deposits"], ["Public", "Addresses and timing"]],
-    receipts: [["Create", "run10.create"], ...demoHolders.map(({ label, contribution }): RunStep["receipts"][number] =>
-      [`Wallet ${label}`, `run10.${contribution}`])],
-  },
-  {
-    title: "Launch", route: ["Flap Portal", "CRFIVE"],
-    facts: [["Funding", "Minimum met"], ["Public", "Pool total at close"]],
-    receipts: [["Close", "run10.close"], ["Reveal", "run10.finalize"], ["Unwrap", "run10.finalizeUnwrap"], ["Launch", "run10.launch"]],
-  },
-  {
-    title: "Shares", route: ["CRFIVE", "Five holders"],
-    facts: [["Share checks", "Local to each wallet"], ["Rounding", "Down to base units"]],
-    receipts: demoHolders.map(({ label, share }) => [`Wallet ${label}`, `run10.${share}`]),
-  },
-  {
-    title: "Trade", route: ["Buy", "Sell"],
-    facts: [["Trader", "Wallet D · One CRFIVE pool"], ["Result", "Trading tax generated"]],
-    receipts: [["Buy", "run10.swap.buy"], ["Sell", "run10.swap.sell"]],
-  },
-  {
-    title: "Vault", route: ["Trading tax", "Dividend vault"],
-    facts: [["Asset", "cUSD"], ["Updated", "Dividend per unit contributed"]],
-    receipts: [["Sync revenue", "run10.vault.syncRevenue"]],
-  },
-  {
-    title: "Dividends", route: ["Vault", "Five wallets"],
-    facts: [["Wallet B", "Signed and received cUSD"], ["Wallet A", "Paid gas for B"]],
-    receipts: demoHolders.map(({ label, dividend, result }) => [`${label} · ${result.claim}`, `run10.${dividend}`]),
-  },
-];
+function dividendTrail(run: FlapRun): RunStep[] {
+  const { symbol } = flapRuns[run];
+  const holders = holdersOf(run);
+  return [
+    {
+      title: "Raise", route: ["Five wallets", "One pool"],
+      facts: [["Encrypted", "cUSD deposits"], ["Public", "Addresses and timing"]],
+      receipts: [["Create", `run${run}.create`], ...holders.map(({ label, contribution }): RunStep["receipts"][number] =>
+        [`Wallet ${label}`, `run${run}.${contribution}`])],
+    },
+    {
+      title: "Launch", route: ["Flap Portal", symbol],
+      facts: [["Funding", "Minimum met"], ["Public", "Pool total at close"]],
+      receipts: [["Close", `run${run}.close`], ["Reveal", `run${run}.finalize`], ["Unwrap", `run${run}.finalizeUnwrap`], ["Launch", `run${run}.launch`]],
+    },
+    {
+      title: "Shares", route: [symbol, "Five holders"],
+      facts: [["Share checks", "Local to each wallet"], ["Rounding", "Down to base units"]],
+      receipts: holders.map(({ label, share }) => [`Wallet ${label}`, `run${run}.${share}`]),
+    },
+    {
+      title: "Trade", route: ["Buy", "Sell"],
+      facts: [["Trader", `Wallet D · One ${symbol} pool`], ["Result", "Trading tax generated"]],
+      receipts: [["Buy", `run${run}.swap.buy`], ["Sell", `run${run}.swap.sell`]],
+    },
+    {
+      title: "Vault", route: ["Trading tax", "Dividend vault"],
+      facts: [["Asset", "cUSD"], ["Updated", "Dividend per unit contributed"]],
+      receipts: [["Sync revenue", `run${run}.vault.syncRevenue`]],
+    },
+    {
+      title: "Dividends", route: ["Vault", "Five wallets"],
+      facts: [["Wallet B", "Signed and received cUSD"], ["Wallet A", "Paid gas for B"]],
+      receipts: holders.map(({ label, dividend, result }) => [`${label} · ${result.claim}`, `run${run}.${dividend}`]),
+    },
+  ];
+}
+
+export const RUN_TEN = dividendTrail(10);
+export const RUN_TWENTY_THREE = dividendTrail(23);
 
 export const RUN_FOUR: RunStep[] = [
   {
@@ -196,7 +203,9 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
     hashes[`openfour.${step}`] = hash;
   }
   for (const [step, hash] of Object.entries(eight.txHashes)) hashes[`run8.${step}`] = hash;
-  for (const [step, hash] of Object.entries(flapDemo.txHashes)) hashes[`run10.${step}`] = hash;
+  for (const [run, { txHashes }] of Object.entries(flapRuns)) {
+    for (const [step, hash] of Object.entries(txHashes)) hashes[`run${run}.${step}`] = hash;
+  }
   for (const [step, hash] of Object.entries(modules.txHashes)) hashes[`run13.${step}`] = hash;
   for (const [step, hash] of Object.entries(twentyTwo.txHashes)) hashes[`run22.${step}`] = hash;
   for (const [run, { txHashes }] of Object.entries(currentRuns)) {
@@ -268,12 +277,12 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
-    title: "CRFIVE: five dividend balance checks",
+    title: `${flapRuns[23].symbol}: five dividend balance checks`,
     claim: "All five wallets checked their cUSD balances locally. Each increase matched the expected dividend.",
     status: "testnet",
     evidence: {
-      kind: "tx", receipts: demoHolders.map(({ dividend, label, result }) => [`Wallet ${label} · ${result.claim}`, `run10.${dividend}`]),
-      note: "Run 10 · One operator, five scripted wallets. Receipts confirm claims, not amounts.",
+      kind: "tx", receipts: demoHolders.map(({ dividend, label, result }) => [`Wallet ${label} · ${result.claim}`, `run23.${dividend}`]),
+      note: "Run 23 · v3.3.0 · One operator, five scripted wallets. Receipts confirm claims, not amounts.",
     },
   },
   {
@@ -633,7 +642,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   {
     claim: "Five hosted wallets verify the dividends they received.",
     status: "open",
-    evidence: { kind: "none", reason: "Run 10 checked five balances and their permissions with scripts, not wallet extensions on the hosted app." },
+    evidence: { kind: "none", reason: "Run 23 checked five balances and their permissions with scripts, not wallet extensions on the hosted app." },
   },
   {
     claim: "Our contracts are verified on BscScan.",

@@ -1,15 +1,16 @@
-import { demoHolders, matchedDividends } from "../lib/flap-demo";
+import { holdersOf, type FlapRun } from "../lib/flap-demo";
 
 // Adapted from Podie's ScrollX UI Radial Flow. Use one SVG coordinate system
 // so the paths stay attached to their labels without measuring the DOM.
-export function PayoutFlow() {
+export function PayoutFlow({ run }: { run: FlapRun }) {
+  const holders = holdersOf(run);
   const center = 84;
   const x = 270;
   const controlX = x - (x - center) * 0.75;
   return (
     <svg viewBox="0 0 410 168" aria-hidden="true" className="payout-flow num">
-      {demoHolders.map(({ label, matched }, i) => {
-        const y = center + (i - (demoHolders.length - 1) / 2) * 34;
+      {holders.map(({ label, matched }, i) => {
+        const y = center + (i - (holders.length - 1) / 2) * 34;
         const path = `M ${x} ${y} Q ${controlX} ${y} ${center} ${center}`;
         return (
           <g key={label} data-passed={matched}>
@@ -25,7 +26,7 @@ export function PayoutFlow() {
       <circle cx={center} cy={center} r="72" fill="var(--color-paper-2)" stroke="var(--accent-border)" />
       <circle cx={center} cy={center} r="66" stroke="currentColor" strokeWidth="4" fill="none"
         pathLength="100" strokeDasharray="0.5 1.5" />
-      <text x={center} y="87" textAnchor="middle" fill="currentColor" fontSize="38">{matchedDividends}/{demoHolders.length}</text>
+      <text x={center} y="87" textAnchor="middle" fill="currentColor" fontSize="38">{holders.filter(holder => holder.matched).length}/{holders.length}</text>
       <text x={center} y="109" textAnchor="middle" fill="var(--color-ink-2)" fontSize="13">Local checks</text>
     </svg>
   );

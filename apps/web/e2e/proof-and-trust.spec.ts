@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import deployment from "../src/data/bsc-testnet.json" with { type: "json" };
 import current from "../src/data/current-runs.json" with { type: "json" };
 import crowd from "../src/data/flap-crowd-runs.json" with { type: "json" };
+import demo from "../src/data/flap-run-23.json" with { type: "json" };
 import { unmatchedSources, verifiedSources } from "../src/lib/proof-ledger.ts";
 
 test("the wallet-free tour distinguishes the simulation, live fork and visibility limits", async ({ page }) => {
@@ -18,13 +19,13 @@ test("the wallet-free tour distinguishes the simulation, live fork and visibilit
   await expect(page).toHaveURL("/visible");
 });
 
-test("CRFIVE separates public receipts from local checks on Home, Proof and Raise", async ({ page }, testInfo) => {
-  const token = "https://testnet.flap.sh/bnb-testnet/0xdf75fd4999bc35427ec2c78c5f263a5c05017777";
-  const flap = page.getByRole("link", { name: "CRFIVE on Flap" });
+test("the dividend run separates public receipts from local checks on Home, Proof and Raise", async ({ page }, testInfo) => {
+  const token = `https://testnet.flap.sh/bnb-testnet/${demo.token.toLowerCase()}`;
+  const flap = page.getByRole("link", { name: `${demo.symbol} on Flap` });
   await page.goto("/");
   await expect(flap).toHaveAttribute("href", token);
   await page.getByRole("link", { name: "Inspect dividends" }).click();
-  await expect(page).toHaveURL("/proof?run=10&step=dividends");
+  await expect(page).toHaveURL("/proof?run=23&step=dividends");
   await expect(flap).toHaveAttribute("href", token);
   const trail = page.locator(".receipt-trail");
   await expect(trail).toContainText("5/5");
@@ -33,18 +34,18 @@ test("CRFIVE separates public receipts from local checks on Home, Proof and Rais
   await expect(trail.getByLabel("Claim routes").getByRole("listitem")).toHaveText(["4 direct claims", "1 relayed"]);
   await expect(trail.getByText("Signed and received cUSD")).toBeVisible();
   await expect(trail.getByText("Paid gas for B")).toBeVisible();
-  await expect(trail.getByRole("link", { name: /B · relayed/ })).toHaveAttribute("href", /5f4effd7/);
+  await expect(trail.getByRole("link", { name: /B · relayed/ })).toHaveAttribute("href", new RegExp(demo.txHashes["wallet2.dividend"]));
   await trail.getByText("How the wallets checked their payouts").click();
   for (const width of [320, 360, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
-  await trail.getByRole("button", { name: "Check Run 10 on chain" }).click();
-  await expect(trail.getByRole("button", { name: /Run 10 matched/ })).toBeVisible({ timeout: 20_000 });
+  await trail.getByRole("button", { name: "Check Run 23 on chain" }).click();
+  await expect(trail.getByRole("button", { name: /Run 23 matched/ })).toBeVisible({ timeout: 20_000 });
   const status = trail.getByRole("status").filter({ hasText: "23 receipts matched" });
   await expect(status).toContainText("Private amounts not verified on chain");
   await expect(trail.getByLabel("Matched events in order").getByRole("listitem")).toHaveCount(4);
-  await expect(trail.getByRole("link", { name: /pool 0x/ })).toHaveAttribute("href", /b990694f6/i);
+  await expect(trail.getByRole("link", { name: /pool 0x/ })).toHaveAttribute("href", new RegExp(demo.pool, "i"));
   await trail.getByRole("button", { name: "Check decryption permissions" }).click();
   await expect(trail.locator(".access-sample strong")).toHaveText(["Off", "Allowed", "Off", "Off", "Off", "Off"], { timeout: 15_000 });
   for (const width of [320, 390, 768, 1024, 1440]) {
@@ -59,14 +60,14 @@ test("CRFIVE separates public receipts from local checks on Home, Proof and Rais
       await trail.locator(".receipt-scene").screenshot({ path: testInfo.outputPath(`dividends-${width}.png`), animations: "disabled" });
     }
   }
-  await trail.getByRole("link", { name: "Open Run 10 raise" }).click();
-  await expect(page.getByTestId("raise-status")).toContainText("CipherRaise Five (CRFIVE)", { timeout: 15_000 });
+  await trail.getByRole("link", { name: "Open Run 23 raise" }).click();
+  await expect(page.getByTestId("raise-status")).toContainText(`${demo.name} (${demo.symbol})`, { timeout: 15_000 });
   await expect(flap).toHaveAttribute("href", token);
-  await expect(page.getByRole("link", { name: "See five payouts" })).toHaveAttribute("href", "/proof?run=10&step=dividends");
+  await expect(page.getByRole("link", { name: "See five payouts" })).toHaveAttribute("href", "/proof?run=23&step=dividends");
   await page.getByTestId("raise-timeline").getByRole("button", { name: /Launch/ }).click();
-  await expect(page.getByRole("region", { name: "Launch evidence" }).getByRole("link", { name: /^Launch / })).toHaveAttribute("href", /2ed10ab69ecbe2b4/);
-  for (const address of ["df75fd4999bc3542", "b990694f6e6de365", "f1a5b6b646023d56"]) {
-    await expect(page.locator(`a[href*="testnet.bscscan.com/address/0x${address}" i]`).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Launch evidence" }).getByRole("link", { name: /^Launch / })).toHaveAttribute("href", new RegExp(demo.txHashes.launch));
+  for (const address of [demo.token, demo.pool, demo.taxVault]) {
+    await expect(page.locator(`a[href*="testnet.bscscan.com/address/${address}" i]`).first()).toBeVisible();
   }
 });
 
@@ -81,6 +82,15 @@ test("links already shared to older runs still open, and point to the current on
     await expect(trail).toContainText("Run 22 · 14 receipts");
     await expect(trail).toContainText("v1.5.0");
   }
+  await page.goto("/proof?run=10&step=dividends");
+  const trail = page.locator(".receipt-trail");
+  await expect(trail).toContainText("Run 10 · Flap v3.0.0 · 23 receipts");
+  await expect(trail.getByRole("link", { name: "CRFIVE on Flap" })).toBeVisible();
+  await expect(trail.getByText("Local pass")).toHaveCount(5);
+  await trail.getByRole("button", { name: "Check Run 10 on chain" }).click();
+  await expect(trail.getByText("23 receipts matched")).toBeVisible({ timeout: 20_000 });
+  await trail.getByRole("link", { name: "See Run 23 on the current version" }).click();
+  await expect(page).toHaveURL("/proof?run=23&step=dividends");
   for (const [run, result] of [[8, /11 receipts matched · v1.3 settings confirmed/], [13, /12 receipts matched · v1.4 settings confirmed/]] as const) {
     await page.goto(`/proof?run=${run}`);
     await page.getByRole("button", { name: `Check Run ${run} on chain` }).click();
@@ -95,7 +105,7 @@ test("main pages send visitors only to runs that are still featured", async ({ p
     await expect(page.locator("h1").first()).toBeVisible();
     const links = await page.locator("a[href]").evaluateAll(items => items.map(item => item.getAttribute("href")!));
     for (const address of retired) expect(links.filter(link => link.startsWith(`/raise/${address}`)), path).toEqual([]);
-    expect(links.filter(link => /^\/proof\?.*run=(4|7|8|13)\b/.test(link)), path).toEqual([]);
+    expect(links.filter(link => /^\/proof\?.*run=(4|7|8|10|13)\b/.test(link)), path).toEqual([]);
   }
 });
 
@@ -134,8 +144,8 @@ test("a raise that missed its minimum crowd shows its total as sealed, with its 
 
 test("the payout shortcut from a legacy launch opens the five dividend checks", async ({ page }) => {
   await page.goto("/proof?step=launch");
-  await page.getByRole("link", { name: "See five checked payouts in Run 10" }).click();
-  await expect(page).toHaveURL("/proof?run=10&step=dividends");
+  await page.getByRole("link", { name: "See five checked payouts in Run 23" }).click();
+  await expect(page).toHaveURL("/proof?run=23&step=dividends");
   await expect(page.getByText("Local pass")).toHaveCount(5);
 });
 
@@ -218,11 +228,11 @@ for (const width of [320, 1440]) {
     await checks.getByText("Reproduce the checks").click();
     await expect(checks).toContainText("test kit");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    for (const run of [10, 22]) {
+    for (const run of [23, 22]) {
       await checks.getByRole("link", { name: `Run ${run} testnet receipts` }).click();
       await expect(page).toHaveURL(`/proof?run=${run}&step=launch`);
       await expect(page.getByRole("group", { name: "Recorded milestones" }).getByRole("button", { pressed: true })).toContainText("Launch");
-      await expect(page.locator('.receipt-trail a[href*="/tx/"]')).toHaveCount(run === 10 ? 4 : 1);
+      await expect(page.locator('.receipt-trail a[href*="/tx/"]')).toHaveCount(run === 23 ? 4 : 1);
       await page.goBack();
     }
   });
@@ -277,7 +287,7 @@ for (const width of [360, 1440]) {
     await trail.getByRole("button", { name: "Flap" }).click();
     await expect(page).toHaveURL("/proof");
     await expect(page.getByText("Wrong network", { exact: false })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Check Run 10 on chain" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Check Run 23 on chain" })).toBeVisible();
   });
 
   test(`wallet-free receipt trail and cap comparison at ${width}px`, async ({ page }) => {
@@ -327,12 +337,12 @@ for (const width of [360, 1440]) {
 test("the evidence ledger labels each claim and separates scope from BscScan receipts", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/proof");
-  const first = page.getByTestId("proof-testnet").locator(".ledger-list > li").filter({ hasText: "CRFIVE" });
+  const first = page.getByTestId("proof-testnet").locator(".ledger-list > li").filter({ hasText: demo.symbol });
   await first.getByRole("button").press("Enter");
   await expect(first.getByText("Scope")).toBeVisible();
   const receipts = first.getByRole("list", { name: "BscScan receipts" });
   await expect(receipts.getByRole("link")).toHaveCount(5);
-  await expect(receipts.getByRole("link", { name: /Wallet B · relayed/ })).toHaveAttribute("href", /5f4effd7/);
+  await expect(receipts.getByRole("link", { name: /Wallet B · relayed/ })).toHaveAttribute("href", new RegExp(demo.txHashes["wallet2.dividend"]));
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await first.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
@@ -402,11 +412,11 @@ test("the payout diagram leads to receipts and evidence tabs work by keyboard", 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/proof");
   const payout = page.getByRole("button", { name: /See dividends. 5 of 5 local payout checks passed/ });
-  const check = page.getByRole("button", { name: "Check Run 10 on chain" });
+  const check = page.getByRole("button", { name: "Check Run 23 on chain" });
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     const raise = page.locator(".trail-toolbar a");
-    await expect(raise).toHaveAccessibleName(width <= 768 ? "Open raise" : "Open Run 10 raise");
+    await expect(raise).toHaveAccessibleName(width <= 768 ? "Open raise" : "Open Run 23 raise");
     await expect(check).toBeInViewport({ ratio: 1 });
     await expect(payout).toBeInViewport({ ratio: 1 });
     await payout.press("Enter");

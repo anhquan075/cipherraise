@@ -5,10 +5,10 @@ import eight from "../data/openfour-run-8.json" with { type: "json" };
 import thirteen from "../data/openfour-run-13.json" with { type: "json" };
 import twentyTwo from "../data/openfour-run-22.json" with { type: "json" };
 import current from "../data/current-runs.json" with { type: "json" };
-import { demoHolders, flapDemo } from "./flap-demo.ts";
+import { flapRuns, holdersOf, type FlapRun } from "./flap-demo.ts";
 
 const { evidence } = deployment.cipherraise;
-const { confidentialQuoteToken, confidentialWbnbToken, launcherFactory: historicalFlapFactory } = deployment.previousDeployments.v3_0_0;
+const { confidentialQuoteToken, confidentialWbnbToken } = deployment.previousDeployments.v3_0_0;
 const { ev4 } = evidence.runs;
 const seven = deployment.openfour.run;
 const { openfour_v1_3_0, openfour_v1_4_0 } = deployment.openfour.previousFactories;
@@ -21,6 +21,8 @@ const forkRuns = {
 };
 export type ForkRun = keyof typeof forkRuns;
 export const isForkRun = (run: RecordedRun): run is ForkRun => run in forkRuns;
+/** The five-wallet Flap runs that went on to trades and dividends. */
+export const isFlapRun = (run: RecordedRun): run is FlapRun => run in flapRuns;
 export const runFourPool = "0x208c9e67b54824fe11ce30f06fb02338346c644e";
 export const quoteRate = 10n ** 12n;
 const budgetOf = (run: { total: string; leftoverWei: string }) => ({ total: BigInt(run.total), leftoverWei: BigInt(run.leftoverWei) });
@@ -66,7 +68,7 @@ const payouts = parseAbi([
   "event ConfidentialTransfer(address indexed from, address indexed to, bytes32 indexed amount)",
 ]);
 
-export type RecordedRun = 4 | 7 | 8 | 10 | 13 | 17 | 22;
+export type RecordedRun = 4 | 7 | 8 | 10 | 13 | 17 | 22 | 23;
 const same = (a: string | null, b: string) => a?.toLowerCase() === b.toLowerCase();
 
 export function matchesBudget(total: bigint, spent: bigint, leftoverWei: bigint, units: bigint, expected = runSevenBudget) {
@@ -107,10 +109,10 @@ export function matchesTrade(tx: TransactionReceipt, direction: "buy" | "sell", 
 export async function checkPermissions(client: PublicClient, run: Exclude<RecordedRun, 17>) {
   if (await client.getChainId() !== 97) throw new Error("Wrong network");
   const blockNumber = await client.getBlockNumber();
-  const flap = run === 10 ? flapDemo : run === 4 ? ev4 : null;
+  const flap = isFlapRun(run) ? flapRuns[run] : run === 4 ? ev4 : null;
   const record = isForkRun(run) ? forkRuns[run].record : flap!;
   const wallets = record.wallets as Address[];
-  if (new Set(wallets.map(w => w.toLowerCase())).size !== (run === 10 ? 5 : 3)) throw new Error("Unexpected wallet count");
+  if (new Set(wallets.map(w => w.toLowerCase())).size !== (isFlapRun(run) ? 5 : 3)) throw new Error("Unexpected wallet count");
   const owner = flap ? 1 : 0;
   const config = { abi: accessAbi, blockNumber };
   const [address, handle] = await Promise.all([
@@ -147,7 +149,7 @@ export function matchesPayout(
 }
 
 function matchesMarket(
-  record: typeof ev4 | typeof flapDemo, pool: string, trader: string,
+  record: typeof ev4 | (typeof flapRuns)[FlapRun], pool: string, trader: string,
   launch: TransactionReceipt, buy: TransactionReceipt, sell: TransactionReceipt, sync: TransactionReceipt,
 ) {
   const launched = parseEventLogs({ abi: flapEvents, logs: launch.logs, eventName: "TokenLaunched" });
@@ -206,20 +208,21 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
       ? "matched" : "mismatch";
   }
   try {
-    if (run === 10) return await checkFiveWallets();
+    if (isFlapRun(run)) return await checkFiveWallets(run);
     return await checkFork(run);
   } finally {
     active = false;
   }
-  async function checkFiveWallets() {
-    const { launcher, shareToken, taxVault, pool, wallets, txHashes: h } = flapDemo;
+  async function checkFiveWallets(run: FlapRun) {
+    const record = flapRuns[run];
+    const { launcher, shareToken, taxVault, pool, wallets, creator, factory, quoteToken, txHashes: h } = record;
     const { portal, v2Router, quoteUsd } = deployment.flap;
     const [create, close, finalize, unwrap, launch, buy, sell, sync, holders] = await Promise.all([
       receipt(h.create, portal), receipt(h.close, launcher), receipt(h.finalize, launcher),
-      receipt(h.finalizeUnwrap, confidentialQuoteToken), receipt(h.launch, launcher),
+      receipt(h.finalizeUnwrap, quoteToken), receipt(h.launch, launcher),
       receipt(h["swap.buy"], v2Router), receipt(h["swap.sell"], v2Router), receipt(h["vault.syncRevenue"], taxVault),
-      Promise.all(demoHolders.map(({ address, contribution, share, dividend }) => Promise.all([
-        contributed(h[contribution], confidentialQuoteToken, launcher, address),
+      Promise.all(holdersOf(run).map(({ address, contribution, share, dividend }) => Promise.all([
+        contributed(h[contribution], quoteToken, launcher, address),
         receipt(h[share], launcher), receipt(h[dividend], taxVault),
       ]))),
     ]);
@@ -232,19 +235,19 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
     if (!total) return "mismatch";
     return new Set(wallets.map(w => w.toLowerCase())).size === 5
       && close.blockNumber < finalize.blockNumber && finalize.blockNumber < unwrap.blockNumber
-      && unwrap.blockNumber < launch.blockNumber && same(create.from, wallets[0])
-      && created.some(({ address, args }) => same(address, historicalFlapFactory)
-        && same(args.factory, address) && same(args.launcher, launcher) && same(args.creator, wallets[0]))
+      && unwrap.blockNumber < launch.blockNumber && same(create.from, creator)
+      && created.some(({ address, args }) => same(address, factory)
+        && same(args.factory, address) && same(args.launcher, launcher) && same(args.creator, creator))
       && closed.some(log => same(log.address, launcher))
-      && unwrapped.some(({ address, args }) => same(address, quoteUsd) && same(args.from, confidentialQuoteToken)
+      && unwrapped.some(({ address, args }) => same(address, quoteUsd) && same(args.from, quoteToken)
         && same(args.to, launcher) && args.value === total * quoteRate)
-      && matchesMarket(flapDemo, pool, wallets[3], launch, buy, sell, sync)
+      && matchesMarket(record, pool, wallets[3], launch, buy, sell, sync)
       && holders.every(([deposit, share, dividend], i) => deposit && share && dividend
         && create.blockNumber < deposit.blockNumber && deposit.blockNumber < close.blockNumber
         && launch.blockNumber < share.blockNumber && share.blockNumber < buy.blockNumber
         && sync.blockNumber < dividend.blockNumber
         && matchesPayout(share, "Claimed", launcher, shareToken, wallets[i])
-        && matchesPayout(dividend, "TaxClaimed", taxVault, confidentialQuoteToken,
+        && matchesPayout(dividend, "TaxClaimed", taxVault, quoteToken,
           wallets[i], wallets[i], i === 1 ? wallets[0] : wallets[i]))
       ? "matched" : "mismatch";
   }

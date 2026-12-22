@@ -4,13 +4,12 @@ import { ArrowRight, ChevronDown, ExternalLink, Receipt, Users, Lock, Wallet, Se
 import { FactStrip } from "./FactStrip";
 import { DetailRows } from "./DetailRows";
 import { Link, useSearchParams } from "react-router-dom";
-import { proofHashes, RUN_FOUR, RUN_SEVEN, RUN_EIGHT, RUN_TEN, RUN_THIRTEEN, RUN_TWENTY_TWO } from "../lib/proof-ledger";
-import { demoHolders, dividendDemo, flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
+import { proofHashes, RUN_FOUR, RUN_SEVEN, RUN_EIGHT, RUN_TEN, RUN_THIRTEEN, RUN_TWENTY_THREE, RUN_TWENTY_TWO } from "../lib/proof-ledger";
+import { dividendDemo, flapRuns, flapTokenUrl, holdersOf, type FlapRun } from "../lib/flap-demo";
 import eight from "../data/openfour-run-8.json";
 import thirteen from "../data/openfour-run-13.json";
 import twentyTwo from "../data/openfour-run-22.json";
 import { currentRuns, type CurrentRun } from "../lib/current-runs";
-import { currentRaise } from "../lib/recorded-raises";
 import { FlapMark } from "./FlapMark";
 import { FourMemeMark } from "./FourMemeMark";
 import { RecordedCheck } from "./RecordedCheck";
@@ -22,14 +21,13 @@ import { MotionCollapse, MotionSwap } from "./MotionSwap";
 const { runs } = DEPLOYMENTS.cipherraise.evidence;
 const txHashes = proofHashes(DEPLOYMENTS);
 
-/** The tabs open Runs 10 and 22. Runs 4, 7, 8 and 13 used older contracts and open only from links already shared. */
+/** The tabs open Runs 23 and 22. Runs 4, 7, 8, 10 and 13 used older contracts and open only from links already shared. */
 const forkRuns = {
   7: { trail: RUN_SEVEN, run: DEPLOYMENTS.openfour.run },
   8: { trail: RUN_EIGHT, run: eight },
   13: { trail: RUN_THIRTEEN, run: thirteen },
   22: { trail: RUN_TWENTY_TWO, run: twentyTwo },
 };
-const flapVersion = "v3.0.0";
 
 const glyphs = {
     Close: <>
@@ -96,13 +94,15 @@ function Milestone({ title }: { title: (typeof RUN_FOUR)[number]["title"] }) {
   );
 }
 
-function DividendBreakdown({ facts }: { facts: (typeof RUN_TEN)[number]["facts"] }) {
-  const direct = demoHolders.filter(holder => holder.result.claim === "direct").length;
+function DividendBreakdown({ run, facts }: { run: FlapRun; facts: (typeof RUN_TEN)[number]["facts"] }) {
+  const holders = holdersOf(run);
+  const { rule, permissionBlock } = flapRuns[run];
+  const direct = holders.filter(holder => holder.result.claim === "direct").length;
   return (
     <div className="dividend-breakdown">
       <FactStrip label="Claim routes" items={[
         [Wallet, `${direct} direct claims`],
-        [Send, `${demoHolders.length - direct} relayed`],
+        [Send, `${holders.length - direct} relayed`],
       ]} />
       <DetailRows rows={facts} />
       <details className="preset-method">
@@ -111,9 +111,9 @@ function DividendBreakdown({ facts }: { facts: (typeof RUN_TEN)[number]["facts"]
           ["Local check", "Decrypted cUSD after claim minus balance before"],
           ["Result", "All five increases matched the formula"],
         ]} />
-        <code>{flapDemo.rule}</code>
+        <code>{rule}</code>
         <DetailRows rows={[
-          ["Permissions", `Block ${flapDemo.permissionBlock} · Owner only among five wallets`],
+          ["Permissions", `Block ${permissionBlock} · Owner only among five wallets`],
           ["Method", "One operator · Scripted, not a browser extension"],
           ["Receipts", "Cannot prove private amounts"],
         ]} />
@@ -129,15 +129,17 @@ export function ReceiptTrail() {
   const forkNumber = ([7, 8, 13, 22] as const).find(n => params.get("run") === String(n));
   const fork = forkNumber !== undefined;
   const legacy = params.get("run") === "4" || (!params.has("run") && params.has("step"));
-  const number = forkNumber ?? (legacy ? 4 : 10);
-  const trail = forkNumber ? forkRuns[forkNumber].trail : legacy ? RUN_FOUR : RUN_TEN;
+  const five: FlapRun | null = fork || legacy ? null : params.get("run") === "10" ? 10 : 23;
+  const number = forkNumber ?? five ?? 4;
+  const matched = five ? holdersOf(five).filter(holder => holder.matched).length : 0;
+  const trail = forkNumber ? forkRuns[forkNumber].trail : !five ? RUN_FOUR : five === 10 ? RUN_TEN : RUN_TWENTY_THREE;
   const index = Math.max(0, trail.findIndex(({ title }) => title.toLowerCase() === params.get("step")));
-  const run = forkNumber ? forkRuns[forkNumber].run : legacy ? runs.ev4 : flapDemo;
+  const run = forkNumber ? forkRuns[forkNumber].run : five ? flapRuns[five] : runs.ev4;
   const total = trail.reduce((sum, stage) => sum + stage.receipts.length, 0);
   function select(nextFork: boolean, stage?: string) {
     const next = new URLSearchParams(params);
     if (nextFork) next.set("run", String(forkNumber ?? 22));
-    else if (stage || legacy) next.set("run", legacy ? "4" : "10");
+    else if (stage || (!fork && five !== 23)) next.set("run", String(number));
     else next.delete("run");
     if (stage) next.set("step", stage.toLowerCase());
     else next.delete("step");
@@ -168,13 +170,13 @@ export function ReceiptTrail() {
       </div>
       <div className="trail-overview">
         <div className="stack-sm">
-          <p className="trail-kicker num">BSC Testnet · Run {number}{!fork && ` · ${launcherLabel(flapVersion)}`} · {total} receipts</p>
-          <h2>{number === 10 ? (
-            <a href={flapTokenUrl(flapDemo.token)} target="_blank" rel="noreferrer">
-              CRFIVE on Flap <ExternalLink size={20} aria-hidden="true" />
+          <p className="trail-kicker num">BSC Testnet · Run {number}{!fork && ` · ${launcherLabel(five ? flapRuns[five].version : "v3.0.0")}`} · {total} receipts</p>
+          <h2>{five ? (
+            <a href={flapTokenUrl(flapRuns[five].token)} target="_blank" rel="noreferrer">
+              {flapRuns[five].symbol} on Flap <ExternalLink size={20} aria-hidden="true" />
             </a>
           ) : fork ? "From raise to returned quote" : "From raise to dividend"}</h2>
-          {number === 10 ? <FactStrip label="Scope of verification" items={[
+          {five ? <FactStrip label="Scope of verification" items={[
             [Users, "1 operator · 5 scripted wallets"],
             [Receipt, "Public claim receipts"],
             [Lock, "Payout amounts checked locally only"],
@@ -186,10 +188,10 @@ export function ReceiptTrail() {
             [Receipt, "Dividend amounts unchecked"],
           ]} />}
         </div>
-        {number === 10 && <button className="payout-score" type="button" aria-controls="milestone-receipts"
-          aria-label={`See dividends. ${matchedDividends} of ${flapDemo.results.length} local payout checks passed.`}
+        {five && <button className="payout-score" type="button" aria-controls="milestone-receipts"
+          aria-label={`See dividends. ${matched} of ${flapRuns[five].results.length} local payout checks passed.`}
           onClick={showDividends}>
-          <PayoutFlow />
+          <PayoutFlow run={five} />
           <span>See dividends <ArrowRight size={15} aria-hidden="true" /></span>
         </button>}
         <RecordedCheck key={run.launcher} run={number} primary />
@@ -226,7 +228,7 @@ export function ReceiptTrail() {
                 Step {index + 1}/{trail.length} · {step.receipts.length} of {total} receipts
               </span>
               <h3 className="row-wrap">{step.route[0]} <ArrowRight aria-label="to" size={21} /> {step.route[1]}</h3>
-              {number === 10 && last ? <DividendBreakdown facts={step.facts} /> : <DetailRows rows={step.facts} />}
+              {five && last ? <DividendBreakdown run={five} facts={step.facts} /> : <DetailRows rows={step.facts} />}
               {last && <Link className="accent-link inference-link" to="/visible">What can observers infer? <ArrowRight size={14} aria-hidden="true" /></Link>}
             </MotionSwap>
             <button type="button" className={`btn btn--sm ${last ? "btn--ghost" : "btn--primary"}`}
@@ -241,7 +243,7 @@ export function ReceiptTrail() {
                 <li key={key}>
                   <a href={txUrl(txHashes[key])} target="_blank" rel="noreferrer">
                     {label}
-                    {number === 10 && last && <span className="ok-txt">Local {flapDemo.results[i].localCheck}</span>}
+                    {five && last && <span className="ok-txt">Local {flapRuns[five].results[i].localCheck}</span>}
                     <span className="num">{shortHex(txHashes[key])}</span>
                     <ExternalLink size={14} aria-hidden="true" />
                   </a>
@@ -252,10 +254,10 @@ export function ReceiptTrail() {
         </div>
       </div>
       <div className="row-between">
-        {number === 22 ? <span className="meta-txt">New raises use the same factory and version.</span>
+        {number === 22 || five === 23 ? <span className="meta-txt">New raises use the same factory and version.</span>
           : fork ? <Link className="accent-link" to={`/proof?run=22&step=${step.title.toLowerCase()}`}>See Run 22 on the current version</Link>
-          : legacy ? <Link className="accent-link" to={dividendDemo}>See five checked payouts in Run 10</Link>
-          : <Link className="accent-link" to={`/raise/${currentRaise.address}`}>See a raise on {launcherLabel(currentRaise.version)}</Link>}
+          : legacy ? <Link className="accent-link" to={dividendDemo}>See five checked payouts in Run 23</Link>
+          : <Link className="accent-link" to={`/proof?run=23&step=${step.title.toLowerCase()}`}>See Run 23 on the current version</Link>}
         <Link className="accent-link meta-txt" to={fork ? "/create?target=fourmeme" : "/sandbox?tour=1"}>
           {fork ? "Explore fork settings" : "Try the simulation"}
         </Link>

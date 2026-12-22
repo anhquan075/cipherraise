@@ -98,3 +98,9 @@ test("work on many wallets runs a few at a time, and the first failure is report
   await forEachLimit(3, 4, async (i) => { done.push(i); });
   assert.deepEqual(done, [0, 1, 2]);
 });
+
+test("a dividends run uses the crowd terms and has all five wallets its recording names", () => {
+  assert.deepEqual(raiseTerms("dividends", 5), raiseTerms("crowd", 5));
+  assert.throws(() => raiseTerms("dividends", 4), /exactly 5 wallets/);
+  assert.throws(() => raiseTerms("dividends", 6), /exactly 5 wallets/);
+});

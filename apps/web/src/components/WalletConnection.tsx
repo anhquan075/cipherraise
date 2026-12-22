@@ -52,7 +52,7 @@ function WalletHandoff() {
     const run = params.get("run") ?? "";
     const step = params.get("step") ?? "";
     const view = params.get("view") ?? "";
-    if (["4", "7", "8", "10"].includes(run)) route.searchParams.set("run", run);
+    if (["4", "7", "8", "10", "13", "22", "23"].includes(run)) route.searchParams.set("run", run);
     if (["raise", "close", "unwrap", "launch", "shares", "returns", "trade", "vault", "dividends"].includes(step)) route.searchParams.set("step", step);
     if (["contracts", "presets"].includes(view)) route.searchParams.set("view", view);
   }

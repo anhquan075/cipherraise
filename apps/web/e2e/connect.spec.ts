@@ -421,13 +421,19 @@ test("embedded HTTPS preview offers a new tab and a mobile link to the current r
   await page.screenshot({ path: testInfo.outputPath("connect-320.png"), animations: "disabled" });
   await dialog(page).getByRole("button", { name: "Copy link for another wallet" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-copied", `${origin}/create?target=fourmeme`);
-  await page.goto(`${origin}/proof?run=10&step=dividends&extra=ignored#skip`);
+  for (const run of [4, 7, 8, 10, 13, 22]) {
+    await page.goto(`${origin}/proof?run=${run}`);
+    await connect(page).click();
+    await expect(dialog(page).getByRole("link", { name: "Open in MetaMask Mobile" }))
+      .toHaveAttribute("href", `https://link.metamask.io/dapp/preview.example/proof?run=${run}`);
+  }
+  await page.goto(`${origin}/proof?run=23&step=dividends&extra=ignored#skip`);
   await connect(page).click();
   await expect(dialog(page).getByRole("link", { name: "Open in MetaMask Mobile" }))
-    .toHaveAttribute("href", "https://link.metamask.io/dapp/preview.example/proof?run=10&step=dividends");
+    .toHaveAttribute("href", "https://link.metamask.io/dapp/preview.example/proof?run=23&step=dividends");
   await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error("Denied"); }; });
   await dialog(page).getByRole("button", { name: "Copy link for another wallet" }).click();
-  await expect(dialog(page).getByRole("textbox")).toHaveValue(`${origin}/proof?run=10&step=dividends`);
+  await expect(dialog(page).getByRole("textbox")).toHaveValue(`${origin}/proof?run=23&step=dividends`);
 });
 
 test("a single extension can reject, retry, switch to 97 and disconnect", async ({ page }) => {

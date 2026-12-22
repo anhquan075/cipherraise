@@ -5,7 +5,7 @@ import large from "../data/flap-run-14.json" with { type: "json" };
 import modules from "../data/openfour-run-13.json" with { type: "json" };
 import twentyTwo from "../data/openfour-run-22.json" with { type: "json" };
 import { currentRuns } from "./current-runs.ts";
-import { demoHolders, flapDemo } from "./flap-demo.ts";
+import { flapRuns, holdersOf } from "./flap-demo.ts";
 import type { RaiseAction } from "./raise-receipts";
 import type { PostDeadlineActionKind } from "./post-deadline-steps";
 
@@ -37,16 +37,17 @@ export function recordedSteps(address: string): Recording {
   const { cipherraise, previousDeployments, openfour } = deployments;
   const matches = (run: { launcher: string }) => run.launcher.toLowerCase() === address.toLowerCase();
   const { runs, txHashes: t } = cipherraise.evidence;
-  if (matches(flapDemo)) {
-    const h = flapDemo.txHashes;
+  for (const run of [23, 10] as const) {
+    if (!matches(flapRuns[run])) continue;
+    const h = flapRuns[run].txHashes;
     const fund: [string, string][] = [["Create", h.create]];
     const claims: [string, string][] = [];
-    for (const { label, contribution, share } of demoHolders) {
+    for (const { label, contribution, share } of holdersOf(run)) {
       fund.push([`Contribution ${label}`, h[contribution]]);
       claims.push([`Share ${label}`, h[share]]);
     }
     claims.push(["Buy", h["swap.buy"]], ["Sell", h["swap.sell"]], ["Sync", h["vault.syncRevenue"]]);
-    for (const { label, dividend, result } of demoHolders) claims.push([`Dividend ${label} (${result.claim})`, h[dividend]]);
+    for (const { label, dividend, result } of holdersOf(run)) claims.push([`Dividend ${label} (${result.claim})`, h[dividend]]);
     return {
       Fund: fund, Close: [["Close", h.close]], Finalize: [["Finalize", h.finalize]],
       Unwrap: [["Unwrap", h.finalizeUnwrap]], Launch: [["Launch", h.launch]], Claim: claims,

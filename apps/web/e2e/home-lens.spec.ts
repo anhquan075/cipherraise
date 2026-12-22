@@ -11,7 +11,7 @@ test("the raise outcome changes the path and destination together", async ({ pag
       ["Above the cap", "Get the rest", `/raise/${current.run16.launcher}`],
       ["Wallet limit", "Full return", "/sandbox?tour=1"],
       ["Minimum missed", "Claim refund", `/raise/${current.run17.launcher}`],
-      ["Goal met", "Claim shares", "/proof?run=10&step=shares"],
+      ["Goal met", "Claim shares", "/proof?run=23&step=shares"],
     ]) {
       const button = path.getByRole("button", { name });
       await button.press("Enter");

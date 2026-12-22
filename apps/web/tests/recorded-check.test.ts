@@ -133,7 +133,7 @@ test("wrong chain, mismatched hashes and RPC errors never count as matches", asy
     getChainId: async () => chain, getTransactionReceipt: read,
   }) as unknown as PublicClient;
   const offline = async () => { throw new Error("offline"); };
-  for (const run of [4, 7, 13, 17, 22] as const) {
+  for (const run of [4, 7, 10, 13, 17, 22, 23] as const) {
     assert.equal(await checkRecordedRun(mock(56, offline), run), "network");
     assert.equal(await checkRecordedRun(mock(97, async () => ({ ...tx, transactionHash: zeroHash })), run), "mismatch");
     await assert.rejects(checkRecordedRun(mock(97, offline), run), /offline/);

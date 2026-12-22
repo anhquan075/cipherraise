@@ -2,12 +2,13 @@
 //
 //   pnpm exec tsx apps/web/scripts/record-current-runs.ts
 //
-// Writes src/data/current-runs.json (Runs 16 to 21) and src/data/openfour-run-22.json. Only hashes, addresses and values
+// Writes src/data/current-runs.json (Runs 16 to 21), src/data/openfour-run-22.json and src/data/flap-run-23.json. Only hashes, addresses and values
 // the contracts already publish go in. The amounts files in the evidence folders are never read.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
-import { createPublicClient, http, parseAbi, type Address } from "viem";
+import { createPublicClient, http, parseAbi, parseEventLogs, type Address, type Hex } from "viem";
 import { bscTestnet } from "viem/chains";
+import { dividendRecord } from "../src/lib/payout-check.ts";
 
 const RUNS = {
   run16: "testnet-run-16-oversubscribed",
@@ -17,14 +18,17 @@ const RUNS = {
   run20: "testnet-run-20-openfour-oversubscribed",
   run21: "testnet-run-21-openfour-refund",
   run22: "testnet-run-22-openfour-modules",
+  run23: "testnet-run-23-dividends",
 } as const;
-const KEPT = /^(create|close|finalize|finalizeUnwrap|launch|openCurve\.createToken|outsider\.buy|wallet\d+\.(contribute|claimTo|claimLeftoverTo|refund))$/;
+const KEPT = /^(create|close|finalize|finalizeUnwrap|launch|openCurve\.createToken|outsider\.buy|swap\.(buy|sell)|vault\.syncRevenue|wallet\d+\.(contribute|claimTo|claimLeftoverTo|refund|dividend))$/;
 const abi = parseAbi([
   "function version() view returns (string)", "function name() view returns (string)", "function symbol() view returns (string)",
   "function state() view returns (uint8)", "function minRaise() view returns (uint64)", "function hardCap() view returns (uint64)",
   "function minContributors() view returns (uint32)", "function revealedTotal() view returns (uint64)",
   "function leftoverWei() view returns (uint256)", "function paramsHash() view returns (bytes32)",
 ]);
+const launchAbi = parseAbi(["event TokenLaunched(address indexed token, address indexed pool, address indexed shareToken, address taxVault, uint256 poolQuoteWei)"]);
+const vaultAbi = parseAbi(["function cQuote() view returns (address)"]);
 const client = createPublicClient({ chain: bscTestnet, transport: http(process.env.BSC_TESTNET_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com") });
 assert.equal(await client.getChainId(), bscTestnet.id);
 const data = (name: string) => new URL(`../src/data/${name}`, import.meta.url);
@@ -55,6 +59,20 @@ for (const [id, dir] of Object.entries(RUNS)) {
     write("openfour-run-22.json", {
       chainId: 97, ...common, core: addresses.core, token: addresses.token, shareToken: addresses.shareToken, openCurveToken: addresses.openCurveToken,
       paramsHash: await read("paramsHash"), total: String(revealedTotal), leftoverWei: String(await read("leftoverWei")), txHashes,
+    });
+  } else if (id === "run23") {
+    // The wallets' own checks: one line for each dividend, then one for who may open the dividend records.
+    const lines = readFileSync(new URL(`../../../evidence/${dir}/dividends-checked.txt`, import.meta.url), "utf8").trim().split("\n");
+    assert.equal(lines.length, 6);
+    assert.ok(lines.every((line) => line.endsWith(": yes")));
+    const receipts = await Promise.all(["create", "launch"].map((step) => client.getTransactionReceipt({ hash: txHashes[step] as Hex })));
+    const [launched] = parseEventLogs({ abi: launchAbi, logs: receipts[1].logs });
+    const results = lines.slice(0, 5).map((line, i) => dividendRecord(txHashes[`wallet${i + 1}.dividend`], line.includes("(direct)"), true));
+    write("flap-run-23.json", {
+      chainId: 97, ...common, creator: receipts[0].from, quoteToken: await client.readContract({ address: launched.args.taxVault, abi: vaultAbi, functionName: "cQuote" }),
+      token: launched.args.token, shareToken: launched.args.shareToken, pool: launched.args.pool, taxVault: launched.args.taxVault, txHashes,
+      results: results.map(({ claim, localCheck, receipt }) => ({ claim, localCheck, receipt })), rule: results[0].rule,
+      permissionBlock: Number(/^block (\d+)/.exec(lines[5])![1]),
     });
   } else {
     records[id] = { ...common, txHashes };

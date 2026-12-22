@@ -1,4 +1,4 @@
-export type Mode = "launch" | "refund" | "abort" | "crowd" | "crowd-miss" | "large-crowd" | "oversubscribed";
+export type Mode = "launch" | "refund" | "abort" | "crowd" | "crowd-miss" | "large-crowd" | "oversubscribed" | "dividends";
 
 const TOKEN = 1_000_000n; // one token at 6 decimals
 
@@ -9,6 +9,11 @@ const TOKEN = 1_000_000n; // one token at 6 decimals
  */
 export function raiseTerms(mode: Mode, wallets: number) {
   const base = { minRaise: 2_000n * TOKEN, hardCap: 3_000n * TOKEN, walletCap: 3_000n * TOKEN, minContributors: 0, low: 2_100, high: 2_900 };
+  if (mode === "dividends") {
+    // The site shows this run wallet by wallet, A to E: B's dividend is relayed by A, and D trades.
+    if (wallets !== 5) throw new Error("dividends needs exactly 5 wallets");
+    return raiseTerms("crowd", wallets);
+  }
   if (mode === "crowd" || mode === "crowd-miss") {
     if (wallets < 3) throw new Error(`${mode} needs at least 3 wallets`);
     if (mode === "crowd") return { ...base, walletCap: 1_000n * TOKEN, minContributors: 3 };

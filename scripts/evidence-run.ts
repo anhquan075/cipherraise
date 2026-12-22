@@ -1,6 +1,6 @@
 // A recorded run on BSC Testnet (chain 97) with N funded wallets, for the evidence folder.
 //
-//   PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund|abort|crowd|crowd-miss|large-crowd|oversubscribed> <run-dir> [wallets=3] [saleSeconds=300]
+//   PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund|abort|crowd|crowd-miss|large-crowd|oversubscribed|dividends> <run-dir> [wallets=3] [saleSeconds=300]
 //
 //   launch : N wallets contribute different amounts (total between the minimum and the hard cap), then close, finalize,
 //            finalizeUnwrap, launch, and each wallet claims its share to its own address.
@@ -15,6 +15,9 @@
 //            script checks that neither the total nor the reason was opened and that Zama refuses to decrypt it.
 //   oversubscribed : a total above the hard cap. The pool takes the cap and each wallet gets its part of the rest back
 //            with its shares (excess-returned.txt).
+//   dividends : like crowd, with 5 wallets. Then wallet 4 buys and sells the token, the vault takes in the trading tax, and
+//            all five wallets claim a dividend. Wallet 2 signs and wallet 1 pays its gas. Each wallet checks that its cUSD
+//            went up by exactly its part (dividends-checked.txt), and that it holds its part of the token (shares-checked.txt).
 //   large-crowd : like crowd, with 30 or more wallets against a minimum crowd of 30, a few at a time. The raise is named
 //            "CipherRaise N test wallets", so nobody takes the wallets for N people. Allow 900 seconds for 50 wallets.
 //
@@ -46,6 +49,7 @@ import {
   keccak256,
   parseAbi,
   parseEther,
+  zeroHash,
   toHex,
   zeroAddress,
   type Address,
@@ -54,6 +58,8 @@ import {
 import { privateKeyToAccount } from "viem/accounts";
 import { evidenceWallets } from "./evidence-wallets.ts";
 import { gasPriceWithFloor, LAUNCH_GAS_LIMIT, RaiseState as State } from "./keeper-decision.ts";
+import { claimTypedData } from "../apps/web/src/lib/claim-typed-data.ts";
+import { payoutMatches } from "../apps/web/src/lib/payout-check.ts";
 import { classifyDecrypt } from "./amount-leak.ts";
 import { abortBudget, prepareAbort } from "./evidence-abort.ts";
 import { forEachLimit, raiseTerms, type Mode } from "./evidence-terms.ts";
@@ -70,6 +76,7 @@ const quoteAdapter = deployments.cipherraise.erc20QuoteAdapter as Address;
 const vaultFactory = deployments.cipherraise.crowdTaxVaultFactory as Address;
 const factory = deployments.cipherraise.launcherFactory as Address;
 const acl = deployments.zama.acl as Address;
+const v2Router = deployments.flap.v2Router as Address;
 
 const PORTAL_ABI = parseAbi([
   "function launcherFactoryMultiplier(address factory) view returns (bool enabled, uint16 multiplierBps)",
@@ -101,14 +108,32 @@ const LAUNCHER_ABI = parseAbi([
   "function nonzeroCount() view returns (bytes32)",
   "function hardCap() view returns (uint64)",
   "function excessUnits() view returns (uint64)",
+  "function reservedUnits() view returns (uint64)",
 ]);
-const ACL_ABI = parseAbi(["function isAllowedForDecryption(bytes32 handle) view returns (bool)"]);
+const VAULT_ABI = parseAbi([
+  "function syncRevenue() returns (uint64)",
+  "function totalRevenueSynced() view returns (uint256)",
+  "function accRevenuePerUnit() view returns (uint256)",
+  "function claimedTax(address) view returns (bytes32)",
+  "function claimNonces(address) view returns (uint256)",
+  "function claim()",
+  "function claimToWithSig(address contributor, address recipient, address relayer, uint256 deadline, bytes signature)",
+]);
+const ROUTER_ABI = parseAbi([
+  "function swapExactTokensForTokensSupportingFeeOnTransferTokens(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline)",
+]);
+const ACL_ABI = parseAbi([
+  "function persistAllowed(bytes32 handle, address account) view returns (bool)",
+  "function isAllowedForDecryption(bytes32 handle) view returns (bool)",
+]);
 const ERC20_ABI = parseAbi([
   "function mint(address to, uint256 amount)",
   "function approve(address spender, uint256 amount) returns (bool)",
+  "function balanceOf(address account) view returns (uint256)",
 ]);
 const WRAPPER_ABI = parseAbi([
   "function wrap(address to, uint256 amount) returns (bytes32)",
+  "function confidentialBalanceOf(address account) view returns (bytes32)",
   "function confidentialTransferAndCall(address to, bytes32 encryptedAmount, bytes inputProof, bytes data) returns (bytes32)",
   "function finalizeUnwrap(bytes32 unwrapRequestId, uint64 unwrapAmountCleartext, bytes decryptionProof)",
 ]);
@@ -298,6 +323,92 @@ async function checkTotalSealed(run: Run, launcher: Address, sdk: ZamaSDK, seale
 const call = (wallet: Wallet, params: Record<string, unknown>) => (gasPrice: bigint) =>
   wallet.writeContract({ ...params, gasPrice } as never);
 
+/**
+ * Wallet 4 trades on the token's own pool, anyone moves the trading tax into the vault, and every wallet claims its part.
+ * Each wallet then opens its own cUSD balance from the block before its claim and from the claim's block. The increase must be
+ * exactly what the vault's public index says for that wallet's contribution. Only yes or no is printed.
+ */
+async function payDividends(
+  run: Run, wallets: Wallet[], names: string[], token: Address, vault: Address,
+  contributions: Record<string, string>, dividends: Record<string, string>, save: () => void,
+  withSdk: <T>(i: number, use: (sdk: ZamaSDK) => Promise<T>) => Promise<T>,
+) {
+  const address = (i: number) => wallets[i].account!.address;
+  const trader = wallets[3];
+  const spend = parseEther("2500");
+  const swap = (path: Address[], amount: () => Promise<bigint>, gas: bigint) => async (gasPrice: bigint) => call(trader, {
+    address: v2Router, abi: ROUTER_ABI, functionName: "swapExactTokensForTokensSupportingFeeOnTransferTokens",
+    args: [await amount(), 0n, path, address(3), BigInt(Math.floor(Date.now() / 1000) + 1200)], gas,
+  })(gasPrice);
+  const held = () => publicClient.readContract({ address: token, abi: ERC20_ABI, functionName: "balanceOf", args: [address(3)] });
+  await run.tx("swap.mint", names[3], call(trader, { address: quoteUsd, abi: ERC20_ABI, functionName: "mint", args: [address(3), spend], gas: 200_000n }));
+  await run.tx("swap.approve", names[3], call(trader, { address: quoteUsd, abi: ERC20_ABI, functionName: "approve", args: [v2Router, spend], gas: 100_000n }));
+  await run.tx("swap.buy", names[3], swap([quoteUsd, token], async () => spend, 2_000_000n));
+  await run.tx("swap.approveToken", names[3], async (gasPrice) =>
+    call(trader, { address: token, abi: ERC20_ABI, functionName: "approve", args: [v2Router, await held()], gas: 100_000n })(gasPrice));
+  await run.tx("swap.sell", names[3], swap([token, quoteUsd], async () => (await held()) * 8n / 10n, 3_000_000n));
+  await run.tx("vault.syncRevenue", names[0], call(wallets[0], { address: vault, abi: VAULT_ABI, functionName: "syncRevenue", gas: 3_000_000n }));
+  if (await publicClient.readContract({ address: vault, abi: VAULT_ABI, functionName: "totalRevenueSynced" }) === 0n) {
+    throw new Error("the vault took in no trading tax");
+  }
+
+  const lines: string[] = [];
+  for (let i = 0; i < wallets.length; i++) {
+    const relayed = i === 1;
+    const receipt = await run.tx(`${names[i]}.dividend`, names[i], async (gasPrice) => {
+      if (!relayed) return call(wallets[i], { address: vault, abi: VAULT_ABI, functionName: "claim", gas: 3_000_000n })(gasPrice);
+      const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
+      const nonce = await publicClient.readContract({ address: vault, abi: VAULT_ABI, functionName: "claimNonces", args: [address(i)] });
+      const signature = await wallets[i].signTypedData({
+        account: wallets[i].account!,
+        ...claimTypedData({
+          kind: "vault", chainId: 97, verifyingContract: vault, contributor: address(i), recipient: address(i),
+          relayer: address(0), nonce, deadline,
+        }),
+      } as never);
+      return call(wallets[0], {
+        address: vault, abi: VAULT_ABI, functionName: "claimToWithSig",
+        args: [address(i), address(i), address(0), deadline, signature], gas: 3_000_000n,
+      })(gasPrice);
+    });
+    if (!dividends[names[i]]) {
+      const balance = (blockNumber: bigint) =>
+        publicClient.readContract({ address: cUsd, abi: WRAPPER_ABI, functionName: "confidentialBalanceOf", args: [address(i)], blockNumber });
+      const paid = (blockNumber: bigint) =>
+        publicClient.readContract({ address: vault, abi: VAULT_ABI, functionName: "claimedTax", args: [address(i)], blockNumber });
+      const at = receipt.blockNumber;
+      const [before, after, paidBefore, paidAfter, accumulator] = await Promise.all([
+        balance(at - 1n), balance(at), paid(at - 1n), paid(at),
+        publicClient.readContract({ address: vault, abi: VAULT_ABI, functionName: "accRevenuePerUnit", blockNumber: at }),
+      ]);
+      if (paidBefore !== zeroHash) throw new Error(`${names[i]} had already claimed a dividend`);
+      const clear = await withSdk(i, (sdk) => sdk.decryption.decryptValues([
+        { encryptedValue: before, contractAddress: cUsd }, { encryptedValue: after, contractAddress: cUsd },
+        { encryptedValue: paidAfter, contractAddress: vault },
+      ]));
+      const [start, end, entitled] = [before, after, paidAfter].map((handle) => BigInt(clear[handle] as bigint));
+      if (!payoutMatches(BigInt(contributions[names[i]]), start, end, { kind: "dividend", accumulator, paidBefore: 0n, paidAfter: entitled })) {
+        throw new Error(`${names[i]}: the dividend is not the expected part`);
+      }
+      dividends[names[i]] = (end - start).toString();
+      save();
+    }
+    lines.push(`${names[i]} (${relayed ? "relayed by wallet1" : "direct"}): its cUSD went up by exactly its dividend: yes`);
+  }
+
+  // Who may open each wallet's dividend record: its owner, none of the other four, and not the public.
+  const blockNumber = await publicClient.getBlockNumber();
+  for (let i = 0; i < wallets.length; i++) {
+    const handle = await publicClient.readContract({ address: vault, abi: VAULT_ABI, functionName: "claimedTax", args: [address(i)], blockNumber });
+    const allowed = await Promise.all(wallets.map((_, j) =>
+      publicClient.readContract({ address: acl, abi: ACL_ABI, functionName: "persistAllowed", args: [handle, address(j)], blockNumber })));
+    if (allowed.some((yes, j) => yes !== (i === j)) || await isPublic(handle)) throw new Error(`${names[i]}: someone else may open its dividend`);
+  }
+  lines.push(`block ${blockNumber}: only its owner, among the five wallets and the public, may open each dividend record: yes`);
+  writeFileSync(run.file("dividends-checked.txt"), `${lines.join("\n")}\n`);
+  console.log(lines.join("\n"));
+}
+
 // ---- the run -----------------------------------------------------------------------------------------------------
 
 async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk: Hex) {
@@ -343,7 +454,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
   const gasMoney = parseEther(mode === "large-crowd" ? "0.0012" : "0.006");
   const names = wallets.map((_, i) => `wallet${i + 1}`);
 
-  type Amounts = { contributions: Record<string, string>; wraps: Record<string, string>; shares?: Record<string, string>; totals?: Record<string, string> };
+  type Amounts = { contributions: Record<string, string>; wraps: Record<string, string>; shares?: Record<string, string>; dividends?: Record<string, string>; totals?: Record<string, string> };
   let amounts = run.readJson<Amounts>("amounts.private.json", { contributions: {}, wraps: {} });
   if (Object.keys(amounts.contributions).length !== n) {
     if (run.steps.length) throw new Error("cannot replace amounts after starting a run");
@@ -370,8 +481,8 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
       FLAP_RAISE_CONFIG,
       [
         {
-          name: mode === "large-crowd" ? `CipherRaise ${n} test wallets` : `CipherRaise ${mode}`,
-          symbol: { launch: "EVLCH", refund: "EVRFD", abort: "EVABT", crowd: "EVCRD", "crowd-miss": "EVMIS", "large-crowd": "EVBIG", oversubscribed: "EVOVR" }[mode],
+          name: mode === "large-crowd" ? `CipherRaise ${n} test wallets` : mode === "dividends" ? "CipherRaise Dividends" : `CipherRaise ${mode}`,
+          symbol: { launch: "EVLCH", refund: "EVRFD", abort: "EVABT", crowd: "EVCRD", "crowd-miss": "EVMIS", "large-crowd": "EVBIG", oversubscribed: "EVOVR", dividends: "CRDIV" }[mode],
           meta: "ipfs://cipherraise-evidence-run",
           salt: mineTaxTokenSalt(),
           minRaise,
@@ -616,6 +727,16 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
       if (process.exitCode) throw new Error("the excess was not returned as expected");
     }
     console.log(`[proven] launched ${token}; ${n} wallets claimed their shares`);
+    if (mode === "dividends") {
+      const [reserved, total] = await Promise.all((["reservedUnits", "revealedTotal"] as const)
+        .map((functionName) => publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName })));
+      const right = names.map((name) => BigInt(shares[name]) === (BigInt(amounts.contributions[name]) * reserved) / total);
+      writeFileSync(run.file("shares-checked.txt"), `${names.map((name, i) => `${name}: holds exactly its part of the token: ${right[i] ? "yes" : "NO"}`).join("\n")}\n`);
+      if (right.includes(false)) throw new Error("a share is not the expected part; see shares-checked.txt");
+      amounts.dividends ??= {};
+      const save = () => run.writeJson("amounts.private.json", amounts);
+      await payDividends(run, wallets, names, token as Address, taxVault as Address, amounts.contributions, amounts.dividends, save, withSdk);
+    }
   }
 
   run.markdown();
@@ -623,7 +744,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
   console.log(`record written to ${run.dir}. Next: tsx scripts/check-no-amount-leak.ts ${run.dir}`);
 }
 
-const MODES: Mode[] = ["launch", "refund", "abort", "crowd", "crowd-miss", "large-crowd", "oversubscribed"];
+const MODES: Mode[] = ["launch", "refund", "abort", "crowd", "crowd-miss", "large-crowd", "oversubscribed", "dividends"];
 const [mode, dir, wallets = "3", seconds = "300"] = process.argv.slice(2);
 const key = process.env.PRIVATE_KEY as Hex | undefined;
 if (!key || !dir || !MODES.includes(mode as Mode)) {

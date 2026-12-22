@@ -3,9 +3,9 @@ import { useState } from "react";
 import { Check, ExternalLink, ScanLine } from "lucide-react";
 import { FactStrip } from "./FactStrip";
 import { addressUrl, shortHex } from "../lib/contracts";
-import { checkPermissions, checkRecordedRun, quoteRate, runFourPool, budgets, isForkRun, type ForkRun, type RecordedRun } from "../lib/recorded-check";
+import { checkPermissions, checkRecordedRun, quoteRate, runFourPool, budgets, isFlapRun, isForkRun, type ForkRun, type RecordedRun } from "../lib/recorded-check";
 import { MotionCollapse, MotionSwap } from "./MotionSwap";
-import { flapDemo } from "../lib/flap-demo";
+import { flapRuns } from "../lib/flap-demo";
 
 const outcomes = {
   4: "10 receipts matched",
@@ -15,13 +15,14 @@ const outcomes = {
   13: "12 receipts matched · v1.4 settings confirmed",
   17: "Zero published in place of the total · 3 refunds matched the original wallets",
   22: "11 receipts matched · v1.5 settings confirmed",
+  23: "23 receipts matched",
 };
 
 export function RecordedCheck({ run, primary = false }: { run: RecordedRun; primary?: boolean }) {
   const [state, setState] = useState<"idle" | "pending" | "matched" | "mismatch" | "network" | "unavailable">("idle");
   const [progress, setProgress] = useState({ count: 0, backup: false });
-  const total = { 4: 10, 7: 10, 8: 11, 10: 23, 13: 12, 17: 4, 22: 11 }[run];
-  const pool = run === 10 ? flapDemo.pool : runFourPool;
+  const total = { 4: 10, 7: 10, 8: 11, 10: 23, 13: 12, 17: 4, 22: 11, 23: 23 }[run];
+  const pool = isFlapRun(run) ? flapRuns[run].pool : runFourPool;
   const messages = {
     idle: `Check ${total} public receipts. No wallet needed.`,
     pending: progress.backup ? "Retrying on a second BSC Testnet node..." : "Reading BSC Testnet receipts...",
@@ -68,9 +69,9 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
           <div className="market-result">
             <FactStrip label="Matched events in order" items={[
               [Check, "Portal launch"],
-              [Check, `Wallet ${run === 10 ? "D" : "C"} buy and sell`],
+              [Check, `Wallet ${isFlapRun(run) ? "D" : "C"} buy and sell`],
               [Check, "Vault revenue sync"],
-              [Check, run === 10 ? "5 dividend claims" : "2 dividend claims"],
+              [Check, isFlapRun(run) ? "5 dividend claims" : "2 dividend claims"],
             ]} />
             <a className="accent-link row-wrap" href={addressUrl(pool)} target="_blank" rel="noreferrer">
               pool {shortHex(pool)} <ExternalLink size={14} aria-hidden="true" />
@@ -112,9 +113,9 @@ function BudgetBreakdown({ run }: { run: ForkRun }) {
 
 function PermissionSample({ run }: { run: Exclude<RecordedRun, 17> }) {
   const [result, setResult] = useState<Awaited<ReturnType<typeof checkPermissions>> | "loading" | "error" | null>(null);
-  const flap = run === 4 || run === 10;
+  const flap = run === 4 || isFlapRun(run);
   const labels = flap ? ["Relayer A", "Holder B", "Wallet C"] : ["Holder 1", "Wallet 2", "Wallet 3"];
-  if (run === 10) labels.push("Wallet D", "Wallet E");
+  if (isFlapRun(run)) labels.push("Wallet D", "Wallet E");
   async function read() {
     if (result === "loading") return;
     setResult("loading");

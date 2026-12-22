@@ -47,8 +47,8 @@ export const recordedRaises: RecordedRaise[] = [
   },
   largeRaise,
   {
-    address: flapDemo.launcher as Address, name: "CipherRaise Five", symbol: "CRFIVE", version: "v3.0.0",
-    outcome: "Launched", state: 4, minRaise: 2_000_000_000n, contributorCount: 5n, note: "Run 10 · Five dividend checks, on v3.0.0",
+    address: flapDemo.launcher as Address, name: flapDemo.name, symbol: flapDemo.symbol, version: flapDemo.version,
+    outcome: "Launched", state: 4, minRaise: BigInt(flapDemo.minRaise), contributorCount: 5n, note: "Run 23 · Five dividend checks",
   },
   refundedRaise,
 ];

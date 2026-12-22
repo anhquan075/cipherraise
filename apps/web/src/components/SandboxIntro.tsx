@@ -9,7 +9,7 @@ export function SandboxIntro({ realRaiseHref, tour }: { realRaiseHref: string; t
       <div className="sandbox-intro__links meta-txt">
         <span>Testnet simulation · Example amounts · No wallet</span>
         <Link to={realRaiseHref} className="accent-link">
-          Run 10 raise <ArrowUpRight size={14} aria-hidden="true" />
+          Run 23 raise <ArrowUpRight size={14} aria-hidden="true" />
         </Link>
       </div>
     </header>

@@ -57,7 +57,7 @@ export function CapComparison() {
         {holder
           ? <FactStrip label="Result" items={[[CheckCircle2, "1 accepted"], [RotateCcw, "1 over cap"]]} />
           : <FactStrip label="Public result" items={[[Eye, "2 receipts"], [LockKeyhole, "Credits hidden"]]} />}
-        <Link className={holder ? "btn btn--primary btn--sm" : "accent-link"} to="/proof?run=10">Trace the Flap launch on testnet</Link>
+        <Link className={holder ? "btn btn--primary btn--sm" : "accent-link"} to="/proof?run=23">Trace the Flap launch on testnet</Link>
       </div>
     </section>
   );

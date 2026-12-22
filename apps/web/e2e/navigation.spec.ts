@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import current from "../src/data/current-runs.json" with { type: "json" };
-import run10 from "../src/data/flap-run-10.json" with { type: "json" };
+import run23 from "../src/data/flap-run-23.json" with { type: "json" };
 
 const paths = ["/", "/sandbox", "/proof", `/raise/${current.run19.launcher}`, "/create", "/wallet", "/visible", "/auditor"];
 
@@ -15,9 +15,9 @@ test("Wallet expands verified custom contracts and clears them on token change",
   await expect(details.locator("dl")).toContainText("CipherRaise deployment");
   await page.getByRole("button", { name: /Custom.*cTOKEN/ }).click();
   const input = page.locator("#wallet-custom-token");
-  await input.fill(run10.shareToken);
+  await input.fill(run23.shareToken);
   await expect(details.locator("dl")).toBeVisible({ timeout: 15_000 });
-  await expect(details.getByRole("link")).toHaveText([run10.shareToken, run10.token, run10.launcher], { ignoreCase: true });
+  await expect(details.getByRole("link")).toHaveText([run23.shareToken, run23.token, run23.launcher], { ignoreCase: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await details.screenshot({ path: testInfo.outputPath("contracts-320.png"), animations: "disabled" });
   await input.clear();
@@ -204,7 +204,7 @@ test("Find a raise stays centered with reachable actions on Proof", async ({ pag
     expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(2);
     const close = dialog.getByRole("button", { name: "Close search" });
     await expect(close).toBeInViewport({ ratio: 1 });
-    await dialog.getByRole("textbox").fill("CRFIVE");
+    await dialog.getByRole("textbox").fill("CRDIV");
     await expect(dialog.getByRole("button", { name: "Open", exact: true })).toBeInViewport({ ratio: 1 });
     expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
     if (width === 390 || width === 1586) {

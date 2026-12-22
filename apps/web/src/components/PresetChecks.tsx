@@ -58,8 +58,8 @@ export function PresetChecks() {
                     : "The factory rejected an empty settings hash. New raises use v1.5. Run 22 launched on v1.5 with a separate preset of our own. A live launch needs the fork’s Core signer."}
                 </Hint>
               </p>
-              <Link className="btn btn--ghost btn--sm" to={`/proof?run=${flap ? 10 : 22}&step=launch`}>
-                Run {flap ? 10 : 22} testnet receipts <ArrowRight size={15} aria-hidden="true" />
+              <Link className="btn btn--ghost btn--sm" to={`/proof?run=${flap ? 23 : 22}&step=launch`}>
+                Run {flap ? 23 : 22} testnet receipts <ArrowRight size={15} aria-hidden="true" />
               </Link>
             </article>
           );

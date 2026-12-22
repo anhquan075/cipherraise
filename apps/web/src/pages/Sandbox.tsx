@@ -240,7 +240,7 @@ export function Sandbox() {
 
           {step.liveTx && (
             <a href={txUrl(step.liveTx)} target="_blank" rel="noreferrer" className="accent-link meta-txt num row-wrap">
-              <span>View Run 10’s {step.short.toLowerCase()} transaction{step.liveNote && ` (${step.liveNote})`}</span>
+              <span>View Run 23’s {step.short.toLowerCase()} transaction{step.liveNote && ` (${step.liveNote})`}</span>
               <ExternalLink size={12} aria-hidden="true" />
             </a>
           )}

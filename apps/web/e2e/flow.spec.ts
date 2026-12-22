@@ -47,7 +47,7 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
       const proof = page.locator(".hero-actions").getByRole("link", { name: "View proof" });
       await expect(proof).toBeInViewport({ ratio: 1 });
       await proof.click();
-      await expect(page).toHaveURL("/proof?run=10");
+      await expect(page).toHaveURL("/proof?run=23");
       await expect(page.locator(".receipt-trail")).toContainText("Step 1/6 · 6 of 23 receipts");
     });
   }

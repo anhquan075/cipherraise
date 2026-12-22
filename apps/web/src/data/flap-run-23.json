@@ -1,0 +1,83 @@
+{
+  "chainId": 97,
+  "number": 23,
+  "kind": "flap",
+  "version": "v3.3.0",
+  "factory": "0xb482E57d49991891b1fc01f4060D0474d13c1Ce0",
+  "launcher": "0x652a9fE9Fc2e6262dd43AEA63d8702E7fD230ACA",
+  "name": "CipherRaise Dividends",
+  "symbol": "CRDIV",
+  "wallets": [
+    "0x2F31447250C67f6e5C49364084ee96a921D53afA",
+    "0x17474Bf1Ba8e1F3b2869ffd98E283517367CA1B3",
+    "0x43B944e9B9920e304604D737B51DC369896473A2",
+    "0xFFF16d8bd63D65d4c625c87DaA2b1086969bd574",
+    "0x84b501FB97d4cDAFC5F5Bc389840531fe2eD0cb1"
+  ],
+  "minContributors": 3,
+  "minRaise": "2000000000",
+  "hardCap": "3000000000",
+  "outcome": "Launched",
+  "state": 4,
+  "revealedTotal": "2571450157",
+  "creator": "0xb892f92b1d9dc71bcdca2f9c3342aabed5e51a50",
+  "quoteToken": "0xf68a432d75Ac4e7c457d3e502Aec6F288843F2cF",
+  "token": "0x7eedc7d0Ff112Fe2D076FF1D00d59cE127F67777",
+  "shareToken": "0x180Ea23dC349bE637Ae825876c9D677E72dB1631",
+  "pool": "0xd8E03BF6b5F1e3D427FF899B1434B284653A3DfF",
+  "taxVault": "0x036298381F9b7c07e60C9873F83A5D596EbC894c",
+  "txHashes": {
+    "create": "0x3408fd1d3b433f550477bb469462c5fbb87421075848172b167ced4435c2061c",
+    "wallet1.contribute": "0x1b0c3297084a89dcce7711963d4be8891782a4f9ec862275c84b96c87183a0cb",
+    "wallet2.contribute": "0x6d7d5d252f02f1c9b9b0a9eb91f8522b07a437fbb518bc3d52b4f300cccea607",
+    "wallet3.contribute": "0xb728f2e47815c8fad59a2b9e48f80eac93f2c6a0dc7a6710b9a3cc4756516b9f",
+    "wallet4.contribute": "0xa298514bc6f80b04d896895a2adaa6920bbf758340de4bec139a688e7a90aef3",
+    "wallet5.contribute": "0xb2dab2585b1a0e607aef99a975bbb8c418e650dc253ca5600a45f638af7cdd23",
+    "close": "0xf9d56d4353399114e0408dc497ed81c9c4e43ad46952b211508437bb508239f4",
+    "finalize": "0x5ed940e0e5319e85b61ffdfa741286ef4c2176100686f1b92c10746639edf9a8",
+    "finalizeUnwrap": "0xdd071ca67615f516797ef0efdba96a76628150c57e3451f9f77be424ae2a29fa",
+    "launch": "0xe74e58e0606c4b33eeb3f3ced14c0320b24c42f3b75c18ae4e78000751c2a2f5",
+    "wallet1.claimTo": "0xde059e0510f1b2b28ff376ba02798c261af89c1f5bc9ba5c270d19114d026f45",
+    "wallet2.claimTo": "0x1ce7908b7e9ce024cb2f17fd1aaf7107f8cfe40b9050c6a1135fae663a3be9d7",
+    "wallet3.claimTo": "0xe2df7c6ff1fa8562603ca2af9446a89142df80280e84335500a2b502a5b8c0bc",
+    "wallet4.claimTo": "0x99b0cd66e84c47716598bdb3755c9c544cfd8b03eccf03520e89974f6a1339ee",
+    "wallet5.claimTo": "0xcdc2b8c787dd10d5c5fefd9087a842cb1d2271abc0f654cd2a41ae0284fae2e1",
+    "swap.buy": "0x700b7386a641929e20adee6c5da6ea241bd7f0e6b1ed44678ca45943f6240f09",
+    "swap.sell": "0x1075832963cdf8647286782e07ed19d50c65d3b6dabca1f4a4436dec94f10f7c",
+    "vault.syncRevenue": "0x132a665d5ef22b75d944980a1ae44c86cb60e451264ef82e87905ecc74be9d55",
+    "wallet1.dividend": "0x3a3afb786d28621530811cddd4b21b46a10dd19fd42b02062b7059fa666bb6ce",
+    "wallet2.dividend": "0x32dcc754a462c11e0f087e8d308fc8c5de37eea13d5c66b5aa9f7b16c5adb0b0",
+    "wallet3.dividend": "0x5b6d1c9b7a6c108829fe9f614980943318d0eb65dff34d47c2bc626e3e579765",
+    "wallet4.dividend": "0x90e7ed4f51afca3d89362259ab15622a638251b36c27e50d52e487e22660d6a5",
+    "wallet5.dividend": "0xe29e60fc90621ddb736db2a4ff7308ed8374b7eb41419a3b5e42e247c2ca1f32"
+  },
+  "results": [
+    {
+      "claim": "direct",
+      "localCheck": "pass",
+      "receipt": "0x3a3afb786d28621530811cddd4b21b46a10dd19fd42b02062b7059fa666bb6ce"
+    },
+    {
+      "claim": "relayed",
+      "localCheck": "pass",
+      "receipt": "0x32dcc754a462c11e0f087e8d308fc8c5de37eea13d5c66b5aa9f7b16c5adb0b0"
+    },
+    {
+      "claim": "direct",
+      "localCheck": "pass",
+      "receipt": "0x5b6d1c9b7a6c108829fe9f614980943318d0eb65dff34d47c2bc626e3e579765"
+    },
+    {
+      "claim": "direct",
+      "localCheck": "pass",
+      "receipt": "0x90e7ed4f51afca3d89362259ab15622a638251b36c27e50d52e487e22660d6a5"
+    },
+    {
+      "claim": "direct",
+      "localCheck": "pass",
+      "receipt": "0xe29e60fc90621ddb736db2a4ff7308ed8374b7eb41419a3b5e42e247c2ca1f32"
+    }
+  ],
+  "rule": "Positive balance increase = floor(credited units x cumulative revenue index / 1e9) - previously claimed units",
+  "permissionBlock": 149997746
+}

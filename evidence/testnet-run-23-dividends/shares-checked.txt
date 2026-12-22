@@ -1,0 +1,5 @@
+wallet1: holds exactly its part of the token: yes
+wallet2: holds exactly its part of the token: yes
+wallet3: holds exactly its part of the token: yes
+wallet4: holds exactly its part of the token: yes
+wallet5: holds exactly its part of the token: yes
