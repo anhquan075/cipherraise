@@ -30,7 +30,7 @@ A public presale shows everyone how much a wallet put in. CipherRaise checks cap
 
 **Videos (mp4):** [pitch, 2:02](https://assets.hackquest.io/hackathons/projects/pitchVideo/Iq3Ch8_hQ0GmHhYqOd-Sv.mp4) · [demo, 2:06](https://assets.hackquest.io/hackathons/projects/demoVideo/rdOIBfQLyr6l6NMmQqeUk.mp4). The demo is built from screenshots of the live site and real testnet transactions. The wallet in it is ours and runs by script. The narration is AI-generated.
 
-CipherRaise is entered for the Flap and Four.meme tracks. Zama's rules are included because every private amount depends on its protocol. The Four.meme weights are provisional.
+CipherRaise is entered for the Flap, Four.meme and Zama tracks. Every private amount depends on Zama's protocol. The Four.meme weights are provisional.
 
 | Track | What it asks | Where to check |
 | :--- | :--- | :--- |
