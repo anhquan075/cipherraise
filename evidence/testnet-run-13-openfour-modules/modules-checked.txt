@@ -1,0 +1,9 @@
+Core gave the token our trade module, bound to this token, this Core and this launcher: yes
+Core gave the token our custom-data module, which names this launcher and our factory: yes
+Core called afterHook for the launcher's buy, the only trade: yes
+Core called onMigrate with nothing left for sale: yes
+Core refuses the outside buy with its trade-module error (simulated): yes
+the outside buy was sent and refused on chain: yes
+the outsider kept the money and paid only gas: yes
+the same simulated buy from the linked launcher is accepted: yes
+the module itself gives the reason: OnlyLinkedLauncher(outsider, launcher): yes

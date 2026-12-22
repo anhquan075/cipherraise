@@ -73,6 +73,10 @@ Recorded on 22 Dec 2026 by `scripts/evidence-run.ts`. Run 11 had five wallets ag
 | `claimTo` | 511,912 | n/a |
 | `refund` | n/a | 461,082 |
 
+#### OpenFour v1.4.0 with our modules
+
+Recorded on 22 Dec 2026 on our fork, [Run 13](../evidence/testnet-run-13-openfour-modules/transactions.md): `create` 826,011, `confirmCrowd` 438,805, `finalize` 837,927, `launch` 9,386,969 (includes the move to a PancakeSwap pool), `claimTo` 504,677, `claimLeftoverTo` 478,709. The refused outside buy cost its sender 179,461.
+
 On 20 Dec 2026, [raise A](https://testnet.bscscan.com/tx/0x43f911ec22f87c58a4d46d18e6b1044d6bb05919af8ba4048d0f675990f84b8d) used 384,503 gas for `abortLaunch` and 507,706 gas for the subsequent refund. These are receipt figures, not HCU measurements.
 
 ### Three-wallet Flap run

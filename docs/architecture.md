@@ -62,7 +62,7 @@ flowchart TB
   OFFactory --> OFLauncher
   OFLauncher <--> cWBNB
   OFLauncher -->|"createToken + buyByBudget"| OFCore
-  OFMods -.->|"standalone ABI-aligned prototypes"| OFCore
+  OFMods -->|"registered in our fork (preset 20261222)"| OFCore
 ```
 
 ## Raise Lifecycle (`v3.2.0` & `openfour-v1.4.0`)
@@ -91,7 +91,7 @@ stateDiagram-v2
 - **2-whale DoS prevention:** `initialize()` rejects configs where `minContributors > 1` and `(minContributors - 1) * walletCap >= hardCap`.
 - **Storage layout safety:** `minContributors`, `minCountedUnit`, `crowdFailed`, and `nonzeroCount` are carved from `__gap` (shrunk `26 -> 24`), keeping `_contributorFlags` pinned at storage slot `61` (`LegacyFlags.t.sol`). Restored `_packedFlags` branches at HEAD (`24,425 / 24,576 B`, `151 B` headroom) keep legacy `v3.0.0` proxies upgrade-safe (`LauncherUpgrade.t.sol` `2/2`, including staged candidate `0x86D21a44…3c30` at block `149782623`).
 - **On-chain unwrap recovery (CipherRaise wrappers only):** `CancellableConfidentialQuoteToken` adds timeout-gated `cancelUnwrap(bytes32)` (`UNWRAP_TIMEOUT = 24 hours`) with mutual exclusion against `finalizeUnwrap`. Unified `abortLaunch()` re-wraps if underlying balance arrived, otherwise calls `cancelUnwrap()`. Immutable third-party ERC-7984 tokens (e.g. Zama `cUSDT`) would still require upstream cancel support.
-- **OpenFour native modules (standalone):** `CipherRaiseTradeModule` (Slot 3, view-only non-reverting `evaluate()` enforcing `ctx.trader == linkedLauncher`) and `CipherRaiseCustomData` (Slot 5, `onlyFourCore` `afterHook`/`onMigrate`) match `four-meme-community/openfour-docs` ABIs and are deployed as Sourcify-verified implementations (`OpenFourNativeModulesForkTest` 5/5). Production Four.meme registration remains governed.
+- **OpenFour native modules:** `CipherRaiseTradeModule` (Slot 3, view-only non-reverting `evaluate()` enforcing `ctx.trader == linkedLauncher`) and `CipherRaiseCustomData` (Slot 5, `onlyFourCore` `afterHook`/`onMigrate`) match `four-meme-community/openfour-docs` ABIs and are deployed as Sourcify-verified implementations. They are registered in our fork's Registry, and [Run 13](../evidence/testnet-run-13-openfour-modules/) launched a raise with both. Since `launch()` creates and sells out a token in one transaction, the trade module matters only if a token on this preset is ever left with an open curve. It does not govern trading after the token moves to a pool. Production Four.meme registration remains governed.
 
 ## Privacy & Transport Boundaries
 

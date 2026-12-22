@@ -144,3 +144,17 @@ test("the minimum-crowd rows cite the recorded v3.2.0 runs that met and missed i
   assert.deepEqual(missed.receipts.map((r) => r.hash),
     recorded("testnet-run-12-crowd-miss", ["close", "confirmCrowd", "wallet1.refund", "wallet2.refund", "wallet3.refund"]));
 });
+
+test("the module rows cite the recorded run where our fork's Core ran both modules and refused an outside buy", () => {
+  const all: { step: string; status: string; hash: string }[] =
+    JSON.parse(readFileSync(new URL("../../../evidence/testnet-run-13-openfour-modules/transactions.json", import.meta.url), "utf8"));
+  const hash = (step: string, status = "ok") => all.find((t) => t.step === step && t.status === status)?.hash;
+  const rows = buildProofRows(realHashes);
+  const ran = rows.find((r) => r.title === "Our modules ran inside OpenFour's Core");
+  const refused = rows.find((r) => r.title === "Outside buyer refused");
+  assert.equal(ran?.status, "testnet");
+  assert.equal(refused?.status, "testnet");
+  assert.deepEqual(ran.receipts.map((r) => r.hash), ["create", "confirmCrowd", "launch"].map((s) => hash(s)));
+  assert.deepEqual(refused.receipts.map((r) => r.hash), [hash("openCurve.createToken"), hash("outsider.buy", "refused")]);
+  assert.match(refused.note ?? "", /second token/);
+});

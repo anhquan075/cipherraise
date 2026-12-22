@@ -844,6 +844,23 @@
         "tradeModuleImpl": "0x64244a08f16184cc677a7325963b2f564d8e2e8e684b399f69ebe7808eed8976",
         "customDataImpl": "0xba0212a5d0fa836ada495204ad63f45b9b9ec57044ca7765e8cc2670c7d58e5d"
       }
+    },
+    "sealedPreset": {
+      "presetId": "20261222",
+      "basedOn": "1778027615722",
+      "tradeModule": {
+        "tag": "module.trade.cipherraise_sealed_v1",
+        "key": "0x334d01af26612b40be1f833080863d84f37cbb6530a2fe9e8c599ab3278ba60f"
+      },
+      "customDataModule": {
+        "tag": "module.data.cipherraise_sealed_v1",
+        "key": "0xd62ae392a7289df0ff385651f15df35037c1261f8c0aaa331ffbbeff1aaaba08"
+      },
+      "txHashes": {
+        "tradeModule": "0xccad2d280afc0f79d1a25b5855e9440b0895c03b60afd724b7f657fade375998",
+        "customDataModule": "0x5eed240d98ec6127201afafcd0532922963d7d030847dd18a29665464189885b",
+        "preset": "0xc3e2a4c4c9e6db64be5380de3032167afaf6e9a07f6e45c45401fb75d3bd4c01"
+      }
     }
   }
 }

@@ -8,6 +8,7 @@
  */
 
 import crowd from "../data/flap-crowd-runs.json" with { type: "json" };
+import modules from "../data/openfour-run-13.json" with { type: "json" };
 import eight from "../data/openfour-run-8.json" with { type: "json" };
 import { demoHolders, flapDemo } from "./flap-demo.ts";
 
@@ -180,6 +181,7 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
   }
   for (const [step, hash] of Object.entries(eight.txHashes)) hashes[`run8.${step}`] = hash;
   for (const [step, hash] of Object.entries(flapDemo.txHashes)) hashes[`run10.${step}`] = hash;
+  for (const [step, hash] of Object.entries(modules.txHashes)) hashes[`run13.${step}`] = hash;
   for (const run of ["run11", "run12"] as const) {
     for (const [step, hash] of Object.entries(crowd[run].txHashes)) hashes[`${run}.${step}`] = hash;
   }
@@ -195,6 +197,26 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: {
       kind: "tx", receipts: demoHolders.map(({ dividend, label, result }) => [`Wallet ${label} · ${result.claim}`, `run10.${dividend}`]),
       note: "Run 10 · One operator, five scripted wallets. Receipts confirm claims, not amounts.",
+    },
+  },
+  {
+    title: "Our modules ran inside OpenFour's Core",
+    claim: "On our fork, OpenFour's Core built both CipherRaise modules into the launched token, let the raise buy, and moved the token to a PancakeSwap pool.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Create raise", "run13.create"], ["Count wallets", "run13.confirmCrowd"], ["Launch and pool", "run13.launch"]],
+      note: "Run 13 · openfour-v1.4.0 · Our fork, not Four.meme production. One operator, three scripted wallets. Each wallet checked its shares and returned funds locally.",
+    },
+  },
+  {
+    title: "Outside buyer refused",
+    claim: "An outside wallet tried to buy on the curve. The Core refused, because our trade module lets only the linked raise buy.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Open-curve token", "run13.openCurve.createToken"], ["Refused buy", "run13.outsider.buy"]],
+      note: "Run 13 · Our fork. The refused transaction shows as failed on BscScan. It used a second token with the same modules, because a raise's own token sells out in the transaction that creates it.",
     },
   },
   {
