@@ -19,7 +19,7 @@ A public presale shows everyone how much a wallet put in. CipherRaise checks cap
 
 1. Open the [Sandbox tour](https://cipherraise.vercel.app/sandbox?tour=1) without a wallet. Switch from **Public view** to **Holder view**. These are simulated balances.
 2. Open [Proof](https://cipherraise.vercel.app/proof?run=10) to follow the five-wallet launch. View [CRFIVE on Flap](https://testnet.flap.sh/bnb-testnet/0xdf75fd4999bc35427ec2c78c5f263a5c05017777) or check the public receipts against BSC Testnet.
-3. Join the [open raise](https://cipherraise.vercel.app/raise/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351) with a testnet wallet, until 21 January 2027, 06:08 UTC. The page mints the test USD and can send a new wallet 0.002 test BNB for gas, once. The raise needs three wallets that each put in at least 167 test USD, and 2,000 in total. If fewer wallets count, the total stays sealed and everyone can claim a refund.
+3. Join the [open raise](https://cipherraise.vercel.app/raise/0x4a0287F32976A5E4c7f31FA041cCCfF8df9631DA) with a testnet wallet, until 21 January 2027, 16:08 UTC. It runs on `v3.3.0`. The page mints the test USD and can send a new wallet 0.002 test BNB for gas, once. The raise needs three wallets that each put in at least 167 test USD, and 2,000 in total. If it misses either, the total stays sealed and everyone can claim a refund.
 4. Read [what stays visible](https://cipherraise.vercel.app/visible). Addresses, timing, wraps, recipients and the total of a successful raise are public. A small pool or a full unwrap can reveal an individual amount. A named auditor can decrypt contributions and infer payouts.
 
 > **Testnet only.** No independent audit. Do not use real funds. On raises using CipherRaise's `CancellableConfidentialQuoteToken` wrappers (`v3.2.0` / `openfour-v1.4.0` and later), `abortLaunch()` can cancel a stalled unwrap after 24 h; legacy `v3.0.0`/`v1.3.0` and immutable third-party ERC-7984 wrappers still have no on-chain exit. See [architecture](docs/architecture.md), [threat model](docs/threat-model.md), and [mainnet blockers](docs/mainnet-readiness.md).
@@ -35,7 +35,7 @@ CipherRaise is entered for the Flap, Four.meme and Zama tracks. Every private am
 | Track | What it asks | Where to check |
 | :--- | :--- | :--- |
 | Flap | Pool Launch combined with privacy technology | [Launch](https://testnet.bscscan.com/tx/0x889e5a5911ef8fb29c6c85046129d3ed54a43f2ab76816220b577bee2502bbe9) from encrypted contributions · [launcher contract](contracts/src/ConfidentialCrowdLauncher.sol) |
-| Flap | A working prototype | [Run 15](evidence/testnet-run-15-auditor/): create, contribute, launch and claim on the live site · [open raise](https://cipherraise.vercel.app/raise/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351) to try yourself |
+| Flap | A working prototype | [Run 15](evidence/testnet-run-15-auditor/): create, contribute, launch and claim on the live site · [open raise](https://cipherraise.vercel.app/raise/0x4a0287F32976A5E4c7f31FA041cCCfF8df9631DA) to try yourself |
 | Four.meme | Privacy and threat model, 30% | [Threat model](docs/threat-model.md), with misuse risks · [known limits](docs/limits.md) · [who can see what](#what-stays-encrypted-and-who-can-decrypt-it) |
 | Four.meme | Ecosystem fit, 25% | [Our two OpenFour modules](evidence/testnet-run-22-openfour-modules/) running in a launch. This is on our fork, and the web app cannot use them yet |
 | Four.meme | Innovation, 20% | A failed raise publishes a zero, never its total: [too little money](evidence/testnet-run-17-sealed-refund/transactions.md) and [too few wallets](evidence/testnet-run-18-sealed-crowd-miss/transactions.md) both ended this way |
@@ -94,7 +94,7 @@ flowchart TD
 
 **OpenFour v1.5.0** (factory [`0xbeB29cf3…0203`](https://testnet.bscscan.com/address/0xbeB29cf3256A3E0E54ac455C6F9F9CF5F53f0203), 21,274 bytes) has the same close and the same hard-cap rule, on [our fork](scripts/openfour-fork-deploy.md), not Four.meme production. A raise commits to a hash of its launch settings at creation, and the launch checks it again. Our trade and custom-data modules are registered in our fork's Registry and ran in its Core. Four.meme production has not registered them, and the web app does not create raises with them yet. The Core signer must authorize launch after the total is known, and the buy must sell out. Holders claim shares, and separately their returned cWBNB. [Adapter](contracts/src/adapters/OpenFourCrowdLauncher.sol)
 
-Earlier raises keep the code they were created with. The [open raise](https://cipherraise.vercel.app/raise/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351) runs on `v3.2.0`. [What earlier versions reveal](docs/limits.md#3-limits-of-raises-made-before-this-version).
+Earlier raises keep the code they were created with. [What earlier versions reveal](docs/limits.md#3-limits-of-raises-made-before-this-version).
 
 **Recovery** depends on the stage. Stalled `CheckingCrowd`/`Closing` decryptions time out after 7 days via `abortStalledClose()`, and `abortLaunch()` after 24 h either re-wraps unwrapped quote or calls `cancelUnwrap()` on CipherRaise v2 wrappers. A [keeper](docs/keeper.md) can advance eligible Flap raises and skips Raise B by default via `KEEPER_IGNORE_LAUNCHERS`. See [docs/architecture.md](docs/architecture.md) for the full diagram.
 

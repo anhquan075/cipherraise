@@ -1,11 +1,14 @@
 {
-  "launcher": "0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351",
+  "launcher": "0x4a0287F32976A5E4c7f31FA041cCCfF8df9631DA",
   "name": "CipherRaise Open",
   "symbol": "CROPEN",
-  "version": "v3.2.0",
-  "createTx": "0xa06b1c211056538d048c0b52086fbab86cd7eab68bd965b8892ff4c261f8ad06",
-  "blockNumber": 149909556,
-  "closesAt": 1800511690,
+  "version": "v3.3.0",
+  "createTx": "0xbacadc51764c7cc588e259f4d6bc5ae9c1d1c89d989f5e6dd803af354bc99bf0",
+  "blockNumber": 149989411,
+  "closesAt": 1800547692,
   "minRaise": "2000000000",
-  "minContributors": 3
+  "minContributors": 3,
+  "replaces": [
+    "0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351"
+  ]
 }

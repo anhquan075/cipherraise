@@ -9,13 +9,18 @@
   "redirects": [
     {
       "source": "/open",
-      "destination": "/raise/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351",
+      "destination": "/raise/0x4a0287F32976A5E4c7f31FA041cCCfF8df9631DA",
+      "permanent": false
+    },
+    {
+      "source": "/raise/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351",
+      "destination": "/raise/0x4a0287F32976A5E4c7f31FA041cCCfF8df9631DA",
       "permanent": false
     }
   ],
   "rewrites": [
     {
-      "source": "/raise/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351",
+      "source": "/raise/0x4a0287F32976A5E4c7f31FA041cCCfF8df9631DA",
       "destination": "/open-raise.html"
     },
     {

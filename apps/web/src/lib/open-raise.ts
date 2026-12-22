@@ -13,6 +13,9 @@ export const openRaise = {
   closesAt: record.closesAt,
 };
 
+/** Earlier open raises that nobody had joined. vercel.json forwards their links to the current one. */
+export const replacedOpenRaises = record.replaces as Address[];
+
 export function acceptsContributions(nowMs = Date.now()) {
   return nowMs < openRaise.closesAt * 1000;
 }

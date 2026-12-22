@@ -317,7 +317,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: {
       kind: "tx",
       receipts: [["Create practice raise", "visitor.create"], ["Encrypted contribution", "visitor.contribute"]],
-      note: "22 Dec 2026 · One scripted browser wallet of ours, on a practice raise with the same terms as the open raise. Its own amount was checked in the browser. Real wallet extensions were not tested.",
+      note: "22 Dec 2026 · v3.3.0 · One scripted browser wallet of ours, on a practice raise with the same terms as the open raise. Its own amount was checked in the browser. Real wallet extensions were not tested.",
     },
   },
   {

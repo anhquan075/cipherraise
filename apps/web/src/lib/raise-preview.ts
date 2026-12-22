@@ -6,7 +6,7 @@ const SITE = "https://cipherraise.vercel.app";
 export const OPEN_RAISE_PAGE = "open-raise.html";
 
 const title = "Join our open raise on BNB testnet | CipherRaise";
-const description = `The amount you contribute is encrypted. If fewer than ${openRaise.minContributors} wallets count, the total stays sealed and everyone can claim a refund. Test tokens only, open until ${openRaiseClosing}.`;
+const description = `The amount you contribute is encrypted. If the raise misses its minimum, the total stays sealed and everyone can claim a refund. Test tokens only, open until ${openRaiseClosing}.`;
 const image = `${SITE}/previews/open-raise.png`;
 const alt = `CipherRaise open raise on BNB testnet. Encrypted amounts, public addresses. Open until ${openRaiseClosing}.`;
 

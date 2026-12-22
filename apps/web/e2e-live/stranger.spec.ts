@@ -28,6 +28,8 @@ test("a stranger creates, contributes, launches and claims through the app alone
   if (!state.raise) {
     await connect(A.page);
     await A.page.locator("#create-saleDuration").fill(SALE_SECONDS);
+    // The form asks for three wallets by default. This run has two.
+    await A.page.locator("#create-minContributors").fill("2");
     await A.page.getByRole("button", { name: "Mine 0x7777 salt" }).click();
     await expect(A.page.locator("#create-salt")).toHaveValue(/^0x[0-9a-fA-F]{64}$/, { timeout: 180_000 });
     await A.page.getByRole("button", { name: /^Deploy/ }).first().click();
@@ -45,7 +47,7 @@ test("a stranger creates, contributes, launches and claims through the app alone
   // A run that stopped after the raise left Open is resumed from where it stands. Its capture of the early steps is
   // then partial, so a record meant as evidence comes from a fresh run (delete run.private.json).
   const startState = await publicClient.readContract({ address: raise, abi: launcherAbi, functionName: "state" });
-  const resumed = startState !== 0;
+  const resumed = startState !== 0 || (await publicClient.getBlock()).timestamp >= deadline;
   if (resumed) {
     console.log(`[resume] the raise is already in state ${startState}; contributions are not repeated: NOT EVIDENCE`);
     test.info().annotations.push({ type: "not-evidence", description: "resumed run: the early steps were not captured" });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { openRaise } from "../src/lib/open-raise.ts";
+import { openRaise, replacedOpenRaises } from "../src/lib/open-raise.ts";
 import { OPEN_RAISE_PAGE, openRaiseHtml } from "../src/lib/raise-preview.ts";
 import { SHARED_DESCRIPTION, SHARED_TITLE } from "../src/lib/use-page-meta.ts";
 
@@ -47,7 +47,9 @@ test("the title and description the app restores are the ones in index.html", ()
   assert.ok(shared.includes(`content="${SHARED_DESCRIPTION}"`));
 });
 
-test("the short link in the QR code forwards to the open raise, and only for now, so it can point at a later one", () => {
+test("the QR code's short link and the links to replaced raises forward to the open raise, and only for now", () => {
   const { redirects } = JSON.parse(file("vercel.json").toString());
-  assert.deepEqual(redirects, [{ source: "/open", destination: `/raise/${openRaise.address}`, permanent: false }]);
+  const destination = `/raise/${openRaise.address}`;
+  assert.deepEqual(redirects, ["/open", ...replacedOpenRaises.map((address) => `/raise/${address}`)].map((source) => ({ source, destination, permanent: false })));
+  assert.ok(!replacedOpenRaises.includes(openRaise.address));
 });

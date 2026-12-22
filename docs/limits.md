@@ -115,7 +115,7 @@ A raise keeps the rules of the launcher that created it.
 **Flap `v3.0.0` to `v3.2.0` and OpenFour up to `v1.4.0`**
 
 - **A raise that missed its money minimum still opened its total.** The recorded refund run ([Run 2](../evidence/testnet-run-2-refund/)) shows one, with three wallets. The `run2_*` keys in the deployment record belong to a raise with one contributor, so its total is that wallet's contribution.
-- **`v3.2.0` and `openfour-v1.4.0` opened the wallet count.** With a minimum crowd, `close()` first opened the encrypted count and `confirmCrowd()` published it. A raise that missed the crowd kept its total sealed ([Run 12](../evidence/testnet-run-12-crowd-miss/)). The [open raise](https://cipherraise.vercel.app/raise/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351) uses these rules.
+- **`v3.2.0` and `openfour-v1.4.0` opened the wallet count.** With a minimum crowd, `close()` first opened the encrypted count and `confirmCrowd()` published it. A raise that missed the crowd kept its total sealed ([Run 12](../evidence/testnet-run-12-crowd-miss/)). Our first open raise ([`0xC8AF…6351`](https://testnet.bscscan.com/address/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351)) uses these rules. Nobody joined it, and we replaced it on 22 December 2026.
 - **The hard cap was an oracle for the running total.** An amount that did not fit under the hard cap was refused, and the sender could read that from their own balance. Within one wallet limit of the cap, a few refused probes gave the running total before the close. Refused probes cost gas only.
 - **Large wallet limits blocked a minimum crowd.** `v3.2.0` rejected terms where one wallet fewer than the minimum crowd could fill the hard cap, because such a raise could never reach its crowd.
 

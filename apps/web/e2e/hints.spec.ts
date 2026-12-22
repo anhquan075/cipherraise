@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import open from "../src/data/open-raise.json" with { type: "json" };
 
 test("disabled submit explains the missing address on Tab without submitting", async ({ page }) => {
   await page.goto("/auditor");
@@ -97,7 +98,7 @@ test.describe("touch hints", () => {
 });
 
 test("an info hint explains a term by mouse, keyboard and screen reader, and stays out of the way", async ({ page }) => {
-  await page.goto("/raise/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351");
+  await page.goto(`/raise/${open.launcher}`);
   const steps = page.getByTestId("contribute-steps");
   const info = steps.getByRole("button", { name: "About the amount to wrap" });
   await expect(info).toHaveAccessibleDescription(/Every wallet gets the same suggestion/, { timeout: 20_000 });
@@ -112,11 +113,11 @@ test("an info hint explains a term by mouse, keyboard and screen reader, and sta
   await expect(tip).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(tip).toHaveCount(0);
-  await expect(page).toHaveURL(/0xC8AF/);
+  await expect(page).toHaveURL(`/raise/${open.launcher}`);
 });
 
 // Explanations belong in a hint or behind a click. This is what a visitor sees before touching anything.
-for (const [path, limit] of [["/", 365], ["/sandbox", 315], ["/proof", 245], ["/raise/0xC8AF39a3E0eC47Df2b19A7C5C287798e00Dc6351", 255],
+for (const [path, limit] of [["/", 365], ["/sandbox", 315], ["/proof", 245], [`/raise/${open.launcher}`, 255],
   ["/raise/0xB01b12EcF0eaFdeBF3821872094fac3a9DBE1169", 230], ["/create", 150], ["/create?target=fourmeme", 138], ["/wallet", 140], ["/visible", 255], ["/auditor", 115]] as const) {
   test(`${path} keeps its visible text short`, async ({ page }) => {
     await page.goto(path);

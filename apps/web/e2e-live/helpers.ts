@@ -9,7 +9,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { RPC, gasPrice, installWallet, publicClient } from "./wallet";
 
-export const SALE_SECONDS = "180";
+export const SALE_SECONDS = "300";
 const DIR = fileURLToPath(new URL(".", import.meta.url));
 
 export const launcherAbi = parseAbi([

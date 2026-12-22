@@ -45,6 +45,8 @@ test("the full flow with the deployer as creator: tranche, resume, claimTo, rela
   // ---- A creates a raise with a creator tranche ----
   await connect(A.page);
   await A.page.locator("#create-saleDuration").fill(SALE_SECONDS);
+  // The form asks for three wallets by default. This run has two.
+  await A.page.locator("#create-minContributors").fill("2");
   await A.page.getByRole("button", { name: /^Advanced options/ }).click();
   await A.page.locator("#create-creatorBps").fill("1000");
   await A.page.locator("#create-vestingDuration").fill("2592000");

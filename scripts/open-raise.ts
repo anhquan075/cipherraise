@@ -6,7 +6,8 @@
 //                                                        create one with the same terms that closes after 30 minutes, for
 //                                                        apps/web/e2e-live/visitor.spec.ts. It leaves the record alone.
 //
-// It refuses to send while the recorded raise is still open. No amounts are involved: contributions come from visitors.
+// It refuses to send while the recorded raise is still open. Add --replace to move to a new raise early, for example on a
+// newer factory. That works only if nobody has contributed yet; then update the links in apps/web/vercel.json. No amounts are involved: contributions come from visitors.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,6 +37,7 @@ const FACTORY_ABI = parseAbi([
 ]);
 const LAUNCHER_ABI = parseAbi([
   "function saleDeadline() view returns (uint64)", "function state() view returns (uint8)", "function version() view returns (string)",
+  "function contributorCount() view returns (uint64)",
 ]);
 
 const key = process.env.PRIVATE_KEY as Hex | undefined;
@@ -47,9 +49,18 @@ if (await client.getChainId() !== bscTestnet.id) throw new Error("expected BSC t
 
 const practice = process.argv.includes("--practice");
 const send = practice || process.argv.includes("--send");
+let replaces: Address[] = [];
 if (send && !practice && existsSync(recordPath)) {
-  const { closesAt } = JSON.parse(readFileSync(recordPath, "utf8")) as { closesAt: number };
-  if (closesAt * 1000 > Date.now()) throw new Error("the recorded raise is still open");
+  const { launcher, closesAt, replaces: earlier = [] } = JSON.parse(readFileSync(recordPath, "utf8")) as {
+    launcher: Address; closesAt: number; replaces?: Address[];
+  };
+  if (closesAt * 1000 > Date.now()) {
+    if (!process.argv.includes("--replace")) throw new Error("the recorded raise is still open");
+    if (await client.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "contributorCount" })) {
+      throw new Error("someone has contributed to the recorded raise, so it stays");
+    }
+    replaces = [...earlier, launcher];
+  }
 }
 
 const fee = await client.readContract({ address: portal, abi: PORTAL_ABI, functionName: "SALT_LOCK_FEE" });
@@ -81,7 +92,7 @@ if (send) {
   ]);
   if (!practice) writeFileSync(recordPath, `${JSON.stringify({
     launcher: address, name, symbol, version, createTx, blockNumber: Number(receipt.blockNumber), closesAt: Number(closesAt),
-    minRaise: openRaiseTerms.minRaise.toString(), minContributors: openRaiseTerms.minContributors,
+    minRaise: openRaiseTerms.minRaise.toString(), minContributors: openRaiseTerms.minContributors, replaces,
   }, null, 2)}\n`);
   console.log(`open until ${new Date(Number(closesAt) * 1000).toISOString()} at ${address}`);
 }
