@@ -102,7 +102,7 @@ pnpm web:build
 pnpm web:preview
 ```
 
-The fork tests require RPC access and use mock FHE. With preview running on port 4173, run `pnpm --filter @cipherraise/web exec playwright install chromium` and `pnpm --filter @cipherraise/web exec playwright test` in another terminal. The separate `test:live` suite sends transactions and is not part of this walkthrough.
+The fork tests require RPC access and use mock FHE. For the browser tests, build the web app, run `pnpm --filter @cipherraise/web exec playwright install chromium` once, then `pnpm --filter @cipherraise/web test:e2e`. They read BSC Testnet but send no transactions, and CI runs them on every push to `main` and every pull request. The separate `test:live` suite sends transactions and is not part of this walkthrough.
 
 ## Source and licensing
 

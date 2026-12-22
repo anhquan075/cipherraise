@@ -9,6 +9,7 @@
     "preview": "vite preview --port 4173 --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test:unit": "node --test tests/*.test.ts",
+    "test:e2e": "playwright test",
     "test:live": "playwright test -c playwright.live.config.ts"
   },
   "dependencies": {

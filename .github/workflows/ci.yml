@@ -74,3 +74,26 @@ jobs:
       - run: pnpm --filter @cipherraise/web test:unit
       - run: pnpm --filter @cipherraise/web build
       - run: node --test scripts/*.test.ts
+
+  browser:
+    name: Web app (browser tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @cipherraise/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @cipherraise/web build
+      # Some tests read BSC Testnet through a public RPC. Retries absorb a slow answer; a real break still fails.
+      - run: pnpm --filter @cipherraise/web test:e2e --retries=2 --trace=on-first-retry
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-results
+          path: apps/web/test-results
+          retention-days: 7
