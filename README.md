@@ -28,7 +28,7 @@ A public presale shows everyone how much a wallet put in. CipherRaise checks cap
 
 **What is new:** a raise that launches a real token through Flap, or through our OpenFour fork, while each contribution stays encrypted. The creator can set a minimum number of wallets. If fewer take part, even the total stays sealed and everyone can claim a refund.
 
-**Videos (mp4):** [the idea, 2:18](https://assets.hackquest.io/hackathons/projects/demoVideo/cf7J3amf8f8I4O7FGhxVE.mp4) · [product walkthrough, 2:37](https://assets.hackquest.io/hackathons/projects/pitchVideo/qvyGgmEIPs6CUH0pD7Gjj.mp4). Both were recorded on an earlier version. They say the total always becomes public and that dividend amounts are unchecked. Since then we added the minimum crowd ([Run 12](https://cipherraise.vercel.app/raise/0x4DcA5f7f5B01805444f72FFFA92E3AC916d1e201)), and five wallets checked their dividends ([Run 10](https://cipherraise.vercel.app/proof?run=10&step=dividends)).
+**Videos (mp4):** [pitch, 2:02](https://assets.hackquest.io/hackathons/projects/pitchVideo/Iq3Ch8_hQ0GmHhYqOd-Sv.mp4) · [demo, 2:06](https://assets.hackquest.io/hackathons/projects/demoVideo/rdOIBfQLyr6l6NMmQqeUk.mp4). The demo is built from screenshots of the live site and real testnet transactions. The wallet in it is ours and runs by script. The narration is AI-generated.
 
 CipherRaise is entered for the Flap and Four.meme tracks. Zama's rules are included because every private amount depends on its protocol. The Four.meme weights are provisional.
 
