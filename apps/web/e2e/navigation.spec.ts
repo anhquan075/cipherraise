@@ -219,10 +219,13 @@ test("search validates an address and supports keyboard selection of a verified 
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/wallet");
   await expect(page.getByRole("button", { name: "Find a raise" })).toBeVisible();
-  await page.keyboard.press("/");
   const dialog = page.getByRole("dialog", { name: "Find a raise" });
   const input = dialog.getByRole("textbox");
-  await expect(input).toBeFocused();
+  // The button can be on screen a moment before the page listens for keys.
+  await expect(async () => {
+    if (!await dialog.isVisible()) await page.keyboard.press("/");
+    await expect(input).toBeFocused({ timeout: 500 });
+  }).toPass({ timeout: 10_000 });
   await input.fill("0x12");
   await input.press("Enter");
   await expect(input).toHaveAttribute("aria-invalid", "true");

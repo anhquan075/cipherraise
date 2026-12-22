@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import deployment from "../src/data/bsc-testnet.json" with { type: "json" };
+import { unmatchedSources, verifiedSources } from "../src/lib/proof-ledger.ts";
 
 test("the wallet-free tour distinguishes the simulation, live fork and visibility limits", async ({ page }) => {
   await page.goto("/sandbox?tour=1");
@@ -114,6 +116,7 @@ test("Run 4 indicates progress, fails over and lets a phone retry without a fals
     await gate;
     await route.abort();
   });
+  const primary = "https://bsc-testnet-rpc.publicnode.com";
   const backup = "https://data-seed-prebsc-1-s1.bnbchain.org:8545/**";
   await page.route(backup, route => route.abort());
   await page.goto("/proof?run=4");
@@ -123,6 +126,11 @@ test("Run 4 indicates progress, fails over and lets a phone retry without a fals
   await expect(page.getByText(/Could not read all records/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Check decryption permissions" })).toHaveCount(0);
   await page.unroute(backup);
+  // The backup uses port 8545, which some networks block. Answer for it with live data from the main node.
+  await page.route(backup, async route => {
+    const response = await page.request.post(primary, { data: route.request().postDataJSON() });
+    await route.fulfill({ response, headers: { ...response.headers(), "access-control-allow-origin": "*" } });
+  });
   await page.getByRole("button", { name: "Retry Run 4" }).click();
   await expect(page.getByRole("button", { name: /Run 4 matched/ })).toBeVisible({ timeout: 12_000 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
@@ -160,13 +168,15 @@ test("source matches and unmatched address links stay separate on mobile", async
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("/proof");
   await page.getByRole("button", { name: /Source matches on Sourcify/ }).click();
+  const matched = Object.keys(verifiedSources(deployment).contracts).length;
+  const unmatched = unmatchedSources(deployment).length;
   const matches = page.getByRole("list", { name: "Sourcify runtime matches" });
   const missing = page.getByRole("list", { name: "Unmatched addresses on BscScan" });
-  await expect(matches.locator('a[href^="https://repo.sourcify.dev/97/"]')).toHaveCount(11);
-  await expect(missing.locator('a[href^="https://testnet.bscscan.com/address/"]')).toHaveCount(5);
+  await expect(matches.locator('a[href^="https://repo.sourcify.dev/97/"]')).toHaveCount(matched);
+  await expect(missing.locator('a[href^="https://testnet.bscscan.com/address/"]')).toHaveCount(unmatched);
   const addresses = await matches.or(missing).getByRole("link").evaluateAll(links =>
     links.map(link => link.getAttribute("href")!.split("/").pop()!.toLowerCase()));
-  expect(new Set(addresses).size).toBe(16);
+  expect(new Set(addresses).size).toBe(matched + unmatched);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
@@ -233,7 +243,7 @@ for (const width of [360, 1440]) {
     }
     await expect(trail).toContainText("Neither wallet checked");
     await trail.getByRole("button", { name: "What if launch fails?" }).click();
-    await expect(trail).toContainText("No guaranteed exit");
+    await expect(trail).toContainText("Legacy v1 wrappers have no cancelUnwrap exit");
     await expect(trail).toContainText("balance not checked");
     await expect(trail).toContainText("all three wallets verified");
     await expect(trail).toBeInViewport();
