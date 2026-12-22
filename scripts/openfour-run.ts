@@ -2,7 +2,13 @@
 // amounts, close, reveal, unwrap, then `launch(createArgs, signature)` creates a token on OUR fork of OpenFour's Core
 // and buys with the whole total, and every wallet claims an encrypted share.
 //
-//   PRIVATE_KEY=0x... tsx scripts/openfour-run.ts <run-dir> [wallets=3] [saleSeconds=180]
+//   PRIVATE_KEY=0x... tsx scripts/openfour-run.ts <run-dir> [wallets=3] [saleSeconds=180] [sealed]
+//
+// "sealed" uses the preset with CipherRaise's own two modules (scripts/openfour-register-modules.ts, run first) and a
+// minimum crowd of three. After the launch it reads what Core made the modules do (modules-checked.txt). It then creates a
+// second, empty token on the same preset, linked to the same launcher, and sends a buy from an outside wallet, which Core
+// must refuse. The second token is needed because launch() creates and sells out the raise's own token in one transaction,
+// so by the time anyone else could buy it there is nothing left on its curve.
 //
 // PRIVATE_KEY is the CipherRaise deployer. It creates the raise, pays the test wallets' gas, and is `Core.signer` on our
 // fork, so it signs the `createToken` arguments. A different wallet (wallet1) sends `launch`, to show anyone can.
@@ -20,19 +26,26 @@ import {
   createPublicClient,
   createWalletClient,
   decodeAbiParameters,
+  decodeErrorResult,
   decodeEventLog,
   encodeAbiParameters,
+  encodeFunctionData,
   encodePacked,
+  getContractAddress,
   http,
   keccak256,
   parseAbi,
   parseAbiParameters,
+  padHex,
   parseEther,
+  toFunctionSelector,
+  toHex,
   zeroAddress,
   type Address,
   type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import { blobsHash, MODULES, SEALED_PRESET_ID, SEALED_TERMS, sealedBlobs } from "./openfour-modules.ts";
 import { OPENFOUR_FACTORY_ABI } from "../apps/web/src/lib/openfour.ts";
 import { evidenceWallets } from "./evidence-wallets.ts";
 import { verifyFactoryLauncher } from "./openfour-sign-launch.ts";
@@ -45,7 +58,32 @@ const cWbnb = deployments.cipherraise.confidentialWbnbToken as Address;
 const of = deployments.openfour as { core: Address; launcherFactory: Address; wbnbQuoteAdapter: Address; shareTokenDeployer: Address };
 if (!of?.launcherFactory) throw new Error("contracts/deployments/bsc-testnet.json has no `openfour` section yet: deploy first");
 
-const CORE_ABI = parseAbi(["function signer() view returns (address)"]);
+const CORE_ABI = parseAbi([
+  "function signer() view returns (address)",
+  "function createToken(bytes createArgs, bytes signature) payable returns (address token)",
+  "function buy(address token, uint256 amount, uint256 maxPayAmount, uint256 options, bytes proof) payable",
+  "function tokens(address) view returns (uint32 version, address creator, uint256 presetId, address token, string name, string symbol, uint256 maxSupply, uint256 saleAmount, uint256 raiseAmount, address quoteAsset, address vault, address curveModule, address tradeModule, address migrateModule, address tokenModule, address customData, uint256 createBlock, bool exists, bool paused, bool antiSniperEnabled)",
+  "event TokenCreated(uint256 requestId, uint256 indexed presetId, address indexed creator, address indexed token, string name, string symbol, uint256 maxSupply, uint256 saleAmount, uint256 raiseAmount, uint256 initialPrice, address quoteAsset, address vault, address curveModule, address tradeModule, address migrateModule, address customData, address tokenModule, string tokenMetaUri, uint256 flags, bytes encodedTags)",
+]);
+const TRADE_MODULE_ABI = parseAbi([
+  "error OnlyLinkedLauncher(address trader, address expected)",
+  "function linkedLauncher() view returns (address)",
+  "function boundToken() view returns (address)",
+  "function fourCore() view returns (address)",
+  "function descriptor() view returns (bytes8 tagId, string tag, string version)",
+  "function evaluate((address token, address trader, uint256 amount, bool isBuy, uint256 timestamp, uint256 blockNumber, uint256 remainingForSale, uint256 totalRaised, uint256 curveQuote, bytes proof) ctx) view returns ((bool allowed, uint256 minAmount, uint256 maxAmount, (address recipient, uint16 bps)[] fees, bytes revertData))",
+]);
+const DATA_MODULE_ABI = parseAbi([
+  "function token() view returns (address)",
+  "function linkedLauncher() view returns (address)",
+  "function factory() view returns (address)",
+  "function tradeCount() view returns (uint256)",
+  "function migrated() view returns (bool)",
+  "function migrationRemainingForSale() view returns (uint256)",
+  "function descriptor() view returns (bytes8 tagId, string tag, string version)",
+]);
+/** What this fork's Core answers when a trade module refuses a buy. It does not pass on the module's own reason. */
+const TRADE_REJECTED = toFunctionSelector("CoreErrTradeRejected()");
 const LAUNCHER_ABI = parseAbi([
   "function saleDeadline() view returns (uint64)",
   "function state() view returns (uint8)",
@@ -61,6 +99,8 @@ const LAUNCHER_ABI = parseAbi([
   "function leftoverWei() view returns (uint256)",
   "function leftoverClaimed(address) view returns (bool)",
   "function close()",
+  "function nonzeroCount() view returns (bytes32)",
+  "function confirmCrowd(uint64 plainCount, bytes decryptionProof)",
   "function finalize(uint64 plainTotal, bytes decryptionProof)",
   "function launch(bytes createArgs, bytes signature)",
   "function claimTo(address recipient)",
@@ -80,6 +120,8 @@ const CREATE_ARGS_TYPE = parseAbiParameters(
 const WALLET_CAP = 2_000n; // 0.002 WBNB, the wallet limit and the hard cap
 const MIN_RAISE = 1_000n; // 0.001 WBNB
 const RATE = 1_000_000_000_000n;
+// Two more module contracts and their hooks: 10.6M gas on a local fork. BSC accepts at most 16,777,216 per transaction.
+const SEALED_LAUNCH_GAS = 15_000_000n;
 
 const rpc = process.env.BSC_TESTNET_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com";
 const chain = {
@@ -101,7 +143,8 @@ interface Step {
   step: string;
   wallet: string;
   hash: Hex;
-  status: "sent" | "ok" | "failed";
+  /** "refused": the step was sent to be refused, and Core refused it. */
+  status: "sent" | "ok" | "failed" | "refused";
   attempts?: number;
   /** Hashes of earlier attempts, kept so the leak check still scans a reverted or dropped transaction. */
   previous?: Hex[];
@@ -159,6 +202,23 @@ class Run {
     return this.settle(known, await publicClient.waitForTransactionReceipt({ hash }));
   }
 
+  /** Sends a transaction that must be refused, once, and records it as "refused". Success is an error. */
+  async refused(step: string, label: string, send: (gasPrice: bigint) => Promise<Hex>) {
+    let known = this.steps.find((s) => s.step === step);
+    if (!known) {
+      const hash = await send(gasPriceWithFloor(await publicClient.getGasPrice()));
+      known = { step, wallet: label, hash, status: "sent", at: new Date().toISOString() };
+      this.steps.push(known);
+      this.save();
+    }
+    const receipt = await publicClient.waitForTransactionReceipt({ hash: known.hash });
+    if (receipt.status !== "reverted") throw new Error(`${step} went through, but Core had to refuse it (tx=${known.hash})`);
+    known.status = "refused";
+    this.save();
+    console.log(`[refused as expected] ${step}: ${known.hash}`);
+    return receipt;
+  }
+
   private settle(step: Step, receipt: Awaited<ReturnType<typeof publicClient.getTransactionReceipt>>) {
     if (receipt.status !== "success") {
       step.status = "failed"; // the next run sends it again
@@ -209,17 +269,114 @@ function clearOf(dec: { clearValues: Record<Hex, unknown> }, handle: Hex, label:
 const call = (wallet: Wallet, params: Record<string, unknown>) => (gasPrice: bigint) =>
   wallet.writeContract({ ...params, gasPrice } as never);
 
+// ---- the sealed modules ------------------------------------------------------------------------------------------
+
+type CreateArgs = Parameters<typeof encodeAbiParameters<typeof CREATE_ARGS_TYPE>>[1][0];
+
+/** Reads what Core made of the modules on the launched token, then has an outside wallet's buy refused on an open curve. */
+async function checkModules(
+  run: Run,
+  { L, token, creator, outsider, openArgs, signed }: {
+    L: Address; token: Address; creator: Wallet; outsider: Wallet; openArgs: CreateArgs;
+    signed: (a: CreateArgs, caller: Address) => Promise<readonly [Hex, Hex]>;
+  },
+) {
+  const same = (a: unknown, b: unknown) => String(a).toLowerCase() === String(b).toLowerCase();
+  const lines: string[] = [];
+  const check = (what: string, ok: boolean) => {
+    lines.push(`${what}: ${ok ? "yes" : "NO"}`);
+    if (!ok) process.exitCode = 1;
+  };
+  const modulesOf = async (t: Address) => {
+    const row = await publicClient.readContract({ address: of.core, abi: CORE_ABI, functionName: "tokens", args: [t] });
+    return { trade: row[12], data: row[15], saleAmount: row[7] };
+  };
+  const trade = (address: Address, functionName: string) => publicClient.readContract({ address, abi: TRADE_MODULE_ABI, functionName } as never) as Promise<unknown>;
+  const data = (address: Address, functionName: string) => publicClient.readContract({ address, abi: DATA_MODULE_ABI, functionName } as never) as Promise<unknown>;
+
+  const m = await modulesOf(token);
+  check("Core gave the token our trade module, bound to this token, this Core and this launcher",
+    ((await trade(m.trade, "descriptor")) as string[])[1] === MODULES.trade.tag && same(await trade(m.trade, "boundToken"), token) &&
+    same(await trade(m.trade, "fourCore"), of.core) && same(await trade(m.trade, "linkedLauncher"), L));
+  check("Core gave the token our custom-data module, which names this launcher and our factory",
+    ((await data(m.data, "descriptor")) as string[])[1] === MODULES.customData.tag && same(await data(m.data, "token"), token) &&
+    same(await data(m.data, "linkedLauncher"), L) && same(await data(m.data, "factory"), of.launcherFactory));
+  check("Core called afterHook for the launcher's buy, the only trade", (await data(m.data, "tradeCount")) === 1n);
+  check("Core called onMigrate with nothing left for sale", (await data(m.data, "migrated")) === true && (await data(m.data, "migrationRemainingForSale")) === 0n);
+
+  // The open curve: the same preset and the same linked launcher, with no buy.
+  const creatorAddr = creator.account!.address;
+  const created = await run.tx("openCurve.createToken", "creator", async (gasPrice) =>
+    call(creator, { address: of.core, abi: CORE_ABI, functionName: "createToken", args: await signed(openArgs, creatorAddr), gas: 12_000_000n })(gasPrice));
+  let openToken: Address | undefined;
+  for (const log of created.logs) {
+    if (!same(log.address, of.core)) continue;
+    try {
+      const d = decodeEventLog({ abi: CORE_ABI, data: log.data, topics: log.topics });
+      if (d.eventName === "TokenCreated") openToken = d.args.token;
+    } catch {
+      /* another event */
+    }
+  }
+  if (!openToken) throw new Error("TokenCreated event not found");
+
+  const who = outsider.account!.address;
+  await run.tx("outsider.fund", "creator", (gasPrice) => creator.sendTransaction({ to: who, value: parseEther("0.003"), gasPrice } as never));
+  const amount = 10n ** 24n; // one million of eight billion for sale
+  const buy = { address: of.core, abi: CORE_ABI, functionName: "buy", args: [openToken, amount, parseEther("0.001"), 0n, "0x"], value: parseEther("0.001") } as const;
+  // Simulated: one buy paid in WBNB (as a launcher pays), given the same balance and allowance whoever sends it. Only the
+  // sender differs. The launcher contract cannot be made to send this, so its side is a simulation and is labelled as one.
+  const mapping = (holder: Address, slot: bigint) => keccak256(encodeAbiParameters(parseAbiParameters("address, uint256"), [holder, slot]));
+  const allowanceSlot = (from: Address) => keccak256(encodeAbiParameters(parseAbiParameters("address, bytes32"), [of.core, mapping(from, 4n)]));
+  const paid = padHex(toHex(parseEther("0.001")), { size: 32 });
+  const answer = async (from: Address) => {
+    try {
+      await publicClient.call({
+        account: from, to: of.core, data: encodeFunctionData(buy),
+        stateOverride: [{ address: wbnb, stateDiff: [{ slot: mapping(from, 3n), value: paid }, { slot: allowanceSlot(from), value: paid }] }],
+      });
+      return "accepted";
+    } catch (err) {
+      const cause = (err as { walk?: (f: (e: unknown) => boolean) => { data?: unknown } | null }).walk?.((e) => typeof (e as { data?: unknown }).data === "string");
+      return String(cause?.data ?? "no reason given");
+    }
+  };
+  check("Core refuses the outside buy with its trade-module error (simulated)", (await answer(who)) === TRADE_REJECTED);
+  const receipt = await run.refused("outsider.buy", "outsider", call(outsider, { ...buy, gas: 1_000_000n }));
+  check("the outside buy was sent and refused on chain", receipt.status === "reverted");
+  const balanceAt = (blockNumber: bigint) => publicClient.getBalance({ address: who, blockNumber });
+  check("the outsider kept the money and paid only gas",
+    (await balanceAt(receipt.blockNumber)) === (await balanceAt(receipt.blockNumber - 1n)) - receipt.gasUsed * receipt.effectiveGasPrice);
+  check("the same simulated buy from the linked launcher is accepted", (await answer(L)) === "accepted");
+
+  const open = await modulesOf(openToken);
+  const block = await publicClient.getBlock();
+  const evaluate = (trader: Address) => publicClient.readContract({
+    address: open.trade, abi: TRADE_MODULE_ABI, functionName: "evaluate",
+    args: [{ token: openToken, trader, amount, isBuy: true, timestamp: block.timestamp, blockNumber: block.number, remainingForSale: open.saleAmount, totalRaised: 0n, curveQuote: 0n, proof: "0x" }],
+  });
+  const refusal = await evaluate(who);
+  const reason = decodeErrorResult({ abi: TRADE_MODULE_ABI, data: refusal.revertData });
+  check("the module itself gives the reason: OnlyLinkedLauncher(outsider, launcher)",
+    !refusal.allowed && reason.errorName === "OnlyLinkedLauncher" && same(reason.args[0], who) && same(reason.args[1], L));
+  writeFileSync(run.file("modules-checked.txt"), `${lines.join("\n")}\n`);
+  console.log(lines.join("\n"));
+  return openToken;
+}
+
 // ---- the run -----------------------------------------------------------------------------------------------------
 
-async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
+async function main(dir: string, n: number, saleSeconds: number, pk: Hex, sealed: boolean) {
   if (!Number.isSafeInteger(n) || n < 2 || n > 20) throw new Error("use 2 to 20 wallets");
   if (!Number.isSafeInteger(saleSeconds) || saleSeconds < 60 || saleSeconds > 2592000) throw new Error("invalid sale duration");
+  if (sealed && n !== SEALED_TERMS.minContributors) throw new Error(`the sealed run uses ${SEALED_TERMS.minContributors} wallets`);
+  const terms = sealed ? SEALED_TERMS : { minRaise: MIN_RAISE, hardCap: WALLET_CAP, walletCap: WALLET_CAP, minContributors: 0 };
   if (await publicClient.getChainId() !== chain.id) throw new Error("expected BSC testnet (97)");
   const run = new Run(resolve(dir));
   const creator = walletFor(pk);
   const creatorAddr = creator.account!.address;
 
-  const meta = { venue: "openfour-fork", factory: of.launcherFactory, wallets: n, saleSeconds };
+  const meta = { venue: "openfour-fork", factory: of.launcherFactory, wallets: n, saleSeconds, ...(sealed ? { preset: SEALED_PRESET_ID.toString() } : {}) };
   const savedMeta = run.readJson<typeof meta | undefined>("run.json", undefined);
   if (savedMeta && JSON.stringify(savedMeta) !== JSON.stringify(meta)) {
     throw new Error(`${dir} was started as ${JSON.stringify(savedMeta)}, not ${JSON.stringify(meta)}; use a new folder`);
@@ -230,7 +387,9 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
   const coreSigner = await publicClient.readContract({ address: of.core, abi: CORE_ABI, functionName: "signer" });
   if (coreSigner.toLowerCase() !== creatorAddr.toLowerCase()) throw new Error("the fork Core's signer is not the deployer key");
 
-  const wallets = evidenceWallets(run.dir, pk, n, run.steps.length > 0).map(walletFor);
+  // The sealed run has one wallet more: the outside buyer, who never contributes.
+  const accounts = evidenceWallets(run.dir, pk, sealed ? n + 1 : n, run.steps.length > 0).map(walletFor);
+  const wallets = accounts.slice(0, n);
   const names = wallets.map((_, i) => `wallet${i + 1}`);
 
   // Every wallet wraps the same amount (the wallet limit), so a public wrap says nothing about a contribution.
@@ -240,14 +399,14 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
     if (run.steps.length) throw new Error("Restore the original amounts before resuming");
     const picks = new Set<bigint>();
     // The total must land between the minimum and the cap, whatever n is: n distinct values in [lo, hi] sum to [n*lo, n*hi].
-    const lo = Math.ceil((Number(MIN_RAISE) * 1.1) / n);
-    const hi = Math.floor((Number(WALLET_CAP) * 0.95) / n);
+    const lo = sealed ? Number(SEALED_TERMS.contribution.lo) : Math.ceil((Number(MIN_RAISE) * 1.1) / n);
+    const hi = sealed ? Number(SEALED_TERMS.contribution.hi) : Math.floor((Number(WALLET_CAP) * 0.95) / n);
     if (hi - lo + 1 < n) throw new Error(`${n} wallets do not fit between the minimum and the cap`);
     while (picks.size < n) picks.add(BigInt(randomInt(lo, hi + 1)));
     amounts = { contributions: {}, wraps: {} };
     names.forEach((name, i) => {
       amounts.contributions[name] = [...picks][i].toString();
-      amounts.wraps[name] = WALLET_CAP.toString();
+      amounts.wraps[name] = terms.walletCap.toString();
     });
     run.writeJson("amounts.private.json", amounts);
   }
@@ -257,38 +416,40 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
     CREATE_ARGS_TYPE,
     readFileSync(resolve(here, "fixtures/openfour-bondingV1-create-args.hex"), "utf8").trim() as Hex,
   )[0];
-  const ip = template.initParams;
-  const paramsHash = keccak256(
-    encodeAbiParameters(parseAbiParameters("bytes, bytes, bytes, bytes, bytes, bytes"), [
-      ip.tokenParams, ip.vaultParams, ip.curveParams, ip.tradeParams, ip.migrateParams, ip.customDataParams,
-    ]),
-  );
-
-  // 1. Create the raise from the OpenFour factory.
   let addrs = run.readJson<Record<string, unknown>>("addresses.json", {});
   let launcher = addrs.launcher as Address | undefined;
+  // The modules' settings name the launcher, and the raise commits to those settings when it is created. The factory's
+  // next address follows from its nonce. If someone else creates a raise first, the check below stops the run.
+  const expected = launcher ?? getContractAddress({ from: of.launcherFactory, nonce: BigInt(await publicClient.getTransactionCount({ address: of.launcherFactory })) });
+  const ip = { ...template.initParams, ...(sealed ? sealedBlobs(expected, of.launcherFactory) : {}) };
+  const presetId = sealed ? SEALED_PRESET_ID : template.presetId;
+  const paramsHash = blobsHash(ip);
+  const tokenName = sealed ? "CipherRaise Sealed Modules" : "CipherRaise OpenFour";
+  const tokenSymbol = sealed ? "CRSEAL" : "CROF";
+
+  // 1. Create the raise from the OpenFour factory.
   if (!launcher) {
     const created = await run.tx("create", "creator", call(creator, {
       address: of.launcherFactory,
       abi: OPENFOUR_FACTORY_ABI,
       functionName: "create",
       args: [{
-        name: "CipherRaise OpenFour",
-        symbol: "CROF",
+        name: tokenName,
+        symbol: tokenSymbol,
         meta: ip.tokenUri,
-        minRaise: MIN_RAISE,
-        hardCap: WALLET_CAP,
-        walletCap: WALLET_CAP,
+        minRaise: terms.minRaise,
+        hardCap: terms.hardCap,
+        walletCap: terms.walletCap,
         saleDuration: saleSeconds,
         quoteAdapter: of.wbnbQuoteAdapter,
         auditor: zeroAddress,
         creatorBps: 0,
         vestingDuration: 0,
-        presetId: template.presetId,
+        presetId,
         maxSupply: ip.maxSupply,
         saleAmount: ip.saleAmount,
         paramsHash,
-        minContributors: 0,
+        minContributors: terms.minContributors,
       }],
       gas: 3_000_000n,
     }));
@@ -302,6 +463,7 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
       }
     }
     if (!launcher) throw new Error("OpenFourLauncherCreated event not found");
+    if (sealed && launcher.toLowerCase() !== expected.toLowerCase()) throw new Error("another raise took the expected address: start a new folder");
     addrs = { factory: of.launcherFactory, core: of.core, launcher, wallets: wallets.map((w) => w.account!.address) };
     run.writeJson("addresses.json", addrs);
   }
@@ -352,6 +514,15 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
   // 3. Close, reveal the total, unwrap.
   await waitUntil(deadline, "sale deadline");
   await run.tx("close", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "close", gas: 1_500_000n }));
+  if (terms.minContributors > 0) {
+    await run.tx("confirmCrowd", "creator", async (gasPrice) => {
+      const countHandle = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "nonzeroCount" });
+      const dec = await decryptPublic(creatorSdk, countHandle, "wallet count");
+      const count = clearOf(dec, countHandle, "wallet count");
+      if (count !== BigInt(n)) throw new Error(`the contract counted ${count} wallets, expected ${n}`);
+      return call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "confirmCrowd", args: [count, dec.decryptionProof], gas: 1_500_000n })(gasPrice);
+    });
+  }
   const totalHandle = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "totalRaised" });
   const dec = await decryptPublic(creatorSdk, totalHandle, "total");
   const plainTotal = clearOf(dec, totalHandle, "total");
@@ -373,14 +544,17 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
   const quoteWei = plainTotal * RATE;
   const args = {
     ...template,
+    presetId,
     requestId: BigInt(`0x${keccak256(encodePacked(["address", "uint256"], [L, BigInt(Date.now())])).slice(2, 18)}`),
     validTimestamp: BigInt(Math.floor(Date.now() / 1000) + 3600),
-    initParams: { ...ip, name: "CipherRaise OpenFour", symbol: "CROF", raiseAmount: (quoteWei * 9890n) / 10000n, quoteAsset: wbnb },
+    initParams: { ...ip, name: tokenName, symbol: tokenSymbol, raiseAmount: (quoteWei * 9890n) / 10000n, quoteAsset: wbnb },
   };
-  const createArgs = encodeAbiParameters(CREATE_ARGS_TYPE, [args]);
-  const digest = keccak256(encodePacked(["string", "uint256", "address", "bytes32"], ["createOpenFourToken", 97n, L, keccak256(createArgs)]));
-  const signature = await creator.signMessage({ account: creator.account!, message: { raw: digest } });
-  await run.tx("launch", names[0], call(wallets[0], { address: L, abi: LAUNCHER_ABI, functionName: "launch", args: [createArgs, signature], gas: LAUNCH_GAS_LIMIT }));
+  const signed = async (a: typeof args, caller: Address) => {
+    const createArgs = encodeAbiParameters(CREATE_ARGS_TYPE, [a]);
+    const digest = keccak256(encodePacked(["string", "uint256", "address", "bytes32"], ["createOpenFourToken", 97n, caller, keccak256(createArgs)]));
+    return [createArgs, await creator.signMessage({ account: creator.account!, message: { raw: digest } })] as const;
+  };
+  await run.tx("launch", names[0], call(wallets[0], { address: L, abi: LAUNCHER_ABI, functionName: "launch", args: await signed(args, L), gas: sealed ? SEALED_LAUNCH_GAS : LAUNCH_GAS_LIMIT }));
 
   const [token, shareToken, reservedUnits, reservedTokens] = await Promise.all([
     publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "launchedToken" }),
@@ -390,6 +564,12 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
   ]);
   addrs = { ...addrs, token, shareToken };
   run.writeJson("addresses.json", addrs);
+
+  if (sealed) {
+    const openToken = await checkModules(run, { L, token, creator, outsider: accounts[n], openArgs: { ...args, requestId: args.requestId + 1n, initParams: { ...args.initParams, name: "CipherRaise Open Curve Test", symbol: "CROPEN" } }, signed });
+    addrs = { ...addrs, openCurveToken: openToken, outsider: accounts[n].account!.address };
+    run.writeJson("addresses.json", addrs);
+  }
 
   // 5. Each wallet claims to its own address, then decrypts its own share. Only yes or no is printed.
   const lines: string[] = [];
@@ -446,16 +626,17 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex) {
 
   run.markdown();
   [...sdks, creatorSdk].forEach((sdk) => sdk.terminate());
-  console.log(`record written to ${run.dir}. Next: tsx scripts/check-no-amount-leak.ts ${run.dir}`);
+  // WBNB amounts this small are under what check-no-amount-leak.ts can search for, so the check here is decryption.
+  console.log(`record written to ${run.dir}. Next: tsx scripts/check-decrypt-denied.ts ${L} ${wallets[0].account!.address} ${shareToken}`);
 }
 
-const [dir, wallets = "3", seconds = "180"] = process.argv.slice(2);
+const [dir, wallets = "3", seconds = "180", variant] = process.argv.slice(2);
 const key = process.env.PRIVATE_KEY as Hex | undefined;
-if (!key || !dir) {
-  console.error("usage: PRIVATE_KEY=0x... tsx scripts/openfour-run.ts <run-dir> [wallets=3] [saleSeconds=180]");
+if (!key || !dir || (variant !== undefined && variant !== "sealed")) {
+  console.error("usage: PRIVATE_KEY=0x... tsx scripts/openfour-run.ts <run-dir> [wallets=3] [saleSeconds=180] [sealed]");
   process.exit(2);
 }
-main(dir, Number(wallets), Number(seconds), key)
+main(dir, Number(wallets), Number(seconds), key, variant === "sealed")
   .then(() => process.exit(process.exitCode ?? 0))
   .catch((err) => {
     const short = (err as { shortMessage?: string }).shortMessage;
