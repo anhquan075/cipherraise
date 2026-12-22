@@ -109,7 +109,7 @@ async function main(runDir: string) {
   const findings = scanForAmounts(blobs, amounts);
   const lines = [
     `scanned ${hashes.length} transactions, ${blobs.length} pieces of data, ${Object.keys(amounts).length} amounts`,
-    ...["contributions", "shares", "dividends"].map((key) => `${key}: ${Object.keys(amountsFile[key] ?? {}).length} supplied`),
+    ...["contributions", "shares", "dividends", ...(amountsFile.totals ? ["totals"] : [])].map((key) => `${key}: ${Object.keys(amountsFile[key] ?? {}).length} supplied`),
     ...(ambiguous.length ? [`INVALID: amounts equal to a public value, the check proves nothing for: ${ambiguous.join(", ")}`] : []),
     ...(findings.length ? findings.map((f) => `LEAK: ${f.label} found in ${f.where}`) : ["no private amount found in the clear"]),
   ];

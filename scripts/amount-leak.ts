@@ -19,9 +19,9 @@ export interface LeakFinding {
 /** Amounts as the run saved them: label to a decimal string of base units. Never committed. */
 export type AmountMap = Record<string, string>;
 
-export function flattenAmounts(file: { contributions?: AmountMap; shares?: AmountMap; dividends?: AmountMap }): AmountMap {
+export function flattenAmounts(file: { contributions?: AmountMap; shares?: AmountMap; dividends?: AmountMap; totals?: AmountMap }): AmountMap {
   const out: AmountMap = {};
-  for (const [kind, group] of Object.entries({ contribution: file.contributions, share: file.shares, dividend: file.dividends })) {
+  for (const [kind, group] of Object.entries({ contribution: file.contributions, share: file.shares, dividend: file.dividends, total: file.totals })) {
     for (const [label, value] of Object.entries(group ?? {})) out[`${kind}:${label}`] = value;
   }
   return out;

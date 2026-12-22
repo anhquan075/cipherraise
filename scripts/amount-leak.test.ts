@@ -107,3 +107,7 @@ test("only the access-control refusal counts as refused", () => {
   const outage = new Error("Public decryption failed", { cause: new Error("fetch failed") });
   assert.equal(classifyDecrypt({ ok: false, error: outage }), "inconclusive");
 });
+
+test("a sealed raise total is scanned like any other private amount", () => {
+  assert.deepEqual(flattenAmounts({ contributions: { a: "1" }, totals: { raise: "3" } }), { "contribution:a": "1", "total:raise": "3" });
+});
