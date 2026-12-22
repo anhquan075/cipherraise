@@ -61,6 +61,18 @@ flowchart TD
 
 **Recovery** depends on the stage. Stalled `CheckingCrowd`/`Closing` decryptions time out after 7 days via `abortStalledClose()`, and `abortLaunch()` after 24 h either re-wraps unwrapped quote or calls `cancelUnwrap()` on CipherRaise v2 wrappers. A [keeper](docs/keeper.md) can advance eligible Flap raises and skips Raise B by default via `KEEPER_IGNORE_LAUNCHERS`. See [docs/architecture.md](docs/architecture.md) for the full diagram.
 
+## What stays encrypted, and who can decrypt it
+
+| Value | Encrypted on chain | Who can decrypt it |
+| :--- | :--- | :--- |
+| Your contribution | Yes | You, and the auditor if the creator named one before the raise opened |
+| Your refund, token shares, dividends and returned quote | Yes | You. A named auditor can also decrypt refunds and calculate shares and dividends from public figures |
+| Pool total | Until close | Everyone after close. If a minimum crowd was set and missed, nobody: it is never opened |
+| Number of wallets counted toward a minimum crowd | Until close | Everyone after close |
+| Addresses, timing, wraps, unwraps and claim recipients | No | Public throughout |
+
+Zama's key holders, acting together, could decrypt any of these values. Small pools and full unwraps can still give an amount away. The app suggests the same public wrap, the wallet cap, to every wallet in a raise. [Every known limit is written down here](docs/limits.md).
+
 ## Run locally
 
 Use Node.js 22.23.5, pnpm 10.11.0 and, for Solidity tests, [Foundry](https://getfoundry.sh/). From a Git checkout:
