@@ -3,16 +3,31 @@ pragma solidity ^0.8.27;
 
 import {Vm} from "forge-std/Vm.sol";
 import {FHE, euint64} from "@fhevm/solidity/lib/FHE.sol";
+import {CoprocessorConfig} from "@fhevm/solidity/lib/Impl.sol";
 import {LibClone} from "solady/utils/LibClone.sol";
 import {LauncherFactoryBase} from "src/flap/LauncherFactoryBase.sol";
 import {ConfidentialCrowdLauncher, RaiseConfig} from "src/ConfidentialCrowdLauncher.sol";
 import {ConfidentialCrowdLauncherFactory} from "src/ConfidentialCrowdLauncherFactory.sol";
 import {Erc20QuoteAdapter} from "src/quote/Erc20QuoteAdapter.sol";
+import {ConfidentialQuoteToken} from "src/quote/ConfidentialQuoteToken.sol";
 import {BaseUnitTest} from "./BaseUnitTest.sol";
 
 contract LauncherV2Stub is ConfidentialCrowdLauncher {
     function v2Marker() external pure returns (uint256) {
         return 2;
+    }
+}
+
+/// A contributor that sends an encrypted zero, encrypting and sending in one transaction.
+contract ZeroContributor {
+    constructor(CoprocessorConfig memory fheConfig_) {
+        FHE.setCoprocessor(fheConfig_);
+    }
+
+    function send(ConfidentialQuoteToken quote, address launcher) external {
+        euint64 zero = FHE.asEuint64(0);
+        FHE.allowTransient(zero, address(quote));
+        quote.confidentialTransferAndCall(launcher, zero, "");
     }
 }
 
@@ -151,11 +166,7 @@ contract AccessTest is BaseUnitTest {
         assertEq(launcher.auditor(), auditor);
 
         // Attacker attempts 0-value callback before any real contribution -> auditor remains set
-        vm.startPrank(bob);
-        euint64 zeroEnc = FHE.asEuint64(0);
-        FHE.allowTransient(zeroEnc, address(cQuote));
-        cQuote.confidentialTransferAndCall(address(launcher), zeroEnc, "");
-        vm.stopPrank();
+        new ZeroContributor(fheConfig).send(cQuote, address(launcher));
         acl.cleanTransientStorage();
 
         _wrapAndContribute(alice, launcher, 300e6);

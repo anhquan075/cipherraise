@@ -12,7 +12,7 @@ import {BaseUnitTest, IZamaACL} from "../unit/BaseUnitTest.sol";
 ///      run would wait on the RPC. A slot missing from the snapshot reads as zero, so the fork suites stay the proof
 ///      that a path works on the real chain.
 library Snapshot {
-    string internal constant PARTNERS = "test/fixtures/partners.json";
+    string internal constant PARTNERS = "/test/fixtures/partners.json";
     uint256 internal constant TIMESTAMP = 1_798_600_000;
 }
 
@@ -22,7 +22,7 @@ abstract contract SnapshotBase is BaseUnitTest {
     }
 
     function _connectSnapshot() internal {
-        vm.loadAllocs(Snapshot.PARTNERS);
+        vm.loadAllocs(string.concat(vm.projectRoot(), Snapshot.PARTNERS));
         vm.warp(Snapshot.TIMESTAMP);
         vm.roll(FORK_BLOCK);
         vm.chainId(97);

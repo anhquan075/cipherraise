@@ -8,6 +8,8 @@ solc = "0.8.27"
 evm_version = "cancun"
 optimizer = true
 optimizer_runs = 50
+# Each call in a test is its own transaction, as on chain. Newer Foundry versions do this by default.
+isolate = true
 remappings = [
   "forge-std/=lib/forge-std/src/",
   "@fhevm/solidity/=../node_modules/@fhevm/solidity/",

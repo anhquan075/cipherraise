@@ -19,8 +19,13 @@ contract ShareMathHarness {
         return ShareMath.tokenToUnits(rawTokens, tokenRate);
     }
 
-    function computeShare(euint64 contribution, uint64 reservedUnits, uint64 revealedTotal) external returns (euint64) {
-        return ShareMath.computeShare(contribution, reservedUnits, revealedTotal);
+    /// Encrypts and computes in one call, as a claim does: a new ciphertext is usable only in its own transaction.
+    function computeShare(uint64 contribution, uint64 reservedUnits, uint64 revealedTotal)
+        external
+        returns (euint64 share)
+    {
+        share = ShareMath.computeShare(FHE.asEuint64(contribution), reservedUnits, revealedTotal);
+        FHE.allow(share, msg.sender);
     }
 }
 
@@ -42,9 +47,7 @@ contract ShareMathTest is BaseUnitTest {
         vm.expectRevert(ShareMath.ZeroRate.selector);
         harness.tokenToUnits(100, 0);
 
-        euint64 c = FHE.asEuint64(100);
-        FHE.allowTransient(c, address(harness));
         vm.expectRevert(ShareMath.ZeroTotal.selector);
-        harness.computeShare(c, 500_000_000e6, 0);
+        harness.computeShare(100, 500_000_000e6, 0);
     }
 }

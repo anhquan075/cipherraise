@@ -5,6 +5,16 @@ import {FHE, ebool, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ConfidentialCrowdLauncher} from "src/ConfidentialCrowdLauncher.sol";
 import {BaseUnitTest} from "./BaseUnitTest.sol";
 
+/// Runs as the sealed token, which passes a new ciphertext to the launcher in the same transaction. No real transfer can
+/// reach the total this test needs, because the token's own supply is capped below it.
+contract CallbackAsQuote {
+    function send(ConfidentialCrowdLauncher launcher, address user, uint64 amount) external returns (ebool ok) {
+        euint64 handle = FHE.asEuint64(amount);
+        FHE.allowTransient(handle, address(launcher));
+        ok = launcher.onConfidentialTransferReceived(user, user, handle, "");
+    }
+}
+
 contract CapTest is BaseUnitTest {
     function test_upgradedRaiseAcceptsAndRejectsContributionsWithoutCachedZero() public {
         ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(16)), 200e6, 1000e6, 500e6, 1 days);
@@ -90,11 +100,10 @@ contract CapTest is BaseUnitTest {
     }
 
     function _callback(ConfidentialCrowdLauncher launcher, address user, uint64 amount) private returns (uint256 ok) {
-        vm.startPrank(address(cQuote));
-        euint64 handle = FHE.asEuint64(amount);
-        FHE.allowTransient(handle, address(launcher));
-        ok = _clear(ebool.unwrap(launcher.onConfidentialTransferReceived(user, user, handle, "")));
-        vm.stopPrank();
+        bytes memory quoteCode = address(cQuote).code;
+        vm.etch(address(cQuote), type(CallbackAsQuote).runtimeCode);
+        ok = _clear(ebool.unwrap(CallbackAsQuote(address(cQuote)).send(launcher, user, amount)));
+        vm.etch(address(cQuote), quoteCode);
         acl.cleanTransientStorage();
     }
 }

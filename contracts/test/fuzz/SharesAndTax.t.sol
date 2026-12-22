@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {FHE, euint64} from "@fhevm/solidity/lib/FHE.sol";
+import {euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {Test} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/interfaces/IERC20.sol";
 import {ConfidentialCrowdLauncher} from "src/ConfidentialCrowdLauncher.sol";
@@ -27,12 +27,8 @@ contract ShareMathFuzzTest is ShareMathTest, SnapshotBase {
         reservedUnits = uint64(bound(reservedUnits, 1, 500_000_000e6));
         uint64 total = uint64(uint256(a) + uint256(b));
 
-        euint64 encA = FHE.asEuint64(a);
-        euint64 encB = FHE.asEuint64(b);
-        FHE.allowTransient(encA, address(harness));
-        euint64 shareA = harness.computeShare(encA, reservedUnits, total);
-        FHE.allowTransient(encB, address(harness));
-        euint64 shareB = harness.computeShare(encB, reservedUnits, total);
+        euint64 shareA = harness.computeShare(a, reservedUnits, total);
+        euint64 shareB = harness.computeShare(b, reservedUnits, total);
 
         uint256 clearA = _clear(euint64.unwrap(shareA));
         uint256 clearB = _clear(euint64.unwrap(shareB));
