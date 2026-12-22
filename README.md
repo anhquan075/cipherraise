@@ -37,7 +37,7 @@ CipherRaise is entered for the Flap, Four.meme and Zama tracks. Every private am
 | Flap | Pool Launch combined with privacy technology | [Launch](https://testnet.bscscan.com/tx/0x889e5a5911ef8fb29c6c85046129d3ed54a43f2ab76816220b577bee2502bbe9) from encrypted contributions · [launcher contract](contracts/src/ConfidentialCrowdLauncher.sol) |
 | Flap | A working prototype | [Run 15](evidence/testnet-run-15-auditor/): create, contribute, launch and claim on the live site · [open raise](https://cipherraise.vercel.app/raise/0x4a0287F32976A5E4c7f31FA041cCCfF8df9631DA) to try yourself |
 | Four.meme | Privacy and threat model, 30% | [Threat model](docs/threat-model.md), with misuse risks · [known limits](docs/limits.md) · [who can see what](#what-stays-encrypted-and-who-can-decrypt-it) |
-| Four.meme | Ecosystem fit, 25% | [Our two OpenFour modules](evidence/testnet-run-22-openfour-modules/) running in a launch. This is on our fork, and the web app cannot use them yet |
+| Four.meme | Ecosystem fit, 25% | [Our two OpenFour modules](evidence/testnet-run-22-openfour-modules/) running in a launch. This is on our fork, and the web app cannot use them yet. [Next steps with OpenFour](#who-it-is-for-and-what-comes-next) |
 | Four.meme | Innovation, 20% | A failed raise publishes a zero, never its total: [too little money](evidence/testnet-run-17-sealed-refund/transactions.md) and [too few wallets](evidence/testnet-run-18-sealed-crowd-miss/transactions.md) both ended this way |
 | Four.meme | Execution, tests and security reasoning, 15% | [CI runs](https://github.com/anhquan075/cipherraise/actions) · [how to run the tests](#tests) · [security properties](docs/architecture.md#key-contract--security-properties) |
 | Four.meme | User experience, 10% | [Sandbox tour](https://cipherraise.vercel.app/sandbox?tour=1), no wallet needed |
@@ -47,6 +47,25 @@ CipherRaise is entered for the Flap, Four.meme and Zama tracks. Every private am
 | Zama | Is it ready for mainnet? | Not yet. [What blocks it and what comes next](docs/mainnet-readiness.md) |
 
 All recorded runs used our own scripted wallets. No outside contributor and no real wallet extension has been tested yet.
+
+## Who it is for, and what comes next
+
+**Who it is for:** communities that want to fund a token launch together. In a public presale, anyone can see the largest buyers and copy or front-run them, and a raise that falls short shows everyone by how much. CipherRaise hides each contribution and the total of a failed raise. Wallet addresses and timing stay public.
+
+**What we built on, and what is ours:** the first commit is from 18 December 2026.
+
+| Already existed | What we wrote |
+| :--- | :--- |
+| Flap's Pool Launch, with its [interfaces and base contracts](contracts/src/flap/) | The [encrypted raise](contracts/src/ConfidentialCrowdLauncher.sol) with its sealed ending, refunds and pro-rata return above the cap, and the [encrypted dividend vault](contracts/src/vault/CrowdTaxVault.sol) |
+| Four.meme's OpenFour, run from its [fork toolkit](scripts/openfour-fork-deploy.md) | The [OpenFour version of the raise](contracts/src/adapters/OpenFourCrowdLauncher.sol) and [two OpenFour modules](contracts/src/adapters/openfour-modules/) |
+| Zama's FHE library, OpenZeppelin's confidential token contracts and Solady | A [wrapped token](contracts/src/quote/CancellableConfidentialQuoteToken.sol) that can cancel a stalled unwrap, the [keeper](docs/keeper.md) and the [web app](apps/web/src/) |
+
+**Next steps:**
+
+1. **OpenFour:** we sent the Four.meme builder form. Next we want to go through the two modules with the OpenFour team, then submit them for its security review. Four.meme has not reviewed or registered them yet.
+2. **Web app:** let creators launch with our two modules from the Create page. Today that needs a script.
+3. **People:** test with contributors outside the team and with real wallet extensions.
+4. **Mainnet:** this needs an independent audit, Flap's approval of the launcher factory and Zama's mainnet service. See the [full checklist](docs/mainnet-readiness.md).
 
 ## Evidence
 
