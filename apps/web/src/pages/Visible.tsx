@@ -25,7 +25,7 @@ const VISIBLE_ITEMS = [
     kind: "public",
     tag: "Public on wrap",
     detail:
-      "Wrapping public USD or BNB into cQUOTE exposes the wrapped amount. Wrap earlier or in round numbers to avoid narrowing your deposit.",
+      "Wrapping public USD or BNB into cQUOTE exposes the wrapped amount. Each raise suggests the same wrap to every wallet, so amounts that follow it look alike. It is a suggestion, not a rule. Unwrapping the remainder shows the difference.",
   },
   {
     title: "Final pool total at close",

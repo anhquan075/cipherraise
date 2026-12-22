@@ -84,7 +84,7 @@ async function mockRaise(page: Page, funding = false, untrusted = false) {
     const { functionName } = decodeFunctionData({ abi, data });
     const values = {
       version: "v3.0.0", name: "Test raise", symbol: "USD", meta: "", state: chain.state,
-      minRaise: 2000_000000n, hardCap: 3000_000000n, walletCap: 1500_000000n,
+      minRaise: 2000_000000n, hardCap: 3000_000000n, walletCap: funding ? 2_000000n : 1500_000000n,
       saleDeadline: funding ? 2000n : 1000n, closedAt: 1001n, CLOSE_TIMEOUT: 604800n, isNative: funding,
       getLauncher: { launcherFactory: untrusted ? zeroAddress : LAUNCHER_FACTORY_ADDRESS },
       quoteAdapter: funding ? NATIVE_ADAPTER_ADDRESS : ERC20_ADAPTER_ADDRESS,
@@ -223,6 +223,28 @@ test("wrap and contribution reject ambiguous amounts before requesting a transac
     }
   }
   expect(await page.evaluate(() => sessionStorage.getItem("writes"))).toBeNull();
+});
+
+test("the wrap step suggests one amount for the whole raise and says when yours stands out", async ({ page }) => {
+  await mockRaise(page, true);
+  const steps = page.getByTestId("contribute-steps");
+  const amount = page.locator("#wrap-amt");
+  await expect(amount).toHaveValue("2");
+  await expect(steps).toContainText("Suggested to every wallet in this raise: 2 BNB");
+  const reset = steps.getByRole("button", { name: "Use 2 BNB" });
+  await expect(reset).toHaveCount(0);
+  await amount.fill("1.37");
+  await expect(steps).toContainText("can hint at your deposit");
+  await expect(amount).toHaveAccessibleDescription(/2 BNB suggested/);
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await steps.screenshot({ path: test.info().outputPath("wrap.png") });
+  await reset.click();
+  await expect(amount).toHaveValue("2");
+  await expect(amount).toBeFocused();
+  await expect(steps).toContainText("Keep what is left encrypted");
 });
 
 test("funding resumes from WBNB balance and allowance without repeating a deposit", async ({ page }) => {

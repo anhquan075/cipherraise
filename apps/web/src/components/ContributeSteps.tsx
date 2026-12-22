@@ -1,17 +1,18 @@
 import { HintButton, walletHint } from "./HintButton";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Eye, Lock, ShieldCheck } from "lucide-react";
 import { FactStrip } from "./FactStrip";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { formatEther, parseEther } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import { CQUOTE_ABI, ERC20_ABI, LAUNCHER_ABI, WBNB_ABI, WBNB_ADDRESS, shortHex, txUrl } from "../lib/contracts";
-import { encryptUint64Value, parseUnits6 } from "../lib/zama";
+import { encryptUint64Value, formatUnits6, parseUnits6 } from "../lib/zama";
 import type { RaiseSnapshot } from "./RaiseStatus";
 import { Stepper, StepperContent, StepperItem, StepperTrigger } from "./Stepper";
 import { describeError } from "../lib/friendly-error";
 import { waitForRaiseTx } from "../lib/raise-receipts";
 import { walletAmount } from "../lib/wallet-amount";
+import { firstContribution, standardWrap } from "../lib/standard-wrap";
 
 const amountHint = "Enter a positive amount with up to six decimals. Use 1500 for thousands or 1.5 for a fraction.";
 
@@ -38,8 +39,12 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   const mintable = !raise.isNativeQuote && !isWbnb;
   // Small default amounts only for the OpenFour raise (an ERC-20 WBNB quote); the Flap presets keep their own defaults.
   const smallDefaults = isWbnb && !raise.isNativeQuote;
-  const [wrapInput, setWrapInput] = useState(smallDefaults ? "0.01" : depositFirst ? "2" : "100");
-  const [contribInput, setContribInput] = useState(smallDefaults ? "0.004" : depositFirst ? "1" : "50");
+  const suggestedWrap = standardWrap(raise);
+  const suggestedLabel = `${formatUnits6(parseUnits6(suggestedWrap))} ${raise.quoteSymbol}`;
+  const wrapField = useRef<HTMLInputElement>(null);
+  const [wrapInput, setWrapInput] = useState(suggestedWrap);
+  const [contribInput, setContribInput] = useState(() =>
+    firstContribution(smallDefaults ? "0.004" : depositFirst ? "1" : "50", suggestedWrap));
   const [next, setNext] = useState<"check" | "deposit" | "approve" | "wrap">("check");
   const [status, setStatus] = useState("");
   const [lastHash, setLastHash] = useState<string | null>(null);
@@ -51,6 +56,7 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   const isOpen = raise.state === 0;
   const wrapAmount = positiveAmount(wrapInput);
   const contribution = positiveAmount(contribInput);
+  const standsOut = !!wrapAmount && parseUnits6(wrapAmount) !== parseUnits6(suggestedWrap);
   const sameAsWrap = !!contribution && parseUnits6(contribution) === wrappedUnits;
 
   async function checkOpen() {
@@ -232,10 +238,11 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
                 </label>
                 <input
                   id="wrap-amt"
+                  ref={wrapField}
                   type="text"
                   inputMode="decimal"
                   aria-invalid={!wrapAmount}
-                  aria-describedby={!wrapAmount ? "wrap-format" : undefined}
+                  aria-describedby={!wrapAmount ? "wrap-format" : "wrap-standard"}
                   className="input num"
                   value={wrapInput}
                   disabled={busy}
@@ -246,6 +253,21 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
                   }}
                 />
                 {!wrapAmount && <p id="wrap-format" className="meta-txt">{amountHint}</p>}
+                {wrapAmount && <p id="wrap-standard" className="meta-txt">
+                  {standsOut
+                    ? `This public amount differs from the ${suggestedLabel} suggested to every wallet in this raise, so it can hint at your deposit.`
+                    : `Suggested to every wallet in this raise: ${suggestedLabel}, the most one wallet can put in. You can contribute less. Keep what is left encrypted, because unwrapping it shows the difference.`}
+                </p>}
+                {standsOut && (
+                  <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => {
+                    setWrapInput(suggestedWrap);
+                    setNext("check");
+                    setStatus("");
+                    wrapField.current?.focus();
+                  }}>
+                    Use {suggestedLabel}
+                  </button>
+                )}
               </div>
               <div className="row-wrap">
                 {mintable && (

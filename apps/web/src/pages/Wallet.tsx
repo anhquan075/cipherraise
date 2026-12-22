@@ -453,7 +453,7 @@ export function Wallet() {
                 <div className="wb-action">
                   <div className="stack-xs">
                     <FactStrip label="Unwrap" items={[[ArrowLeftRight, "2 transactions"], [Eye, "Public amount"]]} />
-                    <p className="meta-txt">A full unwrap can reveal your deposit.</p>
+                    <p className="meta-txt">A full unwrap can reveal your deposit. So can unwrapping what was left after you contributed.</p>
                   </div>
                   <HintButton type="button" className="btn btn--secondary btn--sm" reason={amountHint} onClick={handleUnwrapTwoStep}>
                     <Unlock size={14} aria-hidden="true" />

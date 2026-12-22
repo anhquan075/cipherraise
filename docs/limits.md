@@ -46,7 +46,13 @@ A partial unwrap reveals a lower bound.
 
 ### The wrap step is public
 
-Wrapping the plain quote token into the confidential one shows the wrapped amount on chain. Wrap in a round amount, or more than you contribute.
+Wrapping the plain quote token into the confidential one shows the wrapped amount on chain. The raise page therefore suggests one wrap amount to every wallet: the raise's wallet cap, which no accepted deposit can exceed. It warns when you enter a different amount.
+
+- It is a suggestion in the app, not a contract rule. It helps only as far as other wallets follow it, and scripts and other front ends can ignore it.
+- It hides nothing about addresses or timing.
+- It ties up more of your balance than you contribute.
+- Unwrapping what is left shows the difference, and so the contribution. Keep the remainder encrypted, or use it in another raise.
+- Every recorded run was made before this suggestion existed, so none of them shows it working with real users.
 
 ### Addresses and timing are public
 
