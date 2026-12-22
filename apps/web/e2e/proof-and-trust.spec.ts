@@ -321,6 +321,9 @@ test("the evidence ledger labels each claim and separates scope from BscScan rec
 test("the proof page separates shown, tested and not-shown claims, and every shown claim links a transaction", async ({
   page,
 }) => {
+  // Opens every evidence row in turn, so it grows with the ledger. Animations are checked elsewhere.
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
