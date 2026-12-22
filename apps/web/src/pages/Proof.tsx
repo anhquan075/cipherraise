@@ -157,7 +157,7 @@ export function Proof() {
             <div className="stack-xs">
               <h2 id="proof-join" className="wb-section__title">Test it yourself</h2>
               <p className="meta-txt">
-                Connect a testnet wallet, take free test USD and send an encrypted amount to our open raise. Then check on BscScan
+                Connect a testnet wallet and send an encrypted amount to our open raise. The page helps you get free test USD and test BNB. Then check on BscScan
                 that the amount you contributed is not there. Open until {openRaiseClosing}.
               </p>
             </div>

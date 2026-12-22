@@ -48,7 +48,8 @@ test("a visitor starts on an amount that counts toward the minimum crowd", async
   const steps = page.getByTestId("contribute-steps");
   await expect(steps).toBeVisible({ timeout: 20_000 });
   await expect(steps.locator("#wrap-amt")).toHaveValue("2000");
-  await expect(steps.getByRole("link", { name: /test BNB/ })).toHaveAttribute("href", "https://www.bnbchain.org/en/testnet-faucet");
+  const faucet = steps.getByRole("region", { name: "Get test BNB first" });
+  await expect(faucet.getByRole("button", { name: "Connect testnet wallet" })).toBeVisible();
   await steps.getByRole("button", { name: "Step 2: send your encrypted amount" }).click();
   await expect(steps.getByText(/at least 167 .* minimum crowd of 3/)).toBeVisible();
   const first = Number(await steps.locator("#contrib-amt").inputValue());

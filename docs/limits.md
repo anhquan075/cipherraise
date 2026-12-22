@@ -106,3 +106,9 @@ The `v3.0.0` launcher removed these. They still describe the earlier deployment 
 - `ConfidentialCrowdLauncher` (`v3.2.0`, `optimizer_runs = 50`) is `24,425 / 24,576` B at HEAD (`151` B headroom; staged legacy-beacon candidate `0x86D21a44…3c30` at block `149782623`, active factory impl `0x0e565C16…4840` at `24,547` B where `initialize()` always sets `_packedFlags = true`). `OpenFourCrowdLauncher` (`openfour-v1.4.0`) is `21,846 / 24,576` B (`2,730` B headroom). Further Flap launcher features require refactoring or extracting logic.
 - CipherRaise's OpenFour modules have run only in our own fork's Core ([Run 13](../evidence/testnet-run-13-openfour-modules/)). The refused outside buy was made on a second token, created for that check by the operator. This Core answers it with a general error (`CoreErrTradeRejected`), so a refused buyer must read the module to see why. The Registry owner can replace the code behind a module key, for existing tokens too.
 - The contracts have had internal reviews and static analysis only, no external audit. See [mainnet readiness](./mainnet-readiness.md).
+
+## 5. The test BNB faucet
+
+- The raise page can send a wallet 0.002 test BNB, once, from [`GasFaucet`](../contracts/src/testnet/GasFaucet.sol) at `0x3cd77155c1c6fbbd140316c167cce0009f7d38c6` on BSC Testnet. It is a convenience for testers and no part of a raise.
+- Each payout is a public transaction, so anyone can list the wallets that used it. Use a wallet you do not mind showing.
+- The contract refuses a wallet that already claimed, and pays at most 25 wallets a day. A cookie stops one browser claiming for a second wallet. Clearing cookies gets around the cookie, not the contract. We keep no IP address.

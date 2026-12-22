@@ -2,7 +2,8 @@ import { HintButton, walletHint } from "./HintButton";
 import { useRef, useState } from "react";
 import { Eye, Lock, ShieldCheck } from "lucide-react";
 import { FactStrip } from "./FactStrip";
-import { useAccount, useBalance, usePublicClient, useWalletClient } from "wagmi";
+import { GasFaucet } from "./GasFaucet";
+import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { formatEther, parseEther, zeroAddress } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import { CQUOTE_ABI, ERC20_ABI, LAUNCHER_ABI, WBNB_ABI, WBNB_ADDRESS, shortHex, txUrl } from "../lib/contracts";
@@ -14,8 +15,6 @@ import { waitForRaiseTx } from "../lib/raise-receipts";
 import { walletAmount } from "../lib/wallet-amount";
 import { crowdContribution, firstContribution, standardWrap } from "../lib/standard-wrap";
 
-/** What the wallet must hold to be allowed to send the contribution, the costliest step, at 0.2 gwei. */
-const GAS_FOR_STEPS = parseEther("0.001");
 const amountHint = "Enter a positive amount with up to six decimals. Use 1500 for thousands or 1.5 for a fraction.";
 
 function positiveAmount(input: string) {
@@ -33,8 +32,6 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
 
-  const { data: gas } = useBalance({ address, chainId: bscTestnet.id, query: { refetchInterval: 10_000 } });
-  const lowGas = !!gas && gas.value < GAS_FOR_STEPS;
 
   // The OpenFour target raises in WBNB, an ERC-20 whose balance comes from depositing BNB; it has no mint. The Flap
   // presets use either a mintable test USD (no deposit) or native BNB (deposit first).
@@ -247,12 +244,7 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
         ]} />
       </div>
 
-      <p className={lowGas ? "err-txt" : "meta-txt"}>
-        {lowGas
-          ? `This wallet has ${gas.value === 0n ? "no" : "too little"} test BNB. The steps below need about 0.002 for gas.`
-          : "Each step costs a little test BNB for gas."}{" "}
-        <a className="accent-link" href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noreferrer">Get test BNB</a>
-      </p>
+      <GasFaucet />
 
       <Stepper value={currentStep} onValueChange={setCurrentStep} label="Contribution steps" followScroll>
         <StepperItem step={1} completed={wrappedUnits !== undefined}>

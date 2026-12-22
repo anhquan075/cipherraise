@@ -248,17 +248,50 @@ test("the wrap step suggests one amount for the whole raise and says when yours 
   await expect(steps).toContainText("Keep what is left encrypted");
 });
 
-test("a wallet without enough test BNB is told before it starts, and again once it has some", async ({ page }) => {
+test("a wallet without test BNB gets some on the page, once", async ({ page }) => {
   const { chain } = await mockRaise(page, true);
+  const asked: unknown[] = [];
+  let reply: [number, object] = [503, { error: "busy" }];
+  let used = false;
+  await page.route("**/api/faucet", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { open: true, used } });
+    asked.push(route.request().postDataJSON());
+    if ("hash" in reply[1]) {
+      chain.gas = parseEther("0.002");
+      used = true;
+    }
+    return route.fulfill({ status: reply[0], json: reply[1] });
+  });
   const steps = page.getByTestId("contribute-steps");
-  await expect(steps).toContainText("Each step costs a little test BNB");
+  const faucet = steps.getByRole("region", { name: "Get test BNB first" });
+  await expect(steps).toContainText("This wallet has 0.1 test BNB, enough for the gas.");
+  await expect(faucet).toHaveCount(0);
   chain.gas = 0n;
-  await expect(steps).toContainText("This wallet has no test BNB", { timeout: 15_000 });
-  await expect(steps.getByRole("link", { name: "Get test BNB" })).toBeVisible();
-  chain.gas = parseEther("0.0005");
-  await expect(steps).toContainText("This wallet has too little test BNB", { timeout: 15_000 });
-  chain.gas = parseEther("0.3");
-  await expect(steps).toContainText("Each step costs a little test BNB", { timeout: 15_000 });
+  await expect(faucet).toContainText("This wallet has no test BNB", { timeout: 15_000 });
+  const get = faucet.getByRole("button", { name: "Get 0.002 test BNB" });
+  await get.click();
+  await expect(faucet).toContainText("was not sent");
+  reply = [200, { hash: `0x${"b".repeat(64)}` }];
+  await get.click();
+  await expect(steps).toContainText("This wallet has 0.002 test BNB, enough for the gas.", { timeout: 15_000 });
+  await expect(faucet).toHaveCount(0);
+  expect(asked).toEqual([{ address: `0x${"1".repeat(40)}` }, { address: `0x${"1".repeat(40)}` }]);
+
+  // The same browser comes back with an empty wallet, and gets no second claim.
+  chain.gas = 0n;
+  await page.reload();
+  await expect(faucet).toContainText("It is once per person", { timeout: 15_000 });
+  await expect(faucet.getByRole("button")).toHaveCount(0);
+  await expect(faucet.getByRole("link", { name: "BNB Chain faucet" })).toBeVisible();
+});
+
+test("without our faucet the page names the official one and what it asks for", async ({ page }) => {
+  const { chain } = await mockRaise(page, true);
+  chain.gas = 0n;
+  const faucet = page.getByRole("region", { name: "Get test BNB first" });
+  await expect(faucet.getByRole("link", { name: "BNB Chain faucet" })).toHaveAttribute("href", "https://www.bnbchain.org/en/testnet-faucet", { timeout: 15_000 });
+  await expect(faucet).toContainText("0.002 BNB on BSC Mainnet");
+  await expect(faucet.getByRole("button")).toHaveCount(0);
 });
 
 test("funding resumes from WBNB balance and allowance without repeating a deposit", async ({ page }) => {

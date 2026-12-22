@@ -975,6 +975,29 @@
   color: inherit;
 }
 
+/* The step before the contribution steps: test BNB for gas. */
+.gas-step {
+  display: grid;
+  gap: var(--space-sm);
+  justify-items: start;
+  padding: var(--space-md);
+  border: var(--rule-hair) solid var(--color-accent);
+  border-radius: var(--radius-card);
+}
+
+.gas-step h4 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.gas-step h4 svg {
+  color: var(--color-accent);
+}
+
 .vault-source {
   flex-wrap: nowrap;
 }

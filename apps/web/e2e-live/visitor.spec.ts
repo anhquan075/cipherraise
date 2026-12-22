@@ -44,5 +44,5 @@ test("a visitor without test BNB is told so, with a way to get some", async ({ b
   await connect(page);
   const steps = page.getByTestId("contribute-steps");
   await expect(steps.getByText(/This wallet has no test BNB/)).toBeVisible({ timeout: 20_000 });
-  await expect(steps.getByRole("link", { name: /test BNB/ })).toBeVisible();
+  await expect(steps.getByRole("region", { name: "Get test BNB first" })).toBeVisible();
 });
