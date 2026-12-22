@@ -70,4 +70,28 @@ test.describe("touch hints", () => {
     await expect(tip).toBeHidden();
     await expect(page).toHaveURL(/\/wallet$/);
   });
+
+  test("a hint stays while content loads above it and closes when the page really scrolls", async ({ page }) => {
+    await page.goto("/wallet");
+    const wrap = page.getByRole("button", { name: "Wrap to confidential" });
+    const anchor = page.locator(".hint-anchor").filter({ has: wrap });
+    const tip = page.getByRole("tooltip");
+    await expect(page.locator(".asset-contracts").first()).toBeAttached();
+    await expect(async () => {
+      await anchor.tap();
+      await expect(tip).toBeVisible({ timeout: 500 });
+    }).toPass();
+    const before = await page.evaluate(() => window.scrollY);
+    // The browser scrolls to hold the button in place when something above the screen grows.
+    await page.evaluate(() => {
+      const late = document.createElement("div");
+      late.style.height = "80px";
+      document.querySelector("main")!.prepend(late);
+    });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
+    await page.waitForTimeout(200);
+    await expect(tip).toBeVisible();
+    await page.evaluate(() => window.scrollBy({ top: 60, behavior: "instant" }));
+    await expect(tip).toBeHidden();
+  });
 });

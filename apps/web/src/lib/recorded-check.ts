@@ -58,6 +58,11 @@ export function matchesBudget(total: bigint, spent: bigint, leftoverWei: bigint,
     && spent + leftoverWei === total * quoteRate && units === leftoverWei / quoteRate;
 }
 
+// Compare with the recording, not with the current deployment: new raises use a later version.
+export function matchesRunEightSettings(core: string, commitment: string, version: string) {
+  return same(core, eight.core) && commitment === template.paramsHash && version === eight.version;
+}
+
 export function matchesTrade(tx: TransactionReceipt, direction: "buy" | "sell", pool = runFourPool, trader = ev4.wallets[2]) {
   const router = deployment.flap.v2Router;
   if (tx.status !== "success" || !same(tx.to, router) || !same(tx.from, trader)) return false;
@@ -227,8 +232,7 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
         client.readContract({ ...config, functionName: "paramsHash" }),
         client.readContract({ ...config, functionName: "version" }),
       ]);
-      if (!same(core, eight.core) || !same(core, deployment.openfour.core) || commitment !== template.paramsHash
-        || version !== record.version || version !== deployment.openfour.version) return "mismatch";
+      if (!matchesRunEightSettings(core, commitment, version)) return "mismatch";
     }
     const wallets = (["wallet1", "wallet2", "wallet3"] as const).map((wallet, index) => {
       const owner = record.wallets[index];

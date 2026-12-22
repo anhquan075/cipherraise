@@ -37,6 +37,11 @@ function DisabledButton({ reason, ...props }: Props & { reason: string }) {
     tip.current.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`;
 
     const close = () => setOpen(false);
+    // The browser also scrolls to hold the page still while content loads above. The hint is still in place then.
+    const scrolled = () => {
+      const now = anchor.current?.getBoundingClientRect();
+      if (!now || Math.abs(now.top - box.top) > 1 || Math.abs(now.left - box.left) > 1) close();
+    };
     const outside = (event: PointerEvent) => {
       if (!anchor.current?.contains(event.target as Node)) close();
     };
@@ -48,12 +53,12 @@ function DisabledButton({ reason, ...props }: Props & { reason: string }) {
     };
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("keydown", escape);
-    window.addEventListener("scroll", close, true);
+    window.addEventListener("scroll", scrolled, true);
     window.addEventListener("resize", close);
     return () => {
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("keydown", escape);
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("scroll", scrolled, true);
       window.removeEventListener("resize", close);
     };
   }, [open, reason]);
