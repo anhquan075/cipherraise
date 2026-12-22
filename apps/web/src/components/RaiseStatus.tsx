@@ -60,6 +60,7 @@ const ZERO = "0x0000000000000000000000000000000000000000";
 export function RaiseStatus({ data, children }: { data: RaiseSnapshot; children: ReactNode }) {
   const stateLabel = RAISE_STATE_LABELS[data.state] ?? `State ${data.state}`;
   const revealed = data.totalFinalized;
+  const [whole, fraction] = formatUnits6(data.revealedTotal).split(".");
 
   return (
     <section className="raise-head" data-testid="raise-status">
@@ -91,7 +92,7 @@ export function RaiseStatus({ data, children }: { data: RaiseSnapshot; children:
         <div className="raise-total">
           <span className="label-txt">Revealed total</span>
           <p className="raise-total__num num">
-            {revealed ? formatUnits6(data.revealedTotal) : data.state === 0 || data.state === 5 || data.crowdFailed ? "Sealed" : "Not finalized"}
+            {revealed ? <>{whole}{fraction && <span className="raise-total__fraction">{`.${fraction}`}</span>}</> : data.state === 0 || data.state === 5 || data.crowdFailed ? "Sealed" : "Not finalized"}
             {revealed && <span className="raise-total__unit">{data.quoteSymbol}</span>}
           </p>
           {revealed && (

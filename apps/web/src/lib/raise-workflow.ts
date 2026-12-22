@@ -1,6 +1,7 @@
 import deployments from "../data/bsc-testnet.json" with { type: "json" };
 import eight from "../data/openfour-run-8.json" with { type: "json" };
 import crowd from "../data/flap-crowd-runs.json" with { type: "json" };
+import large from "../data/flap-run-14.json" with { type: "json" };
 import modules from "../data/openfour-run-13.json" with { type: "json" };
 import { demoHolders, flapDemo } from "./flap-demo.ts";
 import type { RaiseAction } from "./raise-receipts";
@@ -61,6 +62,16 @@ export function recordedSteps(address: string): Recording {
     if (matches(phase.run2)) return {
       Fund: [["Create", h.run2_newLauncher], ["Contribution", h.run2_aliceContribute100]],
       Close: [["Close", h.run2_close]], Finalize: [["Finalize", h.run2_finalize]], Refund: [["Refund", h.run2_refund]],
+    };
+  }
+  if (matches(large)) {
+    const h: Record<string, string> = large.txHashes;
+    const each = (label: string, step: string) =>
+      Array.from({ length: large.wallets }, (_, i): [string, string] => [`${label} ${i + 1}`, h[`wallet${i + 1}.${step}`]]);
+    return {
+      Fund: [["Create", h.create], ...each("Contribution", "contribute")],
+      Close: [["Close", h.close], ["Count wallets", h.confirmCrowd]], Finalize: [["Finalize", h.finalize]],
+      Unwrap: [["Unwrap", h.finalizeUnwrap]], Launch: [["Launch", h.launch]], Claim: each("Share", "claimTo"),
     };
   }
   if (matches(crowd.run11)) {

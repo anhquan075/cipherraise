@@ -14,7 +14,8 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   use: {
-    baseURL: "http://127.0.0.1:4173",
+    // LIVE_SITE=https://... runs against a deployed site instead of the local build.
+    baseURL: process.env.LIVE_SITE ?? "http://127.0.0.1:4173",
     actionTimeout: 120_000,
     headless: true,
     launchOptions: {

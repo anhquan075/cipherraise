@@ -8,6 +8,8 @@
  */
 
 import crowd from "../data/flap-crowd-runs.json" with { type: "json" };
+import visitor from "../data/visitor-check.json" with { type: "json" };
+import large from "../data/flap-run-14.json" with { type: "json" };
 import modules from "../data/openfour-run-13.json" with { type: "json" };
 import eight from "../data/openfour-run-8.json" with { type: "json" };
 import { demoHolders, flapDemo } from "./flap-demo.ts";
@@ -188,6 +190,9 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
   for (const [step, hash] of Object.entries(eight.txHashes)) hashes[`run8.${step}`] = hash;
   for (const [step, hash] of Object.entries(flapDemo.txHashes)) hashes[`run10.${step}`] = hash;
   for (const [step, hash] of Object.entries(modules.txHashes)) hashes[`run13.${step}`] = hash;
+  for (const [step, hash] of Object.entries(large.txHashes)) hashes[`run14.${step}`] = hash;
+  hashes["visitor.create"] = visitor.createTx;
+  hashes["visitor.contribute"] = visitor.contributeTx;
   for (const run of ["run11", "run12"] as const) {
     for (const [step, hash] of Object.entries(crowd[run].txHashes)) hashes[`${run}.${step}`] = hash;
   }
@@ -203,6 +208,27 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: {
       kind: "tx", receipts: demoHolders.map(({ dividend, label, result }) => [`Wallet ${label} · ${result.claim}`, `run10.${dividend}`]),
       note: "Run 10 · One operator, five scripted wallets. Receipts confirm claims, not amounts.",
+    },
+  },
+  {
+    title: "Large crowd: 50 test wallets",
+    claim: "Fifty wallets each sent an encrypted amount to a raise that needed 30. The contract confirmed the count, opened only the pool total, and launched. All fifty claimed their shares.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Wallet 1 contributes", "run14.wallet1.contribute"], ["Wallet 50 contributes", "run14.wallet50.contribute"], ["Count wallets", "run14.confirmCrowd"],
+        ["Reveal total", "run14.finalize"], ["Launch", "run14.launch"], ["Wallet 50 claims", "run14.wallet50.claimTo"]],
+      note: "Run 14 · v3.2.0 · One operator, 50 scripted wallets, not 50 people. A contribution, settlement and a claim cost the same gas as with five wallets. It shows the contracts handle a crowd, not that one has joined.",
+    },
+  },
+  {
+    title: "A new wallet joins through the live site",
+    claim: "On the live site, a brand-new wallet took test USD, wrapped it, sent an encrypted amount and read back only its own amount.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Create practice raise", "visitor.create"], ["Encrypted contribution", "visitor.contribute"]],
+      note: "22 Dec 2026 · One scripted browser wallet of ours, on a practice raise with the same terms as the open raise. Its own amount was checked in the browser. Real wallet extensions were not tested.",
     },
   },
   {
@@ -504,11 +530,11 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: { kind: "none", reason: "Only the SDK was tested. The auditor decrypted both contributions and an unrelated wallet was denied. No saved output." },
   },
   {
-    claim: "A live raise with ten or more wallets.",
+    claim: "A wallet from outside the team joins a raise.",
     status: "open",
     evidence: {
       kind: "none",
-      reason: "Run 10 used five scripted wallets. Gas and coprocessor limits at ten or more remain unmeasured.",
+      reason: "Every recorded run used our own wallets. Our open raise accepts anyone until 21 January 2027, and no one had joined by 22 December 2026.",
     },
   },
   {

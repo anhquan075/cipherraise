@@ -78,9 +78,10 @@ async function mockRaise(page: Page, funding = false, untrusted = false) {
   const sender = `0x${"1".repeat(40)}`;
   const original = { hash, from: sender, to: launcher, nonce: "0x0", input: toFunctionSelector("close()"), value: "0x0", type: "0x0" };
   const replacement = { ...original, hash: `0x${"7".repeat(64)}`, blockNumber: "0x4" };
-  const chain = { state: 0, mined: funding, balance: 0n, allowance: 0n, dropped: false };
+  const chain = { state: 0, mined: funding, balance: 0n, allowance: 0n, dropped: false, gas: parseEther("0.1") };
   const abi = [...LAUNCHER_ABI, ...ADAPTER_ABI, ...ERC20_ABI, ...PORTAL_ABI.filter(f => f.type === "function" && f.name === "getLauncher")];
   function read(data: Hex) {
+    if (data.startsWith(toFunctionSelector("getEthBalance(address)"))) return encodeAbiParameters([{ type: "uint256" }], [chain.gas]);
     const { functionName } = decodeFunctionData({ abi, data });
     const values = {
       version: "v3.0.0", name: "Test raise", symbol: "USD", meta: "", state: chain.state,
@@ -190,7 +191,7 @@ test("a contract no CipherRaise factory created shows no write controls", async 
   const { close } = await mockRaise(page, true, true);
   await expect(page.getByRole("heading", { name: "Not a CipherRaise raise" })).toBeVisible();
   await expect(page.getByRole("alert")).toContainText("No CipherRaise launcher factory created this contract.");
-  await expect(page.getByRole("button", { name: "Check balance and allowance", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Check my balance", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Encrypt and contribute", exact: true })).toHaveCount(0);
   await expect(close).toHaveCount(0);
 });
@@ -206,7 +207,7 @@ test("stale Close refreshes to Finalize without a wallet write", async ({ page }
 
 test("wrap and contribution reject ambiguous amounts before requesting a transaction", async ({ page }) => {
   await mockRaise(page, true);
-  for (const [id, name] of [["wrap-amt", "Check balance and allowance"], ["contrib-amt", "Encrypt and contribute"]]) {
+  for (const [id, name] of [["wrap-amt", "Check my balance"], ["contrib-amt", "Encrypt and contribute"]]) {
     const input = page.locator(`#${id}`);
     const button = page.getByRole("button", { name, exact: true });
     await expect(button).toBeEnabled();
@@ -247,10 +248,23 @@ test("the wrap step suggests one amount for the whole raise and says when yours 
   await expect(steps).toContainText("Keep what is left encrypted");
 });
 
+test("a wallet without enough test BNB is told before it starts, and again once it has some", async ({ page }) => {
+  const { chain } = await mockRaise(page, true);
+  const steps = page.getByTestId("contribute-steps");
+  await expect(steps).toContainText("Each step costs a little test BNB");
+  chain.gas = 0n;
+  await expect(steps).toContainText("This wallet has no test BNB", { timeout: 15_000 });
+  await expect(steps.getByRole("link", { name: "Get test BNB" })).toBeVisible();
+  chain.gas = parseEther("0.0005");
+  await expect(steps).toContainText("This wallet has too little test BNB", { timeout: 15_000 });
+  chain.gas = parseEther("0.3");
+  await expect(steps).toContainText("Each step costs a little test BNB", { timeout: 15_000 });
+});
+
 test("funding resumes from WBNB balance and allowance without repeating a deposit", async ({ page }) => {
   await mockRaise(page, true);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const check = button("Check balance and allowance");
+  const check = button("Check my balance");
   const evidence = page.getByRole("region", { name: "Fund evidence" });
   await check.click();
   await button("Deposit BNB").click();

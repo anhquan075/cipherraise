@@ -383,7 +383,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
     : busy && "Wait for the current raise step to finish.";
   const actions = (
     <ActionBlock.Provider value={blocked}>
-      {!(issue && stepInfo?.nextAction === "wait-deadline") && <ConnectPrompt>
+      {!(issue && stepInfo?.nextAction === "wait-deadline") && <ConnectPrompt primary={stepInfo?.nextAction === "wait-deadline"}>
         {raise.state === 2 ? "Use the wallet you contributed with to claim a refund."
           : raise.state === 0 && stepInfo?.nextAction !== "close" ? "Connect before entering your contribution."
           : "Connect to use the controls for this raise."}
@@ -485,6 +485,9 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                     <p className="meta-txt">Template hash {shortHex(raise.openFourParamsHash)} matches. The signer must still verify the factory and quote adapter.</p>
                   )}
                   {actions}
+                  {userAddr && !issue && stepInfo?.nextAction === "wait-deadline" && (
+                    <a className="btn btn--primary btn--sm" href="#contribute">Go to the contribution form</a>
+                  )}
                   {(raise.state === 0 || raise.state === 1 || raise.state === 3) && (
                     <HintButton type="button" className="btn btn--secondary btn--sm" reason={busy && "Wait for the current step to finish before refreshing."}
                       onClick={async () => {
@@ -512,7 +515,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                 <ActionBlock.Provider value={blocked}>
                 <fieldset className="raise-deck" disabled={!!blocked}>
                   {raise.state === 0 && stepInfo?.nextAction === "wait-deadline" && (
-                    <RaiseBlock title="Contribute" privacy="locked" wide>
+                    <RaiseBlock id="contribute" title="Contribute" privacy="locked" wide>
                       <AuditorNote auditor={raise.auditor} launcher={raise.address} fork={raise.launcherKind === "openfour"} />
                       {raise.creatorBps > 0 && (
                         <TokenSplit bps={raise.creatorBps} seconds={raise.vestingDuration} />

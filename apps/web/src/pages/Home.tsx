@@ -212,7 +212,7 @@ export function Home() {
           <h2>Raises on BSC Testnet</h2>
           <div className="stack-xs">
             {raises.map((item) => (
-              <div key={item.address} className="hair-row">
+              <div key={item.address} className="hair-row raise-row">
                 <div className="stack-xs">
                   <Link to={`/raise/${item.address}`} className="accent-link">
                     <strong>
@@ -220,7 +220,7 @@ export function Home() {
                     </strong>
                   </Link>
                   <span className="meta-txt num">
-                    Launcher {shortHex(item.address)} {item.note}
+                    {shortHex(item.address)} · {item.note}
                   </span>
                 </div>
                 <div className="row-wrap num">

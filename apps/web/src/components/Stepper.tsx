@@ -8,8 +8,7 @@ import { Check } from "lucide-react";
  * controlled through `value`, and arrow keys move focus between the step triggers.
  *
  * With `followScroll`, the current step follows the page as it scrolls: whichever step crosses a band near the
- * top of the viewport becomes current, clicking a trigger scrolls that step into view, and each step's header
- * stays pinned under the nav while its panel scrolls past. The observer approach (an IntersectionObserver band
+ * top of the viewport becomes current, and clicking a trigger scrolls that step into view. The observer approach (an IntersectionObserver band
  * that picks the most visible card, plus a short lock while a click-initiated scroll runs) is taken from the
  * "Process Sticky Steps" component by StaticMania, MIT licensed, retrieved through PODIE
  * (https://podie.dev/components/tween-ui--process-sticky-steps). None of its code is copied; it is rewritten

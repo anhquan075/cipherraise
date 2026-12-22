@@ -160,6 +160,19 @@ test("the minimum-crowd rows cite the recorded v3.2.0 runs that met and missed i
     recorded("testnet-run-12-crowd-miss", ["close", "confirmCrowd", "wallet1.refund", "wallet2.refund", "wallet3.refund"]));
 });
 
+test("the large-crowd row cites Run 14 and says the fifty wallets are ours", () => {
+  const all: { step: string; status: string; hash: string }[] =
+    JSON.parse(readFileSync(new URL("../../../evidence/testnet-run-14-large-crowd/transactions.json", import.meta.url), "utf8"));
+  const row = buildProofRows(realHashes).find((r) => r.title === "Large crowd: 50 test wallets");
+  assert.equal(row?.status, "testnet");
+  assert.deepEqual(row.receipts.map((r) => r.hash),
+    ["wallet1.contribute", "wallet50.contribute", "confirmCrowd", "finalize", "launch", "wallet50.claimTo"].map((step) =>
+      all.find((t) => t.step === step && t.status === "ok")?.hash));
+  assert.match(row.note!, /One operator, 50 scripted wallets/);
+  assert.equal(all.filter((t) => t.step.endsWith(".contribute") && t.status === "ok").length, 50);
+  assert.equal(all.filter((t) => t.step.endsWith(".claimTo") && t.status === "ok").length, 50);
+});
+
 test("the module rows cite the recorded run where our fork's Core ran both modules and refused an outside buy", () => {
   const all: { step: string; status: string; hash: string }[] =
     JSON.parse(readFileSync(new URL("../../../evidence/testnet-run-13-openfour-modules/transactions.json", import.meta.url), "utf8"));

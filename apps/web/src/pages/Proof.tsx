@@ -6,6 +6,8 @@ import { DeploymentChecks } from "../components/DeploymentChecks";
 import { PresetChecks } from "../components/PresetChecks";
 import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { ReceiptTrail } from "../components/ReceiptTrail";
+import { acceptsContributions, openRaise, openRaiseClosing } from "../lib/open-raise";
+import { currentRaise } from "../lib/recorded-raises";
 import { usePageMeta } from "../lib/use-page-meta";
 import deployment from "../data/bsc-testnet.json";
 import { addressUrl, shortHex, txUrl } from "../lib/contracts";
@@ -150,6 +152,21 @@ export function Proof() {
           </nav>
         </header>
         {contracts ? <DeploymentChecks /> : presets ? <PresetChecks /> : <ReceiptTrail />}
+        {acceptsContributions() && !contracts && !presets && (
+          <section className="notice-band row-between" aria-labelledby="proof-join">
+            <div className="stack-xs">
+              <h2 id="proof-join" className="wb-section__title">Test it yourself</h2>
+              <p className="meta-txt">
+                Connect a testnet wallet, take free test USD and send an encrypted amount to our open raise. Then check on BscScan
+                that the amount you contributed is not there. Open until {openRaiseClosing}.
+              </p>
+            </div>
+            <div className="row-wrap">
+              <Link className="btn btn--primary" to={`/raise/${openRaise.address}`}>Join the open raise</Link>
+              <Link className="btn btn--secondary" to={`/raise/${currentRaise.address}`}>See a raise with {currentRaise.contributorCount.toString()} test wallets</Link>
+            </div>
+          </section>
+        )}
         <div className="proof-ledger stack-md">
           <div className="row-between">
             <h2 className="wb-section__title">All evidence</h2>

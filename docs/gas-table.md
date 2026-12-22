@@ -59,19 +59,20 @@ Recorded on 19 Dec 2026 on the `v3.0.0` launcher. The relayer-bound `claimToWith
 
 #### Live on v3.2.0 with a minimum crowd
 
-Recorded on 22 Dec 2026 by `scripts/evidence-run.ts`. Run 11 had five wallets against a minimum of three and launched. Run 12 had three wallets against a minimum of five and refunded. Transactions: [Run 11](../evidence/testnet-run-11-crowd/transactions.md), [Run 12](../evidence/testnet-run-12-crowd-miss/transactions.md).
+Recorded on 22 Dec 2026 by `scripts/evidence-run.ts`. Run 11 had five wallets against a minimum of three and launched. Run 12 had three wallets against a minimum of five and refunded. Run 14 had fifty wallets, all ours, against a minimum of thirty and launched. Transactions: [Run 11](../evidence/testnet-run-11-crowd/transactions.md), [Run 12](../evidence/testnet-run-12-crowd-miss/transactions.md), [Run 14](../evidence/testnet-run-14-large-crowd/transactions.md).
 
-| Step | Run 11 (met) | Run 12 (missed) |
-|---|---|---|
-| Create the raise (`newLauncher`) | 1,016,272 | 1,017,010 |
-| Contribute, first wallet | 1,369,885 | 1,369,885 |
-| Contribute, later wallets (highest) | 1,330,137 | 1,330,125 |
-| `close` | 100,438 | 100,438 |
-| `confirmCrowd` | 445,937 | 387,123 |
-| `finalize` | 845,092 | n/a |
-| `launch`, no creator share | 7,824,170 | n/a |
-| `claimTo` | 511,912 | n/a |
-| `refund` | n/a | 461,082 |
+| Step | Run 11 (5 wallets) | Run 12 (missed) | Run 14 (50 wallets) |
+|---|---|---|---|
+| Create the raise (`newLauncher`) | 1,016,272 | 1,017,010 | 1,017,784 |
+| Contribute, highest | 1,369,885 | 1,369,885 | 1,369,873 |
+| `close` | 100,438 | 100,438 | 100,438 |
+| `confirmCrowd` | 445,937 | 387,123 | 445,937 |
+| `finalize` | 845,092 | n/a | 845,068 |
+| `launch`, no creator share | 7,824,170 | n/a | 7,923,472 |
+| `claimTo`, highest | 511,912 | n/a | 511,912 |
+| `refund` | n/a | 461,082 | n/a |
+
+The cost of a contribution, of settlement and of a claim did not grow with the number of wallets.
 
 #### OpenFour v1.4.0 with our modules
 

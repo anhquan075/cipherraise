@@ -1,0 +1,5 @@
+scanned 306 transactions, 11538 pieces of data, 100 amounts
+contributions: 50 supplied
+shares: 50 supplied
+dividends: 0 supplied
+no private amount found in the clear

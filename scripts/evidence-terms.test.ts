@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { crowdContribution } from "../apps/web/src/lib/standard-wrap.ts";
 import { MAX_SALE_SECONDS } from "../apps/web/src/lib/raise-form-validation.ts";
-import { openRaiseTerms, raiseTerms } from "./evidence-terms.ts";
+import { forEachLimit, openRaiseTerms, raiseTerms } from "./evidence-terms.ts";
+
+const TOKEN = 1_000_000n;
 
 // The rule `initialize` applies in ConfidentialCrowdLauncher.sol.
 const accepted = (t: Pick<ReturnType<typeof raiseTerms>, "minRaise" | "hardCap" | "walletCap" | "minContributors">) =>
@@ -52,4 +54,38 @@ test("the minimum crowd fills the open raise when each visitor keeps the smalles
   assert.ok(smallest * BigInt(openRaiseTerms.minContributors) >= openRaiseTerms.minRaise);
   assert.equal(openRaiseTerms.walletCap, 2_000_000_000n, "one press of Mint 2,000 test USD covers the suggested wrap");
   assert.ok(openRaiseTerms.hardCap >= openRaiseTerms.walletCap * 100n, "a hundred full wallets fit");
+});
+
+test("the large-crowd terms fit every wallet's draw and need most of the wallets", () => {
+  for (const wallets of [30, 50, 100]) {
+    const t = raiseTerms("large-crowd", wallets);
+    assert.ok(accepted(t), `${wallets} wallets`);
+    assert.equal(t.minContributors, 30);
+    assert.ok(BigInt(t.low) * TOKEN >= t.minRaise, "the smallest total still fills the raise");
+    assert.ok(BigInt(t.high) * TOKEN <= t.hardCap, "the largest total stays under the cap");
+    // Each wallet draws from low / wallets to high / wallets.
+    assert.ok(BigInt(Math.floor(t.low / wallets)) * TOKEN >= t.minRaise / BigInt(t.minContributors * 4), "every wallet counts");
+    assert.ok(BigInt(Math.floor(t.high / wallets) + 1) * TOKEN <= t.walletCap, "every wallet is under its limit");
+    assert.ok(t.high >= t.low * 5, "amounts differ widely");
+  }
+  assert.throws(() => raiseTerms("large-crowd", 29), /at least 30 wallets/);
+});
+
+test("work on many wallets runs a few at a time, and the first failure is reported after the others stop", async () => {
+  let active = 0, peak = 0;
+  const done: number[] = [];
+  const work = async (i: number) => {
+    peak = Math.max(peak, ++active);
+    await new Promise((r) => setTimeout(r, 2));
+    active--;
+    if (i === 3) throw new Error("wallet 4 failed");
+    done.push(i);
+  };
+  await assert.rejects(forEachLimit(12, 4, work), /wallet 4 failed/);
+  assert.equal(peak, 4);
+  assert.equal(active, 0, "nothing is left running");
+  assert.ok(done.length < 11, "no new wallet starts after a failure");
+  done.length = 0;
+  await forEachLimit(3, 4, async (i) => { done.push(i); });
+  assert.deepEqual(done, [0, 1, 2]);
 });

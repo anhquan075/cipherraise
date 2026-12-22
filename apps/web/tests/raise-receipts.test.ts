@@ -5,6 +5,7 @@ import { getReceipts, receiptKey, saveReceipt, subscribeReceipts, waitForRaiseTx
 import { recordedSteps, workflow } from "../src/lib/raise-workflow.ts";
 import eight from "../src/data/openfour-run-8.json" with { type: "json" };
 import crowd from "../src/data/flap-crowd-runs.json" with { type: "json" };
+import large from "../src/data/flap-run-14.json" with { type: "json" };
 import modules from "../src/data/openfour-run-13.json" with { type: "json" };
 import deployments from "../src/data/bsc-testnet.json" with { type: "json" };
 
@@ -125,6 +126,7 @@ test("recorded links stay scoped to the exact launcher on each target", () => {
 
 test("the runs on the current contracts link every receipt of their own raise, and nothing else", () => {
   const paths = [
+    [large, ["Fund", "Close", "Finalize", "Unwrap", "Launch", "Claim"]],
     [crowd.run11, ["Fund", "Close", "Finalize", "Unwrap", "Launch", "Claim"]],
     [crowd.run12, ["Fund", "Close", "Refund"]],
     [modules, ["Fund", "Close", "Finalize", "Unwrap", "Launch", "Claim"]],

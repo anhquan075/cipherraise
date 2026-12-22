@@ -91,7 +91,7 @@ export async function connect(page: Page) {
 
 export async function wrap(page: Page, amount: string) {
   await page.locator("#wrap-amt").fill(amount);
-  await page.getByRole("button", { name: "Check balance and allowance" }).click();
+  await page.getByRole("button", { name: "Check my balance" }).click();
   const action = page.getByRole("button", { name: /^(Deposit BNB|Approve wrapper|Wrap to c)/ });
   for (const label of ["Deposit BNB", "Approve wrapper"]) {
     await expect(action).toBeEnabled({ timeout: 120_000 });

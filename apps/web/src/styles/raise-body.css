@@ -50,7 +50,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   gap: var(--space-xl);
-  align-items: end;
+  align-items: start;
 }
 
 .raise-head__title {
@@ -133,7 +133,14 @@
   overflow-wrap: anywhere;
 }
 
+.raise-total__fraction {
+  font-size: 0.5em;
+  color: var(--color-ink-2);
+}
+
 .raise-total__unit {
+  display: inline-block;
+  white-space: nowrap;
   margin-inline-start: var(--space-sm);
   font-size: var(--text-display-s);
   font-weight: 400;
@@ -262,6 +269,38 @@
   gap: var(--space-xs) var(--space-md);
 }
 
+.step-receipts > .btn {
+  justify-self: start;
+}
+
+/* Every receipt has the same width, so labels and hashes line up down the page. */
+.receipt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0 var(--space-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.receipt-grid a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--space-xs);
+  align-items: center;
+  min-height: 2.5rem;
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  text-decoration: none;
+}
+
+.receipt-grid a:is(:hover, :focus-visible) {
+  border-color: var(--color-accent);
+}
+
+.receipt-grid .raise-mono {
+  color: var(--color-muted);
+}
+
 .step-receipts .row-wrap a {
   display: inline-flex;
   min-height: 2rem;
@@ -326,7 +365,9 @@
 
 .raise-facts {
   display: grid;
-  gap: var(--space-md);
+  grid-auto-flow: column;
+  justify-content: start;
+  gap: var(--space-xl);
   margin: 0;
   padding-inline-start: var(--space-lg);
   border-inline-start: var(--rule-hair) solid var(--color-rule);
@@ -590,6 +631,14 @@
   padding: 0;
   border: 0;
   background: transparent;
+}
+
+#contribute {
+  scroll-margin-top: calc(var(--nav-h) + var(--space-md));
+}
+
+#contribute .notice-band + .well {
+  padding-top: var(--space-md);
 }
 
 .raise-card .well::after,
@@ -869,6 +918,7 @@
 
 .floor__level {
   margin: 0;
+  white-space: nowrap;
   color: var(--floor-tone);
   font-size: var(--text-display-s);
   font-weight: 300;
@@ -919,6 +969,10 @@
 .raise-card .notice-band svg {
   flex: none;
   color: var(--color-muted);
+}
+
+.raise-card .notice-band .btn svg {
+  color: inherit;
 }
 
 .vault-source {

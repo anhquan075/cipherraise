@@ -1,4 +1,4 @@
-export type Mode = "launch" | "refund" | "abort" | "crowd" | "crowd-miss";
+export type Mode = "launch" | "refund" | "abort" | "crowd" | "crowd-miss" | "large-crowd";
 
 const TOKEN = 1_000_000n; // one token at 6 decimals
 
@@ -16,6 +16,14 @@ export function raiseTerms(mode: Mode, wallets: number) {
     if (wallets >= 5) throw new Error("crowd-miss needs fewer than 5 wallets, its minimum crowd");
     return { ...base, hardCap: 5_000n * TOKEN, walletCap: 1_000n * TOKEN, minContributors: 5 };
   }
+  if (mode === "large-crowd") {
+    if (wallets < 30) throw new Error("large-crowd needs at least 30 wallets, its minimum crowd");
+    // Each wallet draws its own amount from 200 to 1,900 tokens, under the same limit as the open raise.
+    return {
+      minRaise: 6_000n * TOKEN, hardCap: BigInt(wallets) * 2_000n * TOKEN, walletCap: 2_000n * TOKEN, minContributors: 30,
+      low: 200 * wallets, high: 1_900 * wallets,
+    };
+  }
   return mode === "launch" ? base : { ...base, low: 500, high: 900 };
 }
 
@@ -26,3 +34,15 @@ export function raiseTerms(mode: Mode, wallets: number) {
 export const openRaiseTerms = {
   minRaise: 2_000n * TOKEN, hardCap: 200_000n * TOKEN, walletCap: 2_000n * TOKEN, minContributors: 3, saleDuration: 30 * 24 * 60 * 60,
 };
+
+/** Runs `work` for 0 to count - 1, at most `limit` at a time. After a failure it starts nothing new, waits, then throws. */
+export async function forEachLimit(count: number, limit: number, work: (i: number) => Promise<void>) {
+  let next = 0;
+  const errors: unknown[] = [];
+  await Promise.all(Array.from({ length: Math.min(limit, count) }, async () => {
+    while (next < count && !errors.length) {
+      await work(next++).catch((error) => errors.push(error));
+    }
+  }));
+  if (errors.length) throw errors[0];
+}

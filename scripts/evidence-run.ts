@@ -1,6 +1,6 @@
 // A recorded run on BSC Testnet (chain 97) with N funded wallets, for the evidence folder.
 //
-//   PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund|abort|crowd|crowd-miss> <run-dir> [wallets=3] [saleSeconds=300]
+//   PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund|abort|crowd|crowd-miss|large-crowd> <run-dir> [wallets=3] [saleSeconds=300]
 //
 //   launch : N wallets contribute different amounts (total between the minimum and the hard cap), then close, finalize,
 //            finalizeUnwrap, launch, and each wallet claims its share to its own address.
@@ -12,6 +12,8 @@
 //   crowd  : like launch, with a minimum crowd of 3. The wallet count is decrypted and confirmed before the total is opened.
 //   crowd-miss : 3 or 4 wallets against a minimum crowd of 5. Enough money, too few wallets: the raise refunds, and the
 //            script checks that the total was never opened and that Zama refuses to decrypt it (total-sealed.txt).
+//   large-crowd : like crowd, with 30 or more wallets against a minimum crowd of 30, a few at a time. The raise is named
+//            "CipherRaise N test wallets", so nobody takes the wallets for N people. Allow 900 seconds for 50 wallets.
 //
 // Every transaction hash is written to <run-dir>/transactions.json the moment it is sent, and the run resumes where it
 // stopped when started again with the same <run-dir>: a step already recorded as done is skipped, one recorded as sent
@@ -51,7 +53,7 @@ import { evidenceWallets } from "./evidence-wallets.ts";
 import { gasPriceWithFloor, LAUNCH_GAS_LIMIT, RaiseState as State } from "./keeper-decision.ts";
 import { classifyDecrypt } from "./amount-leak.ts";
 import { abortBudget, prepareAbort } from "./evidence-abort.ts";
-import { raiseTerms, type Mode } from "./evidence-terms.ts";
+import { forEachLimit, raiseTerms, type Mode } from "./evidence-terms.ts";
 import { FLAP_RAISE_CONFIG } from "../apps/web/src/lib/create-request.ts";
 import { MAX_SALE_SECONDS, MIN_SALE_SECONDS } from "../apps/web/src/lib/raise-form-validation.ts";
 
@@ -327,6 +329,9 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
   // Wallets and amounts are made once and kept, so a resumed run uses the same ones.
   const wallets = evidenceWallets(run.dir, pk, mode === "abort" ? n + 1 : n, run.steps.length > 0).map(walletFor);
   const caller = mode === "abort" ? wallets.pop() : undefined;
+  // Every wallet has its own nonce, so a large crowd can act a few wallets at a time. The small runs keep one at a time.
+  const atOnce = mode === "large-crowd" ? 5 : 1;
+  const gasMoney = parseEther(mode === "large-crowd" ? "0.0012" : "0.006");
   const names = wallets.map((_, i) => `wallet${i + 1}`);
 
   type Amounts = { contributions: Record<string, string>; wraps: Record<string, string>; shares?: Record<string, string>; totals?: Record<string, string> };
@@ -356,8 +361,8 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
       FLAP_RAISE_CONFIG,
       [
         {
-          name: `CipherRaise ${mode}`,
-          symbol: { launch: "EVLCH", refund: "EVRFD", abort: "EVABT", crowd: "EVCRD", "crowd-miss": "EVMIS" }[mode],
+          name: mode === "large-crowd" ? `CipherRaise ${n} test wallets` : `CipherRaise ${mode}`,
+          symbol: { launch: "EVLCH", refund: "EVRFD", abort: "EVABT", crowd: "EVCRD", "crowd-miss": "EVMIS", "large-crowd": "EVBIG" }[mode],
           meta: "ipfs://cipherraise-evidence-run",
           salt: mineTaxTokenSalt(),
           minRaise,
@@ -396,21 +401,31 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
   }
 
   const L = launcher as Address;
-  const sdks = wallets.map(sdkFor);
+  // One SDK at a time per wallet being worked on: fifty open at once would hold fifty sets of keys and workers.
+  const withSdk = async <T>(i: number, use: (sdk: ZamaSDK) => Promise<T>) => {
+    const sdk = sdkFor(wallets[i]);
+    try {
+      return await use(sdk);
+    } finally {
+      sdk.terminate();
+    }
+  };
   const creatorSdk = sdkFor(creator);
 
   const deadline = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "saleDeadline" });
   const pastDeadline = async () => (await publicClient.getBlock({ blockTag: "latest" })).timestamp >= deadline;
 
   // 2. Each wallet: gas, mint, approve, wrap, contribute.
-  for (let i = 0; i < n; i++) {
+  const fundGas = (i: number) => run.tx(`${names[i]}.fundGas`, "creator", (gasPrice) =>
+    creator.sendTransaction({ to: wallets[i].account!.address, value: gasMoney, gasPrice } as never));
+  // The creator pays from one nonce, so with several wallets at once all the gas money goes out first.
+  if (atOnce > 1) for (let i = 0; i < n; i++) await fundGas(i);
+  await forEachLimit(n, atOnce, async (i) => {
     const w = wallets[i];
     const name = names[i];
     const addr = w.account!.address;
     const wrapAmount = BigInt(amounts.wraps[name]);
-    await run.tx(`${name}.fundGas`, "creator", (gasPrice) =>
-      creator.sendTransaction({ to: addr, value: parseEther("0.006"), gasPrice } as never),
-    );
+    if (atOnce === 1) await fundGas(i);
     await run.tx(`${name}.mint`, name, call(w, { address: quoteUsd, abi: ERC20_ABI, functionName: "mint", args: [addr, wrapAmount * RATE], gas: 200_000n }));
     await run.tx(`${name}.approve`, name, call(w, { address: quoteUsd, abi: ERC20_ABI, functionName: "approve", args: [cUsd, wrapAmount * RATE], gas: 100_000n }));
     await run.tx(`${name}.wrap`, name, call(w, { address: cUsd, abi: WRAPPER_ABI, functionName: "wrap", args: [addr, wrapAmount * RATE], gas: 1_500_000n }));
@@ -418,7 +433,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
     // The encryption happens inside the send function, so a resumed run that already sent this step does not redo it.
     await run.tx(`${name}.contribute`, name, async (gasPrice) => {
       if (await pastDeadline()) throw new Error(`the sale deadline passed before ${name} contributed: start a new folder`);
-      const enc = await sdks[i].encrypt({ values: [{ value: BigInt(amounts.contributions[name]), type: "euint64" }], contractAddress: cUsd, userAddress: addr });
+      const enc = await withSdk(i, (sdk) => sdk.encrypt({ values: [{ value: BigInt(amounts.contributions[name]), type: "euint64" }], contractAddress: cUsd, userAddress: addr }));
       return call(w, {
         address: cUsd,
         abi: WRAPPER_ABI,
@@ -427,7 +442,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
         gas: 3_500_000n,
       })(gasPrice);
     });
-  }
+  });
 
   // 3. Close, finalize with the public total, and then either unwrap and launch or refund.
   await waitUntil(await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "saleDeadline" }), "sale deadline");
@@ -490,7 +505,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
       if (next.action === "wait") {
         run.markdown();
         console.log(`NOT YET: repeat the same command at chain time ${next.opens} or later`);
-        [...sdks, creatorSdk].forEach((sdk) => sdk.terminate());
+        creatorSdk.terminate();
         process.exitCode = 3;
         return;
       }
@@ -502,7 +517,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
     }
   }
 
-  if (mode !== "launch" && mode !== "crowd") {
+  if (mode !== "launch" && mode !== "crowd" && mode !== "large-crowd") {
     const state = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "state" });
     if (state !== State.Refunding) throw new Error(`state is ${state}, expected Refunding`);
     for (let i = 0; i < n; i++) {
@@ -520,7 +535,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
         functionName: "confidentialBalanceOf",
         args: [addr],
       })) as Hex;
-      const clear = await sdks[i].decryption.decryptValues([{ encryptedValue: handle, contractAddress: cUsd }]);
+      const clear = await withSdk(i, (sdk) => sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress: cUsd }]));
       const restored = BigInt(clear[handle] as bigint) === BigInt(amounts.wraps[names[i]]);
       lines.push(`${names[i]}: balance equals what it wrapped, so the refund restored it: ${restored ? "yes" : "NO"}`);
       if (!restored) process.exitCode = 1;
@@ -539,38 +554,38 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
       publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "taxVault" }),
     ]);
     writeAddresses({ token, shareToken, taxVault });
-    for (let i = 0; i < n; i++) {
+    await forEachLimit(n, atOnce, async (i) => {
       const addr = wallets[i].account!.address;
       await run.tx(`${names[i]}.claimTo`, names[i], call(wallets[i], { address: L, abi: LAUNCHER_ABI, functionName: "claimTo", args: [addr], gas: 3_000_000n }));
       if (!(await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "claimed", args: [addr] }))) {
         throw new Error(`${names[i]} claimTo succeeded but claimed() is false`);
       }
-    }
+    });
     // Each wallet decrypts its own share balance and the plain figure goes to the git-ignored amounts file, so that
     // check-no-amount-leak.ts also scans for the share amounts. Nothing is printed.
     const shares: Record<string, string> = { ...(amounts.shares ?? {}) };
-    for (let i = 0; i < n; i++) {
-      if (shares[names[i]]) continue;
+    await forEachLimit(n, atOnce, async (i) => {
+      if (shares[names[i]]) return;
       const handle = (await publicClient.readContract({
         address: shareToken as Address,
         abi: parseAbi(["function confidentialBalanceOf(address) view returns (bytes32)"]),
         functionName: "confidentialBalanceOf",
         args: [wallets[i].account!.address],
       })) as Hex;
-      const clear = await sdks[i].decryption.decryptValues([{ encryptedValue: handle, contractAddress: shareToken as Address }]);
+      const clear = await withSdk(i, (sdk) => sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress: shareToken as Address }]));
       shares[names[i]] = BigInt(clear[handle] as bigint).toString();
-    }
+    });
     amounts.shares = shares;
     run.writeJson("amounts.private.json", amounts);
     console.log(`[proven] launched ${token}; ${n} wallets claimed their shares`);
   }
 
   run.markdown();
-  [...sdks, creatorSdk].forEach((sdk) => sdk.terminate());
+  creatorSdk.terminate();
   console.log(`record written to ${run.dir}. Next: tsx scripts/check-no-amount-leak.ts ${run.dir}`);
 }
 
-const MODES: Mode[] = ["launch", "refund", "abort", "crowd", "crowd-miss"];
+const MODES: Mode[] = ["launch", "refund", "abort", "crowd", "crowd-miss", "large-crowd"];
 const [mode, dir, wallets = "3", seconds = "300"] = process.argv.slice(2);
 const key = process.env.PRIVATE_KEY as Hex | undefined;
 if (!key || !dir || !MODES.includes(mode as Mode)) {

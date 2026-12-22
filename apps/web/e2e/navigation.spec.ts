@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import crowd from "../src/data/flap-crowd-runs.json" with { type: "json" };
+import large from "../src/data/flap-run-14.json" with { type: "json" };
 import run10 from "../src/data/flap-run-10.json" with { type: "json" };
 
-const paths = ["/", "/sandbox", "/proof", `/raise/${crowd.run11.launcher}`, "/create", "/wallet", "/visible", "/auditor"];
+const paths = ["/", "/sandbox", "/proof", `/raise/${large.launcher}`, "/create", "/wallet", "/visible", "/auditor"];
 
 test("Wallet expands verified custom contracts and clears them on token change", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 820 });
@@ -40,11 +41,13 @@ test("the first action fits on each demo page without sideways scrolling", async
       expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width);
       if (path.startsWith("/raise/")) {
         const total = page.locator(".raise-total__num");
-        await expect(total).toContainText("2,584.866913");
+        await expect(total).toContainText(/^51,000\.\d+USD$/);
         expect(await total.evaluate(el => {
           const range = document.createRange();
           range.selectNodeContents(el.firstChild!);
-          return range.getClientRects().length;
+          const lines = [...range.getClientRects()];
+          const fraction = [...el.querySelector(".raise-total__fraction")!.getClientRects()];
+          return lines.length === 1 && fraction.length === 1 && fraction[0]!.top < lines[0]!.bottom ? 1 : 2;
         }), `Raise total lines at ${width}`).toBe(1);
       }
       if (width === 390 || width === 1440) {

@@ -14,6 +14,12 @@ test("featured raises lead with the current contracts and say so when one is old
   }
 });
 
+test("the raise the site leads to is the large crowd, and its note says the wallets are ours", () => {
+  assert.equal(currentRaise.contributorCount, 50n);
+  assert.match(currentRaise.name, /test wallets/);
+  assert.match(currentRaise.note, /test wallets/);
+});
+
 test("no featured raise can be read by one subtraction from its public total", () => {
   for (const raise of recordedRaises) assert.ok(raise.contributorCount >= 3n, raise.name);
   const retired = [deployment.cipherraise.livePhase3E2E.run1.launcher, deployment.cipherraise.livePhase3E2E.run2.launcher];

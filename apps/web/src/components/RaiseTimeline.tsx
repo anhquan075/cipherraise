@@ -8,7 +8,7 @@ import type { PostDeadlineActionKind } from "../lib/post-deadline-steps";
 import type { RaiseSnapshot } from "./RaiseStatus";
 
 const tips: Record<Stage, string> = {
-  Fund: "Wrap quote tokens or use an existing balance, then contribute before the deadline.",
+  Fund: "Wrap your tokens, then send an encrypted contribution before the deadline.",
   Close: "After the deadline, close the raise (and confirm minimum crowd if configured) to request the public total.",
   Finalize: "Publish the total. Below the minimum, the next step is refunds.",
   Unwrap: "Complete the unwrap so the launcher can receive the quote tokens.",
@@ -16,6 +16,9 @@ const tips: Record<Stage, string> = {
   Claim: "Use the contributing wallet to check your share and any proceeds.",
   Refund: "Use the original wallet to claim a refund.",
 };
+
+/** A large raise records a receipt per wallet, so the list starts with this many. */
+const FIRST_RECEIPTS = 9;
 
 function ReceiptLink({ label, hash }: { label: string; hash: string }) {
   return (
@@ -45,6 +48,8 @@ export function RaiseTimeline({ data, next, receipts, onRecheck }: {
       ?? (data.state === 4 && recorded.Launch ? "Launch" : current);
   const mine = entries(selected);
   const past = recorded[selected] ?? [];
+  const [expanded, setExpanded] = useState<Stage>();
+  const shown = expanded === selected ? past : past.slice(0, FIRST_RECEIPTS);
   return (
     <div className="timeline-wrap">
       <div className="timeline-heading">
@@ -69,7 +74,7 @@ export function RaiseTimeline({ data, next, receipts, onRecheck }: {
         })}
       </ol>
       <section id="step-receipts" aria-label={`${selected} evidence`} aria-live="polite" className="step-receipts">
-        <strong>{selected} · BscScan</strong>
+        <strong>{mine.length || past.length ? `${selected} · BscScan` : selected}</strong>
         {mine.length > 0 && <>
           <span className="meta-txt">Your wallet in this tab</span>
           {mine.slice().reverse().map(tx => (
@@ -82,10 +87,18 @@ export function RaiseTimeline({ data, next, receipts, onRecheck }: {
             </div>
           ))}
         </>}
-        {past.length > 0 && <div className="row-wrap">
-          <span className="meta-txt">Recorded run</span>
-          {past.map(([label, hash]) => <ReceiptLink key={hash} label={label} hash={hash} />)}
-        </div>}
+        {past.length > 0 && <>
+          <span className="meta-txt">Recorded run · {past.length} {past.length === 1 ? "transaction" : "transactions"}</span>
+          <ul className="receipt-grid">
+            {shown.map(([label, hash]) => <li key={hash}><ReceiptLink label={label} hash={hash} /></li>)}
+          </ul>
+          {past.length > FIRST_RECEIPTS && (
+            <button type="button" className="btn btn--secondary btn--sm" aria-expanded={shown.length === past.length}
+              onClick={() => setExpanded(expanded === selected ? undefined : selected)}>
+              {shown.length === past.length ? "Show fewer" : `Show all ${past.length} transactions`}
+            </button>
+          )}
+        </>}
         {past.length > 0 && selected === "Launch" && data.state === 4 && (
           <p className="meta-txt">
             This token has launched.{" "}

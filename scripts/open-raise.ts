@@ -2,6 +2,9 @@
 //
 //   PRIVATE_KEY=0x... tsx scripts/open-raise.ts          simulate only, sends nothing
 //   PRIVATE_KEY=0x... tsx scripts/open-raise.ts --send   create it and write apps/web/src/data/open-raise.json
+//   PRIVATE_KEY=0x... tsx scripts/open-raise.ts --practice
+//                                                        create one with the same terms that closes after 30 minutes, for
+//                                                        apps/web/e2e-live/visitor.spec.ts. It leaves the record alone.
 //
 // It refuses to send while the recorded raise is still open. No amounts are involved: contributions come from visitors.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -42,18 +45,19 @@ const client = createPublicClient({ chain: bscTestnet, transport });
 const wallet = createWalletClient({ account: privateKeyToAccount(key), chain: bscTestnet, transport });
 if (await client.getChainId() !== bscTestnet.id) throw new Error("expected BSC testnet (97)");
 
-const send = process.argv.includes("--send");
-if (send && existsSync(recordPath)) {
+const practice = process.argv.includes("--practice");
+const send = practice || process.argv.includes("--send");
+if (send && !practice && existsSync(recordPath)) {
   const { closesAt } = JSON.parse(readFileSync(recordPath, "utf8")) as { closesAt: number };
   if (closesAt * 1000 > Date.now()) throw new Error("the recorded raise is still open");
 }
 
 const fee = await client.readContract({ address: portal, abi: PORTAL_ABI, functionName: "SALT_LOCK_FEE" });
 if (fee > parseEther("0.02")) throw new Error(`the salt fee is ${formatEther(fee)} tBNB, more than expected`);
-const name = "CipherRaise Open";
-const symbol = "CROPEN";
+const name = practice ? "CipherRaise practice" : "CipherRaise Open";
+const symbol = practice ? "EVPRAC" : "CROPEN";
 const data = encodeAbiParameters(FLAP_RAISE_CONFIG, [{
-  ...openRaiseTerms, name, symbol, meta: "ipfs://cipherraise-open-raise", salt: mineTaxTokenSalt({ portal, tokenImpl: flap.tokenImpl }).salt,
+  ...openRaiseTerms, ...(practice && { saleDuration: 30 * 60 }), name, symbol, meta: "ipfs://cipherraise-open-raise", salt: mineTaxTokenSalt({ portal, tokenImpl: flap.tokenImpl }).salt,
   quoteAdapter: cipherraise.erc20QuoteAdapter, vaultFactory: cipherraise.crowdTaxVaultFactory, auditor: zeroAddress,
   creatorBps: 0, vestingDuration: 0,
 }]);
@@ -75,7 +79,7 @@ if (send) {
     client.readContract({ address, abi: LAUNCHER_ABI, functionName: "saleDeadline" }),
     client.readContract({ address, abi: LAUNCHER_ABI, functionName: "version" }),
   ]);
-  writeFileSync(recordPath, `${JSON.stringify({
+  if (!practice) writeFileSync(recordPath, `${JSON.stringify({
     launcher: address, name, symbol, version, createTx, blockNumber: Number(receipt.blockNumber), closesAt: Number(closesAt),
     minRaise: openRaiseTerms.minRaise.toString(), minContributors: openRaiseTerms.minContributors,
   }, null, 2)}\n`);

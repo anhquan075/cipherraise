@@ -2,8 +2,8 @@ import { HintButton, walletHint } from "./HintButton";
 import { useRef, useState } from "react";
 import { Eye, Lock, ShieldCheck } from "lucide-react";
 import { FactStrip } from "./FactStrip";
-import { useAccount, usePublicClient, useWalletClient } from "wagmi";
-import { formatEther, parseEther } from "viem";
+import { useAccount, useBalance, usePublicClient, useWalletClient } from "wagmi";
+import { formatEther, parseEther, zeroAddress } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import { CQUOTE_ABI, ERC20_ABI, LAUNCHER_ABI, WBNB_ABI, WBNB_ADDRESS, shortHex, txUrl } from "../lib/contracts";
 import { encryptUint64Value, formatUnits6, parseUnits6 } from "../lib/zama";
@@ -14,6 +14,8 @@ import { waitForRaiseTx } from "../lib/raise-receipts";
 import { walletAmount } from "../lib/wallet-amount";
 import { crowdContribution, firstContribution, standardWrap } from "../lib/standard-wrap";
 
+/** What the wallet must hold to be allowed to send the contribution, the costliest step, at 0.2 gwei. */
+const GAS_FOR_STEPS = parseEther("0.001");
 const amountHint = "Enter a positive amount with up to six decimals. Use 1500 for thousands or 1.5 for a fraction.";
 
 function positiveAmount(input: string) {
@@ -30,6 +32,9 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   const { address } = useAccount();
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
+
+  const { data: gas } = useBalance({ address, chainId: bscTestnet.id, query: { refetchInterval: 10_000 } });
+  const lowGas = !!gas && gas.value < GAS_FOR_STEPS;
 
   // The OpenFour target raises in WBNB, an ERC-20 whose balance comes from depositing BNB; it has no mint. The Flap
   // presets use either a mintable test USD (no deposit) or native BNB (deposit first).
@@ -76,6 +81,15 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
     }
   }
 
+  /** This wallet's quote tokens, and how many of them the wrapper may take. */
+  async function quoteFunds() {
+    if (!publicClient || !address) throw new Error("BSC Testnet unavailable.");
+    return Promise.all([
+      publicClient.readContract({ address: raise.underlyingToken, abi: ERC20_ABI, functionName: "balanceOf", args: [address] }),
+      publicClient.readContract({ address: raise.underlyingToken, abi: ERC20_ABI, functionName: "allowance", args: [address, raise.cQuote] }),
+    ]);
+  }
+
   const runMintTestUsd = async () => {
     if (!walletClient || !publicClient || !address || !mintable) return;
     setBusy(true);
@@ -93,8 +107,13 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
         gas: 200_000n,
       });
       setLastHash(await waitForRaiseTx(publicClient, raise.address, address, "mint", hash));
-      setNext("check");
-      setStatus("Minted 2,000 test USD. Check your balance to continue.");
+      // Go straight to the next action. If the new balance is not readable yet, the check button is still there.
+      const [balance, allowance] = await quoteFunds().catch(() => [0n, 0n]);
+      const ready = !!wrapAmount && balance >= parseEther(wrapAmount);
+      const following = !ready ? "check" : allowance < parseEther(wrapAmount) ? "approve" : "wrap";
+      setNext(following);
+      setStatus(`Minted 2,000 test USD. ${following === "check" ? "Check your balance to continue."
+        : following === "approve" ? "Next, approve the wrapper." : "Next, wrap it."}`);
       onSuccess();
     } catch (err) {
       setStatus(describeError(err, "Mint failed"));
@@ -110,11 +129,7 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
     setStatus("Checking your balance and wrapper allowance...");
     try {
       const rawWei = parseEther(wrapAmount);
-      const [balance, allowance] = await Promise.all([
-        publicClient.readContract({ address: raise.underlyingToken, abi: ERC20_ABI, functionName: "balanceOf", args: [address] }),
-        publicClient.readContract({ address: raise.underlyingToken, abi: ERC20_ABI, functionName: "allowance", args: [address, raise.cQuote] }),
-        checkOpen(),
-      ]);
+      const [[balance, allowance]] = await Promise.all([quoteFunds(), checkOpen()]);
       if (!depositFirst && balance < rawWei) {
         setNext("check");
         setStatus("Not enough test USD. Mint more or lower the amount.");
@@ -225,21 +240,23 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   return (
     <div className="well stack-md" data-testid="contribute-steps">
       <div className="stack-xs">
-        <h3>Wrap and contribute</h3>
+        <h3>Contribute in two steps</h3>
         <FactStrip label="Contribution privacy" items={[
-          [Eye, "Public wrap · Matching amounts can reveal your deposit"],
-          [Lock, "Encrypted deposit · No operator approval"],
+          [Eye, "Step 1 is public: anyone can see the amount you wrap"],
+          [Lock, raise.auditor === zeroAddress ? "Step 2 is encrypted: only you can read the amount you put in" : "Step 2 is encrypted: only you and the named auditor can read the amount"],
         ]} />
       </div>
 
-      <p className="meta-txt">
-        Each step costs a little test BNB for gas.{" "}
+      <p className={lowGas ? "err-txt" : "meta-txt"}>
+        {lowGas
+          ? `This wallet has ${gas.value === 0n ? "no" : "too little"} test BNB. The steps below need about 0.002 for gas.`
+          : "Each step costs a little test BNB for gas."}{" "}
         <a className="accent-link" href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noreferrer">Get test BNB</a>
       </p>
 
       <Stepper value={currentStep} onValueChange={setCurrentStep} label="Contribution steps" followScroll>
         <StepperItem step={1} completed={wrappedUnits !== undefined}>
-          <StepperTrigger>Step 1: wrap quote tokens</StepperTrigger>
+          <StepperTrigger>Step 1: wrap {raise.quoteSymbol} into encrypted {wrappedSymbol}</StepperTrigger>
           <StepperContent>
             <div className="stack-sm">
               <div className="field-group">
@@ -281,13 +298,13 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
               </div>
               <div className="row-wrap">
                 {mintable && (
-                  <HintButton type="button" className="btn btn--secondary btn--sm" reason={walletHint(busy, walletClient)} onClick={runMintTestUsd}>
+                  <HintButton type="button" className={`btn btn--sm ${next === "check" ? "btn--primary" : "btn--secondary"}`} reason={walletHint(busy, walletClient)} onClick={runMintTestUsd}>
                     Mint 2,000 test USD
                   </HintButton>
                 )}
-                <HintButton type="button" className="btn btn--secondary btn--sm" reason={walletHint(busy, walletClient) || (!wrapAmount && amountHint)} onClick={runWrap}>
+                <HintButton type="button" className={`btn btn--sm ${next === "check" ? "btn--secondary" : "btn--primary"}`} reason={walletHint(busy, walletClient) || (!wrapAmount && amountHint)} onClick={runWrap}>
                   <ShieldCheck size={14} aria-hidden="true" />
-                  <span>{next === "check" ? "Check balance and allowance" : next === "deposit" ? "Deposit BNB" :
+                  <span>{next === "check" ? "Check my balance" : next === "deposit" ? "Deposit BNB" :
                     next === "approve" ? "Approve wrapper" : `Wrap to ${wrappedSymbol}`}</span>
                 </HintButton>
               </div>
@@ -296,12 +313,12 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
         </StepperItem>
 
         <StepperItem step={2} completed={contributed} last>
-          <StepperTrigger>Step 2: send encrypted contribution</StepperTrigger>
+          <StepperTrigger>Step 2: send your encrypted amount</StepperTrigger>
           <StepperContent>
             <div className="stack-sm">
               <div className="field-group">
                 <label htmlFor="contrib-amt" className="meta-txt">
-                  Confidential amount (6 decimals)
+                  Amount to contribute ({raise.quoteSymbol})
                 </label>
                 <input
                   id="contrib-amt"

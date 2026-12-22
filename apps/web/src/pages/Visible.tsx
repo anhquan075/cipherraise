@@ -6,7 +6,7 @@ import { FactStrip } from "../components/FactStrip";
 import { AccessPreview } from "../components/AccessPreview";
 import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
-import { crowdRevealedTotal, currentRaise, refundedRaise } from "../lib/recorded-raises";
+import { crowdRevealedTotal, metRaise, refundedRaise } from "../lib/recorded-raises";
 import { TrustAssumptions } from "../components/TrustAssumptions";
 import { RoutingReport } from "../components/RoutingReport";
 
@@ -202,7 +202,7 @@ export function Visible() {
                 <Odometer value={crowdRevealedTotal} decimals={2} />
                 <span className="vis-fig__unit">cUSD</span>
               </span>
-              <Link to={`/raise/${currentRaise.address}`} className="accent-link row-wrap">
+              <Link to={`/raise/${metRaise.address}`} className="accent-link row-wrap">
                 Inspect Run 11 <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </div>

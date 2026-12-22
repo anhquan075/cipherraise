@@ -61,7 +61,11 @@ contract FlapLaunchBSCTestnetForkTest is FlapLaunchForkBase {
     }
 
     function _assertDemoLaunch(ConfidentialCrowdLauncher launcher) internal {
-        _finalizeUnwrapAndLaunch(launcher, launcher.minRaise());
+        _assertDemoLaunch(launcher, launcher.minRaise());
+    }
+
+    function _assertDemoLaunch(ConfidentialCrowdLauncher launcher, uint64 total) internal {
+        _finalizeUnwrapAndLaunch(launcher, total);
         assertLt(lastLaunchGas, 12_000_000);
         assertEq(uint16(uint160(launcher.launchedToken())), 0x7777);
         assertGt(launcher.launchedPool().code.length, 0);
@@ -76,22 +80,38 @@ contract FlapLaunchBSCTestnetForkTest is FlapLaunchForkBase {
     }
 
     function test_demoUsdAtMinimum() public {
+        _assertDemoLaunch(_usdRaise(2000e6, 3000e6, 1500e6, 1000 ether));
+    }
+
+    /// @dev 100,000 is what fifty full wallets put in, 200,000 is the cap of the open raise.
+    function test_demoUsdLargeCrowdTotals() public {
+        _assertDemoLaunch(_usdRaise(2000e6, 200_000e6, 100_000e6, 50_000 ether), 100_000e6);
+    }
+
+    function test_demoUsdAtOpenRaiseCap() public {
+        _assertDemoLaunch(_usdRaise(2000e6, 200_000e6, 100_000e6, 100_000 ether), 200_000e6);
+    }
+
+    /// @dev A test USD raise that Alice and Bob each put `each` into.
+    function _usdRaise(uint64 minRaise, uint64 hardCap, uint64 walletCap, uint256 each)
+        internal
+        returns (ConfidentialCrowdLauncher launcher)
+    {
         ITestUsd usd = ITestUsd(0x190C989D5665a0e404B444b53CAE9AbCfb600157);
         ConfidentialQuoteToken cUsd = new ConfidentialQuoteToken("Confidential USD", "cUSD", "", usd, fheConfig);
         Erc20QuoteAdapter adapter = new Erc20QuoteAdapter(address(usd), address(cUsd));
         vm.prank(guardian);
         vaultFactory.setQuoteAdapter(address(adapter), true);
-        ConfidentialCrowdLauncher launcher = _demoLauncher(address(adapter), 2000e6, 3000e6, 1500e6);
+        launcher = _demoLauncher(address(adapter), minRaise, hardCap, walletCap);
         address[2] memory wallets = [alice, bob];
         for (uint256 i; i < wallets.length; ++i) {
             vm.startPrank(wallets[i]);
-            usd.mint(wallets[i], 1000 ether);
-            usd.approve(address(cUsd), 1000 ether);
-            euint64 wrapped = cUsd.wrap(wallets[i], 1000 ether);
+            usd.mint(wallets[i], each);
+            usd.approve(address(cUsd), each);
+            euint64 wrapped = cUsd.wrap(wallets[i], each);
             cUsd.confidentialTransferAndCall(address(launcher), wrapped, "");
             vm.stopPrank();
             acl.cleanTransientStorage();
         }
-        _assertDemoLaunch(launcher);
     }
 }
