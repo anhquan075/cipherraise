@@ -1,5 +1,7 @@
 import { getContractAddress, isAddressEqual, type Address, type PublicClient } from "viem";
+import { OPENFOUR_FACTORY_ABI } from "./openfour.ts";
 import { DEPLOYMENTS, PORTAL_ABI, PORTAL_ADDRESS } from "./contracts.ts";
+import { hasSealedClose } from "./contract-version.ts";
 import type { LauncherKind } from "./launcher-kind.ts";
 
 interface KnownAdapter {
@@ -14,6 +16,8 @@ export interface KnownFactory {
   kind: LauncherKind;
   factory: Address;
   adapters: KnownAdapter[];
+  /** From openfour-v1.5.0 the factory records its raises, because a salted address cannot be derived from a nonce. */
+  recordsLaunchers?: boolean;
 }
 
 interface FlapDeployment {
@@ -42,6 +46,7 @@ function flapFactory(d: FlapDeployment): KnownFactory {
 export const FLAP_FACTORIES: KnownFactory[] = [cipherraise, ...Object.values(previousDeployments)].map(flapFactory);
 
 interface OpenFourDeployment {
+  version: string;
   launcherFactory: string;
   wbnbQuoteAdapter?: string;
   confidentialWbnbToken?: string;
@@ -62,13 +67,14 @@ function openFourFactory(f: OpenFourDeployment): KnownFactory {
     kind: "openfour",
     factory: f.launcherFactory as Address,
     adapters: [adapter],
+    recordsLaunchers: hasSealedClose(f.version),
   };
 }
 
 export const OPENFOUR_FACTORIES: KnownFactory[] = [openfour, ...Object.values(openfour.previousFactories)].map(openFourFactory);
 
 /**
- * The OpenFour factory deploys its implementation with nonce 1 in its constructor, then one clone per `create`
+ * Before openfour-v1.5.0 the factory deploys its implementation with nonce 1 in its constructor, then one clone per `create`
  * with plain CREATE. Its launchers are therefore exactly the CREATE addresses for nonces 2 up to its current nonce.
  */
 export function createdByOpenFourFactory(factory: Address, factoryNonce: number, launcher: Address): boolean {
@@ -82,15 +88,18 @@ type ProvenanceClient = Pick<PublicClient, "readContract" | "getTransactionCount
 
 /**
  * The CipherRaise factory that created `launcher`, or null when none did. Flap launchers are recorded by the Flap
- * Portal against the factory that made them. OpenFour launchers are checked against each factory's CREATE addresses.
+ * Portal against the factory that made them. The current OpenFour factory records its raises. Earlier ones are
+ * checked against their CREATE addresses.
  * Nothing the launcher itself reports is trusted here.
  */
 export async function findRaiseFactory(client: ProvenanceClient, launcher: Address): Promise<KnownFactory | null> {
   const record = await client.readContract({ address: PORTAL_ADDRESS, abi: PORTAL_ABI, functionName: "getLauncher", args: [launcher] });
   const flapMatch = FLAP_FACTORIES.find((f) => isAddressEqual(f.factory, record.launcherFactory));
   if (flapMatch) return flapMatch;
-  const nonces = await Promise.all(OPENFOUR_FACTORIES.map((f) => client.getTransactionCount({ address: f.factory })));
-  return OPENFOUR_FACTORIES.find((f, i) => createdByOpenFourFactory(f.factory, nonces[i], launcher)) ?? null;
+  const made = await Promise.all(OPENFOUR_FACTORIES.map(async (f) => f.recordsLaunchers
+    ? client.readContract({ address: f.factory, abi: OPENFOUR_FACTORY_ABI, functionName: "isLauncher", args: [launcher] })
+    : createdByOpenFourFactory(f.factory, await client.getTransactionCount({ address: f.factory }), launcher)));
+  return OPENFOUR_FACTORIES.find((_, i) => made[i]) ?? null;
 }
 
 export const UNKNOWN_FACTORY = "No CipherRaise launcher factory created this contract.";

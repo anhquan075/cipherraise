@@ -24,8 +24,8 @@ contract RefundTest is BaseUnitTest {
         vm.expectRevert(ConfidentialCrowdLauncher.RefundUnavailable.selector);
         launcher.refund();
 
-        bytes memory proof = kms.signDecryptionProof(vm, KMS_SIGNER_PK, euint64.unwrap(launcher.totalRaised()), 350e6);
-        launcher.finalize(350e6, proof);
+        bytes memory proof = _proof(euint64.unwrap(launcher.totalRaised()));
+        launcher.finalize(0, proof);
         assertEq(uint256(launcher.state()), uint256(ConfidentialCrowdLauncher.RaiseState.Refunding));
 
         // Non-contributor reverts
@@ -60,7 +60,7 @@ contract RefundTest is BaseUnitTest {
 
         vm.warp(block.timestamp + 1 days);
         launcher.close();
-        bytes memory proof = kms.signDecryptionProof(vm, KMS_SIGNER_PK, euint64.unwrap(launcher.totalRaised()), 500e6);
+        bytes memory proof = _proof(euint64.unwrap(launcher.totalRaised()));
         launcher.finalize(500e6, proof);
 
         vm.prank(alice);

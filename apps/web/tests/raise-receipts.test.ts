@@ -7,6 +7,8 @@ import eight from "../src/data/openfour-run-8.json" with { type: "json" };
 import crowd from "../src/data/flap-crowd-runs.json" with { type: "json" };
 import large from "../src/data/flap-run-14.json" with { type: "json" };
 import modules from "../src/data/openfour-run-13.json" with { type: "json" };
+import twentyTwo from "../src/data/openfour-run-22.json" with { type: "json" };
+import { currentRuns } from "../src/lib/current-runs.ts";
 import deployments from "../src/data/bsc-testnet.json" with { type: "json" };
 
 const launcher: Address = `0x${"a".repeat(40)}`;
@@ -124,17 +126,21 @@ test("recorded links stay scoped to the exact launcher on each target", () => {
   }
 });
 
-test("the runs on the current contracts link every receipt of their own raise, and nothing else", () => {
+test("recent runs link every receipt of their own raise, and nothing else", () => {
   const paths = [
     [large, ["Fund", "Close", "Finalize", "Unwrap", "Launch", "Claim"]],
     [crowd.run11, ["Fund", "Close", "Finalize", "Unwrap", "Launch", "Claim"]],
     [crowd.run12, ["Fund", "Close", "Refund"]],
     [modules, ["Fund", "Close", "Finalize", "Unwrap", "Launch", "Claim"]],
+    [twentyTwo, ["Fund", "Close", "Finalize", "Unwrap", "Launch", "Claim"]],
+    ...Object.values(currentRuns).map(run => [run, run.outcome === "Refunded"
+      ? ["Fund", "Close", "Finalize", "Refund"]
+      : ["Fund", "Close", "Finalize", "Unwrap", "Launch", "Claim"]] as const),
   ] as const;
   for (const [run, stagesShown] of paths) {
     const steps = recordedSteps(run.launcher.toLowerCase());
     assert.deepEqual(Object.keys(steps), stagesShown);
-    // The open-curve token and the refused buy are a separate check, not part of Run 13's raise.
+    // The open-curve token and the refused buy are a separate check, not part of the raise itself.
     const own = Object.entries(run.txHashes).filter(([step]) => !/^(openCurve|outsider)\./.test(step)).map(([, hash]) => hash);
     assert.deepEqual(Object.values(steps).flat().map(([, hash]) => hash).sort(), own.sort());
   }

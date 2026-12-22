@@ -63,7 +63,7 @@ interface ICoreTrade {
 }
 
 /// @notice Fork test proving `CipherRaiseTradeModule` (Slot 3) and `CipherRaiseCustomData` (Slot 5)
-///         operate cleanly alongside a live `OpenFourCrowdLauncher` (`openfour-v1.4.0`) deployed against
+///         operate cleanly alongside a live `OpenFourCrowdLauncher` (`openfour-v1.5.0`) deployed against
 ///         our BSC Testnet OpenFour fork (`Core` `0x4C4ED54F...`, `Registry` `0xcEFf50BB...`).
 contract OpenFourNativeModulesForkTest is OpenFourForkTest {
     address internal constant REGISTRY = 0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50;
@@ -93,7 +93,7 @@ contract OpenFourNativeModulesForkTest is OpenFourForkTest {
 
         vm.prank(creator);
         address launcher = ofFactory.create{gas: 3_000_000}(cfg);
-        assertEq(OpenFourCrowdLauncher(launcher).version(), "openfour-v1.4.0");
+        assertEq(OpenFourCrowdLauncher(launcher).version(), "openfour-v1.5.0");
         assertEq(OpenFourCrowdLauncher(launcher).minContributors(), 3);
 
         address fakeToken = address(0x9999999999999999999999999999999999997777);
@@ -143,7 +143,7 @@ contract OpenFourNativeModulesForkTest is OpenFourForkTest {
 
 /// @notice Registers the DEPLOYED Slot-3 and Slot-5 modules in our fork's real Registry (locally, as its owner) and runs
 ///         a raise through the real Core with them: Core itself builds the module proxies and calls every hook.
-contract OpenFourModulesInCoreForkTest is OpenFourDeployedForkTest {
+contract OpenFourModulesInCoreForkTest is OpenFourForkTest {
     IRegistryFork internal constant REG = IRegistryFork(0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50);
     uint256 internal constant BONDING_V1 = 1778027615722;
     uint256 internal constant SEALED_PRESET = 999_000_097; // local to this test
@@ -181,8 +181,10 @@ contract OpenFourModulesInCoreForkTest is OpenFourDeployedForkTest {
     }
 
     /// @dev The modules must name the launcher before it exists, so its address is derived from the factory's nonce.
+    bytes32 internal constant SALT = keccak256("sealed raise");
+
     function _sealedRaise() internal returns (OpenFourCrowdLauncher launcher, OpenFourCreateArgs memory t) {
-        address predicted = vm.computeCreateAddress(address(ofFactory), vm.getNonce(address(ofFactory)));
+        address predicted = ofFactory.predictLauncher(creator, SALT);
         t = _args(predicted);
         OpenFourRaiseConfig memory cfg = OpenFourRaiseConfig({
             name: "CipherRaise OpenFour",
@@ -207,7 +209,7 @@ contract OpenFourModulesInCoreForkTest is OpenFourDeployedForkTest {
             minContributors: 3
         });
         vm.prank(creator);
-        launcher = OpenFourCrowdLauncher(ofFactory.create{gas: 3_000_000}(cfg));
+        launcher = OpenFourCrowdLauncher(ofFactory.createDeterministic{gas: 3_000_000}(cfg, SALT));
         assertEq(address(launcher), predicted, "the launcher address is known before it is created");
         acl.cleanTransientStorage();
     }
@@ -227,12 +229,10 @@ contract OpenFourModulesInCoreForkTest is OpenFourDeployedForkTest {
 
         vm.warp(launcher.saleDeadline());
         launcher.close();
-        bytes32 crowd = euint64.unwrap(launcher.nonzeroCount());
-        launcher.confirmCrowd(3, kms.signDecryptionProof(vm, KMS_SIGNER_PK, crowd, 3));
         bytes32 handle = euint64.unwrap(launcher.totalRaised());
-        launcher.finalize(1800, kms.signDecryptionProof(vm, KMS_SIGNER_PK, handle, 1800));
+        launcher.finalize(1800, _proof(handle));
         bytes32 reqId = launcher.unwrapRequestId();
-        cWbnb.finalizeUnwrap(reqId, 1800, kms.signDecryptionProof(vm, KMS_SIGNER_PK, reqId, 1800));
+        cWbnb.finalizeUnwrap(reqId, 1800, _proof(reqId));
 
         (bytes memory enc, bytes memory sig) = _signedArgs(t, launcher, 1800 * wAdapter.rate(), 9890);
         uint256 gasBefore = gasleft();

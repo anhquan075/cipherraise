@@ -1,0 +1,5 @@
+the value the contract opened is zero: yes
+Zama's access list keeps the real total closed to the public: yes
+public decryption of the real total: refused
+Zama's access list keeps the number of counted wallets closed: yes
+public decryption of the number of counted wallets: refused

@@ -24,9 +24,9 @@ import {IShareTokenDeployer} from "src/ShareTokenDeployer.sol";
 string constant CIPHER_TITLE_ZH = unicode"机密众筹发射";
 string constant CIPHER_TITLE_EN = "Confidential Crowd Raise";
 string constant CIPHER_SUMMARY_ZH =
-    unicode"贡献金额通过 Zama FHE 在链上加密，钱包地址是公开的。截止后公布募资总额并通过 Flap Pool Launch 注入流动性池。创作者份额（如设置）公开并线性解锁。";
+    unicode"贡献金额通过 Zama FHE 在链上加密，钱包地址是公开的。只有达到最低要求时才公布募资总额并通过 Flap Pool Launch 注入流动性池。创作者份额（如设置）公开并线性解锁。";
 string constant CIPHER_SUMMARY_EN =
-    "Contribution amounts are encrypted on-chain via Zama FHE; wallet addresses are public. At close the total raised is revealed to seed Flap Pool Launch. A creator tranche, if set, is public and vests linearly.";
+    "Contribution amounts are encrypted on-chain via Zama FHE; wallet addresses are public. The total is revealed only if the raise meets its minimum, to seed Flap Pool Launch. A creator tranche, if set, is public and vests linearly.";
 
 interface IWBNB {
     function deposit() external payable;
@@ -51,7 +51,7 @@ struct RaiseConfig {
     string meta;
     bytes32 salt;
     uint64 minRaise; // 6-decimal confidential units
-    uint64 hardCap; // 6-decimal confidential units
+    uint64 hardCap; // 6-decimal confidential units; most that enters the pool, the rest is returned pro rata
     uint64 walletCap; // 6-decimal confidential units
     uint32 saleDuration; // seconds from initialize ([MIN_SALE_DURATION, MAX_SALE_DURATION])
     address quoteAdapter;
@@ -59,14 +59,15 @@ struct RaiseConfig {
     address auditor; // optional read-only auditor, final once the launcher is created (address(0) to disable)
     uint16 creatorBps; // public creator tranche of the distributed supply, 0..MAX_CREATOR_BPS
     uint32 vestingDuration; // seconds the tranche vests linearly; required when creatorBps != 0
-    uint16 minContributors; // 0 disables CheckingCrowd (legacy 1-step close); >1 requires (minContributors - 1) * walletCap < hardCap
+    uint16 minContributors; // wallets that must each contribute at least `minCountedUnit`; 0 for no minimum crowd
 }
 
 /// @title ConfidentialCrowdLauncher
 /// @notice Flap Pool Launch Beacon-proxy launcher whose contribution amounts, per-wallet cap, and
-///         hard cap are evaluated homomorphically over Zama FHE (`euint64`). Wallet addresses are public.
-///         The raise total is revealed at close to seed Flap Pool Launch; contributor token shares stay
-///         encrypted in `cTOKEN`. An optional creator tranche is public and vests linearly.
+///         minimums are evaluated homomorphically over Zama FHE (`euint64`). Wallet addresses are public.
+///         The total is revealed only when the raise meets its minimums; a raise that misses them publishes a
+///         zero and refunds. At most `hardCap` seeds Flap Pool Launch and the rest returns pro rata with each
+///         claim. Contributor token shares stay encrypted in `cTOKEN`. An optional creator tranche is public and vests linearly.
 contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGuard, IERC7984Receiver, IStrategy {
     enum RaiseState {
         Open,
@@ -74,7 +75,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         Refunding,
         Unwrapping,
         Launched,
-        CheckingCrowd
+        CheckingCrowd // only raises that closed on v3.2.0; `close()` moves them on
     }
 
     uint256 public constant TOTAL_SUPPLY = 1_000_000_000 ether;
@@ -137,7 +138,10 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     string public meta;
 
     euint64 private eWalletCap;
+    /// @dev Unused since v3.3.0; keeps the slot.
     euint64 private eHardCap;
+    /// @notice Running encrypted total while the raise is open. `close()` replaces it with the gated value that
+    ///         becomes public: the total when the raise met its minimums, an encrypted zero otherwise.
     euint64 public totalRaised;
     mapping(address contributor => euint64 amount) public contributions;
     /// @custom:oz-renamed-from hasContributed
@@ -171,6 +175,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     // Carved from __gap so `_contributorFlags` stays at slot 61.
     uint16 public minContributors;
     uint64 public minCountedUnit;
+    /// @dev Set only by v3.2.0. A failed v3.3.0 raise does not say which minimum it missed.
     bool public crowdFailed;
     euint64 public nonzeroCount;
 
@@ -180,8 +185,6 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     mapping(address contributor => uint8 flags) private _contributorFlags;
 
     event Contributed(address indexed contributor);
-    event CrowdCheckOpened(bytes32 indexed countHandle);
-    event CrowdConfirmed(uint64 plainCount, bool passed);
     event RaiseClosed(bytes32 indexed totalHandle);
     event UnwrapInitiated(bytes32 indexed unwrapRequestId, uint64 plainTotal);
     event RaiseFinalized(uint64 plainTotal, RaiseState indexed nextState);
@@ -275,7 +278,6 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         if (c.salt == bytes32(0)) revert ZeroSalt();
         if (
             c.minRaise == 0 || c.hardCap < c.minRaise || c.walletCap == 0 || c.walletCap > c.hardCap
-                || (c.minContributors > 1 && uint256(c.walletCap) * uint256(c.minContributors - 1) >= uint256(c.hardCap))
         ) {
             revert InvalidCaps();
         }
@@ -330,8 +332,8 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         walletCap = c.walletCap;
         minContributors = c.minContributors;
         if (c.minContributors != 0) {
-            uint256 unit = uint256(c.minRaise) / (uint256(c.minContributors) * 4);
-            minCountedUnit = uint64(unit == 0 ? 1 : unit);
+            // Never above the wallet cap: otherwise no wallet could count and the raise could only fail.
+            minCountedUnit = ShareMath.countedUnit(c.minRaise, c.walletCap, c.minContributors);
         }
 
         name = c.name;
@@ -339,12 +341,10 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         meta = c.meta;
 
         eWalletCap = FHE.asEuint64(c.walletCap);
-        eHardCap = FHE.asEuint64(c.hardCap);
         totalRaised = FHE.asEuint64(0);
         eZero = FHE.asEuint64(0);
         nonzeroCount = eZero;
         FHE.allowThis(eWalletCap);
-        FHE.allowThis(eHardCap);
         FHE.allowThis(totalRaised);
         FHE.allowThis(eZero);
 
@@ -352,9 +352,10 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     }
 
     /// @inheritdoc IERC7984Receiver
-    /// @notice Credits an encrypted contribution if within `walletCap` and `hardCap` using
-    ///         overflow-safe remaining headroom (`cap - current`); otherwise returns an encrypted
-    ///         `false` so `cQuote` refunds the sender without reverting.
+    /// @notice Credits an encrypted contribution if within `walletCap` using overflow-safe remaining headroom
+    ///         (`cap - current`); otherwise returns an encrypted `false` so `cQuote` refunds the sender without
+    ///         reverting. The hard cap plays no part here: a refusal that depended on it would tell the sender
+    ///         the running total.
     /// @dev Security invariant: NEVER transfer, unwrap, or burn `cQuote` inside this hook, because OZ
     ///      `ERC7984._transferAndCall` relies on the launcher holding `amount` to execute refunds on `ok == false`.
     function onConfidentialTransferReceived(address, address from, euint64 amount, bytes calldata)
@@ -387,15 +388,12 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
     }
 
     function _applyEncryptedContribution(address from, euint64 amount) private returns (ebool ok) {
-        // Overflow-proof headroom checks: `prev <= eWalletCap` and `totalRaised <= eHardCap` hold
-        // inductively from initialize(), so `FHE.sub` never underflows and modular uint64 wrap-around
-        // in `FHE.add` cannot bypass either cap.
+        // `prev <= eWalletCap` holds inductively from initialize(), so `FHE.sub` never underflows. The running
+        // total cannot wrap either: it equals cQuote this launcher holds, and the wrapper caps its supply at
+        // `type(uint64).max`.
         euint64 prev = contributions[from];
         bool hasPrev = FHE.isInitialized(prev);
-        ok = FHE.and(
-            FHE.le(amount, hasPrev ? FHE.sub(eWalletCap, prev) : eWalletCap),
-            FHE.le(amount, FHE.sub(eHardCap, totalRaised))
-        );
+        ok = FHE.le(amount, hasPrev ? FHE.sub(eWalletCap, prev) : eWalletCap);
 
         euint64 amountOk = FHE.select(ok, amount, eZero);
         euint64 updatedContrib = hasPrev ? FHE.add(prev, amountOk) : amountOk;
@@ -420,56 +418,36 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         if (state != expected) revert InvalidState();
     }
 
-    function _checkU64(euint64 handle, uint64 plain, bytes calldata proof) private {
-        bytes32[] memory handles = new bytes32[](1);
-        handles[0] = euint64.unwrap(handle);
-        FHE.checkSignatures(handles, abi.encode(plain), proof);
-    }
-
-    /// @notice Permissionless close after `saleDeadline`. When `minContributors > 0`, decrypts only
-    ///         `nonzeroCount` first so `totalRaised` stays sealed on undersized raises.
+    /// @notice Permissionless close after `saleDeadline`. Compares the total with `minRaise` and the crowd with
+    ///         `minContributors` under encryption and opens one value: the total if both hold, zero otherwise.
+    ///         Neither the crowd count nor, on failure, the total or the missed minimum is ever disclosed.
+    /// @dev A raise that closed on v3.2.0 and waits in `CheckingCrowd` may call this once more after an upgrade.
     function close() external {
-        _requireState(RaiseState.Open);
+        if (state != RaiseState.Open && state != RaiseState.CheckingCrowd) revert InvalidState();
         if (block.timestamp < saleDeadline) revert SaleStillOpen();
 
         closedAt = uint64(block.timestamp);
-        if (minContributors != 0) {
-            state = RaiseState.CheckingCrowd;
-            FHE.makePubliclyDecryptable(nonzeroCount);
-            emit CrowdCheckOpened(euint64.unwrap(nonzeroCount));
-        } else {
-            state = RaiseState.Closing;
-            FHE.makePubliclyDecryptable(totalRaised);
-            emit RaiseClosed(euint64.unwrap(totalRaised));
-        }
+        state = RaiseState.Closing;
+
+        ebool met = FHE.ge(totalRaised, minRaise);
+        if (minContributors != 0) met = FHE.and(met, FHE.ge(nonzeroCount, minContributors));
+        euint64 gated = FHE.select(met, totalRaised, eZero);
+        totalRaised = gated;
+        FHE.allowThis(gated);
+        FHE.makePubliclyDecryptable(gated);
+        emit RaiseClosed(euint64.unwrap(gated));
     }
 
-    /// @notice Verify the KMS decryption of `nonzeroCount` before exposing `totalRaised`.
-    function confirmCrowd(uint64 plainCount, bytes calldata decryptionProof) external nonReentrant {
-        _requireState(RaiseState.CheckingCrowd);
-        _checkU64(nonzeroCount, plainCount, decryptionProof);
-
-        if (plainCount < minContributors) {
-            crowdFailed = true;
-            state = RaiseState.Refunding;
-            emit CrowdConfirmed(plainCount, false);
-        } else {
-            closedAt = uint64(block.timestamp);
-            state = RaiseState.Closing;
-            FHE.makePubliclyDecryptable(totalRaised);
-            emit CrowdConfirmed(plainCount, true);
-            emit RaiseClosed(euint64.unwrap(totalRaised));
-        }
-    }
-
-    /// @notice Permissionless finalization verifying KMS decryption proof over `totalRaised`.
-    /// @dev When `plainTotal >= minRaise`, initiates `cQuote.unwrap(...)` so a keeper can run
-    ///      `cQuote.finalizeUnwrap(...)` and then call `launch()`.
-    /// @param plainTotal Decrypted aggregate raised amount (6 decimals) signed by Zama KMS.
+    /// @notice Permissionless finalization verifying the KMS decryption proof over the gated `totalRaised`.
+    /// @dev Zero means a minimum was missed and opens refunds. Otherwise unwraps at most `hardCap` so a keeper can
+    ///      run `cQuote.finalizeUnwrap(...)` and then call `launch()`; `excessUnits()` stays here as cQuote.
+    /// @param plainTotal Decrypted gated total (6 decimals) signed by Zama KMS.
     /// @param decryptionProof KMS EIP-712 threshold signature bundle checked against `totalRaised`.
     function finalize(uint64 plainTotal, bytes calldata decryptionProof) external nonReentrant {
         _requireState(RaiseState.Closing);
-        _checkU64(totalRaised, plainTotal, decryptionProof);
+        bytes32[] memory handles = new bytes32[](1);
+        handles[0] = euint64.unwrap(totalRaised);
+        FHE.checkSignatures(handles, abi.encode(plainTotal), decryptionProof);
 
         revealedTotal = plainTotal;
         finalizedAt = uint64(block.timestamp);
@@ -479,9 +457,11 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         } else {
             state = RaiseState.Unwrapping;
             address _cQuote = cQuote;
-            FHE.allowTransient(totalRaised, _cQuote);
-            unwrapRequestId = IConfidentialWrapper(_cQuote).unwrap(address(this), address(this), totalRaised);
-            emit UnwrapInitiated(unwrapRequestId, plainTotal);
+            uint64 poolUnits = plainTotal - excessUnits();
+            euint64 amount = FHE.asEuint64(poolUnits);
+            FHE.allowTransient(amount, _cQuote);
+            unwrapRequestId = IConfidentialWrapper(_cQuote).unwrap(address(this), address(this), amount);
+            emit UnwrapInitiated(unwrapRequestId, poolUnits);
         }
         emit RaiseFinalized(plainTotal, state);
     }
@@ -492,7 +472,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         _requireState(RaiseState.Unwrapping);
 
         IQuoteAdapter adapter = IQuoteAdapter(quoteAdapter);
-        uint256 quoteWei = ShareMath.quoteToWei(revealedTotal, adapter.rate());
+        uint256 quoteWei = _poolQuoteWei(adapter);
         address underlying = adapter.underlyingToken();
         if (IERC20(underlying).balanceOf(address(this)) < quoteWei) revert QuoteNotUnwrapped();
 
@@ -601,7 +581,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         if (block.timestamp < finalizedAt + ABORT_LAUNCH_DELAY) revert AbortDelayNotElapsed();
 
         IQuoteAdapter adapter = IQuoteAdapter(quoteAdapter);
-        uint256 quoteWei = ShareMath.quoteToWei(revealedTotal, adapter.rate());
+        uint256 quoteWei = _poolQuoteWei(adapter);
         address underlying = adapter.underlyingToken();
         address _cQuote = cQuote;
         state = RaiseState.Refunding;
@@ -680,13 +660,18 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
 
         _setFlag(contributor, FLAG_CLAIMED, _legacyClaimed);
 
-        euint64 share = ShareMath.computeShare(contributions[contributor], reservedUnits, revealedTotal);
-
-        address _shareToken = shareToken;
-        FHE.allowTransient(share, _shareToken);
-        IERC7984(_shareToken).confidentialTransfer(recipient, share);
+        _sendProRata(shareToken, contributor, recipient, reservedUnits);
+        uint64 excess = excessUnits();
+        if (excess != 0) _sendProRata(cQuote, contributor, recipient, excess);
 
         emit Claimed(contributor, recipient);
+    }
+
+    /// @dev Sends `floor(contribution * units / revealedTotal)` of `token`, so all claims together never exceed `units`.
+    function _sendProRata(address token, address contributor, address recipient, uint64 units) private {
+        euint64 amount = ShareMath.computeShare(contributions[contributor], units, revealedTotal);
+        FHE.allowTransient(amount, token);
+        IERC7984(token).confidentialTransfer(recipient, amount);
     }
 
     /// @notice Expose `contributor`'s encrypted contribution handle solely to this launch's `taxVault`.
@@ -709,7 +694,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         emit CloseAborted(msg.sender);
     }
 
-    /// @notice Pull-based confidential refund when the raise ended below `minRaise` (or stalled/aborted).
+    /// @notice Pull-based confidential refund when the raise missed a minimum (or stalled/aborted).
     function refund() external nonReentrant {
         if (state != RaiseState.Refunding) revert RefundUnavailable();
         if (refunded(msg.sender)) revert AlreadyRefunded();
@@ -728,10 +713,22 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         emit Refunded(msg.sender);
     }
 
+    /// @notice Units contributed above `hardCap`. They never enter the pool; each claim returns the contributor's
+    ///         pro-rata part of them, encrypted, together with the share. Zero until the total is revealed.
+    function excessUnits() public view returns (uint64) {
+        uint64 total = revealedTotal;
+        uint64 cap = hardCap;
+        return total > cap ? total - cap : 0;
+    }
+
+    function _poolQuoteWei(IQuoteAdapter adapter) private view returns (uint256) {
+        return ShareMath.quoteToWei(revealedTotal - excessUnits(), adapter.rate());
+    }
+
     /// @notice Semantic implementation version for Beacon upgrade verification.
     /// @return Semantic version string of this launcher implementation.
     function version() external pure returns (string memory) {
-        return "v3.2.0";
+        return "v3.3.0";
     }
 
     /// @inheritdoc LauncherBase

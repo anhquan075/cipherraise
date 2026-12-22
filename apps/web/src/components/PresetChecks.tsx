@@ -55,11 +55,11 @@ export function PresetChecks() {
                 <Hint label={`About the ${name} checks`}>
                   {flap
                     ? `The Portal quoted ${snapshot.saltFeeBNB} tBNB to lock a salt.`
-                    : "The factory rejected an empty settings hash. New raises use v1.4, with an optional minimum crowd and cancellable cWBNB. Run 13 launched on v1.4 with a separate preset of our own. A live launch needs the fork’s Core signer."}
+                    : "The factory rejected an empty settings hash. New raises use v1.5. Run 22 launched on v1.5 with a separate preset of our own. A live launch needs the fork’s Core signer."}
                 </Hint>
               </p>
-              <Link className="btn btn--ghost btn--sm" to={`/proof?run=${flap ? 10 : 13}&step=launch`}>
-                Run {flap ? 10 : 13} testnet receipts <ArrowRight size={15} aria-hidden="true" />
+              <Link className="btn btn--ghost btn--sm" to={`/proof?run=${flap ? 10 : 22}&step=launch`}>
+                Run {flap ? 10 : 22} testnet receipts <ArrowRight size={15} aria-hidden="true" />
               </Link>
             </article>
           );
@@ -67,7 +67,7 @@ export function PresetChecks() {
       </div>
       <details className="preset-method meta-txt">
         <summary>Reproduce the checks</summary>
-        <p>Run from the repository root. Creation needs a BSC Testnet RPC with historical state. Remove <code>--snapshot</code> for the latest block. Fork tests use mock encryption and a test signer. OpenFour also tests the deployed factory with a fresh wrapper. Runs 4 and 7 are separate recorded launches.</p>
+        <p>Run from the repository root. Creation needs a BSC Testnet RPC with historical state. Remove <code>--snapshot</code> for the latest block. Fork tests run Flap’s Portal and the fork’s Core on live chain state, with Zama’s test kit for the encryption and a test signer.</p>
         <code>pnpm exec tsx apps/web/scripts/check-demo-targets.ts --snapshot</code>
         <code>forge test --root contracts --match-test 'test_demo.*AtMinimum'</code>
       </details>

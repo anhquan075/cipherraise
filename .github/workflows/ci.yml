@@ -38,11 +38,13 @@ jobs:
           print("EOF")
           PY
       - run: forge build --root contracts
-      # The fork suites need a live BSC RPC, so they run in their own job below.
-      - run: forge test --root contracts --no-match-path "test/fork/*"
+      # These need no network: they run on a saved copy of the partners' testnet contracts.
+      - run: forge test --root contracts --match-path "test/fuzz/*"
+      # Plants 12 bugs one at a time and fails if the random tests miss any.
+      - run: python3 scripts/seeded-bugs.py
 
   contracts-fork:
-    name: Contracts (fork suites on BSC 56 and 97, FHE mocked)
+    name: Contracts (unit and fork suites on live BSC state, 56 and 97)
     runs-on: ubuntu-latest
     # A public RPC can fail for reasons outside our code; this job reports but does not block a merge.
     continue-on-error: true
@@ -57,6 +59,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: foundry-rs/foundry-toolchain@v1
+      # The unit suite pins one testnet block, so the fetched state can be reused between runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.foundry/cache/rpc
+          key: rpc-${{ hashFiles('contracts/test/unit/BaseUnitTest.sol') }}
+      - run: forge test --root contracts --match-path "test/unit/*"
       - run: forge test --root contracts --match-path "test/fork/*"
 
   web-and-scripts:

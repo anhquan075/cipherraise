@@ -8,7 +8,6 @@ import {LauncherFactoryBase} from "src/flap/LauncherFactoryBase.sol";
 import {ConfidentialCrowdLauncher, RaiseConfig} from "src/ConfidentialCrowdLauncher.sol";
 import {ConfidentialCrowdLauncherFactory} from "src/ConfidentialCrowdLauncherFactory.sol";
 import {Erc20QuoteAdapter} from "src/quote/Erc20QuoteAdapter.sol";
-import {MockERC20} from "../mocks/MockERC20.sol";
 import {BaseUnitTest} from "./BaseUnitTest.sol";
 
 contract LauncherV2Stub is ConfidentialCrowdLauncher {
@@ -50,10 +49,11 @@ contract AccessTest is BaseUnitTest {
         assertFalse(guardianOk, "guardian cannot replace the auditor");
         assertEq(launcher.auditor(), auditor);
 
-        // Total becomes publicly decryptable on close, individual contribution does not
+        // Only the gated value becomes publicly decryptable on close, never the running total or a contribution
         vm.warp(block.timestamp + 1 days);
         launcher.close();
-        assertTrue(acl.isAllowedForDecryption(totalHandle));
+        assertTrue(acl.isAllowedForDecryption(euint64.unwrap(launcher.totalRaised())));
+        assertFalse(acl.isAllowedForDecryption(totalHandle));
         assertFalse(acl.isAllowedForDecryption(aliceHandle));
     }
 
@@ -111,10 +111,10 @@ contract AccessTest is BaseUnitTest {
     }
 
     function test_unapprovedQuoteAdapterRevertsAndGuardianCanAllow() public {
-        MockERC20 otherToken = new MockERC20("Other", "OTH");
+        // Testnet WBNB is a real token that cUSD does not wrap.
         // Deploy adapter pointing to a mismatch or valid wrapper
         vm.expectRevert(Erc20QuoteAdapter.UnderlyingMismatch.selector);
-        new Erc20QuoteAdapter(address(otherToken), address(cQuote));
+        new Erc20QuoteAdapter(WBNB, address(cQuote));
 
         // Rogue adapter wrapping cQuote with unapproved address
         Erc20QuoteAdapter unapproved = new Erc20QuoteAdapter(address(usd), address(cQuote));
@@ -124,7 +124,9 @@ contract AccessTest is BaseUnitTest {
 
         vm.prank(creator);
         vm.expectRevert(
-            abi.encodeWithSelector(ConfidentialCrowdLauncherFactory.UnsupportedQuoteAdapter.selector, address(unapproved))
+            abi.encodeWithSelector(
+                ConfidentialCrowdLauncherFactory.UnsupportedQuoteAdapter.selector, address(unapproved)
+            )
         );
         portal.newLauncher{value: fee}(address(factory), abi.encode(cfg));
 
@@ -162,15 +164,15 @@ contract AccessTest is BaseUnitTest {
     }
 
     function test_creatorBoundProxySaltAvoidsCrossCreatorCollision() public {
-        bytes32 sharedSalt = bytes32(uint256(44));
-        ConfidentialCrowdLauncher launcher1 = _createLauncher(sharedSalt, 200e6, 1000e6, 800e6, 1 days);
+        bytes32 seed = bytes32(uint256(44));
+        bytes32 sharedSalt = _mineSalt(seed); // the salt the config really carries
+        ConfidentialCrowdLauncher launcher1 = _createLauncher(seed, 200e6, 1000e6, 800e6, 1 days);
 
         address expectedCreatorBound = LibClone.predictDeterministicAddressERC1967BeaconProxy(
             factory.beacon(), keccak256(abi.encode(creator, sharedSalt)), address(factory)
         );
-        address rawSaltAddr = LibClone.predictDeterministicAddressERC1967BeaconProxy(
-            factory.beacon(), sharedSalt, address(factory)
-        );
+        address rawSaltAddr =
+            LibClone.predictDeterministicAddressERC1967BeaconProxy(factory.beacon(), sharedSalt, address(factory));
         address aliceBoundAddr = LibClone.predictDeterministicAddressERC1967BeaconProxy(
             factory.beacon(), keccak256(abi.encode(alice, sharedSalt)), address(factory)
         );
@@ -178,5 +180,22 @@ contract AccessTest is BaseUnitTest {
         assertEq(address(launcher1), expectedCreatorBound, "proxy must use creator-bound CREATE2 salt");
         assertTrue(address(launcher1) != rawSaltAddr, "proxy salt must not use raw launch salt");
         assertTrue(aliceBoundAddr != expectedCreatorBound, "distinct creators must map to distinct proxies");
+    }
+
+    /// The two factories keep separate adapter lists. If the vault factory does not take the quote, the raise would
+    /// open, collect money and then fail every launch.
+    function test_raiseWithATaxVaultNeedsAQuoteTheVaultFactoryTakes() public {
+        vm.prank(guardian);
+        vaultFactory.setQuoteAdapter(address(adapter), false);
+        RaiseConfig memory cfg = _defaultConfig(bytes32(uint256(45)), 200e6, 1000e6, 800e6, 1 days);
+        uint256 fee = portal.SALT_LOCK_FEE();
+        vm.prank(creator);
+        vm.expectRevert(
+            abi.encodeWithSelector(ConfidentialCrowdLauncherFactory.UnsupportedQuoteAdapter.selector, address(adapter))
+        );
+        portal.newLauncher{value: fee}(address(factory), abi.encode(cfg));
+
+        cfg.vaultFactory = address(0); // without a tax vault the raise is fine
+        _createLauncherWithConfig(cfg);
     }
 }

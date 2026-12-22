@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import deployment from "../src/data/bsc-testnet.json" with { type: "json" };
+import current from "../src/data/current-runs.json" with { type: "json" };
 import crowd from "../src/data/flap-crowd-runs.json" with { type: "json" };
 import { unmatchedSources, verifiedSources } from "../src/lib/proof-ledger.ts";
 
@@ -10,9 +11,9 @@ test("the wallet-free tour distinguishes the simulation, live fork and visibilit
   await page.getByRole("link", { name: "Trace the Flap launch on testnet" }).click();
   await page.getByRole("button", { name: "Four.meme fork" }).click();
   await page.getByRole("button", { name: /06\s*Returns/ }).click();
-  await expect(page).toHaveURL("/proof?run=13&step=returns");
-  await page.getByRole("button", { name: "Check Run 13 on chain" }).click();
-  await expect(page.getByText(/12 receipts matched · v1.4 settings confirmed/)).toBeVisible({ timeout: 20_000 });
+  await expect(page).toHaveURL("/proof?run=22&step=returns");
+  await page.getByRole("button", { name: "Check Run 22 on chain" }).click();
+  await expect(page.getByText(/11 receipts matched · v1.5 settings confirmed/)).toBeVisible({ timeout: 20_000 });
   await page.getByRole("link", { name: "What can observers infer?" }).click();
   await expect(page).toHaveURL("/visible");
 });
@@ -70,30 +71,53 @@ test("CRFIVE separates public receipts from local checks on Home, Proof and Rais
 });
 
 test("links already shared to older runs still open, and point to the current one", async ({ page }) => {
-  for (const [run, version] of [[7, "v1.1.0"], [8, "v1.3.0"]] as const) {
+  for (const [run, version, receipts] of [[7, "v1.1.0", 14], [8, "v1.3.0", 14], [13, "v1.4.0", 15]] as const) {
     await page.goto(`/proof?run=${run}&step=returns`);
     const trail = page.locator(".receipt-trail");
-    await expect(trail).toContainText(`Run ${run} · 14 receipts`);
+    await expect(trail).toContainText(`Run ${run} · ${receipts} receipts`);
     await expect(trail).toContainText(version);
-    await trail.getByRole("link", { name: "See Run 13 on the current version" }).click();
-    await expect(page).toHaveURL("/proof?run=13&step=returns");
-    await expect(trail).toContainText("Run 13 · 15 receipts");
-    await expect(trail).toContainText("v1.4.0");
+    await trail.getByRole("link", { name: "See Run 22 on the current version" }).click();
+    await expect(page).toHaveURL("/proof?run=22&step=returns");
+    await expect(trail).toContainText("Run 22 · 14 receipts");
+    await expect(trail).toContainText("v1.5.0");
   }
-  await page.goto("/proof?run=8");
-  await page.getByRole("button", { name: "Check Run 8 on chain" }).click();
-  await expect(page.getByText(/11 receipts matched · v1.3 settings confirmed/)).toBeVisible({ timeout: 20_000 });
+  for (const [run, result] of [[8, /11 receipts matched · v1.3 settings confirmed/], [13, /12 receipts matched · v1.4 settings confirmed/]] as const) {
+    await page.goto(`/proof?run=${run}`);
+    await page.getByRole("button", { name: `Check Run ${run} on chain` }).click();
+    await expect(page.getByText(result)).toBeVisible({ timeout: 20_000 });
+  }
 });
 
 test("main pages send visitors only to runs that are still featured", async ({ page }) => {
   const retired = [deployment.cipherraise.livePhase3E2E.run1.launcher, deployment.cipherraise.livePhase3E2E.run2.launcher];
-  for (const path of ["/", "/sandbox", "/proof", "/proof?run=13", "/proof?view=presets", "/proof?view=contracts", "/visible", "/create"]) {
+  for (const path of ["/", "/sandbox", "/proof", "/proof?run=22", "/proof?view=presets", "/proof?view=contracts", "/visible", "/create"]) {
     await page.goto(path);
     await expect(page.locator("h1").first()).toBeVisible();
     const links = await page.locator("a[href]").evaluateAll(items => items.map(item => item.getAttribute("href")!));
     for (const address of retired) expect(links.filter(link => link.startsWith(`/raise/${address}`)), path).toEqual([]);
-    expect(links.filter(link => /^\/proof\?.*run=(4|7|8)\b/.test(link)), path).toEqual([]);
+    expect(links.filter(link => /^\/proof\?.*run=(4|7|8|13)\b/.test(link)), path).toEqual([]);
   }
+});
+
+test("a raise that missed its money minimum keeps its total sealed too", async ({ page }) => {
+  await page.goto(`/raise/${current.run17.launcher}`);
+  const status = page.getByTestId("raise-status");
+  await expect(status).toContainText(`${current.run17.name} (${current.run17.symbol})`, { timeout: 15_000 });
+  await expect(status).toContainText("Sealed");
+  await expect(page.getByTestId("privacy-cell-total")).toContainText("Locked");
+  await expect(page.getByTestId("privacy-floor-inference")).toContainText("stayed sealed");
+  await expect(page.getByRole("region", { name: "Refund evidence" }).getByRole("link", { name: /^Refund \d/ })).toHaveCount(3);
+  await page.goto("/proof");
+  await page.getByRole("button", { name: "What if launch fails?" }).click();
+  await page.getByRole("button", { name: "Check Run 17 on chain" }).click();
+  await expect(page.getByText(/Zero published in place of the total/)).toBeVisible({ timeout: 20_000 });
+});
+
+test("an oversubscribed raise shows what goes back to its contributors", async ({ page }) => {
+  await page.goto(`/raise/${current.run16.launcher}`);
+  await expect(page.getByTestId("raise-status")).toContainText(`(${current.run16.symbol})`, { timeout: 15_000 });
+  await expect(page.getByTestId("raise-excess")).toBeVisible();
+  await expect(page.getByTestId("privacy-cell-total")).toContainText("Total raised");
 });
 
 test("a raise that missed its minimum crowd shows its total as sealed, with its own receipts", async ({ page }) => {
@@ -192,9 +216,9 @@ for (const width of [320, 1440]) {
     await expect(checks.getByRole("rowheader")).toHaveText(["cUSD", "cWBNB", "Micro", "Standard", "Large"]);
     await expect(checks.getByLabel("Passed")).toHaveCount(10);
     await checks.getByText("Reproduce the checks").click();
-    await expect(checks).toContainText("mock encryption");
+    await expect(checks).toContainText("test kit");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    for (const run of [10, 13]) {
+    for (const run of [10, 22]) {
       await checks.getByRole("link", { name: `Run ${run} testnet receipts` }).click();
       await expect(page).toHaveURL(`/proof?run=${run}&step=launch`);
       await expect(page.getByRole("group", { name: "Recorded milestones" }).getByRole("button", { pressed: true })).toContainText("Launch");
@@ -303,7 +327,7 @@ for (const width of [360, 1440]) {
 test("the evidence ledger labels each claim and separates scope from BscScan receipts", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/proof");
-  const first = page.getByTestId("proof-testnet").locator(".ledger-list > li").first();
+  const first = page.getByTestId("proof-testnet").locator(".ledger-list > li").filter({ hasText: "CRFIVE" });
   await first.getByRole("button").press("Enter");
   await expect(first.getByText("Scope")).toBeVisible();
   const receipts = first.getByRole("list", { name: "BscScan receipts" });
@@ -357,7 +381,7 @@ test("the proof page separates shown, tested and not-shown claims, and every sho
   }
   await expect(shown).toContainText("No contribution amount appears");
   await expect(shownRows.filter({ hasText: "abortLaunch" }).getByRole("link")).toHaveCount(2);
-  await expect(shownRows.filter({ hasText: "OpenFour fork" }).getByRole("link")).toHaveCount(4);
+  await expect(shownRows.filter({ hasText: "OpenFour v1.1 sale and returns" }).getByRole("link")).toHaveCount(4);
   await shownRows.first().getByRole("button").click();
   await expect(shownRows.first().getByRole("link")).toHaveCount(0);
 

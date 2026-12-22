@@ -59,9 +59,9 @@ test("facts that hold at every size state that addresses and wrap amounts are pu
   assert.match(all, /refused/);
 });
 
-test("a raise that missed its minimum crowd never published a total, so nothing can be subtracted from it", () => {
+test("a failed raise that sealed its total never published one, so nothing can be subtracted from it", () => {
   for (const n of [1, 3, 6]) {
-    const r = readPrivacyFloor({ state: 2, contributorCount: BigInt(n), crowdFailed: true });
+    const r = readPrivacyFloor({ state: 2, contributorCount: BigInt(n), totalSealed: true });
     assert.match(r.inference, /stayed sealed/);
     assert.doesNotMatch(r.inference, /published pool total|subtract/);
   }
@@ -81,5 +81,7 @@ test("while too few wallets have tried an open raise with a minimum crowd, it sa
   }
   // Enough wallets have tried, so the total may be opened and the usual warning applies again.
   assert.match(readPrivacyFloor({ state: 0, contributorCount: 3n, minContributors: 3 }).inference, /subtract/);
+  assert.match(readPrivacyFloor({ state: 0, contributorCount: 2n, sealsFailures: true }).inference, /if the raise succeeds/);
+  assert.match(readPrivacyFloor({ state: 0, contributorCount: 5n, sealsFailures: true }).inference, /if the raise succeeds/);
   assert.match(readPrivacyFloor({ state: 0, contributorCount: 1n, minContributors: 0 }).inference, /is its amount/);
 });

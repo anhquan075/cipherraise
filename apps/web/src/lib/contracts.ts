@@ -208,7 +208,7 @@ export const FALLBACK_LAUNCHER_SCHEMA: LauncherFieldSchema[] = [
   { name: "auditor", fieldType: "address", description: "Optional auditor wallet that can decrypt each wallet's credited amount, never shares or dividends. Contributors see it before they send, and it is final once the raise is created. Zero for none.", decimals: 0 },
   { name: "creatorBps", fieldType: "uint16", description: "Creator share of the distributed supply in basis points (0 to 2000), public and vested. 0 for none.", decimals: 0 },
   { name: "vestingDuration", fieldType: "uint32", description: "Vesting length of the creator share in seconds (30 days to 4 years). 0 when there is no creator share.", decimals: 0 },
-  { name: "minContributors", fieldType: "uint16", description: "Optional minimum material contributors required before revealing the total (0 disables the check).", decimals: 0 },
+  { name: "minContributors", fieldType: "uint16", description: "Minimum contributing wallets for the raise to succeed (0 for no minimum)", decimals: 0 },
 ];
 
 /** The live end-to-end runs and the source verification of the current deployment. The 18 Dec v2.0.0 run is kept under `previousDeployments`. */

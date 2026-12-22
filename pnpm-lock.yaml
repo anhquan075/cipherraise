@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@fhevm/forge':
+        specifier: 0.14.2
+        version: 0.14.2
       '@fhevm/solidity':
         specifier: ^0.13.4
         version: 0.13.4
@@ -551,6 +554,9 @@ packages:
   '@ethereumjs/util@8.1.0':
     resolution: {integrity: sha512-zQ0IqbdX8FZ9aw11vP+dZkKDkS+kgIvQPHnSAXzP9pLu+Rfu3D3XEeLbicvoXJTYnhZiPmsZUxgdzXwNKxRPbA==}
     engines: {node: '>=14'}
+
+  '@fhevm/forge@0.14.2':
+    resolution: {integrity: sha512-jjSpJ7SHJ7+tftlRoQXYDDIvdQKBPw0PhG90fLFhlRVwvYAvosJeP6PsulU6/T7z+kFhu1M3j45T10mMYm/T5Q==}
 
   '@fhevm/sdk@0.13.9':
     resolution: {integrity: sha512-Uzqa+avfadwmpfSBNTGBErolx8edqJPYq58Hl61StiINYR1tHbZa7iCukg7N85s5bX2EMelebK1hV20jCS4BLA==}
@@ -3512,6 +3518,10 @@ snapshots:
       '@ethereumjs/rlp': 4.0.1
       ethereum-cryptography: 2.2.1
       micro-ftch: 0.3.1
+
+  '@fhevm/forge@0.14.2':
+    dependencies:
+      encrypted-types: 0.0.4
 
   '@fhevm/sdk@0.13.9(typescript@5.9.3)(viem@2.58.13(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.7))':
     dependencies:

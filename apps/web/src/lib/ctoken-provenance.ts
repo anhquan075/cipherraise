@@ -6,7 +6,6 @@ import {
   DEPLOYMENTS,
   ERC20_ABI,
   LAUNCHER_ABI,
-  LAUNCHER_FACTORY_ADDRESS,
   QUOTE_USD_ADDRESS,
   WBNB_ADDRESS,
 } from "./contracts.ts";
@@ -29,6 +28,7 @@ export type CTokenCheck = { status: "trusted"; token: TrustedCToken } | { status
 const { openfour, previousDeployments } = DEPLOYMENTS;
 const flapV2 = previousDeployments.v2_0_0;
 const flapV3 = previousDeployments.v3_0_0;
+const flapV32 = previousDeployments.v3_2_0;
 
 const KNOWN_QUOTE_TOKENS: ReadonlyArray<{ token: Address; underlying: Address }> = [
   { token: CUSD_ADDRESS, underlying: QUOTE_USD_ADDRESS },
@@ -44,6 +44,8 @@ export interface LauncherFactory {
   name: string;
   address: Address;
   fromBlock: bigint;
+  /** The block its successor was deployed at. The app has created no raise on it since, so later blocks are not read. */
+  toBlock?: bigint;
   event: AbiEvent;
 }
 
@@ -52,33 +54,22 @@ export interface ProvenanceSource {
   quoteTokens: ReadonlyArray<{ token: Address; underlying: Address }>;
 }
 
+/** One entry per factory, newest first, each read up to the block the next one was deployed at. */
+function factories(records: ReadonlyArray<{ version: string; launcherFactory: string; blockNumber: number }>, event: AbiEvent): LauncherFactory[] {
+  return [...records].sort((a, b) => b.blockNumber - a.blockNumber).map((record, i, newestFirst) => ({
+    name: launcherLabel(record.version),
+    address: record.launcherFactory as Address,
+    fromBlock: BigInt(record.blockNumber),
+    ...(i > 0 && { toBlock: BigInt(newestFirst[i - 1].blockNumber) }),
+    event,
+  }));
+}
+
 export const DEPLOYED_PROVENANCE: ProvenanceSource = {
   factories: [
-    {
-      name: "CipherRaise",
-      address: LAUNCHER_FACTORY_ADDRESS,
-      fromBlock: BigInt(DEPLOYMENTS.cipherraise.blockNumber),
-      event: LAUNCHER_CREATED_EVENT,
-    },
-    ...(flapV3 ? [{
-      name: launcherLabel(flapV3.version),
-      address: flapV3.launcherFactory as Address,
-      fromBlock: BigInt(flapV3.blockNumber),
-      event: LAUNCHER_CREATED_EVENT,
-    }] : []),
-    {
-      name: launcherLabel(flapV2.version),
-      address: flapV2.launcherFactory as Address,
-      fromBlock: BigInt(flapV2.blockNumber),
-      event: LAUNCHER_CREATED_EVENT,
-    },
+    ...factories([DEPLOYMENTS.cipherraise, flapV32, flapV3, flapV2], LAUNCHER_CREATED_EVENT),
     // Existing shares remain redeemable even when the signer no longer supports new launches.
-    ...[openfour, ...Object.values(openfour.previousFactories)].map(record => ({
-      name: launcherLabel(record.version),
-      address: record.launcherFactory as Address,
-      fromBlock: BigInt(record.blockNumber),
-      event: OPENFOUR_LAUNCHER_CREATED_EVENT,
-    })),
+    ...factories([openfour, ...Object.values(openfour.previousFactories)], OPENFOUR_LAUNCHER_CREATED_EVENT),
   ],
   quoteTokens: KNOWN_QUOTE_TOKENS,
 };
@@ -95,7 +86,7 @@ interface ShareIndex {
 const shareIndexCache = new WeakMap<PublicClient, Map<string, Promise<ShareIndex>>>();
 
 async function extendShareIndex(client: PublicClient, factory: LauncherFactory, prev?: ShareIndex): Promise<ShareIndex> {
-  const scan = await scanFactoryLaunchers(client, factory.address, prev ? prev.scannedTo + 1n : factory.fromBlock, factory.event);
+  const scan = await scanFactoryLaunchers(client, factory.address, prev ? prev.scannedTo + 1n : factory.fromBlock, factory.event, factory.toBlock);
   const toRead = [...(prev?.pending ?? []), ...scan.launchers];
   const shares = await Promise.all(
     toRead.map((launcher) => client.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "shareToken" })),
@@ -127,19 +118,28 @@ async function launcherFromFactory(client: PublicClient, factory: LauncherFactor
   return (await next).shares.get(share.toLowerCase());
 }
 
-/** Finds the launcher that deployed `share` in any factory. Throws only if no factory has it and one could not be read. */
+/**
+ * Finds the launcher that deployed `share`, answering as soon as one factory has it: the full history of every factory
+ * takes many seconds to read. Throws only if no factory has it and one could not be read.
+ */
 async function launcherForShare(
   client: PublicClient,
   source: ProvenanceSource,
   share: Address,
 ): Promise<{ launcher: Address; factory: string } | undefined> {
-  const results = await Promise.allSettled(source.factories.map((f) => launcherFromFactory(client, f, share)));
-  for (const [i, r] of results.entries()) {
-    if (r.status === "fulfilled" && r.value) return { launcher: r.value, factory: source.factories[i].name };
+  const scans = source.factories.map((f) => launcherFromFactory(client, f, share));
+  const found = scans.map(async (scan, i) => {
+    const launcher = await scan;
+    if (!launcher) throw new Error("not in this factory");
+    return { launcher, factory: source.factories[i].name };
+  });
+  try {
+    return await Promise.any(found);
+  } catch {
+    // No factory has it. If one could not be read, this throws, since that one might.
+    await Promise.all(scans);
+    return undefined;
   }
-  const failed = results.find((r) => r.status === "rejected");
-  if (failed) throw failed.reason;
-  return undefined;
 }
 
 /**

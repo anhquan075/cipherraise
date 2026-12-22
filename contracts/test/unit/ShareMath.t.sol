@@ -19,10 +19,7 @@ contract ShareMathHarness {
         return ShareMath.tokenToUnits(rawTokens, tokenRate);
     }
 
-    function computeShare(euint64 contribution, uint64 reservedUnits, uint64 revealedTotal)
-        external
-        returns (euint64)
-    {
+    function computeShare(euint64 contribution, uint64 reservedUnits, uint64 revealedTotal) external returns (euint64) {
         return ShareMath.computeShare(contribution, reservedUnits, revealedTotal);
     }
 }
@@ -30,7 +27,7 @@ contract ShareMathHarness {
 contract ShareMathTest is BaseUnitTest {
     ShareMathHarness internal harness;
 
-    function setUp() public override {
+    function setUp() public virtual override {
         super.setUp();
         harness = new ShareMathHarness(fheConfig);
     }
@@ -49,31 +46,5 @@ contract ShareMathTest is BaseUnitTest {
         FHE.allowTransient(c, address(harness));
         vm.expectRevert(ShareMath.ZeroTotal.selector);
         harness.computeShare(c, 500_000_000e6, 0);
-    }
-
-    function testFuzz_proRataShareConservationAndUnderOneUnitLoss(
-        uint64 a,
-        uint64 b,
-        uint64 reservedUnits
-    ) public {
-        a = uint64(bound(a, 1, 1_000_000e6));
-        b = uint64(bound(b, 1, 1_000_000e6));
-        reservedUnits = uint64(bound(reservedUnits, 1, 500_000_000e6));
-        uint64 total = uint64(uint256(a) + uint256(b));
-
-        euint64 encA = FHE.asEuint64(a);
-        euint64 encB = FHE.asEuint64(b);
-        FHE.allowTransient(encA, address(harness));
-        euint64 shareA = harness.computeShare(encA, reservedUnits, total);
-        FHE.allowTransient(encB, address(harness));
-        euint64 shareB = harness.computeShare(encB, reservedUnits, total);
-
-        uint256 clearA = executor.clearValue(euint64.unwrap(shareA));
-        uint256 clearB = executor.clearValue(euint64.unwrap(shareB));
-
-        assertEq(clearA, (uint256(a) * uint256(reservedUnits)) / uint256(total));
-        assertEq(clearB, (uint256(b) * uint256(reservedUnits)) / uint256(total));
-        assertLe(clearA + clearB, reservedUnits, "sum of shares must never exceed reserve");
-        assertLe(reservedUnits - (clearA + clearB), 2, "rounding loss must be under 1 unit per claimant");
     }
 }

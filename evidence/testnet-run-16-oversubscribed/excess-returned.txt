@@ -1,0 +1,4 @@
+the pool took exactly the hard cap: yes
+wallet1: got back exactly its part of what the pool did not take: yes
+wallet2: got back exactly its part of what the pool did not take: yes
+wallet3: got back exactly its part of what the pool did not take: yes

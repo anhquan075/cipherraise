@@ -1,15 +1,15 @@
 {
-  "date": "21 Dec 2026",
-  "block": 149775306,
+  "date": "22 Dec 2026",
+  "block": 149974806,
   "saltFeeBNB": "0.005",
   "flap": {
-    "version": "v3.2.0",
-    "factory": "0x4AEb721D0b8cDcC88d498D63DAeC5154e402c285",
+    "version": "v3.3.0",
+    "factory": "0xb482E57d49991891b1fc01f4060D0474d13c1Ce0",
     "minimums": { "cUSD": "2000", "cWBNB": "3.5" }
   },
   "openfour": {
-    "version": "openfour-v1.4.0",
-    "factory": "0xe3BdF68E053C05858835A405abC84284975568B9",
+    "version": "openfour-v1.5.0",
+    "factory": "0xbeB29cf3256A3E0E54ac455C6F9F9CF5F53f0203",
     "minimums": { "Micro": "0.002", "Standard": "0.01", "Large": "0.05" }
   }
 }

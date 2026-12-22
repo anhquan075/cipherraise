@@ -9,6 +9,7 @@ import { bscTestnet } from "wagmi/chains";
 import { CQUOTE_ABI, ERC20_ABI, LAUNCHER_ABI, WBNB_ABI, WBNB_ADDRESS, shortHex, txUrl } from "../lib/contracts";
 import { encryptUint64Value, formatUnits6, parseUnits6 } from "../lib/zama";
 import type { RaiseSnapshot } from "./RaiseStatus";
+import { launchFloorWarning } from "../lib/creation-floor";
 import { Stepper, StepperContent, StepperItem, StepperTrigger } from "./Stepper";
 import { describeError } from "../lib/friendly-error";
 import { waitForRaiseTx } from "../lib/raise-receipts";
@@ -57,6 +58,7 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   const [contributed, setContributed] = useState(false);
 
   const isOpen = raise.state === 0;
+  const floorWarning = launchFloorWarning(raise);
   const wrapAmount = positiveAmount(wrapInput);
   const contribution = positiveAmount(contribInput);
   const standsOut = !!wrapAmount && parseUnits6(wrapAmount) !== parseUnits6(suggestedWrap);
@@ -340,6 +342,13 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
                   Same as the public wrap amount, so others could guess it.
                 </p>}
               </div>
+              {floorWarning && <p className="meta-txt err-txt">{floorWarning}</p>}
+              <p className="meta-txt with-hint">
+                Contribute only from this form
+                <Hint label="About plain transfers">
+                  A plain transfer of {wrappedSymbol} to the raise address is not credited, and the contract cannot send it back.
+                </Hint>
+              </p>
               <div className="row-wrap">
                 <HintButton
                   type="button"

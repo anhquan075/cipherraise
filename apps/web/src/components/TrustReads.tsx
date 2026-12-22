@@ -46,7 +46,7 @@ export function TrustReads() {
       <div className="stack-xs">
         <h3>Who can change the launcher</h3>
         <p className="meta-txt">
-          Read live from Run 11 on BSC Testnet. The upgrade key is Flap&apos;s Guardian, the same for every Flap
+          Read live from Run 19 on BSC Testnet. The upgrade key is Flap&apos;s Guardian, the same for every Flap
           launcher.
         </p>
       </div>

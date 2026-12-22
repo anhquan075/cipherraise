@@ -19,8 +19,8 @@
     "inputVerifier": "0xDd378841F0125656b97818d9d371e1027Df4c424"
   },
   "cipherraise": {
-    "version": "v3.2.0",
-    "deployedOn": "2026-12-21",
+    "version": "v3.3.0",
+    "deployedOn": "2026-12-22",
     "confidentialQuoteToken": "0xf68a432d75Ac4e7c457d3e502Aec6F288843F2cF",
     "erc20QuoteAdapter": "0xd653343c8F3D4e4D8cC23efD0A2Da0bf8135c0f4",
     "confidentialWbnbToken": "0xFC337eBFf8bd53377bC2237AEbAdB2589F47fdD5",
@@ -29,8 +29,8 @@
     "shareTokenDeployer": "0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384",
     "crowdTaxVaultFactory": "0x6f60a8E869e278210B93fA43623DAa1F3a599936",
     "vaultBeacon": "0xbf353801dd6093AEc86b9b7a5Eb341a54C284c56",
-    "launcherFactory": "0x4AEb721D0b8cDcC88d498D63DAeC5154e402c285",
-    "launcherBeacon": "0x6AAc124Fb0F6Fb93FE85ebB3fa33b0D313B51cb5",
+    "launcherFactory": "0xb482E57d49991891b1fc01f4060D0474d13c1Ce0",
+    "launcherBeacon": "0x06577c7ba0c472202f701905F4a414c1CDdCeC90",
     "pendingGuardianApproval": {
       "launcher": {
         "version": "v3.2.0",
@@ -52,20 +52,20 @@
       "blockNumber": 149689017,
       "note": "Do not activate. Replaced before approval by the capped revenue sync implementation."
     },
-    "blockNumber": 149775305,
+    "blockNumber": 149973874,
     "txHashes": {
       "confidentialQuoteToken": "0xa10e6ca665b34a7a9460ea1dac88a269312f9d9100600d794f9f53e2179535b7",
       "erc20QuoteAdapter": "0x787c0cff60e751152c10928fe9ebbbae804ffe7ac1d426414c952efb56bc147a",
       "confidentialWbnbToken": "0x416a51628b0972016e53092ef16c9d2e500a617cab1f6d42b35f267ea34ce914",
       "nativeQuoteAdapter": "0xb539e453bd66d1ec75287fa8d440ad99f7b0389d389dfafee16555e85c3d77be",
       "crowdTaxVaultFactory": "0x22476e775da7ac69add3256c6e576c7c1b1b7ad5d501880ed89bf5e3b118f102",
-      "launcherFactory": "0x21099a10ea94ab11e4c8a9b7d498198e19b1d73461d7978c5ae9fa3532dd426c"
+      "launcherFactory": "0x2231b237cf4f97f7eb644c0238263461e4739cb02996eaa5ca2d1434a5f10b23"
     },
     "verification": {
       "verifier": "sourcify",
-      "checkedOn": "2026-12-21",
+      "checkedOn": "2026-12-22",
       "matchType": "match",
-      "note": "All v3.2.0 contracts and cancellable quote wrappers verified on Sourcify (runtime match). ShareTokenDeployer is reused from v3.0.0. Neither beacon was submitted.",
+      "note": "The v3.3.0 factory and launcher were verified on Sourcify on 22 Dec 2026 (runtime match). The quote wrappers, adapters, tax vault factory and share token deployer are reused from earlier versions. Neither beacon was submitted.",
       "contracts": {
         "confidentialQuoteToken": {
           "contract": "CancellableConfidentialQuoteToken",
@@ -99,13 +99,13 @@
         },
         "launcherFactory": {
           "contract": "ConfidentialCrowdLauncherFactory",
-          "address": "0x4AEb721D0b8cDcC88d498D63DAeC5154e402c285",
-          "url": "https://repo.sourcify.dev/97/0x4AEb721D0b8cDcC88d498D63DAeC5154e402c285"
+          "address": "0xb482E57d49991891b1fc01f4060D0474d13c1Ce0",
+          "url": "https://repo.sourcify.dev/97/0xb482E57d49991891b1fc01f4060D0474d13c1Ce0"
         },
         "launcherImplementation": {
           "contract": "ConfidentialCrowdLauncher",
-          "address": "0x0e565C1663483c67CaC79fF2619708acff834840",
-          "url": "https://repo.sourcify.dev/97/0x0e565C1663483c67CaC79fF2619708acff834840"
+          "address": "0x7cbf725465B7505555a0bc36dfAba6321cCD8A8A",
+          "url": "https://repo.sourcify.dev/97/0x7cbf725465B7505555a0bc36dfAba6321cCD8A8A"
         },
         "vaultImplementation": {
           "contract": "CrowdTaxVault",
@@ -376,6 +376,76 @@
     }
   },
   "previousDeployments": {
+    "v3_2_0": {
+      "version": "v3.2.0",
+      "deployedOn": "2026-12-21",
+      "confidentialQuoteToken": "0xf68a432d75Ac4e7c457d3e502Aec6F288843F2cF",
+      "erc20QuoteAdapter": "0xd653343c8F3D4e4D8cC23efD0A2Da0bf8135c0f4",
+      "confidentialWbnbToken": "0xFC337eBFf8bd53377bC2237AEbAdB2589F47fdD5",
+      "nativeQuoteAdapter": "0xd83F5A50904c2C1B216dff55725c5E17109b2815",
+      "shareTokenDeployer": "0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384",
+      "crowdTaxVaultFactory": "0x6f60a8E869e278210B93fA43623DAa1F3a599936",
+      "vaultBeacon": "0xbf353801dd6093AEc86b9b7a5Eb341a54C284c56",
+      "launcherFactory": "0x4AEb721D0b8cDcC88d498D63DAeC5154e402c285",
+      "launcherBeacon": "0x6AAc124Fb0F6Fb93FE85ebB3fa33b0D313B51cb5",
+      "blockNumber": 149775305,
+      "verification": {
+        "verifier": "sourcify",
+        "checkedOn": "2026-12-21",
+        "matchType": "match",
+        "note": "All v3.2.0 contracts and cancellable quote wrappers verified on Sourcify (runtime match). ShareTokenDeployer is reused from v3.0.0. Neither beacon was submitted.",
+        "contracts": {
+          "confidentialQuoteToken": {
+            "contract": "CancellableConfidentialQuoteToken",
+            "address": "0xf68a432d75Ac4e7c457d3e502Aec6F288843F2cF",
+            "url": "https://repo.sourcify.dev/97/0xf68a432d75Ac4e7c457d3e502Aec6F288843F2cF"
+          },
+          "erc20QuoteAdapter": {
+            "contract": "Erc20QuoteAdapter",
+            "address": "0xd653343c8F3D4e4D8cC23efD0A2Da0bf8135c0f4",
+            "url": "https://repo.sourcify.dev/97/0xd653343c8F3D4e4D8cC23efD0A2Da0bf8135c0f4"
+          },
+          "confidentialWbnbToken": {
+            "contract": "CancellableConfidentialQuoteToken",
+            "address": "0xFC337eBFf8bd53377bC2237AEbAdB2589F47fdD5",
+            "url": "https://repo.sourcify.dev/97/0xFC337eBFf8bd53377bC2237AEbAdB2589F47fdD5"
+          },
+          "nativeQuoteAdapter": {
+            "contract": "NativeQuoteAdapter",
+            "address": "0xd83F5A50904c2C1B216dff55725c5E17109b2815",
+            "url": "https://repo.sourcify.dev/97/0xd83F5A50904c2C1B216dff55725c5E17109b2815"
+          },
+          "shareTokenDeployer": {
+            "contract": "ShareTokenDeployer",
+            "address": "0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384",
+            "url": "https://repo.sourcify.dev/97/0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384"
+          },
+          "crowdTaxVaultFactory": {
+            "contract": "CrowdTaxVaultFactory",
+            "address": "0x6f60a8E869e278210B93fA43623DAa1F3a599936",
+            "url": "https://repo.sourcify.dev/97/0x6f60a8E869e278210B93fA43623DAa1F3a599936"
+          },
+          "launcherFactory": {
+            "contract": "ConfidentialCrowdLauncherFactory",
+            "address": "0x4AEb721D0b8cDcC88d498D63DAeC5154e402c285",
+            "url": "https://repo.sourcify.dev/97/0x4AEb721D0b8cDcC88d498D63DAeC5154e402c285"
+          },
+          "launcherImplementation": {
+            "contract": "ConfidentialCrowdLauncher",
+            "address": "0x0e565C1663483c67CaC79fF2619708acff834840",
+            "url": "https://repo.sourcify.dev/97/0x0e565C1663483c67CaC79fF2619708acff834840"
+          },
+          "vaultImplementation": {
+            "contract": "CrowdTaxVault",
+            "address": "0x98b5cf587B0863534A4Ce5Ad40e928cD38D23269",
+            "url": "https://repo.sourcify.dev/97/0x98b5cf587B0863534A4Ce5Ad40e928cD38D23269"
+          }
+        }
+      },
+      "txHashes": {
+        "launcherFactory": "0x21099a10ea94ab11e4c8a9b7d498198e19b1d73461d7978c5ae9fa3532dd426c"
+      }
+    },
     "v3_0_0": {
       "version": "v3.0.0",
       "deployedOn": "2026-12-18",
@@ -714,19 +784,31 @@
     }
   },
   "openfour": {
-    "note": "Our own OpenFour fork, not Four.meme production. New raises use openfour-v1.4.0 (MinCrowd + cancellable cWBNB). Run 7 remains on v1.1.0 and Run 8 on v1.3.0.",
+    "note": "Our own OpenFour fork, not Four.meme production. New raises use openfour-v1.5.0 (sealed close, pro-rata return above the cap, factory record of its launchers). Earlier raises stay on the version that created them.",
     "core": "0x4C4ED54F3c9277d7284b115F42E02C4427B02999",
     "registry": "0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50",
     "wbnbQuoteAdapter": "0xA52a7538ebF486E85f707A063a2Be67aA5a623be",
-    "launcherFactory": "0xe3BdF68E053C05858835A405abC84284975568B9",
-    "launcherImplementation": "0x40E857c952a75D9b9D4F7B8EDFe7cEe92075FD64",
+    "launcherFactory": "0xbeB29cf3256A3E0E54ac455C6F9F9CF5F53f0203",
+    "launcherImplementation": "0xcFf55288AA7356CFA476e137D0A3fceA4F1505dF",
     "shareTokenDeployer": "0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384",
     "txHashes": {
       "wbnbQuoteAdapter": "0xc904f9b305b80f501aecef716657af04b45023a10f58d0ba119d47b966c62391",
-      "launcherFactory": "0x815031ace6d19bc4efd8504c6da038372c7c6baf8b718d49dc6c55aeba018fe6"
+      "launcherFactory": "0x3a2bd8b84d10238bf635d87aa8b5235298245985c495675d96d6859b3c466589"
     },
-    "blockNumber": 149775306,
+    "blockNumber": 149974298,
     "previousFactories": {
+      "openfour_v1_4_0": {
+        "version": "openfour-v1.4.0",
+        "deployedOn": "2026-12-21",
+        "wbnbQuoteAdapter": "0xA52a7538ebF486E85f707A063a2Be67aA5a623be",
+        "confidentialWbnbToken": "0xFC337eBFf8bd53377bC2237AEbAdB2589F47fdD5",
+        "launcherFactory": "0xe3BdF68E053C05858835A405abC84284975568B9",
+        "launcherImplementation": "0x40E857c952a75D9b9D4F7B8EDFe7cEe92075FD64",
+        "txHashes": {
+          "launcherFactory": "0x815031ace6d19bc4efd8504c6da038372c7c6baf8b718d49dc6c55aeba018fe6"
+        },
+        "blockNumber": 149775306
+      },
       "openfour_v1_3_0": {
         "version": "openfour-v1.3.0",
         "deployedOn": "2026-12-21",
@@ -787,23 +869,23 @@
         "note": "First OpenFour launcher factory (19 Dec 2026). Its launcher accepted a buy that did not sell the curve out and had no way to return unspent quote, so it was replaced the next day. Run 5 below ran on it."
       }
     },
-    "version": "openfour-v1.4.0",
-    "deployedOn": "2026-12-21",
+    "version": "openfour-v1.5.0",
+    "deployedOn": "2026-12-22",
     "verification": {
       "verifier": "sourcify",
-      "checkedOn": "2026-12-21",
+      "checkedOn": "2026-12-22",
       "launcherImplementation": "match",
       "launcherFactory": "match",
       "contracts": {
         "openFourFactory": {
           "contract": "OpenFourCrowdLauncherFactory",
-          "address": "0xe3BdF68E053C05858835A405abC84284975568B9",
-          "url": "https://repo.sourcify.dev/97/0xe3BdF68E053C05858835A405abC84284975568B9"
+          "address": "0xbeB29cf3256A3E0E54ac455C6F9F9CF5F53f0203",
+          "url": "https://repo.sourcify.dev/97/0xbeB29cf3256A3E0E54ac455C6F9F9CF5F53f0203"
         },
         "openFourImplementation": {
           "contract": "OpenFourCrowdLauncher",
-          "address": "0x40E857c952a75D9b9D4F7B8EDFe7cEe92075FD64",
-          "url": "https://repo.sourcify.dev/97/0x40E857c952a75D9b9D4F7B8EDFe7cEe92075FD64"
+          "address": "0xcFf55288AA7356CFA476e137D0A3fceA4F1505dF",
+          "url": "https://repo.sourcify.dev/97/0xcFf55288AA7356CFA476e137D0A3fceA4F1505dF"
         }
       }
     },

@@ -15,10 +15,14 @@ const FLAP_LAUNCHER = cipherraise.livePhase3E2E.run1.launcher as Address;
 const OPENFOUR_LAUNCHER = openfour.run.launcher as Address;
 const UNKNOWN = "0x00000000000000000000000000000000000000aa" as Address;
 
-/** Fake node: the Portal records `portal[launcher]` as its factory, and each OpenFour factory has nonce `nonce`. */
-function fakeClient(portal: Record<string, Address>, nonce = 3) {
+/** Fake node: the Portal records `portal[launcher]` as its factory, each OpenFour factory has nonce `nonce`, and the current one records `made`. */
+function fakeClient(portal: Record<string, Address>, nonce = 3, made: Address[] = []) {
   const client = {
     readContract: async ({ address, functionName, args }: { address: Address; functionName: string; args: [Address] }) => {
+      if (functionName === "isLauncher") {
+        assert.equal(address, openfour.launcherFactory, "factories before openfour-v1.5.0 keep no record");
+        return made.includes(args[0]);
+      }
       assert.equal(address, PORTAL_ADDRESS);
       assert.equal(functionName, "getLauncher");
       return { launcherFactory: portal[args[0].toLowerCase()] ?? zeroAddress };
@@ -69,13 +73,25 @@ test("a launcher the Portal records against some other factory is rejected", asy
   assert.equal(factory, null);
 });
 
-test("OpenFour launchers are the factory's CREATE addresses after its implementation", async () => {
+test("the current OpenFour factory vouches for its raises, whatever address they have", async () => {
+  assert.equal(await findRaiseFactory(fakeClient({}, 3, [UNKNOWN]), UNKNOWN), OPENFOUR_FACTORIES[0]);
+  assert.equal(await findRaiseFactory(fakeClient({}, 3, [OPENFOUR_LAUNCHER]), UNKNOWN), null);
+});
+
+test("a raise made by the previous launchers keeps its factory", async () => {
+  const flapV32 = DEPLOYMENTS.previousDeployments.v3_2_0;
+  assert.equal((await findRaiseFactory(fakeClient({ [UNKNOWN]: flapV32.launcherFactory as Address }), UNKNOWN))?.factory, flapV32.launcherFactory);
+  const v14 = openfour.previousFactories.openfour_v1_4_0;
+  const made = getContractAddress({ from: v14.launcherFactory as Address, nonce: 2n });
+  assert.equal((await findRaiseFactory(fakeClient({}), made))?.factory, v14.launcherFactory);
+});
+
+test("earlier OpenFour launchers are the factory's CREATE addresses after its implementation", async () => {
   assert.equal(getContractAddress({ from: openfour.launcherFactory as Address, nonce: 1n }), openfour.launcherImplementation);
   const factory = await findRaiseFactory(fakeClient({}), OPENFOUR_LAUNCHER);
   assert.equal(factory?.factory, openfour.run.factory);
-  const currentLauncher = getContractAddress({ from: openfour.launcherFactory as Address, nonce: 2n });
-  assert.equal(await findRaiseFactory(fakeClient({}), currentLauncher), OPENFOUR_FACTORIES[0]);
-  assert.equal(await findRaiseFactory(fakeClient({}, 2), currentLauncher), null);
+  const unrecorded = getContractAddress({ from: openfour.launcherFactory as Address, nonce: 2n });
+  assert.equal(await findRaiseFactory(fakeClient({}), unrecorded), null, "the current factory must record it");
   const legacyQuote: RaiseQuote = {
     kind: "openfour",
     quoteAdapter: openfour.previousFactories.openfour_v1_3_0.wbnbQuoteAdapter as Address,

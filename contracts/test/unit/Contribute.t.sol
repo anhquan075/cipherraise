@@ -77,9 +77,14 @@ contract ContributeTest is BaseUnitTest {
         bytes32 salt = bytes32(uint256(7777));
         ConfidentialCrowdLauncher launcher = _createLauncher(salt, 500e6, 2000e6, 1000e6, 1 days);
 
-        assertEq(portal.saltLocker(salt), address(launcher), "launcher must lock salt itself");
+        // The Portal does not publish who holds a salt, but it refuses to lock one twice.
+        bytes32 locked = _mineSalt(salt);
+        uint256 fee = portal.SALT_LOCK_FEE();
+        vm.prank(bob);
+        vm.expectRevert();
+        portal.lockSalt{value: fee}(locked, 0);
         assertEq(portal.getLauncher(address(launcher)).launcherFactory, address(factory));
-        assertEq(launcher.version(), "v3.2.0");
+        assertEq(launcher.version(), "v3.3.0");
 
         string memory desc = launcher.description();
         assertTrue(bytes(desc).length > 0 && bytes(desc).length < 4096, "description length invalid");

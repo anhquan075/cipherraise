@@ -5,6 +5,11 @@ import {FHE, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ConfidentialCrowdLauncher, RaiseConfig} from "src/ConfidentialCrowdLauncher.sol";
 import {BaseUnitTest} from "./BaseUnitTest.sol";
 
+/// @dev The error of the KMS verifier deployed on BSC testnet.
+interface IKMSVerifierErrors {
+    error KMSInvalidSigner(address signer);
+}
+
 contract CloseFinalizeTest is BaseUnitTest {
     function test_closeBeforeDeadlineAndDoubleCloseRevert() public {
         ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(20)), 500e6, 1000e6, 800e6, 1 days);
@@ -29,13 +34,14 @@ contract CloseFinalizeTest is BaseUnitTest {
         launcher.close();
         bytes32 handle = euint64.unwrap(launcher.totalRaised());
 
-        // 1. Valid signature over 600e6, but caller passes 999e6 -> InvalidKMSSignatures
-        bytes memory validProof = kms.signDecryptionProof(vm, KMS_SIGNER_PK, handle, 600e6);
-        vm.expectRevert(FHE.InvalidKMSSignatures.selector);
+        // 1. Valid signature over 600e6, but caller passes 999e6: Zama's verifier recovers another signer
+        bytes memory validProof = _proof(handle);
+        vm.expectPartialRevert(IKMSVerifierErrors.KMSInvalidSigner.selector);
         launcher.finalize(999e6, validProof);
 
-        // 2. Signature by wrong private key -> KMSInvalidSigner
-        bytes memory badSignerProof = kms.signDecryptionProof(vm, 0xBAD516, handle, 600e6);
+        // 2. A signature by a key outside Zama's signer set
+        bytes memory badSignerProof = _proof(handle);
+        badSignerProof[10] = bytes1(uint8(badSignerProof[10]) ^ 1);
         vm.expectRevert();
         launcher.finalize(600e6, badSignerProof);
 
@@ -56,11 +62,11 @@ contract CloseFinalizeTest is BaseUnitTest {
         vm.warp(block.timestamp + 1 days);
         launcher.close();
         bytes32 handle = euint64.unwrap(launcher.totalRaised());
-        bytes memory proof = kms.signDecryptionProof(vm, KMS_SIGNER_PK, handle, 350e6);
+        bytes memory proof = _proof(handle);
 
-        launcher.finalize(350e6, proof);
+        launcher.finalize(0, proof);
         assertEq(uint256(launcher.state()), uint256(ConfidentialCrowdLauncher.RaiseState.Refunding));
-        assertEq(launcher.revealedTotal(), 350e6);
+        assertEq(launcher.revealedTotal(), 0, "a failed raise reveals no total");
     }
 
     function test_abortStalledCloseAfterTimeoutAllowsRefund() public {
@@ -98,9 +104,7 @@ contract CloseFinalizeTest is BaseUnitTest {
         // Duration too long (> 30 days)
         cfg.saleDuration = uint32(30 days + 1);
         vm.prank(creator);
-        vm.expectRevert(
-            abi.encodeWithSelector(ConfidentialCrowdLauncher.InvalidDuration.selector, uint32(30 days + 1))
-        );
+        vm.expectRevert(abi.encodeWithSelector(ConfidentialCrowdLauncher.InvalidDuration.selector, uint32(30 days + 1)));
         portal.newLauncher{value: fee}(address(factory), abi.encode(cfg));
 
         // Empty symbol

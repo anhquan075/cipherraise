@@ -2,7 +2,7 @@
 // amounts, close, reveal, unwrap, then `launch(createArgs, signature)` creates a token on OUR fork of OpenFour's Core
 // and buys with the whole total, and every wallet claims an encrypted share.
 //
-//   PRIVATE_KEY=0x... tsx scripts/openfour-run.ts <run-dir> [wallets=3] [saleSeconds=180] [sealed]
+//   PRIVATE_KEY=0x... tsx scripts/openfour-run.ts <run-dir> [wallets=3] [saleSeconds=180] [sealed|refund|over]
 //
 // "sealed" uses the preset with CipherRaise's own two modules (scripts/openfour-register-modules.ts, run first) and a
 // minimum crowd of three. After the launch it reads what Core made the modules do (modules-checked.txt). It then creates a
@@ -10,12 +10,15 @@
 // must refuse. The second token is needed because launch() creates and sells out the raise's own token in one transaction,
 // so by the time anyone else could buy it there is nothing left on its curve.
 //
+// "refund" stays under the minimum: the contract opens a zero, the total stays sealed and everyone is refunded.
+// "over" goes above the hard cap: the pool takes the cap and the rest goes back with the leftover.
+//
 // PRIVATE_KEY is the CipherRaise deployer. It creates the raise, pays the test wallets' gas, and is `Core.signer` on our
 // fork, so it signs the `createToken` arguments. A different wallet (wallet1) sends `launch`, to show anyone can.
 // Files in <run-dir> follow scripts/evidence-run.ts: addresses.json and transactions.json are safe to commit;
 // accounts.private.json and amounts.private.json are git-ignored (*.private.json). Amounts are never printed, and the
 // checks below print yes or no only. The run resumes where it stopped when started again with the same folder.
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +34,6 @@ import {
   encodeAbiParameters,
   encodeFunctionData,
   encodePacked,
-  getContractAddress,
   http,
   keccak256,
   parseAbi,
@@ -48,7 +50,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { blobsHash, MODULES, SEALED_PRESET_ID, SEALED_TERMS, sealedBlobs } from "./openfour-modules.ts";
 import { OPENFOUR_FACTORY_ABI } from "../apps/web/src/lib/openfour.ts";
 import { evidenceWallets } from "./evidence-wallets.ts";
-import { verifyFactoryLauncher } from "./openfour-sign-launch.ts";
+import { raiseAmountFor, verifyFactoryLauncher } from "./openfour-sign-launch.ts";
 import { gasPriceWithFloor, LAUNCH_GAS_LIMIT } from "./keeper-decision.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -100,7 +102,9 @@ const LAUNCHER_ABI = parseAbi([
   "function leftoverClaimed(address) view returns (bool)",
   "function close()",
   "function nonzeroCount() view returns (bytes32)",
-  "function confirmCrowd(uint64 plainCount, bytes decryptionProof)",
+  "function excessUnits() view returns (uint64)",
+  "function refund()",
+  "function refunded(address) view returns (bool)",
   "function finalize(uint64 plainTotal, bytes decryptionProof)",
   "function launch(bytes createArgs, bytes signature)",
   "function claimTo(address recipient)",
@@ -120,6 +124,11 @@ const CREATE_ARGS_TYPE = parseAbiParameters(
 const WALLET_CAP = 2_000n; // 0.002 WBNB, the wallet limit and the hard cap
 const MIN_RAISE = 1_000n; // 0.001 WBNB
 const RATE = 1_000_000_000_000n;
+/** The public terms of each kind of run and the range one wallet's amount is drawn from, in 6-decimal units. */
+const PLAIN_TERMS = {
+  refund: { minRaise: 3_000n, hardCap: 4_000n, walletCap: 1_500n, minContributors: 3, contribution: { lo: 300n, hi: 900n } },
+  over: { minRaise: MIN_RAISE, hardCap: WALLET_CAP, walletCap: 1_500n, minContributors: 3, contribution: { lo: 800n, hi: 1_400n } },
+} as const;
 // Two more module contracts and their hooks: 10.6M gas on a local fork. BSC accepts at most 16,777,216 per transaction.
 const SEALED_LAUNCH_GAS = 15_000_000n;
 
@@ -364,19 +373,46 @@ async function checkModules(
   return openToken;
 }
 
+/** A failed raise: every wallet takes its refund and checks its own balance. Only yes or no is written. */
+async function refundEveryone(run: Run, L: Address, wallets: Wallet[], names: string[], sdks: ZamaSDK[], wraps: Record<string, string>) {
+  const lines: string[] = [];
+  const revealed = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "revealedTotal" });
+  lines.push(`the only value the contract opened is zero: ${revealed === 0n ? "yes" : "NO"}`);
+  if (revealed !== 0n) process.exitCode = 1;
+  for (let i = 0; i < wallets.length; i++) {
+    const addr = wallets[i].account!.address;
+    await run.tx(`${names[i]}.refund`, names[i], call(wallets[i], { address: L, abi: LAUNCHER_ABI, functionName: "refund", gas: 3_000_000n }));
+    if (!(await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "refunded", args: [addr] }))) {
+      throw new Error(`${names[i]} refund succeeded but refunded() is false`);
+    }
+    const handle = (await publicClient.readContract({ address: cWbnb, abi: WRAPPER_ABI, functionName: "confidentialBalanceOf", args: [addr] })) as Hex;
+    const clear = await sdks[i].decryption.decryptValues([{ encryptedValue: handle, contractAddress: cWbnb }]);
+    const ok = BigInt(clear[handle] as bigint) === BigInt(wraps[names[i]]);
+    lines.push(`${names[i]}: balance equals what it wrapped, so the refund restored it: ${ok ? "yes" : "NO"}`);
+    if (!ok) process.exitCode = 1;
+  }
+  writeFileSync(run.file("balances-restored.txt"), `${lines.join("\n")}\n`);
+  console.log(lines.join("\n"));
+  run.markdown();
+}
+
 // ---- the run -----------------------------------------------------------------------------------------------------
 
-async function main(dir: string, n: number, saleSeconds: number, pk: Hex, sealed: boolean) {
+type Variant = "sealed" | "refund" | "over" | undefined;
+
+async function main(dir: string, n: number, saleSeconds: number, pk: Hex, variant: Variant) {
+  const sealed = variant === "sealed";
   if (!Number.isSafeInteger(n) || n < 2 || n > 20) throw new Error("use 2 to 20 wallets");
   if (!Number.isSafeInteger(saleSeconds) || saleSeconds < 60 || saleSeconds > 2592000) throw new Error("invalid sale duration");
-  if (sealed && n !== SEALED_TERMS.minContributors) throw new Error(`the sealed run uses ${SEALED_TERMS.minContributors} wallets`);
-  const terms = sealed ? SEALED_TERMS : { minRaise: MIN_RAISE, hardCap: WALLET_CAP, walletCap: WALLET_CAP, minContributors: 0 };
+  const drawn = sealed ? SEALED_TERMS : variant ? PLAIN_TERMS[variant] : undefined;
+  if (drawn && n !== drawn.minContributors) throw new Error(`this run uses ${drawn.minContributors} wallets`);
+  const terms = drawn ?? { minRaise: MIN_RAISE, hardCap: WALLET_CAP, walletCap: WALLET_CAP, minContributors: 0 };
   if (await publicClient.getChainId() !== chain.id) throw new Error("expected BSC testnet (97)");
   const run = new Run(resolve(dir));
   const creator = walletFor(pk);
   const creatorAddr = creator.account!.address;
 
-  const meta = { venue: "openfour-fork", factory: of.launcherFactory, wallets: n, saleSeconds, ...(sealed ? { preset: SEALED_PRESET_ID.toString() } : {}) };
+  const meta = { venue: "openfour-fork", factory: of.launcherFactory, wallets: n, saleSeconds, ...(sealed ? { preset: SEALED_PRESET_ID.toString() } : variant ? { variant } : {}) };
   const savedMeta = run.readJson<typeof meta | undefined>("run.json", undefined);
   if (savedMeta && JSON.stringify(savedMeta) !== JSON.stringify(meta)) {
     throw new Error(`${dir} was started as ${JSON.stringify(savedMeta)}, not ${JSON.stringify(meta)}; use a new folder`);
@@ -399,8 +435,8 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex, sealed
     if (run.steps.length) throw new Error("Restore the original amounts before resuming");
     const picks = new Set<bigint>();
     // The total must land between the minimum and the cap, whatever n is: n distinct values in [lo, hi] sum to [n*lo, n*hi].
-    const lo = sealed ? Number(SEALED_TERMS.contribution.lo) : Math.ceil((Number(MIN_RAISE) * 1.1) / n);
-    const hi = sealed ? Number(SEALED_TERMS.contribution.hi) : Math.floor((Number(WALLET_CAP) * 0.95) / n);
+    const lo = drawn ? Number(drawn.contribution.lo) : Math.ceil((Number(MIN_RAISE) * 1.1) / n);
+    const hi = drawn ? Number(drawn.contribution.hi) : Math.floor((Number(WALLET_CAP) * 0.95) / n);
     if (hi - lo + 1 < n) throw new Error(`${n} wallets do not fit between the minimum and the cap`);
     while (picks.size < n) picks.add(BigInt(randomInt(lo, hi + 1)));
     amounts = { contributions: {}, wraps: {} };
@@ -418,9 +454,15 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex, sealed
   )[0];
   let addrs = run.readJson<Record<string, unknown>>("addresses.json", {});
   let launcher = addrs.launcher as Address | undefined;
-  // The modules' settings name the launcher, and the raise commits to those settings when it is created. The factory's
-  // next address follows from its nonce. If someone else creates a raise first, the check below stops the run.
-  const expected = launcher ?? getContractAddress({ from: of.launcherFactory, nonce: BigInt(await publicClient.getTransactionCount({ address: of.launcherFactory })) });
+  // The modules' settings name the launcher, and the raise commits to those settings when it is created. So the address
+  // is chosen first: it depends only on the creator and this salt, and nobody else can take it.
+  if (!addrs.launchSalt) {
+    if (launcher) throw new Error("this folder was started by an older version of this script: start a new folder");
+    addrs = { ...addrs, launchSalt: toHex(randomBytes(32)) };
+    run.writeJson("addresses.json", addrs);
+  }
+  const salt = addrs.launchSalt as Hex;
+  const expected = launcher ?? await publicClient.readContract({ address: of.launcherFactory, abi: OPENFOUR_FACTORY_ABI, functionName: "predictLauncher", args: [creatorAddr, salt] });
   const ip = { ...template.initParams, ...(sealed ? sealedBlobs(expected, of.launcherFactory) : {}) };
   const presetId = sealed ? SEALED_PRESET_ID : template.presetId;
   const paramsHash = blobsHash(ip);
@@ -432,7 +474,7 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex, sealed
     const created = await run.tx("create", "creator", call(creator, {
       address: of.launcherFactory,
       abi: OPENFOUR_FACTORY_ABI,
-      functionName: "create",
+      functionName: "createDeterministic",
       args: [{
         name: tokenName,
         symbol: tokenSymbol,
@@ -450,7 +492,7 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex, sealed
         saleAmount: ip.saleAmount,
         paramsHash,
         minContributors: terms.minContributors,
-      }],
+      }, salt],
       gas: 3_000_000n,
     }));
     for (const log of created.logs) {
@@ -463,8 +505,8 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex, sealed
       }
     }
     if (!launcher) throw new Error("OpenFourLauncherCreated event not found");
-    if (sealed && launcher.toLowerCase() !== expected.toLowerCase()) throw new Error("another raise took the expected address: start a new folder");
-    addrs = { factory: of.launcherFactory, core: of.core, launcher, wallets: wallets.map((w) => w.account!.address) };
+    if (launcher.toLowerCase() !== expected.toLowerCase()) throw new Error("the launcher is not at its predicted address");
+    addrs = { ...addrs, factory: of.launcherFactory, core: of.core, launcher, wallets: wallets.map((w) => w.account!.address) };
     run.writeJson("addresses.json", addrs);
   }
 
@@ -514,22 +556,18 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex, sealed
   // 3. Close, reveal the total, unwrap.
   await waitUntil(deadline, "sale deadline");
   await run.tx("close", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "close", gas: 1_500_000n }));
-  if (terms.minContributors > 0) {
-    await run.tx("confirmCrowd", "creator", async (gasPrice) => {
-      const countHandle = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "nonzeroCount" });
-      const dec = await decryptPublic(creatorSdk, countHandle, "wallet count");
-      const count = clearOf(dec, countHandle, "wallet count");
-      if (count !== BigInt(n)) throw new Error(`the contract counted ${count} wallets, expected ${n}`);
-      return call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "confirmCrowd", args: [count, dec.decryptionProof], gas: 1_500_000n })(gasPrice);
-    });
-  }
   const totalHandle = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "totalRaised" });
   const dec = await decryptPublic(creatorSdk, totalHandle, "total");
   const plainTotal = clearOf(dec, totalHandle, "total");
-  const expectedTotal = Object.values(amounts.contributions).reduce((acc, v) => acc + BigInt(v), 0n);
-  if (plainTotal !== expectedTotal) throw new Error("the revealed total does not equal the sum of the contributions");
-  if (plainTotal < MIN_RAISE) throw new Error("the total is under the minimum: the raise would refund");
+  const expectedTotal = variant === "refund" ? 0n : Object.values(amounts.contributions).reduce((acc, v) => acc + BigInt(v), 0n);
+  if (plainTotal !== expectedTotal) throw new Error(`the opened value is not ${variant === "refund" ? "zero" : "the sum of the contributions"}`);
+  if (variant !== "refund" && plainTotal < terms.minRaise) throw new Error("the total is under the minimum: the raise would refund");
   await run.tx("finalize", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "finalize", args: [plainTotal, dec.decryptionProof], gas: 2_000_000n }));
+  if (variant === "refund") {
+    await refundEveryone(run, L, wallets, names, sdks, amounts.wraps);
+    [...sdks, creatorSdk].forEach((sdk) => sdk.terminate());
+    return;
+  }
   const reqId = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "unwrapRequestId" });
   const dec2 = await decryptPublic(creatorSdk, reqId, "unwrap");
   await run.tx("finalizeUnwrap", "creator", call(creator, {
@@ -541,13 +579,15 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex, sealed
   }));
 
   // 4. Launch. The deployer (Core.signer) signs the createToken arguments for this launcher as the caller; wallet1 sends.
-  const quoteWei = plainTotal * RATE;
+  const excess = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "excessUnits" });
+  if ((variant === "over") !== excess > 0n) throw new Error("the excess above the hard cap is not what this run expects");
+  const quoteWei = (plainTotal - excess) * RATE; // the pool takes the hard cap at most
   const args = {
     ...template,
     presetId,
     requestId: BigInt(`0x${keccak256(encodePacked(["address", "uint256"], [L, BigInt(Date.now())])).slice(2, 18)}`),
     validTimestamp: BigInt(Math.floor(Date.now() / 1000) + 3600),
-    initParams: { ...ip, name: tokenName, symbol: tokenSymbol, raiseAmount: (quoteWei * 9890n) / 10000n, quoteAsset: wbnb },
+    initParams: { ...ip, name: tokenName, symbol: tokenSymbol, raiseAmount: raiseAmountFor(plainTotal, terms.hardCap, RATE), quoteAsset: wbnb },
   };
   const signed = async (a: typeof args, caller: Address) => {
     const createArgs = encodeAbiParameters(CREATE_ARGS_TYPE, [a]);
@@ -596,7 +636,7 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex, sealed
   const leftoverUnits = (await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "leftoverUnits" })) as bigint;
   const leftoverWei = (await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "leftoverWei" })) as bigint;
   const leftoverLines: string[] = [`the buy sold the curve out and handed back leftover quote: ${leftoverWei > 0n ? "yes" : "NO"}`];
-  if (leftoverUnits === 0n || leftoverUnits !== leftoverWei / RATE || leftoverWei >= quoteWei || !reservedTokens) {
+  if (leftoverUnits === 0n || leftoverUnits !== leftoverWei / RATE + excess || leftoverWei >= quoteWei || !reservedTokens) {
     throw new Error("No distributable return or inconsistent launch totals");
   }
   let distributed = 0n;
@@ -632,11 +672,11 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex, sealed
 
 const [dir, wallets = "3", seconds = "180", variant] = process.argv.slice(2);
 const key = process.env.PRIVATE_KEY as Hex | undefined;
-if (!key || !dir || (variant !== undefined && variant !== "sealed")) {
-  console.error("usage: PRIVATE_KEY=0x... tsx scripts/openfour-run.ts <run-dir> [wallets=3] [saleSeconds=180] [sealed]");
+if (!key || !dir || (variant !== undefined && !["sealed", "refund", "over"].includes(variant))) {
+  console.error("usage: PRIVATE_KEY=0x... tsx scripts/openfour-run.ts <run-dir> [wallets=3] [saleSeconds=180] [sealed|refund|over]");
   process.exit(2);
 }
-main(dir, Number(wallets), Number(seconds), key, variant === "sealed")
+main(dir, Number(wallets), Number(seconds), key, variant as Variant)
   .then(() => process.exit(process.exitCode ?? 0))
   .catch((err) => {
     const short = (err as { shortMessage?: string }).shortMessage;

@@ -1,4 +1,4 @@
-import { FLOOR_ALWAYS_PUBLIC, PRIVACY_FLOOR_WIDER_FROM, readPrivacyFloor } from "../lib/privacy-floor";
+import { FLOOR_ALWAYS_PUBLIC, PRIVACY_FLOOR_WIDER_FROM, readPrivacyFloor, type FloorInput } from "../lib/privacy-floor";
 import { Hint } from "./HintButton";
 
 /**
@@ -6,8 +6,8 @@ import { Hint } from "./HintButton";
  * tried to contribute. It says how thin the crowd is. It never says the raise is private or safe: addresses
  * and the wrap step are public, and the count includes refused attempts.
  */
-export function PrivacyFloor({ state, contributorCount, crowdFailed, minContributors }: { state: number; contributorCount: bigint; crowdFailed?: boolean; minContributors?: number }) {
-  const reading = readPrivacyFloor({ state, contributorCount, crowdFailed, minContributors });
+export function PrivacyFloor({ state, contributorCount, ...rest }: FloorInput) {
+  const reading = readPrivacyFloor({ state, contributorCount, ...rest });
 
   return (
     <div className="stack-md floor" data-testid="privacy-floor" data-level={reading.level}>

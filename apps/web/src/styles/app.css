@@ -1038,7 +1038,7 @@ p.meta-txt {
   padding-block: var(--space-xs);
 }
 .detail-rows > div + div { border-top: 1px solid var(--color-rule); }
-.detail-rows dt { color: var(--color-ink-2); }
+.detail-rows dt { overflow-wrap: anywhere; color: var(--color-ink-2); }
 .detail-rows dd { margin: 0; overflow-wrap: anywhere; color: var(--color-ink); }
 .detail-rows a { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; }
 @container (max-width: 20rem) {

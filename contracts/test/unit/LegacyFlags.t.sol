@@ -29,7 +29,7 @@ contract LegacyFlagsTest is BaseUnitTest {
     function test_packedFlagsStayAtSlot61AcrossRefund() public {
         ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(488)), 300e6, 1000e6, 500e6, 1 days);
         _wrapAndContribute(alice, launcher, 250e6);
-        _finalizeAndUnwrap(launcher, 250e6);
+        _finalizeAndUnwrap(launcher, 0);
         vm.prank(alice);
         launcher.refund();
         assertTrue(launcher.refunded(alice));

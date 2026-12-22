@@ -79,7 +79,8 @@ async function mockRaise(page: Page, funding = false, untrusted = false) {
   const original = { hash, from: sender, to: launcher, nonce: "0x0", input: toFunctionSelector("close()"), value: "0x0", type: "0x0" };
   const replacement = { ...original, hash: `0x${"7".repeat(64)}`, blockNumber: "0x4" };
   const chain = { state: 0, mined: funding, balance: 0n, allowance: 0n, dropped: false, gas: parseEther("0.1") };
-  const abi = [...LAUNCHER_ABI, ...ADAPTER_ABI, ...ERC20_ABI, ...PORTAL_ABI.filter(f => f.type === "function" && f.name === "getLauncher")];
+  const abi = [...LAUNCHER_ABI, ...ADAPTER_ABI, ...ERC20_ABI, ...PORTAL_ABI.filter(f => f.type === "function" && f.name === "getLauncher"),
+    ...OPENFOUR_FACTORY_ABI.filter(f => f.type === "function" && f.name === "isLauncher")];
   function read(data: Hex) {
     if (data.startsWith(toFunctionSelector("getEthBalance(address)"))) return encodeAbiParameters([{ type: "uint256" }], [chain.gas]);
     const { functionName } = decodeFunctionData({ abi, data });
@@ -87,6 +88,7 @@ async function mockRaise(page: Page, funding = false, untrusted = false) {
       version: "v3.0.0", name: "Test raise", symbol: "USD", meta: "", state: chain.state,
       minRaise: 2000_000000n, hardCap: 3000_000000n, walletCap: funding ? 2_000000n : 1500_000000n,
       saleDeadline: funding ? 2000n : 1000n, closedAt: 1001n, CLOSE_TIMEOUT: 604800n, isNative: funding,
+      isLauncher: false,
       getLauncher: { launcherFactory: untrusted ? zeroAddress : LAUNCHER_FACTORY_ADDRESS },
       quoteAdapter: funding ? NATIVE_ADAPTER_ADDRESS : ERC20_ADAPTER_ADDRESS,
       cQuote: funding ? DEPLOYMENTS.cipherraise.confidentialWbnbToken : DEPLOYMENTS.cipherraise.confidentialQuoteToken,

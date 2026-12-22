@@ -4,7 +4,7 @@ import type { LauncherKind } from "./launcher-kind";
 import { OPENFOUR_LAUNCHER_ABI, OPENFOUR_LAUNCH_GAS } from "./openfour";
 import { decryptPublicHandleWithRetry } from "./zama";
 import { waitForRaiseTx } from "./raise-receipts";
-import { recoveryWindow } from "./recovery";
+import { recoveryWindow, splitTotal } from "./recovery";
 
 export type PostDeadlineActionKind =
   | "wait-deadline"
@@ -61,7 +61,7 @@ export async function inspectLauncherStep(
       secondsToDeadline: 0,
       canAbortStalledClose: false,
       canAbortLaunch: false,
-      detail: "Deadline reached. Ready to close and mark totalRaised publicly decryptable.",
+      detail: "Deadline reached. Ready to close the raise.",
     };
   }
 
@@ -92,15 +92,16 @@ export async function inspectLauncherStep(
   }
 
   if (state === 3) {
-    const [adapter, revealedTotal] = await Promise.all([
+    const [adapter, revealedTotal, hardCap] = await Promise.all([
       publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "quoteAdapter" }),
       publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "revealedTotal" }),
+      publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "hardCap" }),
     ]);
     const [underlying, rate] = await Promise.all([
       publicClient.readContract({ address: adapter, abi: ADAPTER_ABI, functionName: "underlyingToken" }),
       publicClient.readContract({ address: adapter, abi: ADAPTER_ABI, functionName: "rate" }),
     ]);
-    const neededWei = BigInt(revealedTotal) * rate;
+    const neededWei = splitTotal(revealedTotal, hardCap).pool * rate;
     const underlyingBal = await publicClient.readContract({
       address: underlying,
       abi: ERC20_ABI,

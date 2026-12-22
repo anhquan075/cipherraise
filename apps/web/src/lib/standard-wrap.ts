@@ -25,10 +25,13 @@ export function crowdContribution(
   { minRaise, minContributors, walletCap }: { minRaise: bigint; minContributors: number; walletCap: bigint },
   random: () => number = Math.random,
 ): string {
-  const crowd = BigInt(minContributors);
-  const unit = 1_000_000n;
-  const low = (minRaise + crowd * unit - 1n) / (crowd * unit);
-  const high = (walletCap * 9n) / (10n * unit);
-  if (high <= low) return firstContribution(formatUnits(walletCap, 6), formatUnits(walletCap, 6));
-  return (low + BigInt(Math.floor(random() * Number(high - low + 1n)))).toString();
+  const range = (unit: bigint) => {
+    const crowd = BigInt(minContributors) * unit;
+    return [(minRaise + crowd - 1n) / crowd, (walletCap * 9n) / (10n * unit)] as const;
+  };
+  // Whole tokens where a range fits, for a number that is easy to read. A small WBNB raise needs the last decimals.
+  const unit = [1_000_000n, 1n].find((u) => range(u)[1] > range(u)[0]);
+  if (!unit) return firstContribution(formatUnits(walletCap, 6), formatUnits(walletCap, 6));
+  const [low, high] = range(unit);
+  return formatUnits((low + BigInt(Math.floor(random() * Number(high - low + 1n)))) * unit, 6);
 }

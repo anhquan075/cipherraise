@@ -23,9 +23,7 @@ contract LaunchTest is BaseUnitTest {
         // Finalize (starts unwrap) but BEFORE finalizeUnwrap -> launch reverts QuoteNotUnwrapped
         vm.warp(launcher.saleDeadline());
         launcher.close();
-        bytes memory closeProof = kms.signDecryptionProof(
-            vm, KMS_SIGNER_PK, euint64.unwrap(launcher.totalRaised()), 1000e6
-        );
+        bytes memory closeProof = _proof(euint64.unwrap(launcher.totalRaised()));
         launcher.finalize(1000e6, closeProof);
 
         vm.expectRevert(ConfidentialCrowdLauncher.QuoteNotUnwrapped.selector);
@@ -33,7 +31,7 @@ contract LaunchTest is BaseUnitTest {
 
         // Complete unwrap -> underlying USD arrives at launcher
         bytes32 reqId = launcher.unwrapRequestId();
-        bytes memory unwrapProof = kms.signDecryptionProof(vm, KMS_SIGNER_PK, reqId, 1000e6);
+        bytes memory unwrapProof = _proof(reqId);
         cQuote.finalizeUnwrap(reqId, 1000e6, unwrapProof);
         assertEq(usd.balanceOf(address(launcher)), 1000e6 * RATE);
 
@@ -50,14 +48,15 @@ contract LaunchTest is BaseUnitTest {
         assertTrue(token != address(0), "launched token zero");
         assertTrue(pool != address(0), "launched pool zero");
         assertTrue(cToken != address(0), "shareToken zero");
-        assertEq(vault, portal.launchVaultOf(token), "taxVault must match Portal-created vault");
+        (address portalVault,) = portal.getLaunchVault(token);
+        assertEq(vault, portalVault, "taxVault must match Portal-created vault");
         assertEq(CrowdTaxVault(payable(vault)).launcher(), address(launcher));
         assertEq(IERC20(address(usd)).balanceOf(pool), 1000e6 * RATE, "pool received full quote");
         assertEq(IERC20(token).balanceOf(pool), launcher.POOL_TOKEN(), "pool received 50% token supply");
         assertEq(IERC20(token).balanceOf(cToken), 500_000_000 ether, "cTOKEN holds 100% reserved tokens");
         assertEq(launcher.reservedUnits(), 500_000_000e6);
         assertEq(
-            executor.clearValue(euint64.unwrap(ConfidentialQuoteToken(cToken).confidentialBalanceOf(address(launcher)))),
+            _clear(euint64.unwrap(ConfidentialQuoteToken(cToken).confidentialBalanceOf(address(launcher)))),
             500_000_000e6,
             "launcher holds all wrapped cTOKEN units"
         );
@@ -91,6 +90,7 @@ contract LaunchTest is BaseUnitTest {
         launcher.launch();
 
         assertEq(launcher.taxVault(), address(0));
-        assertEq(portal.launchVaultOf(launcher.launchedToken()), address(0));
+        (address portalVault,) = portal.getLaunchVault(launcher.launchedToken());
+        assertEq(portalVault, address(0));
     }
 }

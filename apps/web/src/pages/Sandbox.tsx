@@ -7,6 +7,7 @@ import { usePageMeta } from "../lib/use-page-meta";
 import { TechnicalProofs } from "../components/TechnicalProofs";
 import { ContractFlowDemo } from "../components/ContractFlowDemo";
 import { CapComparison } from "../components/CapComparison";
+import { CloseOutcomes } from "../components/CloseOutcomes";
 import { MotionSwap } from "../components/MotionSwap";
 import { FLOW_STEPS } from "../lib/sandbox-contract-flow";
 import { dividendDemo, flapDemo } from "../lib/flap-demo";
@@ -250,6 +251,7 @@ export function Sandbox() {
           <Link className="btn btn--primary btn--sm" to="/create">Create on Flap</Link>
           <Link className="btn btn--ghost btn--sm" to="/create?target=fourmeme">Create on Four.meme fork</Link>
         </div>
+        <CloseOutcomes />
         {!tour && <CapComparison />}
         <TechnicalProofs />
       </div>

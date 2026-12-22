@@ -3,18 +3,31 @@ import deployment from "../data/bsc-testnet.json" with { type: "json" };
 import template from "../data/openfour-template.json" with { type: "json" };
 import eight from "../data/openfour-run-8.json" with { type: "json" };
 import thirteen from "../data/openfour-run-13.json" with { type: "json" };
+import twentyTwo from "../data/openfour-run-22.json" with { type: "json" };
+import current from "../data/current-runs.json" with { type: "json" };
 import { demoHolders, flapDemo } from "./flap-demo.ts";
 
 const { evidence } = deployment.cipherraise;
 const { confidentialQuoteToken, confidentialWbnbToken, launcherFactory: historicalFlapFactory } = deployment.previousDeployments.v3_0_0;
-const historicalOpenFour = deployment.openfour.previousFactories.openfour_v1_3_0;
-const { ev2, ev4 } = evidence.runs;
+const { ev4 } = evidence.runs;
 const seven = deployment.openfour.run;
+const { openfour_v1_3_0, openfour_v1_4_0 } = deployment.openfour.previousFactories;
+/** Each fork recording with the factory and quote token it used. */
+const forkRuns = {
+  7: { record: seven, deployed: openfour_v1_3_0, quoteToken: confidentialWbnbToken },
+  8: { record: eight, deployed: openfour_v1_3_0, quoteToken: confidentialWbnbToken },
+  13: { record: thirteen, deployed: openfour_v1_4_0, quoteToken: openfour_v1_4_0.confidentialWbnbToken },
+  22: { record: twentyTwo, deployed: deployment.openfour, quoteToken: deployment.openfour.confidentialWbnbToken },
+};
+export type ForkRun = keyof typeof forkRuns;
+export const isForkRun = (run: RecordedRun): run is ForkRun => run in forkRuns;
 export const runFourPool = "0x208c9e67b54824fe11ce30f06fb02338346c644e";
 export const quoteRate = 10n ** 12n;
+const budgetOf = (run: { total: string; leftoverWei: string }) => ({ total: BigInt(run.total), leftoverWei: BigInt(run.leftoverWei) });
 export const runSevenBudget = { total: 1875n, leftoverWei: 20_625_000_000_002n };
-export const runEightBudget = { total: BigInt(eight.total), leftoverWei: BigInt(eight.leftoverWei) };
-export const runThirteenBudget = { total: BigInt(thirteen.total), leftoverWei: BigInt(thirteen.leftoverWei) };
+export const budgets: Record<ForkRun, typeof runSevenBudget> = {
+  7: runSevenBudget, 8: budgetOf(eight), 13: budgetOf(thirteen), 22: budgetOf(twentyTwo),
+};
 const portalTopic = "0x1cd955dcdd7a83382ee57896bcbc339565a84f9c8a35d2f70cf6c797bcce3aad";
 const accessAbi = parseAbi([
   "function aclAddress() view returns (address)",
@@ -53,7 +66,7 @@ const payouts = parseAbi([
   "event ConfidentialTransfer(address indexed from, address indexed to, bytes32 indexed amount)",
 ]);
 
-export type RecordedRun = 2 | 4 | 7 | 8 | 10 | 13;
+export type RecordedRun = 4 | 7 | 8 | 10 | 13 | 17 | 22;
 const same = (a: string | null, b: string) => a?.toLowerCase() === b.toLowerCase();
 
 export function matchesBudget(total: bigint, spent: bigint, leftoverWei: bigint, units: bigint, expected = runSevenBudget) {
@@ -62,9 +75,15 @@ export function matchesBudget(total: bigint, spent: bigint, leftoverWei: bigint,
 }
 
 // Compare with the recording, not with the current deployment: new raises use a later version.
-export function matchesForkSettings(record: typeof eight | typeof thirteen, core: string, commitment: string, version: string) {
+export function matchesForkSettings(record: typeof eight | typeof thirteen | typeof twentyTwo, core: string, commitment: string, version: string) {
   const paramsHash = "paramsHash" in record ? record.paramsHash : template.paramsHash;
   return same(core, record.core) && commitment === paramsHash && version === record.version;
+}
+
+/** A failed raise on the current version publishes a zero in place of its total. */
+export function matchesSealedFailure(tx: TransactionReceipt, launcher: string) {
+  return parseEventLogs({ abi: flapEvents, logs: tx.logs, eventName: "RaiseFinalized" })
+    .some(log => same(log.address, launcher) && log.args.plainTotal === 0n && log.args.nextState === 2);
 }
 
 /** The launcher's own event says the wallet count was decrypted and reached the minimum. */
@@ -85,19 +104,19 @@ export function matchesTrade(tx: TransactionReceipt, direction: "buy" | "sell", 
 }
 
 // Sample one encrypted record. These flags do not enumerate every authorized account.
-export async function checkPermissions(client: PublicClient, run: Exclude<RecordedRun, 2>) {
+export async function checkPermissions(client: PublicClient, run: Exclude<RecordedRun, 17>) {
   if (await client.getChainId() !== 97) throw new Error("Wrong network");
   const blockNumber = await client.getBlockNumber();
-  const fork = run === 13 ? thirteen : run === 8 ? eight : seven;
   const flap = run === 10 ? flapDemo : run === 4 ? ev4 : null;
-  const wallets = (flap ?? fork).wallets as Address[];
+  const record = isForkRun(run) ? forkRuns[run].record : flap!;
+  const wallets = record.wallets as Address[];
   if (new Set(wallets.map(w => w.toLowerCase())).size !== (run === 10 ? 5 : 3)) throw new Error("Unexpected wallet count");
   const owner = flap ? 1 : 0;
   const config = { abi: accessAbi, blockNumber };
   const [address, handle] = await Promise.all([
     client.readContract({ ...config, address: deployment.cipherraise.launcherFactory as Address, functionName: "aclAddress" }),
     client.readContract({
-      ...config, address: (flap?.taxVault ?? fork.shareToken) as Address,
+      ...config, address: (flap?.taxVault ?? record.shareToken) as Address,
       functionName: flap ? "claimedTax" : "confidentialBalanceOf", args: [wallets[owner]],
     }),
   ]);
@@ -160,10 +179,12 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
     return logs.some(log => same(log.address, launcher) && same(log.args.contributor, wallet)) ? tx : null;
   }
   const hashes = evidence.txHashes;
-  if (run === 2) {
-    const refunds = await Promise.all([hashes.ev2_wallet1_refund, hashes.ev2_wallet2_refund, hashes.ev2_wallet3_refund]
-      .map(hash => receipt(hash, ev2.launcher)));
-    return refunds.every((tx, i) => tx && matchesPayout(tx, "Refunded", ev2.launcher, confidentialQuoteToken, ev2.wallets[i]))
+  if (run === 17) {
+    const { launcher, wallets, txHashes: h } = current.run17;
+    const [finalize, ...refunds] = await Promise.all([h.finalize, h["wallet1.refund"], h["wallet2.refund"], h["wallet3.refund"]]
+      .map(hash => receipt(hash, launcher)));
+    return finalize && matchesSealedFailure(finalize, launcher)
+      && refunds.every((tx, i) => tx && matchesPayout(tx, "Refunded", launcher, deployment.cipherraise.confidentialQuoteToken, wallets[i]))
       ? "matched" : "mismatch";
   }
   if (run === 4) {
@@ -186,7 +207,7 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
   }
   try {
     if (run === 10) return await checkFiveWallets();
-    return await checkFork(run === 13 ? thirteen : run === 8 ? eight : seven);
+    return await checkFork(run);
   } finally {
     active = false;
   }
@@ -227,12 +248,10 @@ export async function checkRecordedRun(client: PublicClient, run: RecordedRun, o
           wallets[i], wallets[i], i === 1 ? wallets[0] : wallets[i]))
       ? "matched" : "mismatch";
   }
-  async function checkFork(record: typeof seven | typeof eight | typeof thirteen) {
+  async function checkFork(run: ForkRun) {
+    const { record, deployed, quoteToken } = forkRuns[run];
     const address = record.launcher as Address;
-    const budget = run === 13 ? runThirteenBudget : run === 8 ? runEightBudget : runSevenBudget;
-    // Run 13 used the current factory and cWBNB; Runs 7 and 8 used the ones recorded with them.
-    const deployed = run === 13 ? deployment.openfour : historicalOpenFour;
-    const quoteToken = run === 13 ? deployment.openfour.confidentialWbnbToken : confidentialWbnbToken;
+    const budget = budgets[run];
     if ("core" in record) {
       const creation = await receipt(record.txHashes.create, record.factory);
       if (!creation || !same(record.factory, deployed.launcherFactory)) return "mismatch";

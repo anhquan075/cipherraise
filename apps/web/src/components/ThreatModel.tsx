@@ -8,7 +8,7 @@ import { RichText } from "./RichText";
 /** Who can read each piece of data, taken from the launcher's access rules (`FHE.allow` calls) and its close step. */
 const READERS: { data: string; who: string; when: string }[] = [
   { data: "Your contribution", who: "You and a named auditor", when: "Always encrypted" },
-  { data: "Pool total", who: "Everyone", when: "After close" },
+  { data: "Pool total", who: "Everyone", when: "Only if the raise succeeds" },
   { data: "Your token share", who: "You", when: "Always encrypted" },
   { data: "Your tax dividends", who: "You, or the wallet you name", when: "Always encrypted" },
   { data: "Wallets and timing", who: "Everyone", when: "Always public" },
@@ -30,9 +30,9 @@ const ATTACKS: { attacker: string; tries: string; stops: string; left: string }[
   },
   {
     attacker: "Whale over the cap",
-    tries: "Send more than the wallet cap or the hard cap.",
-    stops: "Caps are checked on the encrypted amount. An over-cap payment is refunded, and the size is never shown.",
-    left: "A sender can infer remaining capacity from their own credited amount.",
+    tries: "Send more than the wallet limit, or crowd out others at the maximum raise.",
+    stops: "The wallet limit is checked on the encrypted amount, and a payment over it goes back unseen. Above the maximum, every contributor gets the same part back.",
+    left: "One person can use several wallets.",
   },
   {
     attacker: "Claim redirector",
@@ -49,7 +49,7 @@ const ATTACKS: { attacker: string; tries: string; stops: string; left: string }[
   {
     attacker: "Unwrap stalls after the total is known",
     tries: "Zama's service never finishes turning the pooled cQUOTE back into plain tokens.",
-    stops: "On v3.2.0 / openfour-v1.4.0 cancellable v2 wrappers, anyone can call abortLaunch() (cancelUnwrap) 24 hours after finalization to cancel the stalled unwrap and open refunds.",
+    stops: "On cancellable v2 wrappers (v3.2.0 / openfour-v1.4.0 and later), anyone can call abortLaunch() (cancelUnwrap) 24 hours after finalization to cancel the stalled unwrap and open refunds.",
     left: "Legacy v1 wrappers (v3.0.0 / openfour-v1.1–v1.3) and immutable third-party ERC-7984 tokens lack cancelUnwrap and wait on Zama's service.",
   },
   {
@@ -59,10 +59,10 @@ const ATTACKS: { attacker: string; tries: string; stops: string; left: string }[
     left: "Refunds are not automatic. Contributors claim after the abort.",
   },
   {
-    attacker: "Failed raise",
-    tries: "The total ends below the minimum.",
-    stops: "The raise moves to refunding and each contributor pulls their own encrypted refund.",
-    left: "Nothing.",
+    attacker: "Reader of a failed raise",
+    tries: "Learn what a raise that missed its minimum took in.",
+    stops: "Both minimums are checked under encryption. A failed raise opens a zero, never its total, and does not say which minimum it missed. Each contributor then claims an encrypted refund.",
+    left: "Raises made before v3.3.0 and openfour-v1.5.0 opened the total when they missed the money minimum.",
   },
   {
     attacker: "Upgrade or rule change",
@@ -80,7 +80,11 @@ const LIMITS: { title: string; detail: string }[] = [
   },
   {
     title: "Few wallets give amounts away",
-    detail: "With one or two contributors, the public total reveals their amounts. v3.2.0 / openfour-v1.4.0 add optional MinCrowd (minContributors) to keep the total sealed when fewer material wallets join, though Sybil splitting remains possible.",
+    detail: "With one or two contributors, a public total reveals their amounts. New raises ask for a minimum crowd of three by default and keep the total sealed below it. One person can still use several wallets.",
+  },
+  {
+    title: "Contribute through the form",
+    detail: "A plain transfer of the encrypted token to the raise address is not credited, and the contract cannot send it back.",
   },
   {
     title: "One price, not an auction",
@@ -93,9 +97,9 @@ const LIMITS: { title: string; detail: string }[] = [
       "A raise is bounded by 64-bit numbers with 6 decimals. Cap checks cannot overflow, and tax-vault revenue stops before it would.",
   },
   {
-    title: "Encryption runs on testnet",
+    title: "Runs on testnet",
     detail:
-      "The Flap launch path is checked on a BNB mainnet fork. Mainnet needs Zama's mainnet and Flap enabling the factory.",
+      "The Flap launch path is checked on a BNB mainnet fork with Zama's contracts there. A real mainnet raise needs Zama to open its BNB service and Flap to enable the factory.",
   },
   {
     title: "Caps are public numbers",
@@ -103,7 +107,7 @@ const LIMITS: { title: string; detail: string }[] = [
   },
   {
     title: "Not audited by a third party",
-    detail: "Reviewed by us and fuzz-tested. There is no outside audit yet.",
+    detail: "Reviewed by us and by AI tools, and tested with random whole raises. There is no outside audit yet.",
   },
 ];
 

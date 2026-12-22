@@ -17,10 +17,10 @@ export function RaiseNextStep({ data, step, templateIssue, children }: {
   const available = step?.canAbortLaunch || step?.canAbortStalledClose;
   const abortDate = step?.abortAt ? new Date(Number(step.abortAt) * 1000) : null;
   const headline = data.state === 2 && step?.finalizedAt !== undefined
-    ? `${refundReason(step.finalizedAt, data.revealedTotal, data.minRaise, data.crowdFailed)}. Refunds are open.` :
+    ? `${refundReason(step.finalizedAt, data.revealedTotal, data.minRaise, { sealed: data.sealsFailures, crowdFailed: data.crowdFailed })}. Refunds are open.` :
     step?.nextAction === "close" ? "Contributions closed. Start settlement." :
     step?.nextAction === "confirm-crowd" ? "Confirm minimum material contributors before revealing the pool total." :
-    step?.nextAction === "finalize" ? "Publish the pool total to determine whether the raise met its minimum." :
+    step?.nextAction === "finalize" ? (data.sealsFailures ? "Publish the result. A failed raise opens a zero, not its total." : "Publish the pool total to determine whether the raise met its minimum.") :
     pending ? "Complete the unwrap to fund the launch." :
       templateIssue ? templateIssue :
       step?.nextAction === "launch" ? "Quote received. Ready to launch." :

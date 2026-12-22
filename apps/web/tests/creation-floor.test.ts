@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkMinimumRaise, requiredMinimumRaise } from "../src/lib/creation-floor.ts";
+import { checkMinimumRaise, launchFloorWarning, requiredMinimumRaise } from "../src/lib/creation-floor.ts";
 
 test("at the full multiplier the page asks for the measured base plus the 30% margin", () => {
   // $1,500 base at a 50% pool share, times 1.3, in the quote's 6-decimal units.
@@ -29,4 +29,12 @@ test("a minimum raise below the requirement is refused with the figure and where
 test("a minimum raise at or above the requirement passes", () => {
   assert.equal(checkMinimumRaise(1_950_000_000n, 10_000).ok, true);
   assert.equal(checkMinimumRaise(2_000_000_000n, 10_000).ok, true);
+});
+
+test("a raise on the page is flagged only when its minimum is under the floor Flap was measured at", () => {
+  const raise = { launcherKind: "flap", isNativeQuote: false, minRaise: 1_499_999_999n } as const;
+  assert.match(launchFloorWarning(raise)!, /too small for Flap/);
+  assert.equal(launchFloorWarning({ ...raise, minRaise: 1_500_000_000n }), null);
+  assert.equal(launchFloorWarning({ ...raise, launcherKind: "openfour" }), null, "OpenFour has its own terms");
+  assert.equal(launchFloorWarning({ ...raise, isNativeQuote: true }), null, "the floor was measured in USD");
 });

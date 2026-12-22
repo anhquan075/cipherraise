@@ -3,6 +3,8 @@ import eight from "../data/openfour-run-8.json" with { type: "json" };
 import crowd from "../data/flap-crowd-runs.json" with { type: "json" };
 import large from "../data/flap-run-14.json" with { type: "json" };
 import modules from "../data/openfour-run-13.json" with { type: "json" };
+import twentyTwo from "../data/openfour-run-22.json" with { type: "json" };
+import { currentRuns } from "./current-runs.ts";
 import { demoHolders, flapDemo } from "./flap-demo.ts";
 import type { RaiseAction } from "./raise-receipts";
 import type { PostDeadlineActionKind } from "./post-deadline-steps";
@@ -74,6 +76,19 @@ export function recordedSteps(address: string): Recording {
       Unwrap: [["Unwrap", h.finalizeUnwrap]], Launch: [["Launch", h.launch]], Claim: each("Share", "claimTo"),
     };
   }
+  for (const { launcher, wallets, txHashes: h } of Object.values(currentRuns)) {
+    if (!matches({ launcher })) continue;
+    const each = (label: string, step: string) => wallets.flatMap((_, i): [string, string][] =>
+      h[`wallet${i + 1}.${step}`] ? [[`${label} ${i + 1}`, h[`wallet${i + 1}.${step}`]]] : []);
+    const one = (label: string, step: string): [string, string][] => h[step] ? [[label, h[step]]] : [];
+    const recorded: Recording = {
+      Fund: [["Create", h.create], ...each("Contribution", "contribute")],
+      Close: one("Close", "close"), Finalize: one("Finalize", "finalize"),
+      Unwrap: one("Unwrap", "finalizeUnwrap"), Launch: one("Launch", "launch"),
+      Claim: [...each("Share", "claimTo"), ...each("Return", "claimLeftoverTo")], Refund: each("Refund", "refund"),
+    };
+    return Object.fromEntries(Object.entries(recorded).filter(([, steps]) => steps.length > 0));
+  }
   if (matches(crowd.run11)) {
     const h = crowd.run11.txHashes;
     return {
@@ -113,7 +128,7 @@ export function recordedSteps(address: string): Recording {
     }
     return result;
   }
-  for (const run of [modules, eight, openfour.run, openfour.previousFactories.openfour_v1_0_0.run]) {
+  for (const run of [twentyTwo, modules, eight, openfour.run, openfour.previousFactories.openfour_v1_0_0.run]) {
     if (!matches(run)) continue;
     const h = run.txHashes;
     const result: Recording = {

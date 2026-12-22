@@ -29,7 +29,7 @@ export function RaiseMeter({
       <div className="raise-meter__scale meta-txt num">
         <span>Min {formatUnits6(minRaise)}</span>
         <span className="raise-meter__verdict" data-met={met}>
-          {met ? "Minimum met" : "Under the minimum"}
+          {total > hardCap ? "Cap filled" : met ? "Minimum met" : "Under the minimum"}
         </span>
         <span>Cap {formatUnits6(hardCap)}</span>
       </div>

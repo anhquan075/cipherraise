@@ -41,7 +41,7 @@
 .outcome-switch .seg-btn { min-height: 44px; justify-content: center; }
 .outcome-link { display: inline-flex; align-items: center; min-height: 44px; gap: var(--space-xs); align-self: start; }
 @media (max-width: 30rem) {
-  .outcome-switch.seg-group { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .outcome-switch.seg-group { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .outcome-switch .seg-btn { padding-inline: var(--space-3xs); white-space: normal; }
 }
 

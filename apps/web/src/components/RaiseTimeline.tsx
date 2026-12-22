@@ -10,8 +10,8 @@ import { Hint } from "./HintButton";
 
 const tips: Record<Stage, string> = {
   Fund: "Wrap your tokens, then send an encrypted contribution before the deadline.",
-  Close: "After the deadline, close the raise (and confirm minimum crowd if configured) to request the public total.",
-  Finalize: "Publish the total. Below the minimum, the next step is refunds.",
+  Close: "After the deadline, anyone can close the raise.",
+  Finalize: "Publish the result. A raise that missed a minimum moves to refunds.",
   Unwrap: "Complete the unwrap so the launcher can receive the quote tokens.",
   Launch: "Launch the token once the quote arrives.",
   Claim: "Use the contributing wallet to check your share and any proceeds.",

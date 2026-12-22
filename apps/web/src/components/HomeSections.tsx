@@ -5,7 +5,7 @@ import { FactStrip } from "./FactStrip";
 import { MotionSwap } from "./MotionSwap";
 import { HomeLens } from "./HomeLens";
 import { DEPLOYMENTS, txUrl } from "../lib/contracts";
-import { refundedRaise } from "../lib/recorded-raises";
+import { oversubscribedRaise, refundedRaise } from "../lib/recorded-raises";
 import { dividendDemo, flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
 import { Hint } from "./HintButton";
 
@@ -16,8 +16,13 @@ const OUTCOMES = [
     action: "See Flap claims", href: "/proof?run=10&step=shares",
   },
   {
-    label: "Over cap",
-    steps: [[Lock, "Send", "Encrypted transfer"], [Scale, "Check cap", "No credit"], [Undo2, "Full return", "Same transaction"]],
+    label: "Above the cap",
+    steps: [[Lock, "Contribute", "Encrypted deposit"], [Rocket, "Launch", "Pool takes the cap"], [Undo2, "Get the rest", "With your shares"]],
+    action: "View this raise", href: `/raise/${oversubscribedRaise.address}`,
+  },
+  {
+    label: "Wallet limit",
+    steps: [[Lock, "Send", "Encrypted transfer"], [Scale, "Check limit", "No credit"], [Undo2, "Full return", "Same transaction"]],
     action: "Try both deposits", href: "/sandbox?tour=1",
   },
   {

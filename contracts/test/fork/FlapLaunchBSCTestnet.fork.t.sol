@@ -15,14 +15,10 @@ interface ITestUsd is IERC20 {
 }
 
 contract FlapLaunchBSCTestnetForkTest is FlapLaunchForkBase {
-    function setUp() public {
-        string memory rpc = vm.envOr("BSC_TESTNET_RPC_URL", string("https://bsc-testnet-rpc.publicnode.com"));
-        _setUpFork(
-            rpc,
-            97,
-            0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd,
-            0xc9D63ddCB9549578057EAB6A83a543DdFEE2b8c3
-        );
+    function setUp() public override {
+        FhevmChain memory chain = getFhevmChain("bnb_smart_chain_testnet");
+        chain.rpcUrl = vm.envOr("BSC_TESTNET_RPC_URL", string("https://bsc-testnet-rpc.publicnode.com"));
+        _setUpFork(chain, 97, 0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd, 0xc9D63ddCB9549578057EAB6A83a543DdFEE2b8c3);
     }
 
     function _demoLauncher(address adapter, uint64 minimum, uint64 cap, uint64 limit)

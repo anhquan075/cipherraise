@@ -1,0 +1,3 @@
+wallet1: balance equals what it wrapped, so the refund restored it: yes
+wallet2: balance equals what it wrapped, so the refund restored it: yes
+wallet3: balance equals what it wrapped, so the refund restored it: yes

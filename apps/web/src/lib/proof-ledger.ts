@@ -12,6 +12,8 @@ import visitor from "../data/visitor-check.json" with { type: "json" };
 import large from "../data/flap-run-14.json" with { type: "json" };
 import audited from "../data/flap-run-15.json" with { type: "json" };
 import modules from "../data/openfour-run-13.json" with { type: "json" };
+import twentyTwo from "../data/openfour-run-22.json" with { type: "json" };
+import { currentRuns } from "./current-runs.ts";
 import eight from "../data/openfour-run-8.json" with { type: "json" };
 import { demoHolders, flapDemo } from "./flap-demo.ts";
 
@@ -55,6 +57,7 @@ type RunStep = {
   receipts: [string, keyof typeof import("../data/bsc-testnet.json").cipherraise.evidence.txHashes
     | `run10.${keyof typeof flapDemo.txHashes}`
     | `run13.${keyof typeof modules.txHashes}`
+    | `run22.${keyof typeof twentyTwo.txHashes}`
     | `${"openfour" | "run8"}.${keyof typeof import("../data/bsc-testnet.json").openfour.run.txHashes}`][];
 };
 
@@ -131,14 +134,14 @@ export const RUN_FOUR: RunStep[] = [
   },
 ];
 
-function forkTrail(prefix: "openfour" | "run8" | "run13", total: string, unused: string): RunStep[] {
-  const current = prefix === "run13";
+function forkTrail(prefix: "openfour" | "run8" | "run13" | "run22", total: string, unused: string): RunStep[] {
+  const modules = prefix === "run13" || prefix === "run22";
   return [
   {
     title: "Raise",
     route: ["Three wallets", "OpenFour launcher"],
-    facts: current
-      ? [["Factory", "The one new raises use"], ["Modules", "Our trade and custom-data modules"]]
+    facts: modules
+      ? [["Factory", prefix === "run22" ? "The one new raises use" : "openfour-v1.4.0"], ["Modules", "Our trade and custom-data modules"]]
       : prefix === "run8"
       ? [["Factory", "Recorded launcher and WBNB adapter"], ["Preset hash", "Fixed at creation · Required at launch"]]
       : [["Deposits", "Encrypted cWBNB"], ["Core", "Our testnet fork and signer"]],
@@ -150,9 +153,9 @@ function forkTrail(prefix: "openfour" | "run8" | "run13", total: string, unused:
   {
     title: "Close",
     route: ["Encrypted pool", "Public total"],
-    facts: [...(current ? [["Minimum crowd", "3 wallets counted before the total was revealed"] as [string, string]] : []),
+    facts: [...(modules ? [["Minimum crowd", prefix === "run22" ? "3 wallets, compared while encrypted" : "3 wallets counted before the total was revealed"] as [string, string]] : []),
       ["Pool total", `${total} cWBNB base units`], ["Deposits", "Individually encrypted"]],
-    receipts: [["Close", `${prefix}.close`], ...(current ? [["Count wallets", "run13.confirmCrowd"] as RunStep["receipts"][number]] : []), ["Finalize", `${prefix}.finalize`]],
+    receipts: [["Close", `${prefix}.close`], ...(prefix === "run13" ? [["Count wallets", "run13.confirmCrowd"] as RunStep["receipts"][number]] : []), ["Finalize", `${prefix}.finalize`]],
   },
   {
     title: "Unwrap",
@@ -163,7 +166,7 @@ function forkTrail(prefix: "openfour" | "run8" | "run13", total: string, unused:
   {
     title: "Launch",
     route: ["Launcher", "Sold-out curve"],
-    facts: [["Purchased", "Full sale allocation"], ["Returned", "Unused WBNB"], ["Migration", current ? "Core opened a PancakeSwap pool" : "Not checked"]],
+    facts: [["Purchased", "Full sale allocation"], ["Returned", "Unused WBNB"], ["Migration", modules ? "Core opened a PancakeSwap pool" : "Not checked"]],
     receipts: [["Launch", `${prefix}.launch`]],
   },
   {
@@ -184,6 +187,7 @@ function forkTrail(prefix: "openfour" | "run8" | "run13", total: string, unused:
 export const RUN_SEVEN = forkTrail("openfour", "1,875", "20");
 export const RUN_EIGHT = forkTrail("run8", BigInt(eight.total).toLocaleString("en-US"), String(BigInt(eight.leftoverWei) / 10n ** 12n));
 export const RUN_THIRTEEN = forkTrail("run13", BigInt(modules.total).toLocaleString("en-US"), String(BigInt(modules.leftoverWei) / 10n ** 12n));
+export const RUN_TWENTY_TWO = forkTrail("run22", BigInt(twentyTwo.total).toLocaleString("en-US"), String(BigInt(twentyTwo.leftoverWei) / 10n ** 12n));
 
 export function proofHashes(record: typeof import("../data/bsc-testnet.json")): Record<string, string> {
   const { livePhase3E2E, evidence } = record.cipherraise;
@@ -194,6 +198,10 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
   for (const [step, hash] of Object.entries(eight.txHashes)) hashes[`run8.${step}`] = hash;
   for (const [step, hash] of Object.entries(flapDemo.txHashes)) hashes[`run10.${step}`] = hash;
   for (const [step, hash] of Object.entries(modules.txHashes)) hashes[`run13.${step}`] = hash;
+  for (const [step, hash] of Object.entries(twentyTwo.txHashes)) hashes[`run22.${step}`] = hash;
+  for (const [run, { txHashes }] of Object.entries(currentRuns)) {
+    for (const [step, hash] of Object.entries(txHashes)) hashes[`${run}.${step}`] = hash;
+  }
   for (const [step, hash] of Object.entries(large.txHashes)) hashes[`run14.${step}`] = hash;
   for (const [step, hash] of Object.entries(audited.txHashes)) hashes[`run15.${step}`] = hash;
   hashes["visitor.create"] = visitor.createTx;
@@ -206,6 +214,59 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
 
 /** The claims, in the order the page shows them. Keys name transactions in the deployment record. */
 export const PROOF_SPECS: ProofSpec[] = [
+  {
+    id: "sealed-refund",
+    title: "Failed raise kept its total sealed",
+    claim: "Three wallets joined, but together they sent too little. The raise published a zero in place of its total, and all three got their money back.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Close", "run17.close"], ["Finalize with zero", "run17.finalize"], ["Refund 1", "run17.wallet1.refund"], ["Refund 2", "run17.wallet2.refund"], ["Refund 3", "run17.wallet3.refund"]],
+      note: "Run 17 · v3.3.0 · One operator, three scripted wallets. Zama refused to decrypt the total. Each wallet checked its restored balance locally.",
+    },
+  },
+  {
+    title: "Too few wallets, total still sealed",
+    claim: "Three wallets joined a raise that needed five. It refunded all three without publishing the total or the wallet count.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Close", "run18.close"], ["Finalize with zero", "run18.finalize"], ["Refund 1", "run18.wallet1.refund"], ["Refund 2", "run18.wallet2.refund"], ["Refund 3", "run18.wallet3.refund"]],
+      note: "Run 18 · v3.3.0 · One operator, three scripted wallets. Zama refused to decrypt the total and the count. The list of wallets is public, so anyone can see three against five.",
+    },
+  },
+  {
+    id: "oversubscribed",
+    title: "Above the hard cap, the rest came back",
+    claim: "Three wallets sent more than the raise could take. The pool took exactly the hard cap, and each wallet got the same part of its money back with its shares.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Close", "run16.close"], ["Reveal total", "run16.finalize"], ["Launch", "run16.launch"], ["Claim 1", "run16.wallet1.claimTo"], ["Claim 2", "run16.wallet2.claimTo"], ["Claim 3", "run16.wallet3.claimTo"]],
+      note: "Run 16 · v3.3.0 · One operator, three scripted wallets. Each wallet checked its returned amount locally.",
+    },
+  },
+  {
+    title: "Both minimums checked while encrypted",
+    claim: "Five wallets joined a raise that needed three. The contract compared money and wallets while encrypted, then opened only the total and launched.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Close", "run19.close"], ["Reveal total", "run19.finalize"], ["Launch", "run19.launch"], ["Wallet 5 claims", "run19.wallet5.claimTo"]],
+      note: "Run 19 · v3.3.0 · One operator, five scripted wallets. Zama refused to decrypt the wallet count. No trades or dividends in this run.",
+    },
+  },
+  {
+    title: "Same rules on our OpenFour fork",
+    claim: "One raise took more than its hard cap and returned the rest. Another missed its minimum and refunded everyone with its total sealed.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Run 20 · Launch", "run20.launch"], ["Run 20 · Return 1", "run20.wallet1.claimLeftoverTo"], ["Run 20 · Return 2", "run20.wallet2.claimLeftoverTo"], ["Run 20 · Return 3", "run20.wallet3.claimLeftoverTo"],
+        ["Run 21 · Finalize with zero", "run21.finalize"], ["Run 21 · Refund 1", "run21.wallet1.refund"], ["Run 21 · Refund 2", "run21.wallet2.refund"], ["Run 21 · Refund 3", "run21.wallet3.refund"]],
+      note: "Runs 20 and 21 · openfour-v1.5.0 · Our fork, not Four.meme production. One operator, three scripted wallets in each.",
+    },
+  },
   {
     title: "CRFIVE: five dividend balance checks",
     claim: "All five wallets checked their cUSD balances locally. Each increase matched the expected dividend.",
@@ -265,8 +326,8 @@ export const PROOF_SPECS: ProofSpec[] = [
     status: "testnet",
     evidence: {
       kind: "tx",
-      receipts: [["Create raise", "run13.create"], ["Count wallets", "run13.confirmCrowd"], ["Launch and pool", "run13.launch"]],
-      note: "Run 13 · openfour-v1.4.0 · Our fork, not Four.meme production. One operator, three scripted wallets. Each wallet checked its shares and returned funds locally.",
+      receipts: [["Create raise", "run22.create"], ["Close", "run22.close"], ["Launch and pool", "run22.launch"]],
+      note: "Run 22 · openfour-v1.5.0 · Our fork, not Four.meme production. One operator, three scripted wallets. Each wallet checked its shares and returned funds locally.",
     },
   },
   {
@@ -275,12 +336,12 @@ export const PROOF_SPECS: ProofSpec[] = [
     status: "testnet",
     evidence: {
       kind: "tx",
-      receipts: [["Open-curve token", "run13.openCurve.createToken"], ["Refused buy", "run13.outsider.buy"]],
-      note: "Run 13 · Our fork. The refused transaction shows as failed on BscScan. It used a second token with the same modules, because a raise's own token sells out in the transaction that creates it.",
+      receipts: [["Open-curve token", "run22.openCurve.createToken"], ["Refused buy", "run22.outsider.buy"]],
+      note: "Run 22 · Our fork. The refused transaction shows as failed on BscScan. It used a second token with the same modules, because a raise's own token sells out in the transaction that creates it.",
     },
   },
   {
-    title: "Minimum crowd missed, total sealed",
+    title: "Minimum crowd missed on v3.2.0",
     claim: "Three wallets joined a raise that needed five. It refunded all three, and the pool total was never opened.",
     status: "testnet",
     evidence: {
@@ -290,7 +351,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
-    title: "Minimum crowd met",
+    title: "Minimum crowd met on v3.2.0",
     claim: "Five wallets joined a raise that needed three. The contract confirmed the count before opening the pool total, then launched.",
     status: "testnet",
     evidence: {
@@ -325,11 +386,11 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     title: "Source matches on Sourcify",
-    claim: "Sourcify matched all 12 active v3.2.0 / openfour-v1.4.0 contracts (including cancellable quote wrappers and OpenFour WBNB adapter v2).",
+    claim: "Sourcify matched all 12 contracts that new raises use, on v3.3.0 and openfour-v1.5.0.",
     status: "testnet",
     evidence: {
       kind: "verification",
-      note: "21 Dec 2026 · Source matches are not audits. Neither beacon was verified. A standalone v3.2.0 launcher candidate (0x86D2…3c30, creation+runtime match) is staged for the legacy v3.0.0 beacon, and standalone OpenFour Slot-3/Slot-5 module implementations also matched.",
+      note: "22 Dec 2026 · Source matches are not audits. Neither beacon was verified. A standalone v3.2.0 launcher candidate (0x86D2…3c30, creation+runtime match) is staged for the legacy v3.0.0 beacon, and standalone OpenFour Slot-3/Slot-5 module implementations also matched.",
     },
   },
   {
@@ -509,7 +570,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   {
     claim: "The Flap launch path works on forks of BSC mainnet and BSC testnet.",
     status: "tests",
-    evidence: { kind: "file", path: "contracts/test/fork/", note: "Runs on forks, not on the live chains. Zama is not on mainnet." },
+    evidence: { kind: "file", path: "contracts/test/fork/", note: "Flap's real Portal on forks of the live chains. Zama's test kit does the encryption, because its service does not run on a fork. Zama has contracts on BNB Smart Chain but has not opened the network." },
   },
   {
     claim: "Upgrading the legacy v3.0.0 beacon to the staged v3.2.0 launcher retains Run 2 refunds and Run 4 claims.",
@@ -519,25 +580,21 @@ export const PROOF_SPECS: ProofSpec[] = [
   {
     claim: "Raise, cap, claim, refund and signed-claim logic behaves as specified.",
     status: "tests",
-    evidence: { kind: "file", path: "contracts/test/unit/", note: "Runs on the Foundry FHE mock, not on Zama's live service." },
+    evidence: { kind: "file", path: "contracts/test/unit/", note: "Runs on BSC Testnet state with our partners' deployed contracts. Zama's test kit does the encryption, not its live service." },
   },
   {
-    claim: "Gas per step varied by at most 25 gas across 10, 50 and 100 wallets.",
+    claim: "Random raises always pay out what they owe, and a failed one never opens its total.",
     status: "tests",
     evidence: {
       kind: "file",
-      path: "contracts/test/gas/GasByWalletCount.t.sol",
-      note: "Mock coprocessor and mock Portal, so live gas differs per step. See docs/gas-table.md.",
+      path: "contracts/test/fuzz/",
+      note: "Random wallets, amounts and terms through whole raises on both launchers. This is not an independent audit.",
     },
   },
   {
-    claim: "Five properties hold over 200,000 random calls.",
+    claim: "The random tests catch bugs: 12 of 12 planted ones.",
     status: "tests",
-    evidence: {
-      kind: "file",
-      path: "contracts/test/echidna/",
-      note: "The finalize path and the tax vault were not covered. This was not an independent audit.",
-    },
+    evidence: { kind: "file", path: "scripts/seeded-bugs.py", note: "Plants one bug at a time in a copy of the contracts and requires a test to fail." },
   },
   {
     claim: "The Flap Guardian switches the legacy v3.0.0 launcher beacon to the staged v3.2.0 implementation.",

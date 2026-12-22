@@ -9,6 +9,18 @@ export function majorVersion(version: string): number {
   return match ? Number(match[1]) : 0;
 }
 
+/**
+ * From v3.3.0 (Flap) and openfour-v1.5.0 the close checks the minimum raise and the minimum crowd under encryption. A
+ * raise that misses either opens a zero, never its total. The pool also stops at the hard cap and the rest goes back.
+ */
+export function hasSealedClose(version: string): boolean {
+  const match = /^(openfour-)?v(\d+)\.(\d+)\./i.exec(version.trim());
+  if (!match) return false;
+  const [major, minor] = [Number(match[2]), Number(match[3])];
+  const [needMajor, needMinor] = match[1] ? [1, 5] : [3, 3];
+  return major > needMajor || (major === needMajor && minor >= needMinor);
+}
+
 /** The launcher added the public creator share and relayer-bound signed claims in v3. */
 export const LAUNCHER_BOUND_RELAYER_MAJOR = 3;
 /** The vault added relayer-bound signed claims in v2. */

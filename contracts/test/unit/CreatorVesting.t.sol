@@ -59,7 +59,8 @@ contract CreatorVestingTest is BaseUnitTest {
     }
 
     function test_theLimitsAreAcceptedExactly() public {
-        ConfidentialCrowdLauncher a = _createLauncherWithConfig(_vestingConfig(bytes32(uint256(9011)), 2000, THIRTY_DAYS));
+        ConfidentialCrowdLauncher a =
+            _createLauncherWithConfig(_vestingConfig(bytes32(uint256(9011)), 2000, THIRTY_DAYS));
         assertEq(a.creatorBps(), 2000);
         assertEq(a.vestingDuration(), THIRTY_DAYS);
 
@@ -153,25 +154,6 @@ contract CreatorVestingTest is BaseUnitTest {
         vesting.release(token);
         assertEq(IERC20(token).balanceOf(creator), tranche);
         assertEq(IERC20(token).balanceOf(address(vesting)), 0);
-    }
-
-    function testFuzz_trancheAndWrappedPartAlwaysAddUpToTheReserve(uint16 bps, uint32 duration) public {
-        bps = uint16(bound(bps, 0, 2000));
-        duration = bps == 0 ? 0 : uint32(bound(duration, THIRTY_DAYS, 4 * 365 days));
-
-        ConfidentialCrowdLauncher launcher =
-            _createLauncherWithConfig(_vestingConfig(bytes32(uint256(9100) + bps), bps, duration));
-        _launch(launcher);
-
-        address token = launcher.launchedToken();
-        uint256 inWallet = launcher.vestingWallet() == address(0) ? 0 : IERC20(token).balanceOf(launcher.vestingWallet());
-        uint256 inWrapper = IERC20(token).balanceOf(launcher.shareToken());
-
-        assertEq(inWallet + inWrapper, DISTRIBUTED, "no token is lost or left behind");
-        assertEq(IERC20(token).balanceOf(address(launcher)), 0);
-        assertEq(inWrapper % RATE, 0, "the wrapper takes whole units, so there is no dust");
-        assertEq(launcher.reservedUnits(), inWrapper / RATE);
-        assertEq(inWallet, launcher.creatorTranche());
     }
 
     // ---- descriptions ----

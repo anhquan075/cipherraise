@@ -15,13 +15,9 @@ contract CancellableUnwrapTest is BaseUnitTest {
     function setUp() public override {
         super.setUp();
         cancellable = new CancellableConfidentialQuoteToken(
-            "Cancellable cUSD",
-            "ccUSD",
-            "ipfs://cipherraise-cancellable-cusd",
-            IERC20(address(usd)),
-            fheConfig
+            "Cancellable cUSD", "ccUSD", "ipfs://cipherraise-cancellable-cusd", IERC20(address(usd)), fheConfig
         );
-        usd.mint(alice, 1000e6 * RATE);
+        _mintUsd(alice, 1000e6 * RATE);
         vm.startPrank(alice);
         usd.approve(address(cancellable), type(uint256).max);
         cancellable.wrap(alice, 1000e6 * RATE);
@@ -63,7 +59,7 @@ contract CancellableUnwrapTest is BaseUnitTest {
         assertTrue(cancellable.unwrapCancelled(reqId));
         assertEq(usd.balanceOf(alice), underlyingBefore, "no underlying released on cancel");
 
-        bytes memory proof = kms.signDecryptionProof(vm, KMS_SIGNER_PK, reqId, 1000e6);
+        bytes memory proof = _proof(reqId);
         vm.expectRevert(
             abi.encodeWithSelector(CancellableConfidentialQuoteToken.UnwrapAlreadyCancelled.selector, reqId)
         );
@@ -79,7 +75,7 @@ contract CancellableUnwrapTest is BaseUnitTest {
 
     function test_cancelUnwrapRevertsAfterFinalizeUnwrap() public {
         bytes32 reqId = _startUnwrap(alice, 1000e6);
-        bytes memory proof = kms.signDecryptionProof(vm, KMS_SIGNER_PK, reqId, 1000e6);
+        bytes memory proof = _proof(reqId);
         cancellable.finalizeUnwrap(reqId, 1000e6, proof);
 
         vm.warp(block.timestamp + cancellable.UNWRAP_TIMEOUT());

@@ -25,7 +25,7 @@ import { parseUnits6 } from "../lib/zama";
 import { FLAP_DEFAULTS, FLAP_PRESETS, flapRequest } from "../lib/create-request";
 import { tokenPredictor } from "../lib/flap-token";
 import { describeError } from "../lib/friendly-error";
-import { formatDuration, validateRaiseForm, walletLimitWarning } from "../lib/raise-form-validation";
+import { NO_CROWD_NOTE, formatDuration, validateRaiseForm } from "../lib/raise-form-validation";
 import { checkMinimumRaise } from "../lib/creation-floor";
 import { ConnectPrompt } from "../components/ConnectPrompt";
 import { ConnectButton } from "../components/WalletConnection";
@@ -58,7 +58,7 @@ const CREATOR_SHARE_CHIPS = [
   { label: "20%", bps: "2000", vest: "2592000" },
 ] as const;
 
-const ADVANCED_FIELDS = new Set(["meta", "quoteAdapter", "vaultFactory", "auditor", "creatorBps", "vestingDuration", "minContributors"]);
+const ADVANCED_FIELDS = new Set(["meta", "quoteAdapter", "vaultFactory", "auditor", "creatorBps", "vestingDuration"]);
 
 const GROUPS = [
   {
@@ -69,7 +69,7 @@ const GROUPS = [
   {
     key: "terms",
     title: "Raise terms",
-    names: ["minRaise", "hardCap", "walletCap", "saleDuration"],
+    names: ["minRaise", "hardCap", "walletCap", "minContributors", "saleDuration"],
   },
   {
     key: "launch",
@@ -87,14 +87,15 @@ function groupOf(name: string): (typeof GROUPS)[number]["key"] {
 
 const FIELD_HINTS: Record<string, string> = {
   salt: "Flap token addresses end in 7777. Your browser searches for a salt that gives one.",
-  minContributors: "If fewer wallets put in enough, the total stays sealed and everyone can claim a refund.",
+  minContributors: "Wallets that must each put in a real amount. If the raise misses this or the minimum to launch, its total is never opened and everyone can claim a refund. The contract does not say which one was missed.",
+  hardCap: "The most that enters the pool. If more comes in, everyone gets the same part of theirs back, encrypted.",
   auditor: "One address that can decrypt every wallet’s credit and refund, and infer shares and dividends. It cannot be changed later. Use the zero address for none.",
 };
 
 export function Create() {
   usePageMeta(
     "Create a confidential raise",
-    "Set the token, the raise terms and the launch salt, then deploy a confidential raise on BSC Testnet. Each wallet's amount stays encrypted; the pool total is revealed once at close.",
+    "Set the token, the raise terms and the launch salt, then deploy a confidential raise on BSC Testnet. Each wallet's amount stays encrypted; the pool total is revealed only if the raise succeeds.",
   );
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -260,7 +261,7 @@ export function Create() {
     { label: "0x7777 salt", ok: !errors.salt },
     { label: "Contract addresses", ok: !errors.quoteAdapter && !errors.vaultFactory && !errors.auditor },
     { label: "Creator share", ok: !errors.creatorBps && !errors.vestingDuration },
-    { label: "MinCrowd", ok: !errors.minContributors },
+    { label: "Minimum crowd", ok: !errors.minContributors },
   ];
   const readyCount = checks.filter((c) => c.ok).length;
   const duration = Number(form.saleDuration);
@@ -285,8 +286,9 @@ export function Create() {
         ? formatDuration(duration)
         : field.name === "salt" && !form.salt
           ? "No wallet needed"
-          : null;
-    const warning = field.name === "walletCap" && !error ? walletLimitWarning(form) : null;
+          : field.name === "minContributors" && !error && Number(form.minContributors) === 0
+            ? NO_CROWD_NOTE
+            : null;
     const helpId = `create-${field.name}-help`;
     return (
       <div key={field.name} className={`field-group${WIDE_FIELDS.has(field.name) ? " wb-field--wide" : ""}${field.name === "salt" ? " wb-field--salt" : ""}`}>
@@ -305,7 +307,7 @@ export function Create() {
             onChange={(e) => setForm((p) => ({ ...p, [field.name]: e.target.value }))}
             onBlur={() => setTouched((t) => ({ ...t, [field.name]: true }))}
             aria-invalid={error ? true : undefined}
-            aria-describedby={error || hint || warning ? helpId : undefined}
+            aria-describedby={error || hint ? helpId : undefined}
             autoComplete="off"
             spellCheck={false}
           />
@@ -346,9 +348,9 @@ export function Create() {
             ))}
           </div>
         )}
-        {(error || hint || warning) && (
-          <p id={helpId} className={`meta-txt${error ? " err-txt" : ""}`} data-testid={warning && !error ? "wallet-limit-warning" : undefined}>
-            {error ?? warning ?? hint}
+        {(error || hint) && (
+          <p id={helpId} className={`meta-txt${error ? " err-txt" : ""}`}>
+            {error ?? hint}
           </p>
         )}
       </div>

@@ -92,8 +92,8 @@ export function DeploymentChecks() {
                 </div>
               </> : <>
                 <p className="meta-txt with-hint"><span>New raises use the <a className="accent-link" href={txUrl(openfour.txHashes.launcherFactory)} target="_blank" rel="noreferrer">new {launcherLabel(openfour.version)} factory</a> on our testnet fork, not Four.meme production.</span>
-                <Hint label="About the fork factory">It adds an optional minimum crowd and cancellable cWBNB. Existing raises keep their original code. New raises require a nonzero settings hash on chain. Launch must use the same settings. The signer also checks the factory, quote adapter and exact preset hash for supported versions (v1.1 through v1.4).</Hint></p>
-                <Link className="accent-link" to="/proof?run=13">Run 13 receipts · {launcherLabel(openfour.version)}</Link>
+                <Hint label="About the fork factory">It never opens the total of a failed raise, and it returns money above the hard cap. Existing raises keep their original code. New raises require a nonzero settings hash on chain. Launch must use the same settings. The signer also checks the factory, quote adapter and exact preset hash for supported versions (v1.1 through v1.5).</Hint></p>
+                <Link className="accent-link" to="/proof?run=22">Run 22 receipts · {launcherLabel(openfour.version)}</Link>
               </>}
             </article>
           );

@@ -3,23 +3,24 @@ import { useState } from "react";
 import { Check, ExternalLink, ScanLine } from "lucide-react";
 import { FactStrip } from "./FactStrip";
 import { addressUrl, shortHex } from "../lib/contracts";
-import { checkPermissions, checkRecordedRun, quoteRate, runFourPool, runSevenBudget, runEightBudget, runThirteenBudget, type RecordedRun } from "../lib/recorded-check";
+import { checkPermissions, checkRecordedRun, quoteRate, runFourPool, budgets, isForkRun, type ForkRun, type RecordedRun } from "../lib/recorded-check";
 import { MotionCollapse, MotionSwap } from "./MotionSwap";
 import { flapDemo } from "../lib/flap-demo";
 
 const outcomes = {
-  2: "3 refunds matched the original wallets",
   4: "10 receipts matched",
   7: "10 receipts matched",
   8: "11 receipts matched · v1.3 settings confirmed",
   10: "23 receipts matched",
   13: "12 receipts matched · v1.4 settings confirmed",
+  17: "Zero published in place of the total · 3 refunds matched the original wallets",
+  22: "11 receipts matched · v1.5 settings confirmed",
 };
 
 export function RecordedCheck({ run, primary = false }: { run: RecordedRun; primary?: boolean }) {
   const [state, setState] = useState<"idle" | "pending" | "matched" | "mismatch" | "network" | "unavailable">("idle");
   const [progress, setProgress] = useState({ count: 0, backup: false });
-  const total = run === 2 ? 3 : run === 8 ? 11 : run === 10 ? 23 : run === 13 ? 12 : 10;
+  const total = { 4: 10, 7: 10, 8: 11, 10: 23, 13: 12, 17: 4, 22: 11 }[run];
   const pool = run === 10 ? flapDemo.pool : runFourPool;
   const messages = {
     idle: `Check ${total} public receipts. No wallet needed.`,
@@ -62,8 +63,8 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
           </MotionSwap>
         </div>
       </div>
-      {run !== 2 && <MotionCollapse open={state === "matched"} className="stack-md">
-        {run === 4 || run === 10 ? (
+      {run !== 17 && <MotionCollapse open={state === "matched"} className="stack-md">
+        {!isForkRun(run) ? (
           <div className="market-result">
             <FactStrip label="Matched events in order" items={[
               [Check, "Portal launch"],
@@ -83,8 +84,8 @@ export function RecordedCheck({ run, primary = false }: { run: RecordedRun; prim
   );
 }
 
-function BudgetBreakdown({ run }: { run: 7 | 8 | 13 }) {
-  const { total, leftoverWei } = run === 13 ? runThirteenBudget : run === 8 ? runEightBudget : runSevenBudget;
+function BudgetBreakdown({ run }: { run: ForkRun }) {
+  const { total, leftoverWei } = budgets[run];
   const budget = total * quoteRate;
   return (
     <div className="stack-xs">
@@ -109,7 +110,7 @@ function BudgetBreakdown({ run }: { run: 7 | 8 | 13 }) {
   );
 }
 
-function PermissionSample({ run }: { run: Exclude<RecordedRun, 2> }) {
+function PermissionSample({ run }: { run: Exclude<RecordedRun, 17> }) {
   const [result, setResult] = useState<Awaited<ReturnType<typeof checkPermissions>> | "loading" | "error" | null>(null);
   const flap = run === 4 || run === 10;
   const labels = flap ? ["Relayer A", "Holder B", "Wallet C"] : ["Holder 1", "Wallet 2", "Wallet 3"];

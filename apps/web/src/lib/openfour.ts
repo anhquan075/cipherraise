@@ -12,6 +12,7 @@ export const OPENFOUR_CORE_ADDRESS = of.core as Address;
 export const OPENFOUR_FACTORY_ADDRESS = of.launcherFactory as Address;
 const SIGNABLE_FACTORIES = [
   of,
+  of.previousFactories.openfour_v1_4_0,
   of.previousFactories.openfour_v1_3_0,
   of.previousFactories.openfour_v1_2_0,
   of.previousFactories.openfour_v1_1_0,
@@ -29,6 +30,9 @@ export const OPENFOUR_TEMPLATE = {
 
 export const OPENFOUR_FACTORY_ABI = parseAbi([
   "function create((string name, string symbol, string meta, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address auditor, uint16 creatorBps, uint32 vestingDuration, uint256 presetId, uint256 maxSupply, uint256 saleAmount, bytes32 paramsHash, uint16 minContributors) c) returns (address launcher)",
+  "function createDeterministic((string name, string symbol, string meta, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address auditor, uint16 creatorBps, uint32 vestingDuration, uint256 presetId, uint256 maxSupply, uint256 saleAmount, bytes32 paramsHash, uint16 minContributors) c, bytes32 salt) returns (address launcher)",
+  "function predictLauncher(address creator, bytes32 salt) view returns (address)",
+  "function isLauncher(address launcher) view returns (bool)",
   "event OpenFourLauncherCreated(address indexed launcher, address indexed creator, address indexed quoteAdapter)",
 ]);
 

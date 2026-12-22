@@ -24,6 +24,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
+import { poolUnits } from "./keeper-decision.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const deployments = JSON.parse(readFileSync(resolve(here, "../contracts/deployments/bsc-testnet.json"), "utf8"));
@@ -32,6 +33,7 @@ const core = deployments.openfour.core as Address;
 const LAUNCHER_ABI = parseAbi([
   "function state() view returns (uint8)",
   "function revealedTotal() view returns (uint64)",
+  "function hardCap() view returns (uint64)",
   "function quoteAdapter() view returns (address)",
   "function name() view returns (string)",
   "function symbol() view returns (string)",
@@ -76,6 +78,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 const signingOrigins: LauncherOrigin[] = [
   deployments.openfour,
+  deployments.openfour.previousFactories.openfour_v1_4_0,
   deployments.openfour.previousFactories.openfour_v1_3_0,
   deployments.openfour.previousFactories.openfour_v1_2_0,
   deployments.openfour.previousFactories.openfour_v1_1_0,
@@ -139,6 +142,13 @@ export async function verifyFactoryLauncher(client: LauncherClient, launcher: Ad
   return adapter;
 }
 
+/**
+ * The curve target to sign, in wei. The launcher accepts 90% to 99% of its budget, and only a buy whose budget covers
+ * the curve after Core's fee sells it out. On the fork Core 98.9% and 99.0% sold out and 99.05% did not, so sign 98.9%:
+ * the rest comes back to the launcher and goes to contributors through claimLeftoverTo. The budget is at most the hard cap.
+ */
+export const raiseAmountFor = (total: bigint, hardCap: bigint, rate: bigint) => (poolUnits(total, hardCap) * rate * 9890n) / 10000n;
+
 async function main() {
   const launcherArg = process.argv[2];
   if (!launcherArg || !isAddress(launcherArg)) throw new Error("usage: PRIVATE_KEY=0x... tsx scripts/openfour-sign-launch.ts <launcher address>");
@@ -181,8 +191,9 @@ async function main() {
   }
   const state = await client.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "state" });
   if (state !== 3) throw new Error(`the launcher is in state ${state}; launch needs state 3 (Unwrapping) with the quote in hand`);
-  const [total, name, symbol, meta, presetId, maxSupply, saleAmount] = await Promise.all([
+  const [total, hardCap, name, symbol, meta, presetId, maxSupply, saleAmount] = await Promise.all([
     client.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "revealedTotal" }),
+    client.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "hardCap" }),
     client.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "name" }),
     client.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "symbol" }),
     client.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "meta" }),
@@ -194,10 +205,7 @@ async function main() {
     client.readContract({ address: adapter, abi: ADAPTER_ABI, functionName: "underlyingToken" }),
     client.readContract({ address: adapter, abi: ADAPTER_ABI, functionName: "rate" }),
   ]);
-  // The launcher accepts a raiseAmount between 90% and 99% of the total, and only a buy whose budget covers the curve after
-  // Core's fee sells it out. On the fork Core 98.9% and 99.0% sold out and 99.05% did not, so sign 98.9%: the rest of the
-  // budget comes back to the launcher and is returned to contributors through claimLeftoverTo.
-  const raiseAmount = (BigInt(total) * rate * 9890n) / 10000n;
+  const raiseAmount = raiseAmountFor(BigInt(total), BigInt(hardCap), rate);
 
   const args = {
     ...template,

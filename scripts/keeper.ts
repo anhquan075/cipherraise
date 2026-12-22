@@ -19,6 +19,7 @@ import {
   decideAction,
   gasPriceWithFloor,
   LAUNCH_GAS_LIMIT,
+  poolUnits,
   runFinalizeStep,
   runLaunchStep,
   type LauncherSnapshot,
@@ -40,6 +41,7 @@ const LAUNCHER_ABI = parseAbi([
   "function totalRaised() view returns (bytes32)",
   "function nonzeroCount() view returns (bytes32)",
   "function revealedTotal() view returns (uint64)",
+  "function hardCap() view returns (uint64)",
   "function unwrapRequestId() view returns (bytes32)",
   "function launchedToken() view returns (address)",
   "function launchedPool() view returns (address)",
@@ -251,7 +253,7 @@ async function readSnapshot(ctx: Ctx, launcher: Address): Promise<LauncherSnapsh
 
   // Only the Unwrapping state needs the extra reads: has the unwrapped quote reached the launcher yet?
   if (snapshot.state === 3) {
-    const [adapter, revealedTotal] = await Promise.all([read("quoteAdapter"), read("revealedTotal")]);
+    const [adapter, revealedTotal, hardCap] = await Promise.all([read("quoteAdapter"), read("revealedTotal"), read("hardCap")]);
     const [underlying, rate] = await Promise.all([
       ctx.publicClient.readContract({ address: adapter, abi: ADAPTER_ABI, functionName: "underlyingToken" }),
       ctx.publicClient.readContract({ address: adapter, abi: ADAPTER_ABI, functionName: "rate" }),
@@ -262,7 +264,7 @@ async function readSnapshot(ctx: Ctx, launcher: Address): Promise<LauncherSnapsh
       functionName: "balanceOf",
       args: [launcher],
     });
-    snapshot.unwrapArrived = balance >= BigInt(revealedTotal as unknown as bigint) * rate;
+    snapshot.unwrapArrived = balance >= poolUnits(BigInt(revealedTotal), BigInt(hardCap)) * rate;
   }
   return snapshot;
 }

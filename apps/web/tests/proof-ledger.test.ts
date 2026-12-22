@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { buildProofRows, problems, PROOF_SPECS, proofHashes, RUN_FOUR, RUN_SEVEN, RUN_THIRTEEN, type ProofSpec } from "../src/lib/proof-ledger.ts";
+import { buildProofRows, problems, PROOF_SPECS, proofHashes, RUN_FOUR, RUN_SEVEN, RUN_THIRTEEN, RUN_TWENTY_TWO, type ProofSpec } from "../src/lib/proof-ledger.ts";
 
 import { RUN_TEN, verifiedSources } from "../src/lib/proof-ledger.ts";
-import modules from "../src/data/openfour-run-13.json" with { type: "json" };
+import thirteen from "../src/data/openfour-run-13.json" with { type: "json" };
+import modules from "../src/data/openfour-run-22.json" with { type: "json" };
+import { currentRuns } from "../src/lib/current-runs.ts";
 import { flapDemo, flapTokenUrl, matchedDividends } from "../src/lib/flap-demo.ts";
 
 const record = JSON.parse(readFileSync(new URL("../src/data/bsc-testnet.json", import.meta.url), "utf8"));
@@ -36,18 +38,52 @@ test("the OpenFour trail follows all recorded milestones and pairs shares with u
   assert.deepEqual(trail, expected.map(tx => tx.hash));
 });
 
-test("the main OpenFour trail is a run on the version new raises use, and follows every step of that raise", () => {
-  const source = new URL("../../../evidence/testnet-run-13-openfour-modules/", import.meta.url);
-  const read = (name: string) => JSON.parse(readFileSync(new URL(name, source), "utf8"));
-  const addresses = read("addresses.json");
+const evidence = (dir: string, name: string) => JSON.parse(readFileSync(new URL(`../../../evidence/${dir}/${name}`, import.meta.url), "utf8"));
+
+test("the module trails follow every step of their raises, and the main one is on the version new raises use", () => {
   assert.equal(modules.version, record.openfour.version);
   assert.equal(modules.factory, record.openfour.launcherFactory);
-  for (const key of ["factory", "core", "launcher", "wallets", "token", "shareToken"] as const) assert.deepEqual(modules[key], addresses[key], key);
-  const trail = RUN_THIRTEEN.flatMap(step => step.receipts.map(([, key]) => realHashes[key]));
-  assert.equal(trail.length, 15);
-  const own = read("transactions.json").filter((tx: { step: string }) =>
-    Object.hasOwn(modules.txHashes, tx.step) && !/^(openCurve|outsider)\./.test(tx.step));
-  assert.deepEqual(trail, own.map((tx: { hash: string }) => tx.hash));
+  for (const [run, trail, dir, steps] of [
+    [thirteen, RUN_THIRTEEN, "testnet-run-13-openfour-modules", 15],
+    [modules, RUN_TWENTY_TWO, "testnet-run-22-openfour-modules", 14],
+  ] as const) {
+    const addresses = evidence(dir, "addresses.json");
+    for (const key of ["factory", "core", "launcher", "wallets", "token", "shareToken"] as const) assert.deepEqual(run[key], addresses[key], key);
+    const hashes = trail.flatMap(step => step.receipts.map(([, key]) => realHashes[key]));
+    assert.equal(hashes.length, steps);
+    const own = evidence(dir, "transactions.json").filter((tx: { step: string }) =>
+      Object.hasOwn(run.txHashes, tx.step) && !/^(openCurve|outsider)\./.test(tx.step));
+    assert.deepEqual(hashes, own.map((tx: { hash: string }) => tx.hash));
+  }
+});
+
+test("each current run repeats its evidence folder and used the factory new raises use", () => {
+  const dirs = {
+    run16: "testnet-run-16-oversubscribed", run17: "testnet-run-17-sealed-refund", run18: "testnet-run-18-sealed-crowd-miss",
+    run19: "testnet-run-19-crowd", run20: "testnet-run-20-openfour-oversubscribed", run21: "testnet-run-21-openfour-refund",
+  };
+  assert.deepEqual(Object.keys(currentRuns), Object.keys(dirs));
+  for (const [id, dir] of Object.entries(dirs) as [keyof typeof dirs, string][]) {
+    const run = currentRuns[id];
+    const deployed = run.kind === "flap" ? record.cipherraise : record.openfour;
+    assert.equal(run.version, deployed.version, id);
+    assert.equal(run.factory, deployed.launcherFactory, id);
+    assert.equal(run.launcher, evidence(dir, "addresses.json").launcher, id);
+    const all: { step: string; status: string; hash: string }[] = evidence(dir, "transactions.json");
+    for (const [step, hash] of Object.entries(run.txHashes)) assert.equal(all.find(t => t.step === step && t.status === "ok")?.hash, hash, `${id} ${step}`);
+    const settled = run.outcome === "Refunded" ? "refund" : "claimTo";
+    assert.equal(Object.keys(run.txHashes).filter(step => step.endsWith(`.${settled}`)).length, run.wallets.length, id);
+  }
+});
+
+test("a failed raise on the current version published a zero, and an oversubscribed one its real total", () => {
+  for (const id of ["run17", "run18", "run21"] as const) {
+    assert.equal(currentRuns[id].outcome, "Refunded");
+    assert.equal(currentRuns[id].revealedTotal, "0");
+  }
+  for (const id of ["run16", "run20"] as const) assert.ok(BigInt(currentRuns[id].revealedTotal) > BigInt(currentRuns[id].hardCap), id);
+  assert.ok(currentRuns.run18.wallets.length < currentRuns.run18.minContributors);
+  assert.ok(currentRuns.run17.wallets.length >= currentRuns.run17.minContributors);
 });
 
 test("the walkthrough follows one recorded launch through both dividend receipts in order", () => {
@@ -151,8 +187,8 @@ test("the minimum-crowd rows cite the recorded v3.2.0 runs that met and missed i
     return steps.map((step) => all.find((t) => t.step === step && t.status === "ok")?.hash);
   };
   const rows = buildProofRows(realHashes);
-  const met = rows.find((r) => r.title === "Minimum crowd met");
-  const missed = rows.find((r) => r.title === "Minimum crowd missed, total sealed");
+  const met = rows.find((r) => r.title === "Minimum crowd met on v3.2.0");
+  const missed = rows.find((r) => r.title === "Minimum crowd missed on v3.2.0");
   assert.equal(met?.status, "testnet");
   assert.equal(missed?.status, "testnet");
   assert.deepEqual(met.receipts.map((r) => r.hash), recorded("testnet-run-11-crowd", ["close", "confirmCrowd", "finalize", "launch"]));
@@ -175,14 +211,14 @@ test("the large-crowd row cites Run 14 and says the fifty wallets are ours", () 
 
 test("the module rows cite the recorded run where our fork's Core ran both modules and refused an outside buy", () => {
   const all: { step: string; status: string; hash: string }[] =
-    JSON.parse(readFileSync(new URL("../../../evidence/testnet-run-13-openfour-modules/transactions.json", import.meta.url), "utf8"));
+    JSON.parse(readFileSync(new URL("../../../evidence/testnet-run-22-openfour-modules/transactions.json", import.meta.url), "utf8"));
   const hash = (step: string, status = "ok") => all.find((t) => t.step === step && t.status === status)?.hash;
   const rows = buildProofRows(realHashes);
   const ran = rows.find((r) => r.title === "Our modules ran inside OpenFour's Core");
   const refused = rows.find((r) => r.title === "Outside buyer refused");
   assert.equal(ran?.status, "testnet");
   assert.equal(refused?.status, "testnet");
-  assert.deepEqual(ran.receipts.map((r) => r.hash), ["create", "confirmCrowd", "launch"].map((s) => hash(s)));
+  assert.deepEqual(ran.receipts.map((r) => r.hash), ["create", "close", "launch"].map((s) => hash(s)));
   assert.deepEqual(refused.receipts.map((r) => r.hash), [hash("openCurve.createToken"), hash("outsider.buy", "refused")]);
   assert.match(refused.note ?? "", /second token/);
 });

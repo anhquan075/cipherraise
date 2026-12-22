@@ -21,7 +21,7 @@ const ZERO = "0x0000000000000000000000000000000000000000";
  */
 export function PrivacyMap({ data }: { data: RaiseSnapshot }) {
   const revealed = data.totalFinalized;
-  const sealed = data.state === 0 || data.state === 5 || data.crowdFailed;
+  const sealed = data.state === 0 || data.state === 5 || data.totalSealed;
   const hasVault = data.state === 4 && data.taxVault !== ZERO;
   const hasAuditor = data.auditor.toLowerCase() !== ZERO;
 
@@ -29,9 +29,9 @@ export function PrivacyMap({ data }: { data: RaiseSnapshot }) {
     {
       key: "total",
       access: sealed ? "locked" : "public",
-      label: "Pool total",
+      label: "Total raised",
       value: revealed ? `${formatUnits6(data.revealedTotal)} ${data.quoteSymbol}` : "Not finalized",
-      why: data.crowdFailed ? "Never revealed. Too few wallets joined." : data.state === 0 ? "Sealed until close." : data.state === 5 ? "Sealed until minimum crowd is confirmed." : revealed ? undefined : "Publicly decryptable after close.",
+      why: data.totalSealed ? "Never opened. The raise failed." : data.state === 0 ? (data.sealsFailures ? "Opens only if the raise succeeds." : "Sealed until close.") : data.state === 5 ? "Sealed until minimum crowd is confirmed." : revealed ? (data.revealedTotal > data.hardCap ? "The pool takes the cap. The rest goes back." : undefined) : data.sealsFailures ? "The close opens the total, or a zero if the raise failed." : "Publicly decryptable after close.",
     },
     {
       key: "wallets",

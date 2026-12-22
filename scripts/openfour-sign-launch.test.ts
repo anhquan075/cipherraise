@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cloneRuntimeCode, verifyFactoryLauncher, type LauncherOrigin } from "./openfour-sign-launch.ts";
+import { cloneRuntimeCode, raiseAmountFor, verifyFactoryLauncher, type LauncherOrigin } from "./openfour-sign-launch.ts";
 import deployment from "../contracts/deployments/bsc-testnet.json" with { type: "json" };
 import type { Address } from "viem";
 
@@ -101,4 +101,10 @@ test("keeps the factory event when another window in the same batch fails", asyn
 test("names the unread windows when the event is not found and some windows failed", async () => {
   const { client } = chain({ code: cloneRuntimeCode(origin.implementation), created: true, prunedBelow: 10_000n });
   await assert.rejects(verifyFactoryLauncher(client, launcher, origin), /blocks 5100-15099, 100-5099.*archive RPC/);
+});
+
+test("the signed raise amount is taken from what the pool gets, so an oversubscribed raise can launch", () => {
+  assert.equal(raiseAmountFor(1_000n, 2_000n, 10n), 9_890n);
+  assert.equal(raiseAmountFor(2_000n, 2_000n, 10n), 19_780n);
+  assert.equal(raiseAmountFor(9_000n, 2_000n, 10n), 19_780n);
 });

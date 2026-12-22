@@ -7,7 +7,7 @@ import { PresetChecks } from "../components/PresetChecks";
 import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { ReceiptTrail } from "../components/ReceiptTrail";
 import { acceptsContributions, openRaise, openRaiseClosing } from "../lib/open-raise";
-import { currentRaise } from "../lib/recorded-raises";
+import { largeRaise } from "../lib/recorded-raises";
 import { usePageMeta } from "../lib/use-page-meta";
 import deployment from "../data/bsc-testnet.json";
 import { addressUrl, shortHex, txUrl } from "../lib/contracts";
@@ -30,7 +30,7 @@ const SECTIONS: { status: ProofStatus; title: string; lead: string }[] = [
   {
     status: "tests",
     title: "Tests only",
-    lead: "Verified on local mocks or forks, not yet live.",
+    lead: "Passes in our tests, not yet shown live",
   },
   {
     status: "open",
@@ -68,7 +68,7 @@ function Evidence({ row }: { row: ProofRow }) {
         {row.links ? (
           <>
             <EvidenceLinks title="Sourcify runtime matches" items={row.links} />
-            <strong>No Sourcify record on 21 Dec 2026</strong>
+            <strong>No Sourcify record on 22 Dec 2026</strong>
             <EvidenceLinks title="Unmatched addresses on BscScan"
               items={unmatchedSources(deployment).map(([label, address]) => ({ label, address, url: addressUrl(address) }))} />
           </>
@@ -174,7 +174,7 @@ export function Proof() {
             </div>
             <div className="row-wrap">
               <Link className="btn btn--primary" to={`/raise/${openRaise.address}`}>Join the open raise</Link>
-              <Link className="btn btn--secondary" to={`/raise/${currentRaise.address}`}>See a raise with {currentRaise.contributorCount.toString()} test wallets</Link>
+              <Link className="btn btn--secondary" to={`/raise/${largeRaise.address}`}>See a raise with {largeRaise.contributorCount.toString()} test wallets</Link>
             </div>
           </section>
         )}
@@ -183,7 +183,7 @@ export function Proof() {
             <div className="with-hint">
               <h2 className="wb-section__title">All evidence</h2>
               <Hint label="About the versions" testId="proof-deployment-note">
-                19 to 22 Dec 2026: Flap {deployment.cipherraise.version} (runs on v3.0.0 and v3.2.0) and OpenFour fork ({deployment.openfour.version}; runs on v1.1, v1.3 and v1.4)
+                19 to 22 Dec 2026: Flap {deployment.cipherraise.version} (earlier runs on v3.0.0 and v3.2.0) and OpenFour fork ({deployment.openfour.version}; earlier runs on v1.1, v1.3 and v1.4)
               </Hint>
             </div>
           </div>

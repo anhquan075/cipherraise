@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import deployment from "../src/data/bsc-testnet.json" with { type: "json" };
-import { currentRaise, recordedRaises, refundedRaise } from "../src/lib/recorded-raises.ts";
+import { currentRaise, largeRaise, recordedRaises, refundedRaise } from "../src/lib/recorded-raises.ts";
 
 test("featured raises lead with the current contracts and say so when one is older", () => {
   const current = [deployment.cipherraise.version, deployment.openfour.version];
@@ -14,10 +14,11 @@ test("featured raises lead with the current contracts and say so when one is old
   }
 });
 
-test("the raise the site leads to is the large crowd, and its note says the wallets are ours", () => {
-  assert.equal(currentRaise.contributorCount, 50n);
-  assert.match(currentRaise.name, /test wallets/);
-  assert.match(currentRaise.note, /test wallets/);
+test("the large crowd is listed, and its note says the wallets are ours", () => {
+  assert.equal(largeRaise.contributorCount, 50n);
+  assert.ok(recordedRaises.includes(largeRaise));
+  assert.match(largeRaise.name, /test wallets/);
+  assert.match(largeRaise.note, /test wallets/);
 });
 
 test("no featured raise can be read by one subtraction from its public total", () => {

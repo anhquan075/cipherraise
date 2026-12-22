@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {Test, console2} from "forge-std/Test.sol";
+import {console2} from "forge-std/Test.sol";
+import {TestFhevm} from "@fhevm/forge/TestFhevm.sol";
 import {FHE, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {CoprocessorConfig} from "@fhevm/solidity/lib/Impl.sol";
 import {IERC20} from "@openzeppelin/contracts/interfaces/IERC20.sol";
@@ -20,11 +21,7 @@ import {ConfidentialQuoteToken} from "src/quote/ConfidentialQuoteToken.sol";
 import {NativeQuoteAdapter} from "src/quote/NativeQuoteAdapter.sol";
 import {CrowdTaxVault} from "src/vault/CrowdTaxVault.sol";
 import {CrowdTaxVaultFactory} from "src/vault/CrowdTaxVaultFactory.sol";
-import {MockACL, MockFHEVMExecutor, MockKMSVerifier} from "../mocks/FheMocks.sol";
-
-interface IProxyAdminOwner {
-    function owner() external view returns (address);
-}
+import {IProxyAdminOwner, IZamaACL} from "../unit/BaseUnitTest.sol";
 
 interface IRouterV2Fork {
     function swapExactETHForTokensSupportingFeeOnTransferTokens(
@@ -71,10 +68,9 @@ contract VaultForkV2Stub is CrowdTaxVault {
 /// @title FlapLaunchForkBase
 /// @notice Shared dual-chain Flap pre-audit fork suite run against live Flap Portal `0x00004210...0000`,
 ///         real WBNB, and real PancakeSwap V2 Router on BOTH BSC Mainnet (56) and BSC Testnet (97).
-abstract contract FlapLaunchForkBase is Test {
+abstract contract FlapLaunchForkBase is TestFhevm {
     address internal constant PORTAL_PROXY_ADMIN = 0x0000Ed588dfc01749C20bA69b5f8c77d706E0000;
     address internal constant TOKEN_IMPL = 0x7777c57ff7dc441c1715b2e36fa581c48B782222;
-    uint256 internal constant KMS_SIGNER_PK = 0xA11CE5EED;
     uint256 internal constant ALICE_PK = 0xA11CE111;
     uint256 internal constant BOB_PK = 0xB0B222;
     uint256 internal constant RATE = 1e12;
@@ -84,9 +80,7 @@ abstract contract FlapLaunchForkBase is Test {
     address internal wbnb;
     address internal router;
 
-    MockACL internal acl;
-    MockFHEVMExecutor internal executor;
-    MockKMSVerifier internal kms;
+    IZamaACL internal acl;
     CoprocessorConfig internal fheConfig;
 
     ConfidentialQuoteToken internal cWbnb;
@@ -104,10 +98,11 @@ abstract contract FlapLaunchForkBase is Test {
     /// Gas used by the last `launch()` call made through `_finalizeUnwrapAndLaunch`.
     uint256 internal lastLaunchGas;
 
-    function _setUpFork(string memory rpcUrl, uint256 expectedChainId, address wbnbAddr, address routerAddr)
+    function _setUpFork(FhevmChain memory chain, uint256 expectedChainId, address wbnbAddr, address routerAddr)
         internal
     {
-        vm.createSelectFork(rpcUrl);
+        fhevm.createSelectFork(chain);
+        disableHCULimits();
         require(block.chainid == expectedChainId, "unexpected fork chainid");
 
         hub = LaunchVaultAddresses.hub();
@@ -118,14 +113,9 @@ abstract contract FlapLaunchForkBase is Test {
         alice = vm.addr(ALICE_PK);
         bob = vm.addr(BOB_PK);
 
-        acl = new MockACL();
-        executor = new MockFHEVMExecutor(acl);
-        acl.setExecutor(address(executor));
-        kms = new MockKMSVerifier(vm.addr(KMS_SIGNER_PK), 10901);
+        acl = IZamaACL(chain.acl);
         fheConfig = CoprocessorConfig({
-            ACLAddress: address(acl),
-            CoprocessorAddress: address(executor),
-            KMSVerifierAddress: address(kms)
+            ACLAddress: chain.acl, CoprocessorAddress: chain.fhevmExecutor, KMSVerifierAddress: chain.kmsVerifier
         });
         FHE.setCoprocessor(fheConfig);
 
@@ -151,6 +141,16 @@ abstract contract FlapLaunchForkBase is Test {
         vm.deal(bob, 20 ether);
         vm.deal(carol, 20 ether);
         vm.deal(trader, 30 ether);
+    }
+
+    /// @dev What a sealed handle holds. Reads past permissions, for checking results only.
+    function _clear(bytes32 handle) internal returns (uint256) {
+        return handle == bytes32(0) ? 0 : plaintextOf(euint64.wrap(handle));
+    }
+
+    /// @dev A KMS proof for the real value of `handle`. It reverts unless the contract made the handle public.
+    function _proof(bytes32 handle) internal returns (bytes memory proof) {
+        (, proof) = decryptPublicWithSignatures(euint64.wrap(handle));
     }
 
     function _mineSalt(bytes32 seed) internal returns (bytes32 salt) {
@@ -218,13 +218,11 @@ abstract contract FlapLaunchForkBase is Test {
     function _finalizeUnwrapAndLaunch(ConfidentialCrowdLauncher launcher, uint64 expectedTotal) internal {
         vm.warp(launcher.saleDeadline());
         launcher.close();
-        bytes memory closeProof = kms.signDecryptionProof(
-            vm, KMS_SIGNER_PK, euint64.unwrap(launcher.totalRaised()), expectedTotal
-        );
+        bytes memory closeProof = _proof(euint64.unwrap(launcher.totalRaised()));
         launcher.finalize(expectedTotal, closeProof);
 
         bytes32 reqId = launcher.unwrapRequestId();
-        bytes memory unwrapProof = kms.signDecryptionProof(vm, KMS_SIGNER_PK, reqId, expectedTotal);
+        bytes memory unwrapProof = _proof(reqId);
         ConfidentialQuoteToken(launcher.cQuote()).finalizeUnwrap(reqId, expectedTotal, unwrapProof);
         uint256 before = gasleft();
         launcher.launch();
@@ -263,7 +261,8 @@ abstract contract FlapLaunchForkBase is Test {
         assertTrue(vaultFactory.isQuoteTokenSupported(address(0)));
         assertEq(IPortal(hub).getLauncher(address(0)).launcherFactory, address(0));
 
-        ConfidentialCrowdLauncher launcher = _createNativeLauncher(_mineSalt("schema"), 4_000_000, 10_000_000, 5_000_000);
+        ConfidentialCrowdLauncher launcher =
+            _createNativeLauncher(_mineSalt("schema"), 4_000_000, 10_000_000, 5_000_000);
         assertEq(IPortal(hub).getLauncher(address(launcher)).launcherFactory, address(factory));
         string memory desc = launcher.description();
         assertTrue(bytes(desc).length > 0 && bytes(desc).length < 4096);
@@ -293,7 +292,7 @@ abstract contract FlapLaunchForkBase is Test {
         acl.cleanTransientStorage();
 
         ConfidentialQuoteToken cToken = ConfidentialQuoteToken(launcher.shareToken());
-        assertEq(executor.clearValue(euint64.unwrap(cToken.confidentialBalanceOf(aliceDest))), 312_500_000e6);
+        assertEq(_clear(euint64.unwrap(cToken.confidentialBalanceOf(aliceDest))), 312_500_000e6);
 
         // EIP-712 claimToWithSig: the signature names carol as the only relayer, and she gets no tip.
         address bobDest = address(0xB0B01);
@@ -314,7 +313,7 @@ abstract contract FlapLaunchForkBase is Test {
         acl.cleanTransientStorage();
 
         // Bob's whole share goes to the destination: 37.5% of 500_000_000e6.
-        assertEq(executor.clearValue(euint64.unwrap(cToken.confidentialBalanceOf(bobDest))), 187_500_000e6);
+        assertEq(_clear(euint64.unwrap(cToken.confidentialBalanceOf(bobDest))), 187_500_000e6);
 
         vm.prank(carol);
         vm.expectRevert(ConfidentialCrowdLauncher.InvalidSignature.selector);
@@ -341,17 +340,19 @@ abstract contract FlapLaunchForkBase is Test {
         uint256 bought1 = IERC20(token).balanceOf(trader);
         require(bought1 > 0, "trader received 0");
         IERC20(token).approve(router, type(uint256).max);
-        IRouterV2Fork(router).swapExactTokensForETHSupportingFeeOnTransferTokens(
-            (bought1 * 8) / 10, 0, sellPath, trader, block.timestamp + 600
-        );
+        IRouterV2Fork(router)
+            .swapExactTokensForETHSupportingFeeOnTransferTokens(
+                (bought1 * 8) / 10, 0, sellPath, trader, block.timestamp + 600
+            );
 
         IRouterV2Fork(router).swapExactETHForTokensSupportingFeeOnTransferTokens{value: 3 ether}(
             0, buyPath, trader, block.timestamp + 600
         );
         uint256 rem2 = IERC20(token).balanceOf(trader);
-        IRouterV2Fork(router).swapExactTokensForETHSupportingFeeOnTransferTokens(
-            (rem2 * 8) / 10, 0, sellPath, trader, block.timestamp + 600
-        );
+        IRouterV2Fork(router)
+            .swapExactTokensForETHSupportingFeeOnTransferTokens(
+                (rem2 * 8) / 10, 0, sellPath, trader, block.timestamp + 600
+            );
         vm.stopPrank();
 
         address taxProc = ITaxTokenFork(token).taxProcessor();
@@ -368,14 +369,15 @@ abstract contract FlapLaunchForkBase is Test {
         vm.prank(alice);
         vault.claimTo(aliceDest);
         acl.cleanTransientStorage();
-        uint256 aliceTax = executor.clearValue(euint64.unwrap(cWbnb.confidentialBalanceOf(aliceDest)));
+        uint256 aliceTax = _clear(euint64.unwrap(cWbnb.confidentialBalanceOf(aliceDest)));
         console2.log("Alice encrypted cWBNB dividend claimed (units):", aliceTax);
         assertGt(aliceTax, 0, "Alice must receive encrypted tax dividends");
     }
 
     // 3. Vault Factory rejects stranger launcher invocations
     function test_fork_strangerLauncherRejectedByVaultFactory() public {
-        ConfidentialCrowdLauncher launcher = _createNativeLauncher(_mineSalt("stranger"), 3_500_000, 10_000_000, 5_000_000);
+        ConfidentialCrowdLauncher launcher =
+            _createNativeLauncher(_mineSalt("stranger"), 3_500_000, 10_000_000, 5_000_000);
 
         IPortalTypes.CreateTaxTokenParams memory p;
         p.quoteToken = address(0);
@@ -384,14 +386,13 @@ abstract contract FlapLaunchForkBase is Test {
             feeType: IPortalTypes.FeeSlotType.VAULT,
             bps: 8000,
             configData: abi.encode(
-                IPortalTypes.FeeConfigVault({vaultFactory: address(vaultFactory), vaultData: abi.encode(address(launcher))})
+                IPortalTypes.FeeConfigVault({
+                    vaultFactory: address(vaultFactory), vaultData: abi.encode(address(launcher))
+                })
             )
         });
         Distribution memory dist = Distribution({
-            target: DistributionTarget.EXPLICIT,
-            strategy: address(launcher),
-            amount: 500_000_000 ether,
-            configData: ""
+            target: DistributionTarget.EXPLICIT, strategy: address(launcher), amount: 500_000_000 ether, configData: ""
         });
 
         vm.prank(hub);
@@ -409,12 +410,10 @@ abstract contract FlapLaunchForkBase is Test {
 
         vm.warp(launcher.saleDeadline());
         launcher.close();
-        bytes memory closeProof = kms.signDecryptionProof(
-            vm, KMS_SIGNER_PK, euint64.unwrap(launcher.totalRaised()), 4_000_000
-        );
+        bytes memory closeProof = _proof(euint64.unwrap(launcher.totalRaised()));
         launcher.finalize(4_000_000, closeProof);
         bytes32 reqId = launcher.unwrapRequestId();
-        bytes memory unwrapProof = kms.signDecryptionProof(vm, KMS_SIGNER_PK, reqId, 4_000_000);
+        bytes memory unwrapProof = _proof(reqId);
         cWbnb.finalizeUnwrap(reqId, 4_000_000, unwrapProof);
 
         vm.warp(launcher.finalizedAt() + 24 hours);
@@ -429,13 +428,14 @@ abstract contract FlapLaunchForkBase is Test {
         launcher.refund();
         acl.cleanTransientStorage();
 
-        assertEq(executor.clearValue(euint64.unwrap(cWbnb.confidentialBalanceOf(alice))), 2_500_000);
-        assertEq(executor.clearValue(euint64.unwrap(cWbnb.confidentialBalanceOf(bob))), 1_500_000);
+        assertEq(_clear(euint64.unwrap(cWbnb.confidentialBalanceOf(alice))), 2_500_000);
+        assertEq(_clear(euint64.unwrap(cWbnb.confidentialBalanceOf(bob))), 1_500_000);
     }
 
     // 5. Real chain Flap Guardian Beacon upgrades preserve both Launcher & CrowdTaxVault state
     function test_fork_guardianBeaconUpgradesPreserveLauncherAndVaultState() public {
-        ConfidentialCrowdLauncher launcher = _createNativeLauncher(_mineSalt("upgrade"), 3_500_000, 10_000_000, 5_000_000);
+        ConfidentialCrowdLauncher launcher =
+            _createNativeLauncher(_mineSalt("upgrade"), 3_500_000, 10_000_000, 5_000_000);
         _wrapAndContribute(alice, launcher, 4 ether);
         _finalizeUnwrapAndLaunch(launcher, 4_000_000);
 
@@ -464,7 +464,7 @@ abstract contract FlapLaunchForkBase is Test {
         assertEq(VaultForkV2Stub(payable(address(vault))).forkVaultV2Marker(), 2);
         assertEq(launcher.launchedToken(), tokenBefore);
         assertEq(vault.launcher(), address(launcher));
-        assertEq(executor.clearValue(euint64.unwrap(launcher.contributions(alice))), 4_000_000);
+        assertEq(_clear(euint64.unwrap(launcher.contributions(alice))), 4_000_000);
     }
 
     // 7. Creator tranche against the real Portal: exact split, linear release, taxed sells, no leftovers
@@ -481,7 +481,9 @@ abstract contract FlapLaunchForkBase is Test {
         uint256 tranche = (500_000_000 ether * 1000) / 10_000;
 
         assertTrue(wallet != address(0), "vesting wallet missing");
-        assertEq(IERC20(token).balanceOf(wallet), tranche, "the Portal's token must not tax or trim the tranche transfer");
+        assertEq(
+            IERC20(token).balanceOf(wallet), tranche, "the Portal's token must not tax or trim the tranche transfer"
+        );
         assertEq(IERC20(token).balanceOf(launcher.shareToken()), 500_000_000 ether - tranche, "wrapper holds the rest");
         assertEq(IERC20(token).balanceOf(address(launcher)), 0, "no plain tokens may be left in the launcher");
         assertEq(launcher.reservedUnits(), (500_000_000 ether - tranche) / RATE);
@@ -507,9 +509,8 @@ abstract contract FlapLaunchForkBase is Test {
         uint256 selling = tranche / 3;
         vm.startPrank(creator);
         IERC20(token).approve(router, type(uint256).max);
-        IRouterV2Fork(router).swapExactTokensForETHSupportingFeeOnTransferTokens(
-            selling, 0, sellPath, creator, block.timestamp + 600
-        );
+        IRouterV2Fork(router)
+            .swapExactTokensForETHSupportingFeeOnTransferTokens(selling, 0, sellPath, creator, block.timestamp + 600);
         vm.stopPrank();
         uint256 reachedPool = IERC20(token).balanceOf(pool) - poolBefore;
         assertLt(reachedPool, selling, "a sell must lose part of the amount to tax");
@@ -519,7 +520,8 @@ abstract contract FlapLaunchForkBase is Test {
 
     // 8. No creator share: launch is exactly what it was before the tranche existed
     function test_fork_launchWithoutCreatorTrancheLeavesNoVestingWallet() public {
-        ConfidentialCrowdLauncher launcher = _createNativeLauncher(_mineSalt("novesting"), 3_500_000, 10_000_000, 5_000_000);
+        ConfidentialCrowdLauncher launcher =
+            _createNativeLauncher(_mineSalt("novesting"), 3_500_000, 10_000_000, 5_000_000);
         _wrapAndContribute(alice, launcher, 2.5 ether);
         _wrapAndContribute(bob, launcher, 1.5 ether);
         _finalizeUnwrapAndLaunch(launcher, 4_000_000);

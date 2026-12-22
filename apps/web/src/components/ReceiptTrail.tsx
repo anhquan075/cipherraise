@@ -4,11 +4,12 @@ import { ArrowRight, ChevronDown, ExternalLink, Receipt, Users, Lock, Wallet, Se
 import { FactStrip } from "./FactStrip";
 import { DetailRows } from "./DetailRows";
 import { Link, useSearchParams } from "react-router-dom";
-import { proofHashes, RUN_FOUR, RUN_SEVEN, RUN_EIGHT, RUN_TEN, RUN_THIRTEEN } from "../lib/proof-ledger";
+import { proofHashes, RUN_FOUR, RUN_SEVEN, RUN_EIGHT, RUN_TEN, RUN_THIRTEEN, RUN_TWENTY_TWO } from "../lib/proof-ledger";
 import { demoHolders, dividendDemo, flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
-import crowd from "../data/flap-crowd-runs.json";
 import eight from "../data/openfour-run-8.json";
 import thirteen from "../data/openfour-run-13.json";
+import twentyTwo from "../data/openfour-run-22.json";
+import { currentRuns, type CurrentRun } from "../lib/current-runs";
 import { currentRaise } from "../lib/recorded-raises";
 import { FlapMark } from "./FlapMark";
 import { FourMemeMark } from "./FourMemeMark";
@@ -21,11 +22,12 @@ import { MotionCollapse, MotionSwap } from "./MotionSwap";
 const { runs } = DEPLOYMENTS.cipherraise.evidence;
 const txHashes = proofHashes(DEPLOYMENTS);
 
-/** The tabs open Runs 10 and 13. Runs 4, 7 and 8 used older contracts and open only from links already shared. */
+/** The tabs open Runs 10 and 22. Runs 4, 7, 8 and 13 used older contracts and open only from links already shared. */
 const forkRuns = {
   7: { trail: RUN_SEVEN, run: DEPLOYMENTS.openfour.run },
   8: { trail: RUN_EIGHT, run: eight },
   13: { trail: RUN_THIRTEEN, run: thirteen },
+  22: { trail: RUN_TWENTY_TWO, run: twentyTwo },
 };
 const flapVersion = "v3.0.0";
 
@@ -124,7 +126,7 @@ export function ReceiptTrail() {
   const reduced = useReducedMotion();
   const timeline = useRef<HTMLDivElement>(null);
   const [params, setParams] = useSearchParams();
-  const forkNumber = ([7, 8, 13] as const).find(n => params.get("run") === String(n));
+  const forkNumber = ([7, 8, 13, 22] as const).find(n => params.get("run") === String(n));
   const fork = forkNumber !== undefined;
   const legacy = params.get("run") === "4" || (!params.has("run") && params.has("step"));
   const number = forkNumber ?? (legacy ? 4 : 10);
@@ -134,7 +136,7 @@ export function ReceiptTrail() {
   const total = trail.reduce((sum, stage) => sum + stage.receipts.length, 0);
   function select(nextFork: boolean, stage?: string) {
     const next = new URLSearchParams(params);
-    if (nextFork) next.set("run", String(forkNumber ?? 13));
+    if (nextFork) next.set("run", String(forkNumber ?? 22));
     else if (stage || legacy) next.set("run", legacy ? "4" : "10");
     else next.delete("run");
     if (stage) next.set("step", stage.toLowerCase());
@@ -250,8 +252,8 @@ export function ReceiptTrail() {
         </div>
       </div>
       <div className="row-between">
-        {number === 13 ? <span className="meta-txt">New raises use the same factory and version.</span>
-          : fork ? <Link className="accent-link" to={`/proof?run=13&step=${step.title.toLowerCase()}`}>See Run 13 on the current version</Link>
+        {number === 22 ? <span className="meta-txt">New raises use the same factory and version.</span>
+          : fork ? <Link className="accent-link" to={`/proof?run=22&step=${step.title.toLowerCase()}`}>See Run 22 on the current version</Link>
           : legacy ? <Link className="accent-link" to={dividendDemo}>See five checked payouts in Run 10</Link>
           : <Link className="accent-link" to={`/raise/${currentRaise.address}`}>See a raise on {launcherLabel(currentRaise.version)}</Link>}
         <Link className="accent-link meta-txt" to={fork ? "/create?target=fourmeme" : "/sandbox?tour=1"}>
@@ -260,6 +262,15 @@ export function ReceiptTrail() {
       </div>
       {!fork && <RecoveryPaths />}
     </section>
+  );
+}
+
+function Refunds({ run }: { run: CurrentRun }) {
+  return (
+    <div className="row-wrap">
+      {run.wallets.map((_, i) =>
+        <a key={i} className="accent-link" target="_blank" rel="noreferrer" href={txUrl(run.txHashes[`wallet${i + 1}.refund`])}>Refund {i + 1}</a>)}
+    </div>
   );
 }
 
@@ -280,30 +291,24 @@ function RecoveryPaths() {
             <div>
               <dt>Too few wallets</dt>
               <dd>
-                Refunds open without revealing the total. <Link to={`/raise/${crowd.run12.launcher}`} className="accent-link">Run 12</Link>: three of five needed wallets joined, and all three verified their restored balances.
-                <div className="row-wrap">
-                  {([1, 2, 3] as const).map(n =>
-                    <a key={n} className="accent-link" target="_blank" rel="noreferrer" href={txUrl(crowd.run12.txHashes[`wallet${n}.refund`])}>Refund {n}</a>)}
-                </div>
+                Refunds open. Neither the total nor the wallet count is published. <Link to={`/raise/${currentRuns.run18.launcher}`} className="accent-link">Run 18</Link>: three of five needed wallets joined, and all three verified their restored balances.
+                <Refunds run={currentRuns.run18} />
               </dd>
             </div>
             <div>
               <dt>Minimum missed</dt>
               <dd>
-                Claim after finalization. <Link to={`/raise/${runs.ev2.launcher}`} className="accent-link">Run 2</Link>: all three wallets verified their restored balances.
-                <div className="row-wrap">
-                  {[txHashes.ev2_wallet1_refund, txHashes.ev2_wallet2_refund, txHashes.ev2_wallet3_refund].map((hash, i) =>
-                    <a key={hash} className="accent-link" target="_blank" rel="noreferrer" href={txUrl(hash)}>Refund {i + 1}</a>)}
-                </div>
+                Refunds open and the total stays sealed. <Link to={`/raise/${currentRuns.run17.launcher}`} className="accent-link">Run 17</Link>: all three wallets verified their restored balances.
+                <Refunds run={currentRuns.run17} />
               </dd>
             </div>
             <div>
               <dt>Close stalled</dt>
-              <dd>Anyone can abort 7 days after close if still closing or checking MinCrowd. Each wallet then claims. Testnet proof pending.</dd>
+              <dd>Anyone can abort 7 days after close if Zama has not answered. Each wallet then claims. Testnet proof pending.</dd>
             </div>
             <div>
               <dt>Unwrap stalled</dt>
-              <dd>On v3.2.0 / openfour-v1.4.0 cancellable v2 wrappers, anyone can call abortLaunch() (cancelUnwrap) 24 hours after finalization to reopen refunds. Legacy v1 wrappers have no cancelUnwrap exit and wait on Zama’s service.</dd>
+              <dd>On cancellable v2 wrappers (v3.2.0 / openfour-v1.4.0 and later), anyone can call abortLaunch() (cancelUnwrap) 24 hours after finalization to reopen refunds. Legacy v1 wrappers have no cancelUnwrap exit and wait on Zama’s service.</dd>
             </div>
             <div>
               <dt>Launch rejected after unwrap</dt>
@@ -313,7 +318,7 @@ function RecoveryPaths() {
                 {" "}<Link to={`/raise/${runs.abortLaunch.launcher}`} className="accent-link">Raise A</Link> was deliberately left unlaunched: refund confirmed, balance not checked.</dd>
             </div>
           </dl>
-          <RecordedCheck run={2} />
+          <RecordedCheck run={17} />
         </section>
       </MotionCollapse>
     </>

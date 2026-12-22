@@ -20,7 +20,7 @@ import {
 import { addressUrl, shortHex } from "../lib/contracts";
 import { OF_DEFAULTS, OF_PRESETS, openFourRequest } from "../lib/create-request";
 import { describeError } from "../lib/friendly-error";
-import { formatDuration, validateRaiseForm, walletLimitWarning } from "../lib/raise-form-validation";
+import { NO_CROWD_NOTE, formatDuration, validateRaiseForm } from "../lib/raise-form-validation";
 import { ConnectPrompt } from "./ConnectPrompt";
 import { ConnectButton } from "./WalletConnection";
 import { waitForSuccess } from "../lib/wait-for-success";
@@ -32,14 +32,19 @@ const CORE_FIELDS: { name: string; label: string; wide?: boolean }[] = [
   { name: "minRaise", label: "Minimum to launch (WBNB)" },
   { name: "hardCap", label: "Maximum raise (WBNB)" },
   { name: "walletCap", label: "Per-wallet limit (WBNB)" },
+  { name: "minContributors", label: "Minimum crowd (0 for none, or 2+)" },
   { name: "saleDuration", label: "Open for (seconds)" },
 ];
+
+const FIELD_HINTS: Record<string, string> = {
+  hardCap: "The most that enters the pool. If more comes in, everyone gets the same part of theirs back, encrypted.",
+  minContributors: "Wallets that must each put in a real amount. If the raise misses this or the minimum to launch, its total is never opened and everyone can claim a refund.",
+};
 
 const ADV_FIELDS: { name: string; label: string; wide?: boolean }[] = [
   { name: "auditor", label: "Auditor address (optional)", wide: true },
   { name: "creatorBps", label: "Creator share (basis points, 0 for none)" },
   { name: "vestingDuration", label: "Creator share vesting (seconds, 0 for none)" },
-  { name: "minContributors", label: "Minimum material contributors (0 disables, or 2+)" },
 ];
 
 const FIELDS = [...CORE_FIELDS, ...ADV_FIELDS];
@@ -74,7 +79,6 @@ export function CreateOpenFour() {
     quoteAdapter: OPENFOUR_QUOTE_ADAPTER_ADDRESS,
     vaultFactory: "",
   });
-  const warning = !errors.walletCap ? walletLimitWarning(form) : null;
 
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
@@ -175,14 +179,17 @@ export function CreateOpenFour() {
               const hint =
                 f.name === "saleDuration" && !errors.saleDuration
                   ? formatDuration(duration)
-                  : f.name === "walletCap" && !error
-                    ? warning
+                  : f.name === "minContributors" && !error && Number(form.minContributors) === 0
+                    ? NO_CROWD_NOTE
                     : null;
               return (
                 <div key={f.name} className={`field-group${f.wide ? " wb-field--wide" : ""}`}>
-                  <label htmlFor={`create-of-${f.name}`} className="label-txt">
-                    {f.label}
-                  </label>
+                  <div className="with-hint">
+                    <label htmlFor={`create-of-${f.name}`} className="label-txt">
+                      {f.label}
+                    </label>
+                    {FIELD_HINTS[f.name] && <Hint label={`About ${f.name}`}>{FIELD_HINTS[f.name]}</Hint>}
+                  </div>
                   <input
                     id={`create-of-${f.name}`}
                     type="text"
@@ -235,9 +242,6 @@ export function CreateOpenFour() {
                         <label htmlFor={`create-of-${f.name}`} className="label-txt">
                           {f.label}
                         </label>
-                        {f.name === "minContributors" && <Hint label="About the minimum crowd">
-                          0 for none. With 2 or more, the total stays sealed if fewer wallets put in enough.
-                        </Hint>}
                       </div>
                       <input
                         id={`create-of-${f.name}`}

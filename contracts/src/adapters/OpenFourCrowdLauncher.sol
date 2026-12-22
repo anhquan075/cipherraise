@@ -24,9 +24,13 @@ interface IConfidentialWrapper {
 /// @notice The two OpenFour `Core` calls this launcher makes.
 interface IOpenFourCore {
     function createToken(bytes calldata createArgs, bytes calldata signature) external payable returns (address);
-    function buyByBudget(address token, uint256 maxPayAmount, uint256 minAmountOut, uint256 options, bytes calldata proof)
-        external
-        payable;
+    function buyByBudget(
+        address token,
+        uint256 maxPayAmount,
+        uint256 minAmountOut,
+        uint256 options,
+        bytes calldata proof
+    ) external payable;
 }
 
 /// @notice Mirror of the `createArgs` tuple OpenFour's toolkit encodes (see `scripts/openfour-fork-deploy.md`).
@@ -64,7 +68,7 @@ struct OpenFourRaiseConfig {
     string symbol;
     string meta;
     uint64 minRaise; // 6-decimal confidential units
-    uint64 hardCap; // 6-decimal confidential units
+    uint64 hardCap; // 6-decimal confidential units; most that is spent on the buy, the rest is returned pro rata
     uint64 walletCap; // 6-decimal confidential units
     uint32 saleDuration; // seconds from initialize ([MIN_SALE_DURATION, MAX_SALE_DURATION])
     address quoteAdapter;
@@ -76,7 +80,7 @@ struct OpenFourRaiseConfig {
     uint256 maxSupply; // token units (18 decimals), at most MAX_COMMITTED_SUPPLY
     uint256 saleAmount; // token units sold on the curve, at most maxSupply
     bytes32 paramsHash; // keccak256(abi.encode(the six params blobs)); required, so every raise pins its blobs
-    uint16 minContributors; // 0 disables CheckingCrowd; >1 requires (minContributors - 1) * walletCap < hardCap
+    uint16 minContributors; // wallets that must each contribute at least `minCountedUnit`; 0 for no minimum crowd
 }
 
 /// @title OpenFourCrowdLauncher
@@ -96,8 +100,7 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         Closing,
         Refunding,
         Unwrapping,
-        Launched,
-        CheckingCrowd
+        Launched
     }
 
     uint32 public constant MIN_SALE_DURATION = 60;
@@ -123,15 +126,16 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     ///         and only hand more quote back to contributors, but a very thin raise makes a token with little
     ///         liquidity behind it, so the signature holder may not choose one.
     uint256 public constant MIN_RAISE_BPS = 9_000;
+    /// @notice Smallest committed sale: one whole token. Below it every encrypted share could round to zero.
+    uint256 public constant MIN_SALE_AMOUNT = 1 ether;
     /// @notice Largest committed `maxSupply` (1e13 tokens of 18 decimals). Keeps every share inside the uint64
     ///         units the confidential wrapper holds (rate 1e12).
     uint256 public constant MAX_COMMITTED_SUPPLY = 10_000_000_000_000 ether;
 
     bytes32 private constant EIP712_DOMAIN_TYPEHASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
-    bytes32 public constant CLAIM_TO_TYPEHASH = keccak256(
-        "ClaimTo(address contributor,address recipient,address relayer,uint256 nonce,uint256 deadline)"
-    );
+    bytes32 public constant CLAIM_TO_TYPEHASH =
+        keccak256("ClaimTo(address contributor,address recipient,address relayer,uint256 nonce,uint256 deadline)");
 
     address public openFourCore;
     uint256 public presetId;
@@ -161,7 +165,8 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     string public meta;
 
     euint64 private eWalletCap;
-    euint64 private eHardCap;
+    /// @notice Running encrypted total while the raise is open. `close()` replaces it with the gated value that
+    ///         becomes public: the total when the raise met its minimums, an encrypted zero otherwise.
     euint64 public totalRaised;
     mapping(address contributor => euint64 amount) public contributions;
     /// @dev Per-contributor `FLAG_*` bits, packed so each contributor pays for one fresh slot instead of four.
@@ -182,19 +187,16 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
 
     /// @notice Quote (underlying wei) the buy did not spend: what `Core` handed back after the curve sold out.
     uint256 public leftoverWei;
-    /// @notice The whole cQuote units of `leftoverWei`, wrapped and held for contributors. The part below one
-    ///         unit (under `rate` wei) stays in the launcher as plain dust.
+    /// @notice cQuote units held for contributors: the whole units of `leftoverWei`, wrapped, plus `excessUnits()`.
+    ///         The part of `leftoverWei` below one unit (under `rate` wei) stays in the launcher as plain dust.
     uint64 public leftoverUnits;
 
     euint64 private eZero;
     uint16 public minContributors;
     uint64 public minCountedUnit;
-    bool public crowdFailed;
     euint64 public nonzeroCount;
 
     event Contributed(address indexed contributor);
-    event CrowdCheckOpened(bytes32 indexed countHandle);
-    event CrowdConfirmed(uint64 plainCount, bool passed);
     event RaiseClosed(bytes32 indexed totalHandle);
     event UnwrapInitiated(bytes32 indexed unwrapRequestId, uint64 plainTotal);
     event RaiseFinalized(uint64 plainTotal, RaiseState indexed nextState);
@@ -265,9 +267,6 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         if (c.minRaise == 0 || c.hardCap < c.minRaise || c.walletCap == 0 || c.walletCap > c.hardCap) {
             revert InvalidCaps();
         }
-        if (c.minContributors > 1 && uint256(c.walletCap) * uint256(c.minContributors - 1) >= uint256(c.hardCap)) {
-            revert InvalidCaps();
-        }
         if (c.saleDuration < MIN_SALE_DURATION || c.saleDuration > MAX_SALE_DURATION) {
             revert InvalidDuration(c.saleDuration);
         }
@@ -293,8 +292,8 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         // OpenFour's Core pulls an ERC-20 quote by allowance, so a native-BNB adapter is not supported here.
         if (IQuoteAdapter(c.quoteAdapter).isNative()) revert NativeQuoteUnsupported();
         if (
-            c.presetId == 0 || c.saleAmount == 0 || c.saleAmount > c.maxSupply || c.maxSupply > MAX_COMMITTED_SUPPLY
-                || c.paramsHash == bytes32(0)
+            c.presetId == 0 || c.saleAmount < MIN_SALE_AMOUNT || c.saleAmount > c.maxSupply
+                || c.maxSupply > MAX_COMMITTED_SUPPLY || c.paramsHash == bytes32(0)
         ) {
             revert InvalidToken();
         }
@@ -324,8 +323,7 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         walletCap = c.walletCap;
         minContributors = c.minContributors;
         if (c.minContributors != 0) {
-            uint256 unit = uint256(c.minRaise) / (uint256(c.minContributors) * 4);
-            minCountedUnit = uint64(unit == 0 ? 1 : unit);
+            minCountedUnit = ShareMath.countedUnit(c.minRaise, c.walletCap, c.minContributors);
         }
 
         name = c.name;
@@ -333,20 +331,19 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         meta = c.meta;
 
         eWalletCap = FHE.asEuint64(c.walletCap);
-        eHardCap = FHE.asEuint64(c.hardCap);
         totalRaised = FHE.asEuint64(0);
         eZero = FHE.asEuint64(0);
         nonzeroCount = eZero;
         FHE.allowThis(eWalletCap);
-        FHE.allowThis(eHardCap);
         FHE.allowThis(totalRaised);
         FHE.allowThis(eZero);
     }
 
     /// @inheritdoc IERC7984Receiver
-    /// @notice Credits an encrypted contribution if within `walletCap` and `hardCap` using
-    ///         overflow-safe remaining headroom (`cap - current`); otherwise returns an encrypted
-    ///         `false` so `cQuote` refunds the sender without reverting.
+    /// @notice Credits an encrypted contribution if within `walletCap` using overflow-safe remaining headroom
+    ///         (`cap - current`); otherwise returns an encrypted `false` so `cQuote` refunds the sender without
+    ///         reverting. The hard cap plays no part here: a refusal that depended on it would tell the sender
+    ///         the running total.
     /// @dev Security invariant: NEVER transfer, unwrap, or burn `cQuote` inside this hook, because OZ
     ///      `ERC7984._transferAndCall` relies on the launcher holding `amount` to execute refunds on `ok == false`.
     function onConfidentialTransferReceived(address, address from, euint64 amount, bytes calldata)
@@ -373,15 +370,12 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     }
 
     function _applyEncryptedContribution(address from, euint64 amount) private returns (ebool ok) {
-        // Overflow-proof headroom checks: `prev <= eWalletCap` and `totalRaised <= eHardCap` hold
-        // inductively from initialize(), so `FHE.sub` never underflows and modular uint64 wrap-around
-        // in `FHE.add` cannot bypass either cap.
+        // `prev <= eWalletCap` holds inductively from initialize(), so `FHE.sub` never underflows. The running
+        // total cannot wrap either: it equals cQuote this launcher holds, and the wrapper caps its supply at
+        // `type(uint64).max`.
         euint64 prev = contributions[from];
         bool hasPrev = FHE.isInitialized(prev);
-        ok = FHE.and(
-            FHE.le(amount, hasPrev ? FHE.sub(eWalletCap, prev) : eWalletCap),
-            FHE.le(amount, FHE.sub(eHardCap, totalRaised))
-        );
+        ok = FHE.le(amount, hasPrev ? FHE.sub(eWalletCap, prev) : eWalletCap);
 
         euint64 amountOk = FHE.select(ok, amount, eZero);
         euint64 updatedContrib = hasPrev ? FHE.add(prev, amountOk) : amountOk;
@@ -405,48 +399,29 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         }
     }
 
-    /// @notice Permissionless close after `saleDeadline`; checks `nonzeroCount` first when `minContributors > 0`.
+    /// @notice Permissionless close after `saleDeadline`. Compares the total with `minRaise` and the crowd with
+    ///         `minContributors` under encryption and opens one value: the total if both hold, zero otherwise.
+    ///         Neither the crowd count nor, on failure, the total or the missed minimum is ever disclosed.
     function close() external {
         if (state != RaiseState.Open) revert InvalidState();
         if (block.timestamp < saleDeadline) revert SaleStillOpen();
 
         closedAt = uint64(block.timestamp);
-        if (minContributors != 0) {
-            state = RaiseState.CheckingCrowd;
-            FHE.makePubliclyDecryptable(nonzeroCount);
-            emit CrowdCheckOpened(euint64.unwrap(nonzeroCount));
-        } else {
-            state = RaiseState.Closing;
-            FHE.makePubliclyDecryptable(totalRaised);
-            emit RaiseClosed(euint64.unwrap(totalRaised));
-        }
+        state = RaiseState.Closing;
+
+        ebool met = FHE.ge(totalRaised, minRaise);
+        if (minContributors != 0) met = FHE.and(met, FHE.ge(nonzeroCount, minContributors));
+        euint64 gated = FHE.select(met, totalRaised, eZero);
+        totalRaised = gated;
+        FHE.allowThis(gated);
+        FHE.makePubliclyDecryptable(gated);
+        emit RaiseClosed(euint64.unwrap(gated));
     }
 
-    /// @notice Verify the KMS decryption of `nonzeroCount` before exposing `totalRaised`.
-    function confirmCrowd(uint64 plainCount, bytes calldata decryptionProof) external nonReentrant {
-        if (state != RaiseState.CheckingCrowd) revert InvalidState();
-
-        bytes32[] memory handles = new bytes32[](1);
-        handles[0] = euint64.unwrap(nonzeroCount);
-        FHE.checkSignatures(handles, abi.encode(plainCount), decryptionProof);
-
-        if (plainCount < minContributors) {
-            crowdFailed = true;
-            state = RaiseState.Refunding;
-            emit CrowdConfirmed(plainCount, false);
-        } else {
-            closedAt = uint64(block.timestamp);
-            state = RaiseState.Closing;
-            FHE.makePubliclyDecryptable(totalRaised);
-            emit CrowdConfirmed(plainCount, true);
-            emit RaiseClosed(euint64.unwrap(totalRaised));
-        }
-    }
-
-    /// @notice Permissionless finalization verifying KMS decryption proof over `totalRaised`.
-    /// @dev When `plainTotal >= minRaise`, initiates `cQuote.unwrap(...)` so a keeper can run
-    ///      `cQuote.finalizeUnwrap(...)` and then call `launch()`.
-    /// @param plainTotal Decrypted aggregate raised amount (6 decimals) signed by Zama KMS.
+    /// @notice Permissionless finalization verifying the KMS decryption proof over the gated `totalRaised`.
+    /// @dev Zero means a minimum was missed and opens refunds. Otherwise unwraps at most `hardCap` so a keeper can
+    ///      run `cQuote.finalizeUnwrap(...)` and then call `launch()`; `excessUnits()` stays here as cQuote.
+    /// @param plainTotal Decrypted gated total (6 decimals) signed by Zama KMS.
     /// @param decryptionProof KMS EIP-712 threshold signature bundle checked against `totalRaised`.
     function finalize(uint64 plainTotal, bytes calldata decryptionProof) external nonReentrant {
         if (state != RaiseState.Closing) revert InvalidState();
@@ -463,14 +438,16 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         } else {
             state = RaiseState.Unwrapping;
             address _cQuote = cQuote;
-            FHE.allowTransient(totalRaised, _cQuote);
-            unwrapRequestId = IConfidentialWrapper(_cQuote).unwrap(address(this), address(this), totalRaised);
-            emit UnwrapInitiated(unwrapRequestId, plainTotal);
+            uint64 buyUnits = plainTotal - excessUnits();
+            euint64 amount = FHE.asEuint64(buyUnits);
+            FHE.allowTransient(amount, _cQuote);
+            unwrapRequestId = IConfidentialWrapper(_cQuote).unwrap(address(this), address(this), amount);
+            emit UnwrapInitiated(unwrapRequestId, buyUnits);
         }
         emit RaiseFinalized(plainTotal, state);
     }
 
-    /// @notice Create the token on OpenFour and buy with the whole revealed total, once the unwrapped quote has
+    /// @notice Create the token on OpenFour and buy with the revealed total, up to `hardCap`, once the unwrapped quote has
     ///         arrived. The buy must sell the curve out (so OpenFour can migrate the token); anything less reverts.
     ///         Then wrap everything bought (less the creator tranche) into the `cTOKEN` share token, and wrap the
     ///         quote `Core` handed back into cQuote for `claimLeftoverTo`.
@@ -485,7 +462,7 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         if (state != RaiseState.Unwrapping) revert InvalidState();
 
         IQuoteAdapter adapter = IQuoteAdapter(quoteAdapter);
-        uint256 quoteWei = ShareMath.quoteToWei(revealedTotal, adapter.rate());
+        uint256 quoteWei = _buyQuoteWei(adapter);
         address underlying = adapter.underlyingToken();
         if (IERC20(underlying).balanceOf(address(this)) < quoteWei) revert QuoteNotUnwrapped();
 
@@ -524,13 +501,14 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         bought = IERC20(token_).balanceOf(address(this)) - tokenBefore;
     }
 
-    /// @dev Wraps the whole cQuote units of the unspent quote, held by this launcher until contributors claim it.
-    ///      `units <= revealedTotal` because `leftover <= quoteWei`, so it fits in uint64.
+    /// @dev Wraps the whole cQuote units of the unspent quote and adds the excess above the hard cap, which never left
+    ///      cQuote. This launcher holds both until contributors claim them. The sum is at most `revealedTotal`, so it
+    ///      fits in uint64.
     function _wrapLeftover(address underlying, uint256 rate, uint256 leftover) private {
         leftoverWei = leftover;
         uint64 units = uint64(leftover / rate);
+        leftoverUnits = units + excessUnits();
         if (units == 0) return;
-        leftoverUnits = units;
         address _cQuote = cQuote;
         uint256 wrapWei = uint256(units) * rate;
         SafeTransferLib.safeApproveWithRetry(underlying, _cQuote, wrapWei);
@@ -577,16 +555,14 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
 
     function _deployAndWrapShareToken(address token_) private returns (address wrappedShare) {
         CoprocessorConfig memory cfg = _fheConfig;
-        wrappedShare = IShareTokenDeployer(shareTokenDeployer).deployShareToken(
-            string.concat("Confidential ", name), string.concat("c", symbol), IERC20(token_), cfg
-        );
+        wrappedShare = IShareTokenDeployer(shareTokenDeployer)
+            .deployShareToken(string.concat("Confidential ", name), string.concat("c", symbol), IERC20(token_), cfg);
         uint256 reserve = reservedTokens;
         uint256 tranche = creatorTranche();
         if (tranche != 0) {
             uint32 duration = vestingDuration;
-            address wallet = IShareTokenDeployer(shareTokenDeployer).deployVestingWallet(
-                creator, uint64(block.timestamp), duration
-            );
+            address wallet =
+                IShareTokenDeployer(shareTokenDeployer).deployVestingWallet(creator, uint64(block.timestamp), duration);
             vestingWallet = wallet;
             SafeTransferLib.safeTransfer(token_, wallet, tranche);
             emit CreatorTrancheVested(wallet, tranche, uint64(block.timestamp), duration);
@@ -610,7 +586,7 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         if (block.timestamp < finalizedAt + ABORT_LAUNCH_DELAY) revert AbortDelayNotElapsed();
 
         IQuoteAdapter adapter = IQuoteAdapter(quoteAdapter);
-        uint256 quoteWei = ShareMath.quoteToWei(revealedTotal, adapter.rate());
+        uint256 quoteWei = _buyQuoteWei(adapter);
         address underlying = adapter.underlyingToken();
         address _cQuote = cQuote;
         state = RaiseState.Refunding;
@@ -630,11 +606,7 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
     function domainSeparator() public view returns (bytes32) {
         return keccak256(
             abi.encode(
-                EIP712_DOMAIN_TYPEHASH,
-                keccak256("CipherRaiseLauncher"),
-                keccak256("3"),
-                block.chainid,
-                address(this)
+                EIP712_DOMAIN_TYPEHASH, keccak256("CipherRaiseLauncher"), keccak256("3"), block.chainid, address(this)
             )
         );
     }
@@ -671,9 +643,7 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         if (block.timestamp > deadline) revert SignatureExpired();
 
         uint256 nonce = claimNonces[contributor]++;
-        bytes32 structHash = keccak256(
-            abi.encode(CLAIM_TO_TYPEHASH, contributor, recipient, relayer, nonce, deadline)
-        );
+        bytes32 structHash = keccak256(abi.encode(CLAIM_TO_TYPEHASH, contributor, recipient, relayer, nonce, deadline));
         bytes32 digest = keccak256(abi.encodePacked("\x19\x01", domainSeparator(), structHash));
         if (!SignatureCheckerLib.isValidSignatureNowCalldata(contributor, digest, signature)) {
             revert InvalidSignature();
@@ -699,7 +669,7 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         emit Claimed(contributor, recipient);
     }
 
-    /// @notice Send the caller's share of the quote the buy did not spend to `recipient`, encrypted:
+    /// @notice Send the caller's share of the quote that was not spent (Core's leftover and any excess) to `recipient`, encrypted:
     ///         `floor(contribution * leftoverUnits / revealedTotal)` cQuote units, so the claims never exceed what
     ///         the launcher holds. Separate from `claim` so each transaction keeps its FHE work small.
     /// @param recipient Destination address receiving the encrypted cQuote.
@@ -724,7 +694,7 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
 
     /// @notice Safety escape hatch if Zama KMS decryption never finalizes within `CLOSE_TIMEOUT`.
     function abortStalledClose() external {
-        if (state != RaiseState.Closing && state != RaiseState.CheckingCrowd) revert InvalidState();
+        if (state != RaiseState.Closing) revert InvalidState();
         if (block.timestamp < closedAt + CLOSE_TIMEOUT) revert CloseNotTimedOut();
 
         state = RaiseState.Refunding;
@@ -774,9 +744,21 @@ contract OpenFourCrowdLauncher is Initializable, ReentrancyGuard, IERC7984Receiv
         return _contributorFlags[contributor] & FLAG_LEFTOVER_CLAIMED != 0;
     }
 
+    /// @notice Units contributed above `hardCap`. They never reach the buy; `claimLeftoverTo` returns them pro rata
+    ///         with the quote the buy did not spend. Zero until the total is revealed.
+    function excessUnits() public view returns (uint64) {
+        uint64 total = revealedTotal;
+        uint64 cap = hardCap;
+        return total > cap ? total - cap : 0;
+    }
+
+    function _buyQuoteWei(IQuoteAdapter adapter) private view returns (uint256) {
+        return ShareMath.quoteToWei(revealedTotal - excessUnits(), adapter.rate());
+    }
+
     /// @notice Semantic implementation version.
     /// @return Semantic version string of this launcher implementation.
     function version() external pure returns (string memory) {
-        return "openfour-v1.4.0";
+        return "openfour-v1.5.0";
     }
 }

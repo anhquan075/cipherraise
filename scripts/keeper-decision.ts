@@ -1,7 +1,7 @@
 // Pure decision logic for the CipherRaise keeper: given a snapshot of one launcher, say which
 // permissionless call (if any) moves it forward. No chain access here, so it can be unit tested.
 
-/** Mirrors `ConfidentialCrowdLauncher.RaiseState` (v3.2.0 appends `CheckingCrowd = 5`). */
+/** Mirrors `ConfidentialCrowdLauncher.RaiseState`. Only a v3.2.0 raise enters `CheckingCrowd`. */
 export const RaiseState = {
   Open: 0,
   Closing: 1,
@@ -10,6 +10,12 @@ export const RaiseState = {
   Launched: 4,
   CheckingCrowd: 5,
 } as const;
+
+/**
+ * What a raise unwraps and puts in the pool: never more than the hard cap. Since v3.3.0 the total can be above it and
+ * the rest goes back to contributors as sealed money. Earlier versions refuse such a total, so the rule fits them too.
+ */
+export const poolUnits = (revealedTotal: bigint, hardCap: bigint) => (revealedTotal > hardCap ? hardCap : revealedTotal);
 
 export interface LauncherSnapshot {
   state: number;
@@ -27,7 +33,7 @@ export interface LauncherSnapshot {
 export type KeeperAction =
   | { kind: "wait"; reason: string; seconds: bigint }
   | { kind: "close" }
-  /** v3.2.0 CheckingCrowd: confirm encrypted unique-contributor count before revealing totalRaised. */
+  /** v3.2.0 only: publish the wallet count before the total. Since v3.3.0 `close` checks both under encryption. */
   | { kind: "confirmCrowd"; abortIfFails: boolean }
   /** `abortIfFails`: the KMS has had longer than `CLOSE_TIMEOUT`, so a failed finalize ends in a refund. */
   | { kind: "finalize"; abortIfFails: boolean }

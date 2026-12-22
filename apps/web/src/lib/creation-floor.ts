@@ -41,3 +41,9 @@ export function checkMinimumRaise(minRaiseMicro: bigint, multiplierBps: number):
       "This app adds 30% to the estimated Flap floor. The floor can change before launch.",
   };
 }
+
+/** For a raise made with another tool: the factory accepts a minimum so low that Flap will refuse the launch. */
+export function launchFloorWarning(raise: { launcherKind: "flap" | "openfour"; isNativeQuote: boolean; minRaise: bigint }): string | null {
+  if (raise.launcherKind !== "flap" || raise.isNativeQuote || raise.minRaise >= MEASURED_FLOOR_MICRO) return null;
+  return "The minimum may be too small for Flap to launch. If it is, the total still becomes public and everyone can claim a refund after 24 hours.";
+}

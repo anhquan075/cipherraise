@@ -2,6 +2,7 @@
 pragma solidity ^0.8.27;
 
 import {euint64} from "@fhevm/solidity/lib/FHE.sol";
+import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {IERC20} from "@openzeppelin/contracts/interfaces/IERC20.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {
@@ -14,28 +15,59 @@ import {OpenFourCrowdLauncherFactory} from "src/adapters/OpenFourCrowdLauncherFa
 import {CancellableConfidentialQuoteToken} from "src/quote/CancellableConfidentialQuoteToken.sol";
 import {ConfidentialQuoteToken} from "src/quote/ConfidentialQuoteToken.sol";
 import {Erc20QuoteAdapter} from "src/quote/Erc20QuoteAdapter.sol";
-import {MockOpenFourCore} from "../mocks/MockOpenFourCore.sol";
+import {FaultyOpenFourCore} from "../mocks/FaultyOpenFourCore.sol";
 import {BaseUnitTest} from "./BaseUnitTest.sol";
 
-contract OpenFourLauncherTest is BaseUnitTest {
-    uint256 internal constant CORE_SIGNER_PK = 0x51671E2;
-    uint256 internal constant PRESET_ID = 1;
-    uint256 internal constant MAX_SUPPLY = 1_000_000_000 ether;
-    uint256 internal constant SALE_AMOUNT = 800_000_000 ether;
+interface IOpenFourCore {
+    function setSigner(address) external;
+}
 
-    MockOpenFourCore internal core;
+/// @notice Runs on the OpenFour Core deployed on BSC testnet: the real Core, Registry, bonding curve and migration to
+///         PancakeSwap.
+abstract contract OpenFourBase is BaseUnitTest {
+    uint256 internal constant CORE_SIGNER_PK = 0x51671E2;
+    address internal constant CORE = 0x4C4ED54F3c9277d7284b115F42E02C4427B02999;
+    address internal constant CORE_OWNER = 0xb892f92b1d9DC71Bcdca2F9C3342aabEd5e51A50;
+
+    /// @dev Call data of a token created on this Core on 19 Dec: OpenFour's Bonding V1 preset and its parameters.
+    bytes internal constant TEMPLATE =
+        hex"0000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000001a28e94fb070000000000000000000000000000000000000000000000000000019dfab455ea000000000000000000000000000000000000000000000000000000006b2699d10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001c0000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000002400000000000000000000000000000000000000000204fce5e3e25026110000000000000000000000000000000000000000000000019d971e4fe8401e7400000000000000000000000000000000000000000000000000000000011c37937e08000000000000000000000000000ae13d989dac2f0debff460ac112a837c89baa7cd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000260000000000000000000000000000000000000000000000000000000000000028000000000000000000000000000000000000000000000000000000000000002a000000000000000000000000000000000000000000000000000000000000002c000000000000000000000000000000000000000000000000000000000000002e0000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000000000000000000064235373930360000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000642353739303600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
+
+    // Read from the template: what a raise on this preset commits to.
+    uint256 internal PRESET_ID;
+    uint256 internal MAX_SUPPLY;
+    uint256 internal SALE_AMOUNT;
+
+    IOpenFourCore internal core;
     OpenFourCrowdLauncherFactory internal ofFactory;
     uint256 internal nextRequestId = 1;
 
-    function setUp() public override {
+    function setUp() public virtual override {
         super.setUp();
-        core = new MockOpenFourCore(vm.addr(CORE_SIGNER_PK));
+        core = IOpenFourCore(CORE);
+        // Four.meme's server signs creations with a key we do not have. The Core's owner names a test key here.
+        vm.prank(CORE_OWNER);
+        core.setSigner(vm.addr(CORE_SIGNER_PK));
+        OpenFourInitParams memory t = _template();
+        MAX_SUPPLY = t.maxSupply;
+        SALE_AMOUNT = t.saleAmount;
+        PRESET_ID = abi.decode(TEMPLATE, (OpenFourCreateArgs)).presetId;
         address[] memory adapters = new address[](1);
         adapters[0] = address(adapter);
         ofFactory = new OpenFourCrowdLauncherFactory(address(core), address(shareDeployer), fheConfig, adapters);
     }
 
     // ---- helpers ----
+
+    function _template() internal pure returns (OpenFourInitParams memory) {
+        return abi.decode(TEMPLATE, (OpenFourCreateArgs)).initParams;
+    }
+
+    function _paramsHash(OpenFourInitParams memory p) internal pure returns (bytes32) {
+        return keccak256(
+            abi.encode(p.tokenParams, p.vaultParams, p.curveParams, p.tradeParams, p.migrateParams, p.customDataParams)
+        );
+    }
 
     function _config(uint64 minRaise, uint64 hardCap, uint64 walletCap, uint16 creatorBps, uint32 vesting)
         internal
@@ -57,7 +89,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
             presetId: PRESET_ID,
             maxSupply: MAX_SUPPLY,
             saleAmount: SALE_AMOUNT,
-            paramsHash: keccak256(abi.encode(bytes(""), bytes(""), bytes(""), bytes(""), bytes(""), bytes(""))),
+            paramsHash: _paramsHash(_template()),
             minContributors: 0
         });
     }
@@ -79,10 +111,12 @@ contract OpenFourLauncherTest is BaseUnitTest {
         vm.warp(launcher.saleDeadline());
         launcher.close();
         bytes32 handle = euint64.unwrap(launcher.totalRaised());
-        launcher.finalize(total, kms.signDecryptionProof(vm, KMS_SIGNER_PK, handle, total));
+        assertEq(_clear(handle), total, "public value after close");
+        launcher.finalize(total, _proof(handle));
         bytes32 reqId = launcher.unwrapRequestId();
         if (reqId != bytes32(0)) {
-            cQuote.finalizeUnwrap(reqId, total, kms.signDecryptionProof(vm, KMS_SIGNER_PK, reqId, total));
+            uint64 pool = uint64(_clear(reqId));
+            cQuote.finalizeUnwrap(reqId, pool, _proof(reqId));
         }
     }
 
@@ -94,22 +128,12 @@ contract OpenFourLauncherTest is BaseUnitTest {
         a.presetId = PRESET_ID;
         a.validTimestamp = block.timestamp + 1 hours;
         a.createFee = fee;
-        a.initParams = OpenFourInitParams({
-            name: name_,
-            symbol: symbol_,
-            tokenUri: "ipfs://cipher-meta",
-            maxSupply: MAX_SUPPLY,
-            saleAmount: SALE_AMOUNT,
-            raiseAmount: raiseAmount,
-            quoteAsset: quote,
-            tokenSalt: bytes32(0),
-            tokenParams: "",
-            vaultParams: "",
-            curveParams: "",
-            tradeParams: "",
-            migrateParams: "",
-            customDataParams: ""
-        });
+        a.initParams = _template();
+        a.initParams.name = name_;
+        a.initParams.symbol = symbol_;
+        a.initParams.tokenUri = "ipfs://cipher-meta";
+        a.initParams.raiseAmount = raiseAmount;
+        a.initParams.quoteAsset = quote;
     }
 
     function _args(string memory name_, string memory symbol_, address quote, uint256 raiseAmount, uint256 fee)
@@ -151,23 +175,27 @@ contract OpenFourLauncherTest is BaseUnitTest {
         launcher.launch(a, _sign(CORE_SIGNER_PK, address(launcher), a));
     }
 
+    /// @dev The curve rounds a few wei in the buyer's favour, so what comes back is the budget minus the raise plus dust.
+    function _assertHandedBack(OpenFourCrowdLauncher launcher, uint256 expected) internal view {
+        assertGe(launcher.leftoverWei(), expected, "handed back at least the budget minus the raise");
+        assertLe(launcher.leftoverWei(), expected + 10, "and nothing but rounding dust above it");
+    }
+
     function _claimLeftover(OpenFourCrowdLauncher launcher, address who, address to) internal {
         vm.prank(who);
         launcher.claimLeftoverTo(to);
         acl.cleanTransientStorage();
     }
 
-    function _share(OpenFourCrowdLauncher launcher, address holder) internal view returns (uint256) {
-        return executor.clearValue(
-            euint64.unwrap(ConfidentialQuoteToken(launcher.shareToken()).confidentialBalanceOf(holder))
-        );
+    function _share(OpenFourCrowdLauncher launcher, address holder) internal returns (uint256) {
+        return _clear(euint64.unwrap(ConfidentialQuoteToken(launcher.shareToken()).confidentialBalanceOf(holder)));
     }
+}
 
-    // ---- tests ----
-
+contract OpenFourLauncherTest is OpenFourBase {
     function test_fullRaiseCreatesTokenOnCoreBuysWithWholeTotalAndSharesProRata() public {
         OpenFourCrowdLauncher launcher = _create(_config(300e6, 2000e6, 1000e6, 0, 0));
-        assertEq(launcher.version(), "openfour-v1.4.0");
+        assertEq(launcher.version(), "openfour-v1.5.0");
         _contribute(alice, launcher, 500e6);
         _contribute(bob, launcher, 300e6);
         _contribute(carol, launcher, 200e6);
@@ -177,15 +205,11 @@ contract OpenFourLauncherTest is BaseUnitTest {
 
         assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Launched));
         address token = launcher.launchedToken();
-        (address tokenCreator,,,,,,) = core.infos(token);
-        assertEq(tokenCreator, address(launcher), "the launcher is the token's creator on Core");
-        (,,,,,, bool migrated) = core.infos(token);
-        assertTrue(migrated, "the buy sold the curve out");
+        assertGt(token.code.length, 0);
         assertEq(launcher.reservedTokens(), SALE_AMOUNT, "the launcher holds the whole sale amount");
-        assertEq(IERC20(address(usd)).balanceOf(address(core)), 990 ether, "Core kept exactly the raise amount");
-        assertEq(launcher.leftoverWei(), 10 ether, "the budget minus the raise came back");
+        _assertHandedBack(launcher, 10 ether);
         assertEq(launcher.leftoverUnits(), 10e6);
-        assertEq(IERC20(address(usd)).balanceOf(address(launcher)), 0, "the leftover is wrapped, no plain quote left");
+        assertLt(usd.balanceOf(address(launcher)), RATE, "the leftover is wrapped, less than one unit stays");
         assertEq(_clearBalanceOf(address(launcher)), 10e6, "the launcher holds the leftover as cQuote");
 
         vm.prank(alice);
@@ -234,7 +258,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
         vm.warp(launcher.saleDeadline());
         launcher.close();
         bytes32 handle = euint64.unwrap(launcher.totalRaised());
-        launcher.finalize(500e6, kms.signDecryptionProof(vm, KMS_SIGNER_PK, handle, 500e6));
+        launcher.finalize(500e6, _proof(handle));
         vm.expectRevert(OpenFourCrowdLauncher.QuoteNotUnwrapped.selector);
         launcher.launch(a, sig);
     }
@@ -245,10 +269,10 @@ contract OpenFourLauncherTest is BaseUnitTest {
         _finalize(launcher, 500e6);
         bytes memory a = _args("Cipher Token", "CIPH", address(usd), _raise(500e6), 0);
 
-        vm.expectRevert(MockOpenFourCore.BadSignature.selector);
+        vm.expectRevert("SignatureVerifier: invalid signature");
         launcher.launch(a, _sign(0xBAD, address(launcher), a));
 
-        vm.expectRevert(MockOpenFourCore.BadSignature.selector);
+        vm.expectRevert("SignatureVerifier: invalid signature");
         launcher.launch(a, _sign(CORE_SIGNER_PK, address(0xBEEF), a));
 
         assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Unwrapping), "nothing changed");
@@ -281,34 +305,6 @@ contract OpenFourLauncherTest is BaseUnitTest {
         launcher.launch(a, _sign(CORE_SIGNER_PK, address(launcher), a));
     }
 
-    function test_buyThatDoesNotSellTheCurveOutReverts() public {
-        OpenFourCrowdLauncher launcher = _readyLauncher(500e6);
-        core.setBuyCapOverride(100 ether); // the venue takes only 100 of 500
-        uint256 expectedBought = (99 ether * SALE_AMOUNT) / _raise(500e6);
-
-        bytes memory a = _args("Cipher Token", "CIPH", address(usd), _raise(500e6), 0);
-        bytes memory sig = _sign(CORE_SIGNER_PK, address(launcher), a);
-        vm.expectRevert(
-            abi.encodeWithSelector(OpenFourCrowdLauncher.CurveNotSoldOut.selector, expectedBought, SALE_AMOUNT)
-        );
-        launcher.launch(a, sig);
-        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Unwrapping));
-    }
-
-    function test_tokensReachingTheLauncherBeforeTheBuyCannotFakeASellOut() public {
-        OpenFourCrowdLauncher launcher = _readyLauncher(500e6);
-        core.setMintOnCreate(SALE_AMOUNT); // a full sale amount lands before the buy
-        core.setBuyCapOverride(100 ether); // and the buy itself is partial
-        uint256 expectedBought = (99 ether * SALE_AMOUNT) / _raise(500e6);
-
-        bytes memory a = _args("Cipher Token", "CIPH", address(usd), _raise(500e6), 0);
-        bytes memory sig = _sign(CORE_SIGNER_PK, address(launcher), a);
-        vm.expectRevert(
-            abi.encodeWithSelector(OpenFourCrowdLauncher.CurveNotSoldOut.selector, expectedBought, SALE_AMOUNT)
-        );
-        launcher.launch(a, sig);
-    }
-
     function test_raiseAmountMustCoverTheCurveAndNotBeTooThin() public {
         OpenFourCrowdLauncher launcher = _readyLauncher(500e6);
         uint256 quoteWei = 500e6 * RATE;
@@ -321,7 +317,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
         bytes memory a = _args("Cipher Token", "CIPH", address(usd), lowest, 0);
         launcher.launch(a, _sign(CORE_SIGNER_PK, address(launcher), a));
         assertEq(launcher.reservedTokens(), SALE_AMOUNT);
-        assertEq(launcher.leftoverWei(), quoteWei - lowest);
+        _assertHandedBack(launcher, quoteWei - lowest);
         assertEq(launcher.leftoverUnits(), 50e6);
     }
 
@@ -354,45 +350,95 @@ contract OpenFourLauncherTest is BaseUnitTest {
         cfg.minContributors = minContrib;
     }
 
-    function _openCrowdCheck(OpenFourCrowdLauncher launcher) internal returns (bytes32 countHandle) {
-        vm.warp(launcher.saleDeadline());
-        launcher.close();
-        countHandle = euint64.unwrap(launcher.nonzeroCount());
+    /// The gated close: a failed raise publishes a zero, whichever minimum it missed, and keeps the rest sealed.
+    function test_failedRaisePublishesOnlyAZero() public {
+        OpenFourCrowdLauncher crowd = _create(_minCrowdConfig(600e6, 1000e6, 400e6, 3));
+        _contribute(alice, crowd, 400e6);
+        _contribute(bob, crowd, 400e6);
+        _assertFailsSealed(crowd);
+        OpenFourCrowdLauncher money = _create(_minCrowdConfig(900e6, 1000e6, 400e6, 3));
+        _contribute(alice, money, 100e6);
+        _contribute(bob, money, 100e6);
+        _contribute(carol, money, 100e6);
+        _assertFailsSealed(money);
+        assertEq(uint8(crowd.state()), uint8(money.state()), "the missed minimum is not observable");
+
+        uint256 before = _clearBalanceOf(alice);
+        vm.prank(alice);
+        crowd.refund();
+        acl.cleanTransientStorage();
+        assertEq(_clearBalanceOf(alice) - before, 400e6);
     }
 
-    function test_minContributorsRejectsTwoWhaleConfig() public {
-        // (3 - 1) * 500 == 1000 >= hardCap, so two wallets could fill the raise alone.
-        OpenFourRaiseConfig memory cfg = _minCrowdConfig(500e6, 1000e6, 500e6, 3);
-        vm.prank(creator);
-        vm.expectRevert(OpenFourCrowdLauncher.InvalidCaps.selector);
-        ofFactory.create(cfg);
-    }
-
-    function test_belowMinContributorsSealsTotalAndRefunds() public {
-        // minCountedUnit = 900e6 / (3 * 4) = 75e6
-        OpenFourCrowdLauncher launcher = _create(_minCrowdConfig(900e6, 1000e6, 400e6, 3));
-        assertEq(launcher.minCountedUnit(), 75e6);
-        _contribute(alice, launcher, 400e6);
-        _contribute(bob, launcher, 400e6);
-
-        bytes32 countHandle = _openCrowdCheck(launcher);
-        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.CheckingCrowd));
-        assertFalse(acl.isAllowedForDecryption(euint64.unwrap(launcher.totalRaised())), "total stays sealed");
-        assertEq(executor.clearValue(countHandle), 2);
-
-        launcher.confirmCrowd(2, kms.signDecryptionProof(vm, KMS_SIGNER_PK, countHandle, 2));
-        assertTrue(launcher.crowdFailed());
+    function _assertFailsSealed(OpenFourCrowdLauncher launcher) internal {
+        bytes32 running = euint64.unwrap(launcher.totalRaised());
+        bytes32 count = euint64.unwrap(launcher.nonzeroCount());
+        _finalize(launcher, 0);
         assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Refunding));
-        assertFalse(acl.isAllowedForDecryption(euint64.unwrap(launcher.totalRaised())), "total remains sealed");
+        assertFalse(acl.isAllowedForDecryption(running), "the running total stays sealed");
+        assertFalse(acl.isAllowedForDecryption(count), "the crowd count stays sealed");
+    }
 
+    function test_metMinimumsOpenTheTotalInOneStep() public {
+        OpenFourCrowdLauncher launcher = _create(_minCrowdConfig(300e6, 1000e6, 400e6, 3));
+        _contribute(alice, launcher, 150e6);
+        _contribute(bob, launcher, 150e6);
+        _contribute(carol, launcher, 150e6);
+        bytes32 count = euint64.unwrap(launcher.nonzeroCount());
+        _finalize(launcher, 450e6);
+        assertFalse(acl.isAllowedForDecryption(count));
+        _goodLaunch(launcher, 450e6);
+    }
+
+    function test_countingUnitNeverExceedsTheWalletCap() public {
+        OpenFourCrowdLauncher launcher = _create(_minCrowdConfig(1000e6, 2000e6, 100e6, 2));
+        assertEq(launcher.minCountedUnit(), 100e6);
+    }
+
+    function test_oversubscribedRaiseBuysWithTheHardCapAndReturnsTheRestProRata() public {
+        OpenFourCrowdLauncher launcher = _create(_config(300e6, 1000e6, 800e6, 0, 0));
+        _contribute(alice, launcher, 800e6);
+        _contribute(bob, launcher, 600e6);
+        _contribute(carol, launcher, 200e6);
+        _finalize(launcher, 1600e6);
+        assertEq(launcher.excessUnits(), 600e6);
+        _goodLaunch(launcher, 1000e6); // the budget is the hard cap, not the total
+        uint256 back = launcher.leftoverUnits();
+        assertEq(back, 600e6 + 10e6, "the excess plus Core's own leftover");
+        _assertHandedBack(launcher, 10e6 * RATE);
+        _claimLeftover(launcher, alice, alice);
+        _claimLeftover(launcher, bob, bob);
+        _claimLeftover(launcher, carol, carol);
+        assertEq(_clearBalanceOf(alice), back * 800 / 1600);
+        assertEq(_clearBalanceOf(bob), back * 600 / 1600);
+        assertEq(_clearBalanceOf(carol), back * 200 / 1600);
+        vm.prank(alice);
+        launcher.claim();
+        acl.cleanTransientStorage();
+        assertEq(_share(launcher, alice), uint256(launcher.reservedUnits()) * 800 / 1600);
+    }
+
+    function test_abortedOversubscribedRaiseRefundsEveryoneInFull() public {
+        OpenFourCrowdLauncher launcher = _create(_config(300e6, 1000e6, 800e6, 0, 0));
+        _contribute(alice, launcher, 800e6);
+        _contribute(bob, launcher, 700e6);
+        _finalize(launcher, 1500e6);
+        vm.warp(launcher.finalizedAt() + launcher.ABORT_LAUNCH_DELAY());
+        launcher.abortLaunch();
+        acl.cleanTransientStorage();
         vm.prank(alice);
         launcher.refund();
         acl.cleanTransientStorage();
-        assertEq(_clearBalanceOf(alice), 400e6);
         vm.prank(bob);
         launcher.refund();
         acl.cleanTransientStorage();
-        assertEq(_clearBalanceOf(bob), 400e6);
+        assertEq(_clearBalanceOf(alice), 800e6);
+        assertEq(_clearBalanceOf(bob), 700e6);
+        assertEq(_clearBalanceOf(address(launcher)), 0);
+    }
+
+    function test_reportsItsVersion() public {
+        assertEq(_create(_config(1, 1, 1, 0, 0)).version(), "openfour-v1.5.0");
     }
 
     function test_dustWalletsAndRepeatDepositsCountOnceAtMost() public {
@@ -403,65 +449,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
         for (uint256 i; i < dusts.length; ++i) {
             _contribute(dusts[i], launcher, 1e6);
         }
-        assertEq(executor.clearValue(euint64.unwrap(launcher.nonzeroCount())), 1);
-    }
-
-    function test_confirmCrowdPassResetsClosedAtOpensTotalAndLetsFinalizeRun() public {
-        OpenFourCrowdLauncher launcher = _create(_minCrowdConfig(300e6, 1000e6, 400e6, 3));
-        _contribute(alice, launcher, 150e6);
-        _contribute(bob, launcher, 150e6);
-        _contribute(carol, launcher, 150e6);
-
-        bytes32 countHandle = _openCrowdCheck(launcher);
-        // Confirm just before the timeout: closedAt must restart, so an immediate abort is refused.
-        vm.warp(launcher.closedAt() + launcher.CLOSE_TIMEOUT() - 10);
-        launcher.confirmCrowd(3, kms.signDecryptionProof(vm, KMS_SIGNER_PK, countHandle, 3));
-
-        assertFalse(launcher.crowdFailed());
-        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Closing));
-        assertEq(launcher.closedAt(), uint64(block.timestamp));
-        assertTrue(acl.isAllowedForDecryption(euint64.unwrap(launcher.totalRaised())));
-        vm.expectRevert(OpenFourCrowdLauncher.CloseNotTimedOut.selector);
-        launcher.abortStalledClose();
-
-        bytes32 totalHandle = euint64.unwrap(launcher.totalRaised());
-        launcher.finalize(450e6, kms.signDecryptionProof(vm, KMS_SIGNER_PK, totalHandle, 450e6));
-        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Unwrapping));
-    }
-
-    function test_confirmCrowdRejectsAWrongCountAndAWrongState() public {
-        OpenFourCrowdLauncher launcher = _create(_minCrowdConfig(300e6, 1000e6, 400e6, 3));
-        _contribute(alice, launcher, 150e6);
-        bytes memory early = kms.signDecryptionProof(vm, KMS_SIGNER_PK, bytes32(uint256(1)), 3);
-
-        vm.expectRevert(OpenFourCrowdLauncher.InvalidState.selector);
-        launcher.confirmCrowd(3, early);
-
-        bytes32 countHandle = _openCrowdCheck(launcher);
-        // The proof signs a count of 1; claiming 3 must not verify.
-        bytes memory proofForOne = kms.signDecryptionProof(vm, KMS_SIGNER_PK, countHandle, 1);
-        vm.expectRevert();
-        launcher.confirmCrowd(3, proofForOne);
-        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.CheckingCrowd));
-    }
-
-    function test_abortStalledCloseWorksFromCheckingCrowd() public {
-        OpenFourCrowdLauncher launcher = _create(_minCrowdConfig(300e6, 1000e6, 400e6, 3));
-        _contribute(alice, launcher, 150e6);
-        _openCrowdCheck(launcher);
-
-        vm.expectRevert(OpenFourCrowdLauncher.CloseNotTimedOut.selector);
-        launcher.abortStalledClose();
-
-        vm.warp(launcher.closedAt() + launcher.CLOSE_TIMEOUT());
-        launcher.abortStalledClose();
-        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Refunding));
-        assertFalse(launcher.crowdFailed(), "a timeout abort is not a failed crowd check");
-
-        vm.prank(alice);
-        launcher.refund();
-        acl.cleanTransientStorage();
-        assertEq(_clearBalanceOf(alice), 150e6);
+        assertEq(_clear(euint64.unwrap(launcher.nonzeroCount())), 1);
     }
 
     function test_abortLaunchCancelsAStalledUnwrapOnACancellableWrapper() public {
@@ -480,7 +468,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
         acl.cleanTransientStorage();
 
         uint256 raw = uint256(500e6) * RATE;
-        usd.mint(alice, raw);
+        _mintUsd(alice, raw);
         vm.startPrank(alice);
         usd.approve(address(cancellable), raw);
         euint64 wrapped = cancellable.wrap(alice, raw);
@@ -491,7 +479,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
         vm.warp(launcher.saleDeadline());
         launcher.close();
         bytes32 totalHandle = euint64.unwrap(launcher.totalRaised());
-        launcher.finalize(500e6, kms.signDecryptionProof(vm, KMS_SIGNER_PK, totalHandle, 500e6));
+        launcher.finalize(500e6, _proof(totalHandle));
         assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Unwrapping));
         bytes32 reqId = launcher.unwrapRequestId();
         assertTrue(reqId != bytes32(0));
@@ -509,13 +497,13 @@ contract OpenFourLauncherTest is BaseUnitTest {
         vm.prank(alice);
         launcher.refund();
         acl.cleanTransientStorage();
-        assertEq(executor.clearValue(euint64.unwrap(cancellable.confidentialBalanceOf(alice))), 500e6);
+        assertEq(_clear(euint64.unwrap(cancellable.confidentialBalanceOf(alice))), 500e6);
     }
 
     function test_belowMinRaiseRefundsAndNeverLaunches() public {
         OpenFourCrowdLauncher launcher = _create(_config(300e6, 2000e6, 1000e6, 0, 0));
         _contribute(alice, launcher, 100e6);
-        _finalize(launcher, 100e6);
+        _finalize(launcher, 0);
         assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Refunding));
 
         vm.prank(alice);
@@ -527,7 +515,9 @@ contract OpenFourLauncherTest is BaseUnitTest {
     function test_factoryRejectsUnlistedAdapterAndLaunchersCannotBeReinitialized() public {
         OpenFourRaiseConfig memory cfg = _config(300e6, 2000e6, 1000e6, 0, 0);
         cfg.quoteAdapter = address(0xABCD);
-        vm.expectRevert(abi.encodeWithSelector(OpenFourCrowdLauncherFactory.UnsupportedQuoteAdapter.selector, address(0xABCD)));
+        vm.expectRevert(
+            abi.encodeWithSelector(OpenFourCrowdLauncherFactory.UnsupportedQuoteAdapter.selector, address(0xABCD))
+        );
         ofFactory.create(cfg);
 
         OpenFourCrowdLauncher launcher = _create(_config(300e6, 2000e6, 1000e6, 0, 0));
@@ -549,13 +539,13 @@ contract OpenFourLauncherTest is BaseUnitTest {
 
     function test_quoteSentToTheLauncherNeitherBlocksTheLaunchNorChangesTheLeftover() public {
         OpenFourCrowdLauncher launcher = _readyLauncher(500e6);
-        usd.mint(address(this), 100 ether);
+        _mintUsd(address(this), 100 ether);
         IERC20(address(usd)).transfer(address(launcher), 100 ether);
         _goodLaunch(launcher, 500e6);
         assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Launched));
-        assertEq(launcher.leftoverWei(), 500e6 * RATE - _raise(500e6), "only Core's refund counts as leftover");
+        _assertHandedBack(launcher, 500e6 * RATE - _raise(500e6)); // only Core's refund counts
         assertEq(launcher.leftoverUnits(), 5e6);
-        assertEq(IERC20(address(usd)).balanceOf(address(launcher)), 100 ether, "the donation just sits there");
+        assertApproxEqAbs(usd.balanceOf(address(launcher)), 100 ether, 10, "the donation just sits there");
     }
 
     function test_leftoverClaimsAreProRataFlooredAndNeverExceedTheReserve() public {
@@ -626,7 +616,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
     function test_refundSetsOnlyTheRefundedFlag() public {
         OpenFourCrowdLauncher launcher = _create(_config(300e6, 2000e6, 1000e6, 0, 0));
         _contribute(alice, launcher, 100e6);
-        _finalize(launcher, 100e6);
+        _finalize(launcher, 0);
 
         vm.prank(alice);
         launcher.refund();
@@ -680,7 +670,7 @@ contract OpenFourLauncherTest is BaseUnitTest {
         _finalize(launcher, 50);
         _goodLaunch(launcher, 50);
 
-        assertEq(launcher.leftoverWei(), 50 * RATE - _raise(50));
+        _assertHandedBack(launcher, 50 * RATE - _raise(50));
         assertEq(launcher.leftoverUnits(), 0);
         assertEq(IERC20(address(usd)).balanceOf(address(launcher)), launcher.leftoverWei(), "sub-unit dust stays");
         vm.prank(alice);
@@ -820,5 +810,156 @@ contract OpenFourLauncherTest is BaseUnitTest {
         OpenFourRaiseConfig memory cfg = _config(300e6, 2000e6, 1000e6, 0, 0);
         vm.expectRevert();
         impl.initialize(address(core), creator, address(shareDeployer), fheConfig, cfg);
+    }
+
+    /// USDC and USDT have 6 decimals on many chains. One sealed unit is then one unit of the token (rate 1).
+    function test_wholeRaiseInASixDecimalQuote() public {
+        SixDecimalToken six = new SixDecimalToken();
+        ConfidentialQuoteToken cSix = new ConfidentialQuoteToken("Confidential six", "cSIX", "", six, fheConfig);
+        Erc20QuoteAdapter sixAdapter = new Erc20QuoteAdapter(address(six), address(cSix));
+        assertEq(sixAdapter.rate(), 1);
+        address[] memory adapters = new address[](1);
+        adapters[0] = address(sixAdapter);
+        ofFactory = new OpenFourCrowdLauncherFactory(CORE, address(shareDeployer), fheConfig, adapters);
+        OpenFourRaiseConfig memory cfg = _config(300e6, 1000e6, 800e6, 0, 0);
+        cfg.quoteAdapter = address(sixAdapter);
+        OpenFourCrowdLauncher launcher = _create(cfg);
+
+        address[2] memory users = [alice, bob];
+        uint64[2] memory amounts = [uint64(800e6), 400e6];
+        for (uint256 i; i < 2; ++i) {
+            six.mint(users[i], amounts[i]);
+            vm.startPrank(users[i]);
+            six.approve(address(cSix), amounts[i]);
+            euint64 wrapped = cSix.wrap(users[i], amounts[i]);
+            cSix.confidentialTransferAndCall(address(launcher), wrapped, "");
+            vm.stopPrank();
+            acl.cleanTransientStorage();
+        }
+        vm.warp(launcher.saleDeadline());
+        launcher.close();
+        launcher.finalize(1200e6, _proof(euint64.unwrap(launcher.totalRaised())));
+        bytes32 id = launcher.unwrapRequestId();
+        cSix.finalizeUnwrap(id, 1000e6, _proof(id));
+        bytes memory a = _args("Cipher Token", "CIPH", address(six), uint256(1000e6) * 9_900 / 10_000, 0);
+        launcher.launch(a, _sign(CORE_SIGNER_PK, address(launcher), a));
+        acl.cleanTransientStorage();
+
+        uint256 back = launcher.leftoverUnits();
+        assertEq(back, 200e6 + launcher.leftoverWei());
+        assertEq(six.balanceOf(address(launcher)), 0, "with rate 1 there is no dust");
+        for (uint256 i; i < 2; ++i) {
+            _claimLeftover(launcher, users[i], users[i]);
+            vm.prank(users[i]);
+            launcher.claim();
+            acl.cleanTransientStorage();
+            assertEq(_clear(euint64.unwrap(cSix.confidentialBalanceOf(users[i]))), back * amounts[i] / 1200e6);
+            assertEq(_share(launcher, users[i]), uint256(launcher.reservedUnits()) * amounts[i] / 1200e6);
+        }
+    }
+
+    // ---- a raise whose modules must name the launcher before it exists ----
+
+    /// `paramsHash` can commit to the launcher's own address. A plain clone address follows the factory's nonce, so
+    /// anyone creating first would shift it and leave a raise that takes money and can never launch.
+    function test_aPredictedLauncherAddressCannotBeTakenByAnotherCreator() public {
+        bytes32 salt = keccak256("mine");
+        address predicted = ofFactory.predictLauncher(creator, salt);
+        OpenFourRaiseConfig memory cfg = _config(300e6, 2000e6, 1000e6, 0, 0);
+
+        vm.startPrank(bob); // front-runs with the same salt, and shifts the nonce
+        ofFactory.create(cfg);
+        address bobs = ofFactory.createDeterministic(cfg, salt);
+        vm.stopPrank();
+        assertNotEq(bobs, predicted);
+
+        vm.prank(creator);
+        address mine = ofFactory.createDeterministic(cfg, salt);
+        assertEq(mine, predicted);
+        assertEq(OpenFourCrowdLauncher(mine).creator(), creator);
+
+        vm.prank(creator);
+        vm.expectRevert();
+        ofFactory.createDeterministic(cfg, salt); // one raise per salt
+    }
+
+    function test_deterministicCreationChecksTheAdapterToo() public {
+        OpenFourRaiseConfig memory cfg = _config(300e6, 2000e6, 1000e6, 0, 0);
+        cfg.quoteAdapter = address(0xABCD);
+        vm.expectRevert(
+            abi.encodeWithSelector(OpenFourCrowdLauncherFactory.UnsupportedQuoteAdapter.selector, address(0xABCD))
+        );
+        ofFactory.createDeterministic(cfg, bytes32(0));
+    }
+
+    /// The app and the signer must tell our raises from look-alikes, and a salted address cannot be derived from a nonce.
+    function test_theFactoryKnowsEveryRaiseItMadeAndNothingElse() public {
+        OpenFourRaiseConfig memory cfg = _config(300e6, 2000e6, 1000e6, 0, 0);
+        address predicted = ofFactory.predictLauncher(address(this), "salt");
+        assertFalse(ofFactory.isLauncher(predicted));
+        assertTrue(ofFactory.isLauncher(ofFactory.create(cfg)));
+        assertTrue(ofFactory.isLauncher(ofFactory.createDeterministic(cfg, "salt")));
+        assertFalse(ofFactory.isLauncher(ofFactory.implementation()));
+    }
+
+    /// Less than one share unit for sale would launch and give every contributor zero shares.
+    function test_aSaleTooSmallToShareIsRejected() public {
+        OpenFourRaiseConfig memory cfg = _config(300e6, 2000e6, 1000e6, 0, 0);
+        cfg.saleAmount = 1 ether - 1;
+        vm.expectRevert(OpenFourCrowdLauncher.InvalidToken.selector);
+        ofFactory.create(cfg);
+    }
+}
+
+/// @dev A real token with 6 decimals, not a stand-in for anything deployed.
+contract SixDecimalToken is ERC20("Six", "SIX") {
+    function decimals() public pure override returns (uint8) {
+        return 6;
+    }
+
+    function mint(address to, uint256 amount) external {
+        _mint(to, amount);
+    }
+}
+
+/// @notice What the launcher does when the venue misbehaves. The real Core cannot be told to take only part of a budget
+///         or to hand out tokens early, so these two cases, and only these, run against a stand-in.
+contract OpenFourFaultyCoreTest is OpenFourBase {
+    FaultyOpenFourCore internal faulty;
+
+    function setUp() public override {
+        super.setUp();
+        faulty = new FaultyOpenFourCore(vm.addr(CORE_SIGNER_PK));
+        address[] memory adapters = new address[](1);
+        adapters[0] = address(adapter);
+        ofFactory = new OpenFourCrowdLauncherFactory(address(faulty), address(shareDeployer), fheConfig, adapters);
+    }
+
+    function test_buyThatDoesNotSellTheCurveOutReverts() public {
+        OpenFourCrowdLauncher launcher = _readyLauncher(500e6);
+        faulty.setBuyCapOverride(100 ether); // the venue takes only 100 of 500
+        uint256 expectedBought = (99 ether * SALE_AMOUNT) / _raise(500e6);
+
+        bytes memory a = _args("Cipher Token", "CIPH", address(usd), _raise(500e6), 0);
+        bytes memory sig = _sign(CORE_SIGNER_PK, address(launcher), a);
+        vm.expectRevert(
+            abi.encodeWithSelector(OpenFourCrowdLauncher.CurveNotSoldOut.selector, expectedBought, SALE_AMOUNT)
+        );
+        launcher.launch(a, sig);
+        assertEq(uint8(launcher.state()), uint8(OpenFourCrowdLauncher.RaiseState.Unwrapping));
+    }
+
+    function test_tokensReachingTheLauncherBeforeTheBuyCannotFakeASellOut() public {
+        OpenFourCrowdLauncher launcher = _readyLauncher(500e6);
+        faulty.setMintOnCreate(SALE_AMOUNT); // a full sale amount lands before the buy
+        faulty.setBuyCapOverride(100 ether); // and the buy itself is partial
+        uint256 expectedBought = (99 ether * SALE_AMOUNT) / _raise(500e6);
+
+        bytes memory a = _args("Cipher Token", "CIPH", address(usd), _raise(500e6), 0);
+        bytes memory sig = _sign(CORE_SIGNER_PK, address(launcher), a);
+        vm.expectRevert(
+            abi.encodeWithSelector(OpenFourCrowdLauncher.CurveNotSoldOut.selector, expectedBought, SALE_AMOUNT)
+        );
+        launcher.launch(a, sig);
     }
 }

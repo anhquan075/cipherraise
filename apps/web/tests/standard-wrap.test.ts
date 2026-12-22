@@ -29,5 +29,11 @@ test("a raise with a minimum crowd starts each wallet on its own amount, large e
 });
 
 test("a wallet limit too low for a random range falls back to half of the limit", () => {
-  assert.equal(crowdContribution({ minRaise: 2_000n, minContributors: 3, walletCap: 1_000n }, () => 0.5), "0.0005");
+  assert.equal(crowdContribution({ minRaise: 2_000n, minContributors: 3, walletCap: 700n }, () => 0.5), "0.00035");
+});
+
+test("a small WBNB raise with a minimum crowd still starts each visitor at a different amount that counts", () => {
+  const raise = { minRaise: 2_000n, minContributors: 3, walletCap: 4_000n };
+  assert.equal(crowdContribution(raise, () => 0), "0.000667");
+  assert.equal(crowdContribution(raise, () => 0.999999), "0.0036");
 });

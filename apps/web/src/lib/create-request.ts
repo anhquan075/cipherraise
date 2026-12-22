@@ -16,7 +16,8 @@ export const OF_PRESETS = [
   { label: "Large", minRaise: "0.05", hardCap: "0.2", walletCap: "0.08" },
 ] as const;
 
-const defaults = { saleDuration: "300", auditor: zeroAddress, creatorBps: "0", vestingDuration: "0", minContributors: "0" };
+/** A crowd of three by default: with one or two wallets, a published total gives their amounts away. */
+const defaults = { saleDuration: "300", auditor: zeroAddress, creatorBps: "0", vestingDuration: "0", minContributors: "3" };
 export const FLAP_DEFAULTS = {
   ...defaults, ...FLAP_PRESETS.cUSD, name: "CipherRaiseToken", symbol: "CIPHER",
   meta: "ipfs://cipherraise-raise", salt: "", vaultFactory: VAULT_FACTORY_ADDRESS,

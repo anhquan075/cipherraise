@@ -1,0 +1,203 @@
+{
+  "run16": {
+    "number": 16,
+    "kind": "flap",
+    "version": "v3.3.0",
+    "factory": "0xb482E57d49991891b1fc01f4060D0474d13c1Ce0",
+    "launcher": "0x50FA0E48B1Cc0a0D20fC94a4dA1578Ad4CFF6066",
+    "name": "CipherRaise oversubscribed",
+    "symbol": "EVOVR",
+    "wallets": [
+      "0xD660b41CF0D06B68A22620CBE8aFB766417aA274",
+      "0xBe2608aC1e0A9DfF709CEA706f3b52b0deCff9dd",
+      "0xDf84A4FbEcc9be58870Ce289DC2a638a900F327F"
+    ],
+    "minContributors": 3,
+    "minRaise": "2000000000",
+    "hardCap": "3000000000",
+    "outcome": "Launched",
+    "state": 4,
+    "revealedTotal": "4072132245",
+    "txHashes": {
+      "create": "0xf21f25b4b6a2557e29e9dc795b20c807833c0e2481c66997d7a35b496f5592f4",
+      "wallet1.contribute": "0x24de9245c97368f9502395a3633a9984cf564673c542dff02a5f4aadd9ece47c",
+      "wallet2.contribute": "0xcc39ae7267d0f54cc55feb05a60d0025c864aeb22c23c155abbb70eb572f72b1",
+      "wallet3.contribute": "0x7147f1cc8b306444865a172d6ff4a21420fb19789c541177f9862ce375717ad5",
+      "close": "0x3e6fdfbdc0591200be91c51c885512f65f4828c742b1fdda9551b67fd589346e",
+      "finalize": "0xc42b670e59345d32dba8ed909cb2456694143f6e9fa4629e7134ea118b383cb5",
+      "finalizeUnwrap": "0xda2fbd29b26da96fcc18be9b3e62a92fbb96d7083c1dfebf5be798f2b69968f0",
+      "launch": "0x145a201e6b6f6de451e9c9f9dfab5aff656769e5e89694de3944654ccf302c57",
+      "wallet1.claimTo": "0xe3f088b2d79426e0b4c05cfcd597b937ad9fab77adb2e53c2a0fb8fc1921424e",
+      "wallet2.claimTo": "0xd0775e44e9e244f7edd05b31972fb288f80912772a6d58ed81e7ee45fb1a9637",
+      "wallet3.claimTo": "0x258599b0df3319b3dbb5c92f0d3349f1832f5eb45d8de7fab56b672f6f0b08e1"
+    }
+  },
+  "run17": {
+    "number": 17,
+    "kind": "flap",
+    "version": "v3.3.0",
+    "factory": "0xb482E57d49991891b1fc01f4060D0474d13c1Ce0",
+    "launcher": "0xdb87B5CF961862c393E5a863410034Ff36234055",
+    "name": "CipherRaise refund",
+    "symbol": "EVRFD",
+    "wallets": [
+      "0xddfe394D56FDb1b877a7b97FD36657C93053378F",
+      "0x502dD613feF829Aa731BeF3b64E1CCF1f8E35AbE",
+      "0xf92C4A05B663c9032aA952C77154338E22769829"
+    ],
+    "minContributors": 0,
+    "minRaise": "2000000000",
+    "hardCap": "3000000000",
+    "outcome": "Refunded",
+    "state": 2,
+    "revealedTotal": "0",
+    "txHashes": {
+      "create": "0x33e235ab6f6036701ec7c21825cff0e2feab10dc01003b9bd82c5465af686394",
+      "wallet1.contribute": "0xb3185dddcd13638b54a2c18e3f2ad59f8f6777ab30a2ea3218cee25e74d4bfb7",
+      "wallet2.contribute": "0xe35579d1c1bbdc2408bf92c570b478c97fefb9bbb81464140ce989dfd1c2fa03",
+      "wallet3.contribute": "0xef4b8f7dd2987f2027917d7abac8c684cc4e14ee773163520f0f39ae33bdbb4b",
+      "close": "0xab9ecb190eb9ecf4b04d4c82975a5ac473f8ffc3b120adc6018e1ca81290bcd4",
+      "finalize": "0x6d2d761b3a4d4a12b028700d9d1190bb242f392d825ae32235c9bb2afc7f883c",
+      "wallet1.refund": "0x07bb0de54df7df511643c4bf2f9d5a627fbfae71b47f237c1bcfa3666af50417",
+      "wallet2.refund": "0xc2a3a45c44e387c67e4dbc44ee68fc589accf6c00d7290d7f54061e7d528b477",
+      "wallet3.refund": "0x051cf3427304090079902f1f6e82c37b73bf0e6be3081c989abbd0552ae0683b"
+    }
+  },
+  "run18": {
+    "number": 18,
+    "kind": "flap",
+    "version": "v3.3.0",
+    "factory": "0xb482E57d49991891b1fc01f4060D0474d13c1Ce0",
+    "launcher": "0x1b9870f0c3694c19cB6E20c5819D1B16C738725E",
+    "name": "CipherRaise crowd-miss",
+    "symbol": "EVMIS",
+    "wallets": [
+      "0x530680790d151A39B20563F6c4D8D1802fe5B47f",
+      "0x338b358733bc66C3ABF127aC2b6aAfd3C5f05333",
+      "0x9f4Fb0d5F32fE4297e71e5F4d7025e52d7f8B35C"
+    ],
+    "minContributors": 5,
+    "minRaise": "2000000000",
+    "hardCap": "5000000000",
+    "outcome": "Refunded",
+    "state": 2,
+    "revealedTotal": "0",
+    "txHashes": {
+      "create": "0x9f92ca9c75f51195d9cb4c3c88edb865046f8218d63416f0e41e8957ffecac35",
+      "wallet1.contribute": "0xbc3fa8de0f3a1f7ae11f8f5522e21140c6feebb1e8b188bcb3e86b118fdcce02",
+      "wallet2.contribute": "0x699398ad5d6a111cf3b55e9001c2cfc88211fa722579c1bada609781020178ff",
+      "wallet3.contribute": "0xe92b813e6b4e5cc14cacfca8ad8929fca6e3d21c8918c5e4e98abbec9b529970",
+      "close": "0x378261cd52202fac3f451b01f569558764c6b9ed79ead1da60d4c2e2b7baea18",
+      "finalize": "0x19dadb4066ea0eb820827502a178a7865a4a858f436e77e70b18cc916cbc2428",
+      "wallet1.refund": "0xdbf322789150560498759627ff30b3cb73314d862221fffb21343c33c67f3895",
+      "wallet2.refund": "0x85d484f14452a8290a3de12d2dece94ec799acd37f26e0df42e48b557923a3e9",
+      "wallet3.refund": "0x79243ec6af783b5f7020cca02989789794e0d7d38acfee7ba00c51eb5ccf7b63"
+    }
+  },
+  "run19": {
+    "number": 19,
+    "kind": "flap",
+    "version": "v3.3.0",
+    "factory": "0xb482E57d49991891b1fc01f4060D0474d13c1Ce0",
+    "launcher": "0x2c728Da2e0c5B0fC78f2419d1Ede7Cc505c3695D",
+    "name": "CipherRaise crowd",
+    "symbol": "EVCRD",
+    "wallets": [
+      "0x4c725CEcA14376b2776563f9009D6d37E6d75829",
+      "0x4deF03CED810C9d82d69621D9F758C6779E601DE",
+      "0xa579D32A31987F1BAA161C89290A89112d2a9189",
+      "0x1fDE0133BA863ed6012E3f806f967185661EbCeb",
+      "0x59602d8DcB2cCE9A9a3733F7348629Ccfd6D01f4"
+    ],
+    "minContributors": 3,
+    "minRaise": "2000000000",
+    "hardCap": "3000000000",
+    "outcome": "Launched",
+    "state": 4,
+    "revealedTotal": "2504368475",
+    "txHashes": {
+      "create": "0xde285725d5aa23ccc0342ebfb21e1c7bcd14f3d853b07c5e5dc73e7782535742",
+      "wallet1.contribute": "0xb0db2c9b07741f699e418051d332cece486bd8f5eb95c7d5973b16bfc847c5ef",
+      "wallet2.contribute": "0x6e93ee700c7e13eea0ba682acaf6a2dab1f29c85e6e6ec28ce4dc1fbf712f136",
+      "wallet3.contribute": "0x3d6759687b58ad978586bc030eea0cfeb15fac3c5c1cb57456a114acbd3e5ab1",
+      "wallet4.contribute": "0x26ed1b150c40b0fd2a0706f3bae12b6f49d1d48a15d62710cfb860bfe5fe1457",
+      "wallet5.contribute": "0xca6f89cede0b3a021716d2a364cccea5a8f26b2cfb032aff59737cc8e0d3da4c",
+      "close": "0xefb433fdbb66cbe79036670b1a1e9608b7901e4f69301debe9c7e8aadaf54139",
+      "finalize": "0xd4337606c39d84483e3f70d8a2ba648c3d06ca85c101b298a6d1408a3835e6d2",
+      "finalizeUnwrap": "0xf4572b48bd914ac1d9942069537bd35ed3d9ff8f70e860950cfe3552d6f18913",
+      "launch": "0x1c16eb740d33af7250845f29c0f401d3a8988b053cce0a1b7fc894c0946f6c62",
+      "wallet1.claimTo": "0x08ff091908d80037baededb53edac01e286752f61bdfaa76da00e4af7ee0bf10",
+      "wallet2.claimTo": "0xcf3d2d485986cb65561e9d093eb6b56d8d08d5eb4dfb15119311ec00dbbd7c15",
+      "wallet3.claimTo": "0xc5ba42ffef213acdc45e77b984975782a5dc2c40b11b730acc9a5878a56190c0",
+      "wallet4.claimTo": "0xc97279ec0471e91caa5e621eba0fb004821e5ee341fb4728026f0e048ac1c0ea",
+      "wallet5.claimTo": "0x53ceb07fe320e77c655ee3c3e45ae2eaadd037d00c3a7e3ce39b2d83b0e0b163"
+    }
+  },
+  "run20": {
+    "number": 20,
+    "kind": "openfour",
+    "version": "openfour-v1.5.0",
+    "factory": "0xbeB29cf3256A3E0E54ac455C6F9F9CF5F53f0203",
+    "launcher": "0x84B43b4AF3f37f0321a40a7Cd21C2d124A05879D",
+    "name": "CipherRaise OpenFour",
+    "symbol": "CROF",
+    "wallets": [
+      "0xAD09a2B4Ed18D24Cb0d46517C1b19de12c339b0d",
+      "0x0f30Bc5A3453621e87e534673b867461eBbe1E89",
+      "0x67dEA05acc9a7378BB15d85832B7ecc8f1971119"
+    ],
+    "minContributors": 3,
+    "minRaise": "1000",
+    "hardCap": "2000",
+    "outcome": "Launched",
+    "state": 4,
+    "revealedTotal": "2770",
+    "txHashes": {
+      "create": "0x5e128ee772de10a9ac527a6d6e03f84bb802748fec9fadc5fcbe218a6d65858d",
+      "wallet1.contribute": "0xbdb13eb78b402053361294de8b88ddcd4a8ddf43f7556eb160b1196546d00b85",
+      "wallet2.contribute": "0x08c82a4ec228967ec5617c1cfd915499c2d236897df4ca0f30c90c0eb4d6204d",
+      "wallet3.contribute": "0x758e29b69568f0dc4dc87139729760ebef3243d01922a6ba0c94d7d2b15982d0",
+      "close": "0x776fb5a94388143cfa4c3a5dd4064c808cbd8fd165e8acf2f3c08f5ba2f9181e",
+      "finalize": "0x1ab171b510db94345030c7b5b2f2584e9fab1de68c556788966cf979570002c9",
+      "finalizeUnwrap": "0x5dc542038d44967b0df8df52f4f4a7257c3dc1c8f01d243687803a1d95d678aa",
+      "launch": "0x5acac1e8fa52b77d895257c88b4d49b8eaeee1a0d4c27cf8cdd6b9b0e10cab0b",
+      "wallet1.claimTo": "0xae30227bcdd07c3a8f0f3b2e02d0d11339786f9fff5ec5cc9c2a053e5abc15b6",
+      "wallet2.claimTo": "0x2328f327dee5d7d75114448eeba46932e6c9f8938cd4607e30053eeb79a19a0c",
+      "wallet3.claimTo": "0x28f14ba67bd135f30366e6b71526c26fe5cc1d79586795b4c45f5d19c5aa8ede",
+      "wallet1.claimLeftoverTo": "0x041bee3b8bee3cb9429f0190ccdf02444cf527ce1da090bf631fa67ebac81141",
+      "wallet2.claimLeftoverTo": "0x7bb4bb021720779a0d35752c14c6240459b6ce105f8d8cb67586acfc33cde04a",
+      "wallet3.claimLeftoverTo": "0x55fb9e3821e4c88dbdf06f65395be66a10c411b36cc56e1d25732999153e1ab1"
+    }
+  },
+  "run21": {
+    "number": 21,
+    "kind": "openfour",
+    "version": "openfour-v1.5.0",
+    "factory": "0xbeB29cf3256A3E0E54ac455C6F9F9CF5F53f0203",
+    "launcher": "0x0B7a46A21baeB193c9275a06ea993dF3221c7A5c",
+    "name": "CipherRaise OpenFour",
+    "symbol": "CROF",
+    "wallets": [
+      "0x08E6f04eb43aF2Fb3dd40B1680fA71483b56bae7",
+      "0xfe0ae759D5Ece1ccEf0111d4F39A7f555239E836",
+      "0x1beB5681Ef39700EE136f7c3F20ECE8c94D087e0"
+    ],
+    "minContributors": 3,
+    "minRaise": "3000",
+    "hardCap": "4000",
+    "outcome": "Refunded",
+    "state": 2,
+    "revealedTotal": "0",
+    "txHashes": {
+      "create": "0x353aaaa4624e794546e018b330fb32ed3df974fa788a40f658790784765fe301",
+      "wallet1.contribute": "0xd6fd5d4026b0914b94ef15b968ec8a9c728d91f447f310f13b7ac247e94674b0",
+      "wallet2.contribute": "0x9a10d5ad650954d8f6dbae27291670cca5e2538d15d11d7dab85c7f021ad80fd",
+      "wallet3.contribute": "0xb6d9e1bd138e5258b3e2b6ed68ea0083ee1ca007215bba1245849b97a4de1f38",
+      "close": "0xc43ee9f3dd1056e6d656ed66264d9c5c2dac17962bbdee496ea031ae4c35311b",
+      "finalize": "0x4675e202d213d17b4a157c9cda0a0e5d652ee2b5cb66087f8c3c77d5fe76249c",
+      "wallet1.refund": "0x0c61017f3d95e1c304208c3303247945860d01d65ac20722d09db1d35ef571f0",
+      "wallet2.refund": "0x5fe1c7802ebe0819b2348d1b210f64a497f14ab3f15c3b658af8bd75f20740e1",
+      "wallet3.refund": "0xd7f88d3a5cecf65739f7aba12abac330b355d7c9fa535f5967e4612ba5e1bbf1"
+    }
+  }
+}

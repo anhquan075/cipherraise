@@ -27,13 +27,13 @@ assert.ok(launches.some(log => isAddressEqual(log.address, seven.factory as Addr
   && isAddressEqual(log.args.launcher, seven.launcher as Address)));
 console.log(`Run 7 creation: ${seven.version} at ${seven.factory}`);
 
-for (const run of [2, 4, 7] as const) {
+for (const run of [4, 7, 17, 22] as const) {
   try {
     const result = await checkRecordedRun(client, run);
     console.log(`Run ${run} events: ${result}`);
     if (result !== "matched") {
       process.exitCode = 1;
-    } else if (run !== 2) {
+    } else if (run !== 17) {
       const { blockNumber, flags, expected } = await checkPermissions(client, run);
       const label = run === 4 ? "B cumulative dividend (A/B/C/public)" : "1 share balance (1/2/3/public)";
       console.log(`Block ${blockNumber}: ${label}: ${flags.join("/")}`);

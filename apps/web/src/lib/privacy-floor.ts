@@ -20,8 +20,10 @@ export interface FloorInput {
   state: number;
   /** Wallets that sent the quote token to the raise, accepted or not. */
   contributorCount: bigint;
-  /** True when the minimum crowd was missed, which ends the raise without ever publishing its total. */
-  crowdFailed?: boolean;
+  /** True when the raise failed without ever publishing its total. */
+  totalSealed?: boolean;
+  /** True when this launcher keeps the total of every failed raise sealed, not only one that missed its crowd. */
+  sealsFailures?: boolean;
   /** The raise's minimum crowd, 0 when it set none. */
   minContributors?: number;
 }
@@ -54,11 +56,12 @@ export const FLOOR_ALWAYS_PUBLIC: readonly { title: string; text: string }[] = [
   },
 ];
 
-const SEALED_TOTAL = "The minimum crowd was not met, so the pool total stayed sealed. Addresses and the number of counted wallets are public.";
+const SEALED_TOTAL = "The raise failed, so the pool total stayed sealed. Wallet addresses are public.";
 
-export function readPrivacyFloor({ state, contributorCount, crowdFailed = false, minContributors = 0 }: FloorInput): FloorReading {
+export function readPrivacyFloor({ state, contributorCount, totalSealed = false, sealsFailures = false, minContributors = 0 }: FloorInput): FloorReading {
   const revealed = state >= 2 && state <= 4;
-  const total = revealed ? "the published pool total" : "the pool total, which is published when the raise closes,";
+  const total = revealed ? "the published pool total"
+    : `the pool total, which is published ${sealsFailures ? "if the raise succeeds" : "when the raise closes"},`;
   const n = Number(contributorCount);
 
   // The count is an upper bound, so a raise short of its minimum here would keep its total sealed if it closed now.
@@ -88,7 +91,7 @@ export function readPrivacyFloor({ state, contributorCount, crowdFailed = false,
       filled: 1,
       label: "Exposed",
       headline: "One wallet has tried.",
-      inference: crowdFailed ? SEALED_TOTAL : `If that wallet's amount was accepted, ${total} is its amount. Nothing is left to hide.`,
+      inference: totalSealed ? SEALED_TOTAL : `If that wallet's amount was accepted, ${total} is its amount. Nothing is left to hide.`,
     };
   }
 
@@ -98,7 +101,7 @@ export function readPrivacyFloor({ state, contributorCount, crowdFailed = false,
       filled: 2,
       label: "Thin",
       headline: `${n} wallets have tried.`,
-      inference: crowdFailed ? SEALED_TOTAL : `Anyone who controls all but one of these wallets can subtract their own amounts from ${total} and read the last one.`,
+      inference: totalSealed ? SEALED_TOTAL : `Anyone who controls all but one of these wallets can subtract their own amounts from ${total} and read the last one.`,
     };
   }
 
@@ -107,6 +110,6 @@ export function readPrivacyFloor({ state, contributorCount, crowdFailed = false,
     filled: 3,
     label: "Wider",
     headline: `${n} wallets have tried.`,
-    inference: crowdFailed ? SEALED_TOTAL : `The count includes refused attempts and several wallets may belong to one person. Anyone who knows all but one deposit can infer the last from ${revealed ? "the published pool total" : "the final total"}.`,
+    inference: totalSealed ? SEALED_TOTAL : `The count includes refused attempts and several wallets may belong to one person. Anyone who knows all but one deposit can infer the last from ${total.replace(/,$/, "")}.`,
   };
 }

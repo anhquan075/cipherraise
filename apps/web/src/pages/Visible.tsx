@@ -6,7 +6,7 @@ import { FactStrip } from "../components/FactStrip";
 import { AccessPreview } from "../components/AccessPreview";
 import { MotionSwap } from "../components/MotionSwap";
 import { usePageMeta } from "../lib/use-page-meta";
-import { crowdRevealedTotal, metRaise, refundedRaise } from "../lib/recorded-raises";
+import { currentRaise, refundedRaise, revealedTotal } from "../lib/recorded-raises";
 import { TrustAssumptions } from "../components/TrustAssumptions";
 import { RoutingReport } from "../components/RoutingReport";
 import { Ledger } from "../components/Ledger";
@@ -34,7 +34,7 @@ const VISIBLE_ITEMS = [
     kind: "public",
     tag: "Public once",
     detail:
-      "Closing lets anyone decrypt the total, even if finalization stalls. With a minimum crowd, that happens only once enough wallets are counted. The count is public.",
+      "Closing a raise that met its minimums lets anyone decrypt the total, even if finalization stalls. A failed raise opens a zero instead. Raises on v3.2.0 also opened the wallet count.",
   },
   {
     title: "Deposits in small pools",
@@ -46,16 +46,16 @@ const VISIBLE_ITEMS = [
   {
     title: "Failed or aborted raises",
     kind: "size",
-    tag: "Reveals total",
+    tag: "Total sealed",
     detail:
-      "A raise that misses its funding goal still exposes its total. With one contributor, that reveals the deposit. A raise that misses its minimum crowd keeps the total sealed.",
+      "A new raise that misses its money or crowd minimum opens a zero, never its total. A launch cancelled after the total was opened keeps that total public. Raises made before v3.3.0 or openfour-v1.5.0 opened the total when they missed the money minimum.",
   },
   {
-    title: "Hard-cap probing",
+    title: "Raises above the maximum",
     kind: "inference",
     tag: "Inferable",
     detail:
-      "Rejected deposits near the hard cap cost only gas and can narrow the remaining room before close.",
+      "The opened total can be above the maximum raise, so everyone sees how much more was sent in. Each wallet's part comes back encrypted. Raises made before v3.3.0 or openfour-v1.5.0 refused deposits near the maximum, which let a wallet probe the remaining room.",
   },
   {
     title: "Unwrapping shares, dividends, or refunds",
@@ -98,12 +98,12 @@ const MISUSE_RISKS = [
   {
     risk: "Insiders quietly capturing the raise",
     mitigation:
-      "Per-wallet cap and hard cap are enforced under encryption on every deposit; creator share is public and vests. Optional MinCrowd (v3.2.0 / openfour-v1.4.0) keeps undersized totals sealed. (Does not prevent Sybil wallets.)",
+      "The wallet limit is enforced under encryption on every deposit. The creator share is public and vests. A minimum crowd, on by default, keeps undersized totals sealed. (Does not prevent Sybil wallets.)",
   },
   {
     risk: "Creator stalling after close",
     mitigation:
-      "Anyone can abort a stalled close or MinCrowd check after 7 days. After 24 hours from finalization, abortLaunch() cancels a stalled unwrap on cancellable v2 wrappers (v3.2.0 / openfour-v1.4.0); legacy v1 wrappers require the full quote to arrive. Each wallet claims its own refund.",
+      "Anyone can abort a stalled close after 7 days. After 24 hours from finalization, abortLaunch() cancels a stalled unwrap on cancellable v2 wrappers (v3.2.0 / openfour-v1.4.0 and later); legacy v1 wrappers require the full quote to arrive. Each wallet claims its own refund.",
   },
   {
     risk: "Claiming FHE provides wallet anonymity",
@@ -180,20 +180,20 @@ export function Visible() {
           </div>
           <div className="vis-figures">
             <div className="vis-fig">
-              <span className="label-txt">Enough wallets · Pool total</span>
+              <span className="label-txt">Both minimums met · Pool total</span>
               <span className="vis-fig__value fig">
-                <Odometer value={crowdRevealedTotal} decimals={2} />
+                <Odometer value={revealedTotal} decimals={2} />
                 <span className="vis-fig__unit">cUSD</span>
               </span>
-              <Link to={`/raise/${metRaise.address}`} className="accent-link row-wrap">
-                Inspect Run 11 <ArrowRight size={14} aria-hidden="true" />
+              <Link to={`/raise/${currentRaise.address}`} className="accent-link row-wrap">
+                Inspect Run 19 <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </div>
             <div className="vis-fig">
-              <span className="label-txt">Too few wallets · Pool total</span>
+              <span className="label-txt">Minimum missed · Pool total</span>
               <span className="vis-fig__value fig">Sealed</span>
               <Link to={`/raise/${refundedRaise.address}`} className="accent-link row-wrap">
-                Inspect Run 12 <ArrowRight size={14} aria-hidden="true" />
+                Inspect Run 17 <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </div>
           </div>

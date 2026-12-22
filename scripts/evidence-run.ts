@@ -1,17 +1,20 @@
 // A recorded run on BSC Testnet (chain 97) with N funded wallets, for the evidence folder.
 //
-//   PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund|abort|crowd|crowd-miss|large-crowd> <run-dir> [wallets=3] [saleSeconds=300]
+//   PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund|abort|crowd|crowd-miss|large-crowd|oversubscribed> <run-dir> [wallets=3] [saleSeconds=300]
 //
 //   launch : N wallets contribute different amounts (total between the minimum and the hard cap), then close, finalize,
 //            finalizeUnwrap, launch, and each wallet claims its share to its own address.
 //   refund : N wallets contribute a total under the minimum, then close, finalize (the raise moves to Refunding) and each
-//            wallet takes its refund.
+//            wallet takes its refund. The script checks that the total was never opened (total-sealed.txt).
 //   abort  : target a below-floor launch, confirm a revert by simulation, then rerun after the 24 h delay for refunds.
 //            This creates a NEW raise. Set BSC_TESTNET_RPC_URL to an archive node for resume and the leak scan.
 //            For the existing timed raises use live-path-checks.ts instead.
-//   crowd  : like launch, with a minimum crowd of 3. The wallet count is decrypted and confirmed before the total is opened.
+//   crowd  : like launch, with a minimum crowd of 3. The contract checks the crowd under encryption and the wallet count
+//            stays sealed (count-sealed.txt).
 //   crowd-miss : 3 or 4 wallets against a minimum crowd of 5. Enough money, too few wallets: the raise refunds, and the
-//            script checks that the total was never opened and that Zama refuses to decrypt it (total-sealed.txt).
+//            script checks that neither the total nor the reason was opened and that Zama refuses to decrypt it.
+//   oversubscribed : a total above the hard cap. The pool takes the cap and each wallet gets its part of the rest back
+//            with its shares (excess-returned.txt).
 //   large-crowd : like crowd, with 30 or more wallets against a minimum crowd of 30, a few at a time. The raise is named
 //            "CipherRaise N test wallets", so nobody takes the wallets for N people. Allow 900 seconds for 50 wallets.
 //
@@ -96,8 +99,8 @@ const LAUNCHER_ABI = parseAbi([
   "function claimTo(address recipient)",
   "function refund()",
   "function nonzeroCount() view returns (bytes32)",
-  "function crowdFailed() view returns (bool)",
-  "function confirmCrowd(uint64 plainCount, bytes decryptionProof)",
+  "function hardCap() view returns (uint64)",
+  "function excessUnits() view returns (uint64)",
 ]);
 const ACL_ABI = parseAbi(["function isAllowedForDecryption(bytes32 handle) view returns (bool)"]);
 const ERC20_ABI = parseAbi([
@@ -258,32 +261,37 @@ function randomAmounts(n: number, lowTotal: number, highTotal: number): bigint[]
   return [...out];
 }
 
-/** Whether anyone may ask Zama for the raise total. `close` or `confirmCrowd` opens it; nothing can close it again. */
-async function totalIsPublic(launcher: Address) {
-  const handle = await publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "totalRaised" });
-  return publicClient.readContract({ address: acl, abi: ACL_ABI, functionName: "isAllowedForDecryption", args: [handle] });
-}
+/** Whether anyone may ask Zama to open `handle`. Nothing can close it again once it is open. */
+const isPublic = (handle: Hex) =>
+  publicClient.readContract({ address: acl, abi: ACL_ABI, functionName: "isAllowedForDecryption", args: [handle] });
 
-/** After a missed crowd: the contract gave the crowd as the reason, and neither the chain nor Zama gives out the total. */
-async function checkTotalSealed(run: Run, launcher: Address, sdk: ZamaSDK) {
-  const read = { address: launcher, abi: LAUNCHER_ABI } as const;
-  const [crowdFailed, revealed, handle, open] = await Promise.all([
-    publicClient.readContract({ ...read, functionName: "crowdFailed" }),
-    publicClient.readContract({ ...read, functionName: "revealedTotal" }),
-    publicClient.readContract({ ...read, functionName: "totalRaised" }),
-    totalIsPublic(launcher),
-  ]);
-  const outcome = classifyDecrypt(await sdk.decryption.decryptPublicValues([handle])
+/** Asks Zama's service itself to open a value. Only its refusal is good news here. */
+const tryToOpen = async (sdk: ZamaSDK, handle: Hex) =>
+  classifyDecrypt(await sdk.decryption.decryptPublicValues([handle])
     .then(() => ({ ok: true as const }), (error) => ({ ok: false as const, error })));
+
+/**
+ * After a failed raise: the only value it opened is a zero. Neither the chain nor Zama gives out the real total, how
+ * many wallets counted, or which minimum was missed.
+ */
+async function checkTotalSealed(run: Run, launcher: Address, sdk: ZamaSDK, sealedTotal: Hex) {
+  const read = { address: launcher, abi: LAUNCHER_ABI } as const;
+  const [revealed, count] = await Promise.all([
+    publicClient.readContract({ ...read, functionName: "revealedTotal" }),
+    publicClient.readContract({ ...read, functionName: "nonzeroCount" }),
+  ]);
+  const [totalOpen, countOpen] = await Promise.all([isPublic(sealedTotal), isPublic(count)]);
+  const [total, wallets] = [await tryToOpen(sdk, sealedTotal), await tryToOpen(sdk, count)];
   const lines = [
-    `the contract refunded because of the crowd: ${crowdFailed ? "yes" : "NO"}`,
-    `the contract stores no revealed total: ${revealed === 0n ? "yes" : "NO"}`,
-    `Zama's access list keeps the total closed to the public: ${open ? "NO" : "yes"}`,
-    `public decryption of the total: ${outcome}`,
+    `the value the contract opened is zero: ${revealed === 0n ? "yes" : "NO"}`,
+    `Zama's access list keeps the real total closed to the public: ${totalOpen ? "NO" : "yes"}`,
+    `public decryption of the real total: ${total}`,
+    `Zama's access list keeps the number of counted wallets closed: ${countOpen ? "NO" : "yes"}`,
+    `public decryption of the number of counted wallets: ${wallets}`,
   ];
   writeFileSync(run.file("total-sealed.txt"), `${lines.join("\n")}\n`);
   console.log(lines.join("\n"));
-  if (!crowdFailed || revealed !== 0n || open || outcome !== "refused") process.exitCode = 1;
+  if (revealed !== 0n || totalOpen || countOpen || total !== "refused" || wallets !== "refused") process.exitCode = 1;
 }
 
 /** A contract write, as the function `Run.tx` calls with the gas price it chose. */
@@ -313,6 +321,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
   }
   run.writeJson("run.json", meta);
 
+  const fails = mode === "refund" || mode === "crowd-miss";
   const { hardCap, walletCap, minContributors, ...drawn } = raiseTerms(mode, n);
   let { minRaise, low, high } = drawn;
   if (mode === "abort") {
@@ -346,8 +355,8 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
       // narrow it down. The limit is above every contribution, so a wrap never equals one.
       amounts.wraps[name] = walletCap.toString();
     });
-    // A missed crowd keeps the total sealed, so the leak check looks for the total too.
-    if (mode === "crowd-miss") amounts.totals = { raise: picks.reduce((sum, v) => sum + v, 0n).toString() };
+    // A failed raise keeps the total sealed, so the leak check looks for the total too.
+    if (mode === "crowd-miss" || mode === "refund") amounts.totals = { raise: picks.reduce((sum, v) => sum + v, 0n).toString() };
     run.writeJson("amounts.private.json", amounts);
   }
 
@@ -362,7 +371,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
       [
         {
           name: mode === "large-crowd" ? `CipherRaise ${n} test wallets` : `CipherRaise ${mode}`,
-          symbol: { launch: "EVLCH", refund: "EVRFD", abort: "EVABT", crowd: "EVCRD", "crowd-miss": "EVMIS", "large-crowd": "EVBIG" }[mode],
+          symbol: { launch: "EVLCH", refund: "EVRFD", abort: "EVABT", crowd: "EVCRD", "crowd-miss": "EVMIS", "large-crowd": "EVBIG", oversubscribed: "EVOVR" }[mode],
           meta: "ipfs://cipherraise-evidence-run",
           salt: mineTaxTokenSalt(),
           minRaise,
@@ -446,24 +455,18 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
 
   // 3. Close, finalize with the public total, and then either unwrap and launch or refund.
   await waitUntil(await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "saleDeadline" }), "sale deadline");
-  await run.tx("close", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "close", gas: 1_500_000n }));
-  if (minContributors > 0) {
-    await run.tx("confirmCrowd", "creator", async (gasPrice) => {
-      // Only the number of wallets is public at this point, not the total.
-      if (await totalIsPublic(L)) throw new Error("the total was opened before the crowd was confirmed");
-      const countHandle = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "nonzeroCount" });
-      const dec = await decryptPublic(creatorSdk, countHandle, "wallet count");
-      const count = clearOf(dec, countHandle, "wallet count");
-      if (count !== BigInt(n)) throw new Error(`the contract counted ${count} wallets, expected ${n}`);
-      return call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "confirmCrowd", args: [count, dec.decryptionProof], gas: 1_500_000n })(gasPrice);
-    });
+  if (!addrs.sealedTotalHandle) {
+    // The running total. close() replaces it with a new value, zero after a failed raise, and opens only that one.
+    addrs = { ...addrs, sealedTotalHandle: await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "totalRaised" }) };
+    run.writeJson("addresses.json", addrs);
   }
-  if (mode !== "crowd-miss") await run.tx("finalize", "creator", async (gasPrice) => {
+  await run.tx("close", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "close", gas: 1_500_000n }));
+  await run.tx("finalize", "creator", async (gasPrice) => {
     const totalHandle = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "totalRaised" });
     const dec = await decryptPublic(creatorSdk, totalHandle, "total");
     const plainTotal = clearOf(dec, totalHandle, "total");
-    const expectedTotal = Object.values(amounts.contributions).reduce((acc, v) => acc + BigInt(v), 0n);
-    if (plainTotal !== expectedTotal) throw new Error("the revealed total does not equal the sum of the contributions");
+    const expectedTotal = fails ? 0n : Object.values(amounts.contributions).reduce((acc, v) => acc + BigInt(v), 0n);
+    if (plainTotal !== expectedTotal) throw new Error(`the opened value is not ${fails ? "zero" : "the sum of the contributions"}`);
     return call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "finalize", args: [plainTotal, dec.decryptionProof], gas: 2_000_000n })(gasPrice);
   });
 
@@ -472,7 +475,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
     run.writeJson("addresses.json", addrs);
   };
 
-  if (mode !== "refund" && mode !== "crowd-miss") {
+  if (!fails) {
     const state = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "state" });
     const expected = mode === "abort" ? State.Refunding : State.Launched;
     if (state !== State.Unwrapping && state !== expected) throw new Error(`unexpected state ${state} for ${mode}`);
@@ -517,7 +520,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
     }
   }
 
-  if (mode !== "launch" && mode !== "crowd" && mode !== "large-crowd") {
+  if (fails || mode === "abort") {
     const state = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "state" });
     if (state !== State.Refunding) throw new Error(`state is ${state}, expected Refunding`);
     for (let i = 0; i < n; i++) {
@@ -543,7 +546,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
     writeFileSync(run.file("balances-restored.txt"), `${lines.join("\n")}\n`);
     console.log(lines.join("\n"));
     writeAddresses({});
-    if (mode === "crowd-miss") await checkTotalSealed(run, L, creatorSdk);
+    if (fails) await checkTotalSealed(run, L, creatorSdk, addrs.sealedTotalHandle as Hex);
     if (process.exitCode) throw new Error("a refund check failed; see the .txt files in the run folder");
     console.log("[proven] the raise ended in Refunding and every wallet's balance was restored");
   } else {
@@ -577,6 +580,41 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
     });
     amounts.shares = shares;
     run.writeJson("amounts.private.json", amounts);
+    if (minContributors > 0) {
+      const count = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "nonzeroCount" });
+      const [open, outcome] = [await isPublic(count), await tryToOpen(creatorSdk, count)];
+      const lines = [
+        `Zama's access list keeps the number of counted wallets closed: ${open ? "NO" : "yes"}`,
+        `public decryption of the number of counted wallets: ${outcome}`,
+      ];
+      writeFileSync(run.file("count-sealed.txt"), `${lines.join("\n")}\n`);
+      console.log(lines.join("\n"));
+      if (open || outcome !== "refused") throw new Error("the wallet count is not sealed");
+    }
+    if (mode === "oversubscribed") {
+      const [excess, total] = await Promise.all([
+        publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "excessUnits" }),
+        publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "revealedTotal" }),
+      ]);
+      if (excess === 0n || total - excess !== hardCap) throw new Error("the pool did not take exactly the hard cap");
+      const lines = ["the pool took exactly the hard cap: yes"];
+      for (let i = 0; i < n; i++) {
+        const handle = (await publicClient.readContract({
+          address: cUsd,
+          abi: parseAbi(["function confidentialBalanceOf(address) view returns (bytes32)"]),
+          functionName: "confidentialBalanceOf",
+          args: [wallets[i].account!.address],
+        })) as Hex;
+        const clear = await withSdk(i, (sdk) => sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress: cUsd }]));
+        const put = BigInt(amounts.contributions[names[i]]);
+        const right = BigInt(clear[handle] as bigint) === BigInt(amounts.wraps[names[i]]) - put + (put * excess) / total;
+        lines.push(`${names[i]}: got back exactly its part of what the pool did not take: ${right ? "yes" : "NO"}`);
+        if (!right) process.exitCode = 1;
+      }
+      writeFileSync(run.file("excess-returned.txt"), `${lines.join("\n")}\n`);
+      console.log(lines.join("\n"));
+      if (process.exitCode) throw new Error("the excess was not returned as expected");
+    }
     console.log(`[proven] launched ${token}; ${n} wallets claimed their shares`);
   }
 
@@ -585,7 +623,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
   console.log(`record written to ${run.dir}. Next: tsx scripts/check-no-amount-leak.ts ${run.dir}`);
 }
 
-const MODES: Mode[] = ["launch", "refund", "abort", "crowd", "crowd-miss", "large-crowd"];
+const MODES: Mode[] = ["launch", "refund", "abort", "crowd", "crowd-miss", "large-crowd", "oversubscribed"];
 const [mode, dir, wallets = "3", seconds = "300"] = process.argv.slice(2);
 const key = process.env.PRIVATE_KEY as Hex | undefined;
 if (!key || !dir || !MODES.includes(mode as Mode)) {

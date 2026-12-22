@@ -4,6 +4,8 @@ import { RAISE_STATE_LABELS, addressUrl, shortHex } from "../lib/contracts";
 import { formatUnits6 } from "../lib/zama";
 import { formatDuration } from "../lib/raise-form-validation";
 import { RaiseMeter } from "./RaiseMeter";
+import { Hint } from "./HintButton";
+import { splitTotal } from "../lib/recovery";
 import { launcherLabel } from "../lib/launcher-kind";
 
 export interface RaiseSnapshot {
@@ -37,8 +39,12 @@ export interface RaiseSnapshot {
   minCountedUnit: bigint;
   /** What the launcher reports from `version()`, for example "v3.2.0". */
   launcherVersion: string;
-  /** True when `confirmCrowd()` failed `minContributors` and kept `totalRaised` sealed. */
+  /** True when a v3.2.0 `confirmCrowd()` ended the raise. Later launchers never say which minimum was missed. */
   crowdFailed?: boolean;
+  /** True when this launcher keeps the total of every failed raise sealed (`hasSealedClose`). */
+  sealsFailures: boolean;
+  /** True when this raise failed and its total was never opened. */
+  totalSealed: boolean;
   openFourParamsHash?: `0x${string}`;
   /** Public creator share in basis points of the distributed supply, 0 when none. */
   creatorBps: number;
@@ -60,6 +66,7 @@ const ZERO = "0x0000000000000000000000000000000000000000";
 export function RaiseStatus({ data, children }: { data: RaiseSnapshot; children: ReactNode }) {
   const stateLabel = RAISE_STATE_LABELS[data.state] ?? `State ${data.state}`;
   const revealed = data.totalFinalized;
+  const { excess } = splitTotal(data.revealedTotal, data.hardCap);
   const [whole, fraction] = formatUnits6(data.revealedTotal).split(".");
 
   return (
@@ -90,13 +97,21 @@ export function RaiseStatus({ data, children }: { data: RaiseSnapshot; children:
 
       <div className="raise-head__body">
         <div className="raise-total">
-          <span className="label-txt">Revealed total</span>
+          <span className="label-txt">{revealed ? "Revealed total" : "Total raised"}</span>
           <p className="raise-total__num num">
-            {revealed ? <>{whole}{fraction && <span className="raise-total__fraction">{`.${fraction}`}</span>}</> : data.state === 0 || data.state === 5 || data.crowdFailed ? "Sealed" : "Not finalized"}
+            {revealed ? <>{whole}{fraction && <span className="raise-total__fraction">{`.${fraction}`}</span>}</> : data.state === 0 || data.state === 5 || data.totalSealed ? "Sealed" : "Not finalized"}
             {revealed && <span className="raise-total__unit">{data.quoteSymbol}</span>}
           </p>
           {revealed && (
             <RaiseMeter total={data.revealedTotal} minRaise={data.minRaise} hardCap={data.hardCap} symbol={data.quoteSymbol} />
+          )}
+          {revealed && excess > 0n && (
+            <p className="meta-txt with-hint" data-testid="raise-excess">
+              {formatUnits6(excess)} {data.quoteSymbol} goes back
+              <Hint label="About the part above the cap">
+                The pool takes the hard cap at most. The rest is split by contribution and returned encrypted, {data.launcherKind === "openfour" ? "with the returned quote" : "in the same call as the token share"}.
+              </Hint>
+            </p>
           )}
         </div>
 

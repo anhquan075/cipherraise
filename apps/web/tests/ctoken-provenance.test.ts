@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Address, PublicClient } from "viem";
 import { CUSD_ADDRESS, DEPLOYMENTS, QUOTE_USD_ADDRESS, WBNB_ADDRESS } from "../src/lib/contracts.ts";
-import { checkCToken, type ProvenanceSource } from "../src/lib/ctoken-provenance.ts";
+import { DEPLOYED_PROVENANCE, checkCToken, type ProvenanceSource } from "../src/lib/ctoken-provenance.ts";
 import { LAUNCHER_CREATED_EVENT, OPENFOUR_LAUNCHER_CREATED_EVENT, scanFactoryLaunchers } from "../src/lib/launcher-events.ts";
 
 const addr = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as Address;
@@ -79,6 +79,23 @@ test("scans the factory from its deployment block to the head in bounded windows
   const { client, stats } = fakeClient({ head: 45_000n });
   assert.deepEqual(await scanFactoryLaunchers(client, FACTORY, 10_000n), { launchers: [LAUNCHER, UNLAUNCHED], scannedTo: 45_000n });
   assert.equal(stats.getLogs, 4);
+});
+
+test("a replaced factory is read only up to the block its successor was deployed at", async () => {
+  const { client, stats } = fakeClient({ head: 9_000_000n });
+  const windowed = { launchers: [LAUNCHER, UNLAUNCHED], scannedTo: 25_000n };
+  assert.deepEqual(await scanFactoryLaunchers(client, FACTORY, 10_000n, LAUNCHER_CREATED_EVENT, 25_000n), windowed);
+  assert.equal(stats.getLogs, 2);
+  assert.deepEqual(await scanFactoryLaunchers(client, FACTORY, 25_001n, LAUNCHER_CREATED_EVENT, 25_000n), { launchers: [], scannedTo: 25_000n });
+  assert.equal(stats.getLogs, 2);
+
+  const { cipherraise, openfour, previousDeployments: flap } = DEPLOYMENTS;
+  const until = (address: string) => DEPLOYED_PROVENANCE.factories.find((f) => f.address === address)!.toBlock;
+  assert.equal(until(cipherraise.launcherFactory), undefined);
+  assert.equal(until(openfour.launcherFactory), undefined);
+  assert.equal(until(flap.v3_2_0.launcherFactory), BigInt(cipherraise.blockNumber));
+  assert.equal(until(flap.v2_0_0.launcherFactory), BigInt(flap.v3_0_0.blockNumber));
+  assert.equal(until(openfour.previousFactories.openfour_v1_4_0.launcherFactory), BigInt(openfour.blockNumber));
 });
 
 test("accepts a deployment quote token whose underlying matches the deployment file", async () => {
@@ -159,6 +176,15 @@ test("trusts a share token found in one factory while the other factory's scan f
   assert.equal((await checkCToken(client, SHARE, source())).status, "trusted");
 });
 
+test("answers as soon as one factory has the token, without waiting for the slower ones", { timeout: 2_000 }, async () => {
+  const { client } = fakeClient();
+  const getLogs = client.getLogs;
+  const slow = Object.assign(client, {
+    getLogs: (args: { address: Address }) => args.address === OF_FACTORY ? new Promise(() => {}) : getLogs(args as never),
+  }) as PublicClient;
+  assert.equal((await checkCToken(slow, SHARE, source())).status, "trusted");
+});
+
 test("refuses an unknown token when any factory scan fails, since the missing factory might hold it", async () => {
   const { client } = fakeClient({ failLogs: OF_FACTORY });
   const check = await checkCToken(client, FAKE, source());
@@ -208,4 +234,12 @@ test("finds a raise that launched after the first scan, without rescanning old b
   assert.equal(check.status, "trusted");
   assert.deepEqual(check.status === "trusted" && check.token.source, { kind: "share", launcher: UNLAUNCHED, factory: "CipherRaise" });
   assert.equal(stats.getLogs, calls);
+});
+
+test("the share scan covers every factory in the deployment record", () => {
+  const scanned = DEPLOYED_PROVENANCE.factories.map((f) => f.address.toLowerCase());
+  const { cipherraise, openfour, previousDeployments } = DEPLOYMENTS;
+  for (const record of [cipherraise, previousDeployments.v3_2_0, previousDeployments.v3_0_0, previousDeployments.v2_0_0, openfour, ...Object.values(openfour.previousFactories)]) {
+    assert.ok(scanned.includes(record.launcherFactory.toLowerCase()), record.version);
+  }
 });

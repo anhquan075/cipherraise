@@ -9,9 +9,9 @@ It holds no special rights. Every call it makes is permissionless, and the walle
 | Raise state | Keeper action |
 |---|---|
 | Open, deadline not reached | Wait. |
-| Open, deadline passed | `close()` (enters `CheckingCrowd` if `minContributors > 0`, else `Closing`). |
-| CheckingCrowd | Ask Zama for the public decryption of `nonzeroCount`, then `confirmCrowd(count, proof)`. Falls back to `abortStalledClose()` after 7 days (`CLOSE_TIMEOUT`). |
-| Closing | Ask Zama for the public decryption of the pool total, then `finalize(total, proof)`. If that has failed for 7 days (`CLOSE_TIMEOUT`) for any reason other than the RPC being unreachable, call `abortStalledClose()` so contributors can take refunds. |
+| Open, deadline passed | `close()`. |
+| CheckingCrowd (`v3.2.0` raises only) | Ask Zama for the public decryption of `nonzeroCount`, then `confirmCrowd(count, proof)`. Falls back to `abortStalledClose()` after 7 days (`CLOSE_TIMEOUT`). |
+| Closing | Ask Zama for the public decryption of the result (the pool total, or a zero when a minimum was missed), then `finalize(total, proof)`. If that has failed for 7 days (`CLOSE_TIMEOUT`) for any reason other than the RPC being unreachable, call `abortStalledClose()` so contributors can take refunds. |
 | Unwrapping | `finalizeUnwrap` on the quote token until the pooled quote arrives, then `launch()`. If the contract has been rejecting the launch (or unwrap remains stalled on a `CancellableConfidentialQuoteToken` v2 wrapper) for 24 hours after the reveal (`ABORT_LAUNCH_DELAY`), call `abortLaunch()`. A network failure never triggers the abort: the keeper backs off and tries again, because an abort is final. |
 | Launched | Every `KEEPER_VAULT_SYNC_MS`, simulate `syncRevenue()` on the tax vault and send it only if it would add revenue. |
 | Refunding | Nothing. Each contributor pulls their own refund. |
@@ -64,7 +64,7 @@ The image runs as a non-root user and contains no key. Its health check calls `/
 
 - **Public RPC history.** The default public node keeps roughly the last half day of blocks and refuses log ranges wider than 10,000 blocks. The keeper scans in 10,000-block steps and skips pruned ranges with a warning. A raise created longer ago than the node remembers is not found by the scan, so list it in `KEEPER_EXTRA_LAUNCHERS`, or point `BSC_TESTNET_RPC_URL` at an archive node.
 - **The `blockNumber` in `apps/web/src/data/bsc-testnet.json`** is not a usable start for the scan (it is far below the chain head), so the keeper does not use it.
-- **The `Unwrapping` stall has no on-chain exit.** If `finalizeUnwrap` never completes, the keeper keeps retrying but no call can unblock the raise. See [mainnet readiness](mainnet-readiness.md).
+- **The `Unwrapping` stall has no on-chain exit on `v3.0.0` raises.** There, if `finalizeUnwrap` never completes, the keeper keeps retrying but no call can unblock the raise. Raises on cancellable wrappers (`v3.2.0` and later) recover through `abortLaunch()`. See [mainnet readiness](mainnet-readiness.md).
 - **One keeper, one wallet.** Running two against the same raise is safe (each call is idempotent and a second caller's call simply reverts), but they will spend gas racing each other.
 
 ## What was verified, and what was not

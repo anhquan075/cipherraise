@@ -8,7 +8,7 @@ import { Ledger } from "./Ledger";
 const TRUST_ROWS = [
   {
     who: "Public observer",
-    can: "See wallet addresses, timestamps, wrap amounts, final pool total, and claim recipients.",
+    can: "See wallet addresses, timestamps, wrap amounts, the pool total of a successful raise, and claim recipients.",
     cannot: "Read any wallet's contribution, token share, or dividend.",
     source: "docs/mainnet-readiness.md §3",
   },
@@ -20,8 +20,8 @@ const TRUST_ROWS = [
   },
   {
     who: "Raise creator",
-    can: "Set caps, duration, optional auditor, optional MinCrowd (minContributors), and optional public vesting share (up to 20%, 30d–4y) at creation.",
-    cannot: "Change auditor, MinCrowd, or share after creation, read amounts without being named auditor, or speed up vesting.",
+    can: "Set caps, duration, optional auditor, the minimum crowd, and optional public vesting share (up to 20%, 30d–4y) at creation.",
+    cannot: "Change auditor, minimum crowd, or share after creation, read amounts without being named auditor, or speed up vesting.",
     source: "ConfidentialCrowdLauncher.sol",
   },
   {
@@ -50,7 +50,7 @@ const TRUST_ROWS = [
   },
   {
     who: "Keeper",
-    can: "Trigger permissionless lifecycle calls (close, confirmCrowd, finalize, launch, abort/cancelUnwrap, revenue sync) and pay gas.",
+    can: "Trigger permissionless lifecycle calls (close, finalize, launch, abort/cancelUnwrap, revenue sync) and pay gas.",
     cannot: "Hold special rights or move anyone's funds.",
     source: "docs/keeper.md",
   },

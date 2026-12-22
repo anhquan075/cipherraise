@@ -4,6 +4,8 @@ pragma solidity ^0.8.27;
 import {CoprocessorConfig} from "@fhevm/solidity/lib/Impl.sol";
 import {LibClone} from "solady/utils/LibClone.sol";
 import {UpgradeableBeacon} from "solady/utils/UpgradeableBeacon.sol";
+import {IDirectLaunchVaultFactory} from "src/flap/ILaunchVaultSpec.sol";
+import {IQuoteAdapter} from "src/quote/IQuoteAdapter.sol";
 import {LauncherFactoryBase} from "src/flap/LauncherFactoryBase.sol";
 import {LauncherDataSchema, FieldDescriptor} from "src/flap/IVaultSchemas.sol";
 import {ConfidentialCrowdLauncher, RaiseConfig} from "src/ConfidentialCrowdLauncher.sol";
@@ -107,6 +109,12 @@ contract ConfidentialCrowdLauncherFactory is LauncherFactoryBase {
         if (!allowedQuoteAdapters[c.quoteAdapter]) {
             revert UnsupportedQuoteAdapter(c.quoteAdapter);
         }
+        // The vault factory keeps its own list. A quote it refuses would fail every launch after the money is in.
+        if (
+            c.vaultFactory != address(0)
+                && !IDirectLaunchVaultFactory(c.vaultFactory)
+                    .isQuoteTokenSupported(IQuoteAdapter(c.quoteAdapter).portalQuoteToken())
+        ) revert UnsupportedQuoteAdapter(c.quoteAdapter);
 
         bytes32 proxySalt = keccak256(abi.encode(creator, c.salt));
         launcher = LibClone.deployDeterministicERC1967BeaconProxy(beacon, proxySalt);
@@ -140,7 +148,7 @@ contract ConfidentialCrowdLauncherFactory is LauncherFactoryBase {
     /// @inheritdoc LauncherFactoryBase
     function launcherDataSchema() external pure override returns (LauncherDataSchema memory schema) {
         schema.description =
-            "Confidential crowd raise: contribution amounts are encrypted via Zama FHE and wallet addresses are public; the total raised is revealed at close to launch on Flap. A creator tranche, if set, is public and vests linearly.";
+            "Confidential crowd raise: contribution amounts are encrypted via Zama FHE and wallet addresses are public; the total is revealed only if the raise meets its minimum, to launch on Flap. A creator tranche, if set, is public and vests linearly.";
         schema.isArray = false;
 
         FieldDescriptor[] memory fields = new FieldDescriptor[](14);
@@ -154,7 +162,7 @@ contract ConfidentialCrowdLauncherFactory is LauncherFactoryBase {
             name: "minRaise", fieldType: "uint64", description: "Minimum raise in cQUOTE (6 decimals)", decimals: 6
         });
         fields[5] = FieldDescriptor({
-            name: "hardCap", fieldType: "uint64", description: "Maximum raise cap in cQUOTE (6 decimals)", decimals: 6
+            name: "hardCap", fieldType: "uint64", description: "Most cQUOTE that enters the pool (6 decimals); anything above is returned pro rata", decimals: 6
         });
         fields[6] = FieldDescriptor({
             name: "walletCap",
@@ -192,7 +200,7 @@ contract ConfidentialCrowdLauncherFactory is LauncherFactoryBase {
         fields[13] = FieldDescriptor({
             name: "minContributors",
             fieldType: "uint16",
-            description: "Minimum material contributors before total is revealed (0 disables check)",
+            description: "Minimum contributing wallets for the raise to succeed (0 for no minimum)",
             decimals: 0
         });
         schema.fields = fields;

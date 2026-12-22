@@ -1,12 +1,11 @@
-export type Mode = "launch" | "refund" | "abort" | "crowd" | "crowd-miss" | "large-crowd";
+export type Mode = "launch" | "refund" | "abort" | "crowd" | "crowd-miss" | "large-crowd" | "oversubscribed";
 
 const TOKEN = 1_000_000n; // one token at 6 decimals
 
 /**
  * The public terms of a recorded raise, and the range its random total is drawn from (whole tokens).
- * The contract refuses a minimum crowd that fewer wallets could fill alone: (minContributors - 1) * walletCap must be
- * below hardCap. So the crowd modes use a lower wallet limit. The crowd-miss total is above the minimum raise on
- * purpose: the money is enough, and only the missing wallets can cause the refund.
+ * The crowd-miss total is above the minimum raise on purpose: the money is enough, and only the missing wallets can
+ * cause the refund. The oversubscribed total is above the hard cap: the pool takes the cap and the rest goes back.
  */
 export function raiseTerms(mode: Mode, wallets: number) {
   const base = { minRaise: 2_000n * TOKEN, hardCap: 3_000n * TOKEN, walletCap: 3_000n * TOKEN, minContributors: 0, low: 2_100, high: 2_900 };
@@ -15,6 +14,10 @@ export function raiseTerms(mode: Mode, wallets: number) {
     if (mode === "crowd") return { ...base, walletCap: 1_000n * TOKEN, minContributors: 3 };
     if (wallets >= 5) throw new Error("crowd-miss needs fewer than 5 wallets, its minimum crowd");
     return { ...base, hardCap: 5_000n * TOKEN, walletCap: 1_000n * TOKEN, minContributors: 5 };
+  }
+  if (mode === "oversubscribed") {
+    if (wallets < 3) throw new Error("oversubscribed needs at least 3 wallets, its minimum crowd");
+    return { ...base, walletCap: 2_000n * TOKEN, minContributors: 3, low: 3_600, high: 5_400 };
   }
   if (mode === "large-crowd") {
     if (wallets < 30) throw new Error("large-crowd needs at least 30 wallets, its minimum crowd");

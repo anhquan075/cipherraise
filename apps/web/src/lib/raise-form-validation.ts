@@ -23,20 +23,8 @@ function toMicroUnits(text: string): bigint | null {
   return BigInt(whole) * 1_000_000n + BigInt(frac.padEnd(6, "0"));
 }
 
-/**
- * A warning, not an error: a wallet limit above half the hard cap. Within one wallet limit of the hard cap, a refused
- * probe tells a contributor how much room is left, and so the running total (docs/limits.md). The more of the raise sits
- * inside that range, the more it reveals. Half is guidance, never a guarantee; a limit equal to the cap is the widest case.
- */
-export function walletLimitWarning(form: Record<string, string>): string | null {
-  const max = toMicroUnits((form.hardCap ?? "").trim());
-  const wallet = toMicroUnits((form.walletCap ?? "").trim());
-  if (max === null || wallet === null || max === 0n || wallet === 0n || wallet > max) return null;
-  if (wallet * 2n <= max) return null;
-  return wallet === max
-    ? "The wallet limit equals the maximum raise. A wallet that can fill the whole raise can learn the running total from whether its contribution is accepted. A limit well below the maximum keeps most of the raise out of that range."
-    : "The wallet limit is more than half the maximum raise. Near the maximum, a wallet can learn the running total from whether its contribution is accepted. A lower limit keeps more of the raise out of that range.";
-}
+/** Shown beside the minimum crowd when a creator turns it off. */
+export const NO_CROWD_NOTE = "Without a minimum crowd, a raise with one or two wallets gives their amounts away.";
 
 /** Returns a message for every field the launcher would reject, keyed by field name. Fields that are fine are absent. */
 export function validateRaiseForm(form: Record<string, string>): Record<string, string> {
@@ -94,8 +82,6 @@ export function validateRaiseForm(form: Record<string, string>): Record<string, 
   const minContrib = /^\d+$/.test(minContribText) ? Number(minContribText) : NaN;
   if (Number.isNaN(minContrib) || minContrib === 1 || minContrib > 65535) {
     errors.minContributors = "Enter 0 (disabled) or a whole number of at least 2 contributors.";
-  } else if (minContrib > 1 && !errors.walletCap && !errors.hardCap && wallet! * BigInt(minContrib - 1) >= max!) {
-    errors.minContributors = "With this minimum crowd, (minContributors - 1) × wallet limit must be below the maximum raise.";
   }
 
   if (!isAddress(get("quoteAdapter"))) errors.quoteAdapter = "Enter a valid contract address.";

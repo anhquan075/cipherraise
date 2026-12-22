@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { encodeAbiParameters, encodeEventTopics, parseAbi, parseAbiParameters, zeroHash, type PublicClient, type TransactionReceipt } from "viem";
-import { checkRecordedRun, matchesBudget, matchesCrowd, matchesPayout, matchesForkSettings, matchesTrade, runFourPool, runThirteenBudget } from "../src/lib/recorded-check.ts";
+import { checkRecordedRun, matchesBudget, matchesCrowd, matchesPayout, matchesForkSettings, matchesSealedFailure, matchesTrade, budgets, runFourPool } from "../src/lib/recorded-check.ts";
 import deployment from "../src/data/bsc-testnet.json" with { type: "json" };
 import eight from "../src/data/openfour-run-8.json" with { type: "json" };
 import thirteen from "../src/data/openfour-run-13.json" with { type: "json" };
 import template from "../src/data/openfour-template.json" with { type: "json" };
-import { runEightBudget } from "../src/lib/recorded-check.ts";
+import twentyTwo from "../src/data/openfour-run-22.json" with { type: "json" };
 
 test("Run 8 uses the v1.3 factory and reconciles the exact budget separately from Run 7", () => {
   assert.equal(eight.factory, deployment.openfour.previousFactories.openfour_v1_3_0.launcherFactory);
   assert.equal(eight.version, "openfour-v1.3.0");
   assert.equal(new Set(Object.values(eight.txHashes)).size, 14);
-  assert.equal(matchesBudget(1614n, 1596245999999996n, 17754000000004n, 17n, runEightBudget), true);
+  assert.equal(matchesBudget(1614n, 1596245999999996n, 17754000000004n, 17n, budgets[8]), true);
   assert.equal(matchesBudget(1614n, 1596245999999996n, 17754000000004n, 17n), false);
 });
 
@@ -24,14 +24,36 @@ test("Run 8 is checked against its own version, not the version of new raises", 
   assert.equal(matchesForkSettings(eight, eight.launcher, template.paramsHash, "openfour-v1.3.0"), false);
 });
 
-test("Run 13 is checked against the current version, its own sealed preset and its own budget", () => {
-  assert.equal(thirteen.version, deployment.openfour.version);
+test("Run 13 is checked against its own version, sealed preset and budget", () => {
+  assert.equal(thirteen.version, deployment.openfour.previousFactories.openfour_v1_4_0.version);
   assert.notEqual(thirteen.paramsHash, template.paramsHash);
   assert.equal(matchesForkSettings(thirteen, thirteen.core, thirteen.paramsHash, "openfour-v1.4.0"), true);
   assert.equal(matchesForkSettings(thirteen, thirteen.core, template.paramsHash, "openfour-v1.4.0"), false);
   assert.equal(matchesForkSettings(thirteen, thirteen.core, thirteen.paramsHash, "openfour-v1.3.0"), false);
-  assert.equal(matchesBudget(2764n, 2733595999999998n, 30404000000002n, 30n, runThirteenBudget), true);
+  assert.equal(matchesBudget(2764n, 2733595999999998n, 30404000000002n, 30n, budgets[13]), true);
   assert.equal(matchesBudget(2764n, 2733595999999998n, 30404000000002n, 30n), false);
+});
+
+test("Run 22 is checked against the current version and its own budget", () => {
+  assert.equal(twentyTwo.version, deployment.openfour.version);
+  assert.equal(twentyTwo.factory, deployment.openfour.launcherFactory);
+  assert.equal(matchesForkSettings(twentyTwo, twentyTwo.core, twentyTwo.paramsHash, "openfour-v1.5.0"), true);
+  assert.equal(matchesForkSettings(twentyTwo, twentyTwo.core, thirteen.paramsHash, "openfour-v1.5.0"), false);
+  const { total, leftoverWei } = budgets[22];
+  assert.equal(matchesBudget(total, total * 10n ** 12n - leftoverWei, leftoverWei, leftoverWei / 10n ** 12n, budgets[22]), true);
+});
+
+test("a failed raise counts as sealed only if its own launcher published a zero and moved to refunds", () => {
+  const event = parseAbi(["event RaiseFinalized(uint64 plainTotal, uint8 indexed nextState)"]);
+  const log = (total: bigint, state: number, address = thirteen.launcher) => ({
+    address, topics: encodeEventTopics({ abi: event, eventName: "RaiseFinalized", args: { nextState: state } }),
+    data: encodeAbiParameters(parseAbiParameters("uint64"), [total]),
+  });
+  const receipt = (logs: object[]) => ({ status: "success", logs }) as unknown as TransactionReceipt;
+  assert.equal(matchesSealedFailure(receipt([log(0n, 2)]), thirteen.launcher), true);
+  for (const logs of [[], [log(1n, 2)], [log(0n, 3)], [log(0n, 2, thirteen.core)]]) {
+    assert.equal(matchesSealedFailure(receipt(logs), thirteen.launcher), false);
+  }
 });
 
 test("Run 13 needs a crowd receipt that says the minimum was met", () => {
@@ -111,7 +133,7 @@ test("wrong chain, mismatched hashes and RPC errors never count as matches", asy
     getChainId: async () => chain, getTransactionReceipt: read,
   }) as unknown as PublicClient;
   const offline = async () => { throw new Error("offline"); };
-  for (const run of [2, 4, 7, 13] as const) {
+  for (const run of [4, 7, 13, 17, 22] as const) {
     assert.equal(await checkRecordedRun(mock(56, offline), run), "network");
     assert.equal(await checkRecordedRun(mock(97, async () => ({ ...tx, transactionHash: zeroHash })), run), "mismatch");
     await assert.rejects(checkRecordedRun(mock(97, offline), run), /offline/);

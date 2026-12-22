@@ -174,6 +174,12 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
               A full c{raise.symbol} unwrap, dividend or refund can reveal your contribution, even at a fresh address.
             </Hint>
           </p>
+          {raise.launcherKind === "flap" && raise.revealedTotal > raise.hardCap && (
+            <p className="with-hint">
+              Includes your part above the cap
+              <Hint label="About the part above the cap">The raise took in more than its maximum. This claim also returns your part of the rest, as encrypted c{raise.quoteSymbol}.</Hint>
+            </p>
+          )}
         </div>
         <HintButton
           type="button"
@@ -209,7 +215,10 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
             <div className="field-group">
               <div className="with-hint">
                 <label htmlFor="claim-relayer" className="meta-txt">Relayer wallet</label>
-                <Hint label="About the relayer">Only this address can submit the voucher.</Hint>
+                <Hint label="About the relayer">
+                    Only this address can submit the voucher.
+                    {raise.launcherKind === "openfour" && " The voucher covers your token share. Claim your returned quote yourself."}
+                  </Hint>
               </div>
               <input
                 id="claim-relayer"

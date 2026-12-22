@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import current from "../src/data/current-runs.json" with { type: "json" };
 
 test("the raise outcome changes the path and destination together", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -7,8 +8,9 @@ test("the raise outcome changes the path and destination together", async ({ pag
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 850 });
     for (const [name, outcome, link] of [
-      ["Over cap", "Full return", "/sandbox?tour=1"],
-      ["Minimum missed", "Claim refund", "/raise/0x4DcA5f7f"],
+      ["Above the cap", "Get the rest", `/raise/${current.run16.launcher}`],
+      ["Wallet limit", "Full return", "/sandbox?tour=1"],
+      ["Minimum missed", "Claim refund", `/raise/${current.run17.launcher}`],
       ["Goal met", "Claim shares", "/proof?run=10&step=shares"],
     ]) {
       const button = path.getByRole("button", { name });

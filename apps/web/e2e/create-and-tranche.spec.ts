@@ -3,18 +3,17 @@ import { expect, test } from "@playwright/test";
 // The raise made in the Phase 3 run with a 10% creator tranche that vests over 30 days.
 const TRANCHE_RAISE = "0xB0f59D04E32f921500407c7aFd3eA7f2c370ac63";
 
-test("the Create page warns when the wallet limit is close to the maximum raise, and refuses a minimum under the floor", async ({ page }) => {
+test("the Create page explains what switching off the minimum crowd costs, and refuses a minimum under the floor", async ({ page }) => {
   await page.goto("/create");
-  await expect(page.getByTestId("wallet-limit-warning")).toHaveCount(0);
-
-  await page.locator("#create-walletCap").fill("2500");
-  await expect(page.getByTestId("wallet-limit-warning")).toContainText("more than half");
-
-  await page.locator("#create-walletCap").fill("3000");
-  await expect(page.getByTestId("wallet-limit-warning")).toContainText("equals the maximum raise");
-
-  await page.locator("#create-walletCap").fill("1500");
-  await expect(page.getByTestId("wallet-limit-warning")).toHaveCount(0);
+  const crowd = page.locator("#create-minContributors");
+  await expect(crowd).toHaveValue("3");
+  await expect(page.locator("#create-minContributors-help")).toHaveCount(0);
+  await crowd.fill("0");
+  await expect(page.locator("#create-minContributors-help")).toContainText("gives their amounts away");
+  await crowd.fill("1");
+  await crowd.blur();
+  await expect(page.locator("#create-minContributors-help")).toContainText("at least 2");
+  await crowd.fill("3");
 
   await page.locator("#create-minRaise").fill("100");
   await page.locator("#create-minRaise").blur();

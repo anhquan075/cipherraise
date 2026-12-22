@@ -6,8 +6,9 @@ import {euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ConfidentialCrowdLauncher, RaiseConfig} from "src/ConfidentialCrowdLauncher.sol";
 import {BaseUnitTest} from "./BaseUnitTest.sol";
 
-/// @notice Tests for `v3.2.0` MinCrowd (`nonzeroCount`, `minCountedUnit`, `CheckingCrowd = 5`,
-///         `confirmCrowd`, 2-whale griefing prevention, `abortStalledClose`, and constant FHE trace).
+/// @notice How wallets count towards a minimum crowd (`nonzeroCount`, `minCountedUnit`), the constant FHE trace, and
+///         raises that closed on v3.2.0 before their beacon moved to v3.3.0. What a close publishes is in
+///         `SealedClose.t.sol`.
 contract MinCrowdTest is BaseUnitTest {
     function _createMinCrowd(bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint16 minContrib)
         internal
@@ -16,45 +17,6 @@ contract MinCrowdTest is BaseUnitTest {
         RaiseConfig memory cfg = _defaultConfig(salt, minRaise, hardCap, walletCap, 1 days);
         cfg.minContributors = minContrib;
         return _createLauncherWithConfig(cfg);
-    }
-
-    function test_rejectsTwoWhaleGriefingConfig() public {
-        RaiseConfig memory cfg = _defaultConfig(bytes32(uint256(991)), 500e6, 1000e6, 500e6, 1 days);
-        cfg.minContributors = 3; // (3 - 1) * 500 == 1000 >= hardCap -> must revert!
-        uint256 fee = portal.SALT_LOCK_FEE();
-        vm.prank(creator);
-        vm.expectRevert(ConfidentialCrowdLauncher.InvalidCaps.selector);
-        portal.newLauncher{value: fee}(address(factory), abi.encode(cfg));
-    }
-
-    function test_belowMinContributorsSealsTotalAndRefunds() public {
-        // minRaise 900, hardCap 1000, walletCap 400, minContributors 3 -> minCountedUnit = 900/(3*4) = 75e6
-        ConfidentialCrowdLauncher launcher = _createMinCrowd(bytes32(uint256(992)), 900e6, 1000e6, 400e6, 3);
-        assertEq(launcher.minCountedUnit(), 75e6);
-
-        _wrapAndContribute(alice, launcher, 400e6);
-        _wrapAndContribute(bob, launcher, 400e6);
-
-        vm.warp(launcher.saleDeadline());
-        launcher.close();
-        assertEq(uint256(launcher.state()), 5, "CheckingCrowd == 5");
-        assertFalse(acl.isAllowedForDecryption(euint64.unwrap(launcher.totalRaised())), "totalRaised stays sealed");
-
-        bytes32 countHandle = euint64.unwrap(launcher.nonzeroCount());
-        assertEq(executor.clearValue(countHandle), 2);
-        bytes memory proof = kms.signDecryptionProof(vm, KMS_SIGNER_PK, countHandle, 2);
-        launcher.confirmCrowd(2, proof);
-
-        assertTrue(launcher.crowdFailed());
-        assertEq(uint256(launcher.state()), uint256(ConfidentialCrowdLauncher.RaiseState.Refunding));
-        assertFalse(acl.isAllowedForDecryption(euint64.unwrap(launcher.totalRaised())), "totalRaised remains sealed");
-
-        vm.prank(alice);
-        launcher.refund();
-        assertEq(_clearBalanceOf(alice), 400e6);
-        vm.prank(bob);
-        launcher.refund();
-        assertEq(_clearBalanceOf(bob), 400e6);
     }
 
     function test_dustSybilsAndRepeatDepositsDoNotBypassMinContributors() public {
@@ -68,45 +30,41 @@ contract MinCrowdTest is BaseUnitTest {
         for (uint256 i; i < dusts.length; ++i) {
             _wrapAndContribute(dusts[i], launcher, 1e6);
         }
-        assertEq(executor.clearValue(euint64.unwrap(launcher.nonzeroCount())), 1);
+        assertEq(_clear(euint64.unwrap(launcher.nonzeroCount())), 1);
     }
 
-    function test_confirmCrowdPassResetsClosedAtAndOpensTotal() public {
+    /// Puts a raise in the state v3.2.0 left it in after `close()`: `CheckingCrowd`, with the count public.
+    function _asClosedOnV320(ConfidentialCrowdLauncher launcher) internal {
+        vm.warp(launcher.saleDeadline());
+        bytes32 slot = bytes32(uint256(4)); // cQuote (20B) + state (1B) + saleDeadline (8B)
+        uint256 word = uint256(vm.load(address(launcher), slot));
+        assertEq(uint8(word >> 160), uint8(launcher.state()), "state lives where this test writes it");
+        word = (word & ~(uint256(0xff) << 160)) | (uint256(5) << 160);
+        vm.store(address(launcher), slot, bytes32(word));
+        assertEq(uint256(launcher.state()), uint256(ConfidentialCrowdLauncher.RaiseState.CheckingCrowd));
+    }
+
+    function test_raiseWaitingForItsCrowdCheckClosesAgainAfterAnUpgrade() public {
         ConfidentialCrowdLauncher launcher = _createMinCrowd(bytes32(uint256(994)), 300e6, 1000e6, 400e6, 3);
         _wrapAndContribute(alice, launcher, 150e6);
         _wrapAndContribute(bob, launcher, 150e6);
         _wrapAndContribute(carol, launcher, 150e6);
+        _asClosedOnV320(launcher);
 
-        vm.warp(launcher.saleDeadline());
         launcher.close();
-        uint64 firstClosedAt = launcher.closedAt();
-
-        // Advance almost to timeout, then confirmCrowd must reset closedAt so immediate abort reverts.
-        vm.warp(firstClosedAt + launcher.CLOSE_TIMEOUT() - 10);
-        bytes32 countHandle = euint64.unwrap(launcher.nonzeroCount());
-        bytes memory proof = kms.signDecryptionProof(vm, KMS_SIGNER_PK, countHandle, 3);
-        launcher.confirmCrowd(3, proof);
-
         assertEq(uint256(launcher.state()), uint256(ConfidentialCrowdLauncher.RaiseState.Closing));
-        assertEq(launcher.closedAt(), uint64(block.timestamp));
-        assertTrue(acl.isAllowedForDecryption(euint64.unwrap(launcher.totalRaised())));
-
-        vm.expectRevert(ConfidentialCrowdLauncher.CloseNotTimedOut.selector);
-        launcher.abortStalledClose();
+        assertEq(_clearTotalRaised(launcher), 450e6);
+        vm.expectRevert(ConfidentialCrowdLauncher.InvalidState.selector);
+        launcher.close();
     }
 
-    function test_checkingCrowdAbortStalledCloseTransitionsToRefunding() public {
+    function test_raiseWaitingForItsCrowdCheckCanStillTimeOutToRefunds() public {
         ConfidentialCrowdLauncher launcher = _createMinCrowd(bytes32(uint256(995)), 300e6, 1000e6, 400e6, 3);
         _wrapAndContribute(alice, launcher, 150e6);
-
-        vm.warp(launcher.saleDeadline());
-        launcher.close();
-        assertEq(uint256(launcher.state()), 5);
-
-        vm.warp(launcher.closedAt() + launcher.CLOSE_TIMEOUT());
+        _asClosedOnV320(launcher);
+        vm.warp(block.timestamp + launcher.CLOSE_TIMEOUT());
         launcher.abortStalledClose();
         assertEq(uint256(launcher.state()), uint256(ConfidentialCrowdLauncher.RaiseState.Refunding));
-        assertFalse(launcher.crowdFailed(), "timeout abort is distinct from crowdFailed");
     }
 
     function test_constantFheTraceWithMinContributorsEnabled() public {
@@ -130,7 +88,7 @@ contract MinCrowdTest is BaseUnitTest {
         acl.cleanTransientStorage();
         bytes memory ops;
         for (uint256 i; i < accesses.length; ++i) {
-            if (accesses[i].account == address(executor) && accesses[i].data.length >= 4) {
+            if (accesses[i].account == fheConfig.CoprocessorAddress && accesses[i].data.length >= 4) {
                 ops = bytes.concat(ops, bytes4(accesses[i].data));
             }
         }

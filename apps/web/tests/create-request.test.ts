@@ -17,8 +17,8 @@ const salt = VERIFIED_E2E_RUN1.salt as Hex;
 
 test("Create uses v3.2/v1.4 while existing launches retain their own labels and template checks", () => {
   const { openfour, cipherraise } = DEPLOYMENTS;
-  assert.equal(launcherLabel(cipherraise.version), "Flap v3.2.0");
-  assert.equal(launcherLabel(openfour.version), "OpenFour v1.4.0");
+  assert.equal(launcherLabel(cipherraise.version), "Flap v3.3.0");
+  assert.equal(launcherLabel(openfour.version), "OpenFour v1.5.0");
   const previousV13 = openfour.previousFactories.openfour_v1_3_0;
   const previous = openfour.previousFactories.openfour_v1_2_0;
   assert.equal(launcherLabel(previousV13.version), "OpenFour v1.3.0");
@@ -96,6 +96,18 @@ test("all OpenFour presets commit to the signer's WBNB template and ignore Flap 
     assert.equal(config.saleAmount, init[4]);
     assert.equal(config.paramsHash, hash);
   }
+});
+
+test("a new raise asks for a minimum crowd of three unless the creator changes it", () => {
+  for (const defaults of [FLAP_DEFAULTS, OF_DEFAULTS]) assert.equal(defaults.minContributors, "3");
+  for (const preset of Object.values(FLAP_PRESETS)) assert.deepEqual(validateRaiseForm({ ...FLAP_DEFAULTS, ...preset, salt }), {});
+  for (const preset of OF_PRESETS) assert.deepEqual(validateRaiseForm({ ...FLAP_DEFAULTS, ...OF_DEFAULTS, ...preset, salt }), {});
+});
+
+test("any wallet limit up to the maximum raise works with any minimum crowd, as in the contract", () => {
+  const form = { ...FLAP_DEFAULTS, salt, hardCap: "3000", walletCap: "3000", minContributors: "50" };
+  assert.deepEqual(validateRaiseForm(form), {});
+  assert.match(validateRaiseForm({ ...form, minContributors: "1" }).minContributors, /at least 2/);
 });
 
 test("caps fit uint64 after conversion to six decimal places", () => {

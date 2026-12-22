@@ -1,39 +1,50 @@
 # CipherRaise gas by wallet count
 
-- **Updated:** 22 Dec 2026 (tables below recorded on 20 Dec 2026 Flap `v3.0.0`; `v3.2.0` adds optional `minContributors` using constant-trace FHE ops on `nonzeroCount` plus `confirmCrowd()`, and at HEAD deploys at `24,425 / 24,576 B` with `optimizer_runs = 50` and restored `_packedFlags` compatibility — standalone factory impl `0x0e56…4840` is `24,547 B`; live `v3.2.0` figures are [below](#live-on-v320-with-a-minimum-crowd))
+- **Updated:** 22 Dec 2026. Every gas figure here is `gasUsed` from a receipt on BSC Testnet. The earlier table that ran on mock contracts is gone, because it was wrong by up to three times in both directions.
 - **What this answers:** does the cost of a raise grow with the number of wallets that join it?
-- **Short answer:** in the test below it does not. The rows for 10, 50 and 100 wallets agree to within 25 gas on every step, and the 1-wallet row differs only in `claim` (about 40,000 gas lower, cause not investigated). The contract never loops over contributors. The one thing that grows with the crowd is the number of contribution transactions, and each of those is paid by the wallet that sends it.
-- **What this does not answer:** what 100 wallets cost on the live Zama service. The largest Flap run sampled here has three wallets. See [what the mock leaves out](#what-the-mock-leaves-out).
+- **Short answer:** no. On `v3.2.0`, contributions, settlement and claims cost the same with 50 wallets as with 5. The contract never loops over contributors, and `v3.3.0` keeps it that way. The one thing that grows with the crowd is the number of contribution transactions, and each of those is paid by the wallet that sends it.
+- **What this does not answer:** how many contributions Zama's service and BSC can take in one block. That was not tested.
 
-## The test run
+## New raises: Flap v3.3.0 and OpenFour v1.5.0
 
-The numbers come from `contracts/test/gas/GasByWalletCount.t.sol`, which runs a whole raise (contribute, close, finalize, unwrap, launch, claim) at 1, 10, 50 and 100 wallets and asserts that each raise reached `Launched`.
+Recorded on 22 Dec 2026 with scripted wallets of ours. Transactions: [Run 16](../evidence/testnet-run-16-oversubscribed/transactions.md), [Run 17](../evidence/testnet-run-17-sealed-refund/transactions.md), [Run 18](../evidence/testnet-run-18-sealed-crowd-miss/transactions.md), [Run 19](../evidence/testnet-run-19-crowd/transactions.md), [Run 20](../evidence/testnet-run-20-openfour-oversubscribed/transactions.md), [Run 21](../evidence/testnet-run-21-openfour-refund/transactions.md), [Run 22](../evidence/testnet-run-22-openfour-modules/transactions.md).
 
-```bash
-./scripts/gas-table.sh
-```
+**Flap v3.3.0**
 
-The 20 Dec run used Forge 1.11.0 with `--isolate`, which makes every top-level call its own transaction. Without it all steps share one warm transaction, and storage the setup already touched looks cheaper than it would on chain.
+| Step | Run 19 (5 wallets, launched) | Run 16 (3 wallets, above the cap) | Run 17 (3 wallets, too little money) | Run 18 (3 wallets, too few) |
+|---|---|---|---|---|
+| Create the raise | 961,500 | 963,106 | 940,552 | 962,524 |
+| Contribute, highest | 1,313,364 | 1,313,376 | 1,198,604 | 1,313,376 |
+| `close` | 224,138 | 224,138 | 186,763 | 224,138 |
+| `finalize` | 855,277 | 855,342 | 406,392 | 406,380 |
+| `finalizeUnwrap` | 399,062 | 399,050 | n/a | n/a |
+| `launch` | 7,840,701 | 7,913,547 | n/a | n/a |
+| `claimTo`, highest | 516,779 | 913,910 | n/a | n/a |
+| `refund`, highest | n/a | n/a | 461,481 | 461,481 |
 
-Each figure is the `gasleft()` difference around one call. It is close to the transaction's gas, not exact.
+**OpenFour v1.5.0, on our fork**
 
-### Foundry mock (not live)
+| Step | Run 22 (our modules) | Run 20 (above the cap) | Run 21 (refunded) |
+|---|---|---|---|
+| Create the raise | 787,519 | 787,447 | 787,447 |
+| Contribute, highest | 1,322,792 | 1,322,792 | 1,322,792 |
+| `close` | 217,043 | 217,043 | 217,043 |
+| `finalize` | 848,180 | 848,281 | 399,364 |
+| `finalizeUnwrap` | 399,230 | 399,266 | n/a |
+| `launch` | 9,337,820 | 8,783,879 | n/a |
+| `claimTo`, highest | 504,655 | 504,655 | n/a |
+| `claimLeftoverTo`, highest | 478,709 | 478,709 | n/a |
+| `refund`, highest | n/a | n/a | 483,759 |
 
-FHE runs on the mock coprocessor in `contracts/test/mocks/FheMocks.sol`. The Portal is also a mock.
+Run 22's `launch` includes our two modules and the move to a PancakeSwap pool. The refused outside buy cost its sender 179,461 gas.
 
-| Wallets | contribute (first) | contribute (last) | close | finalize | finalizeUnwrap | launch | claim | claimTo |
-|---|---|---|---|---|---|---|---|---|
-| 1 | 3,387,305 | 3,387,305 | 86,419 | 1,099,667 | 101,923 | 4,590,146 | 1,612,899 | n/a |
-| 10 | 3,387,315 | 3,246,362 | 86,419 | 1,099,668 | 101,937 | 4,590,146 | 1,652,699 | 1,687,399 |
-| 50 | 3,387,315 | 3,246,364 | 86,419 | 1,099,685 | 101,942 | 4,590,146 | 1,652,699 | 1,687,399 |
-| 100 | 3,387,316 | 3,246,368 | 86,419 | 1,099,690 | 101,949 | 4,590,146 | 1,652,699 | 1,687,399 |
+- `close` now does the comparison under encryption, so it costs more than before, and the separate `confirmCrowd` step is gone.
+- A claim from an oversubscribed Flap raise moves two tokens, the shares and the returned money, so it costs more than a normal claim. On OpenFour the returned money comes with `claimLeftoverTo`, which exists on every raise.
+- A contribution costs the same whether or not the raise is already over its hard cap.
 
-- `claimTo` is `n/a` at one wallet because a single wallet has no second claimant to redirect, so that path is not run.
-- The first contribution costs about 141,000 gas more than later ones in the mock, and about 61,000 more in the live run below. Why was not investigated.
-- `finalize` rises by 23 gas from 1 to 100 wallets and `finalizeUnwrap` by 26. The revealed total differs between rows (10 to 1,000 in 6-decimal units), and the cause was not investigated.
-- `claim` is about 40,000 gas lower at one wallet than at 10 or more. Cause not investigated.
+## Earlier versions
 
-### Live on BSC testnet
+### Flap v3.0.0
 
 Recorded by `scripts/e2e-testnet.ts` against the live Portal and the live Zama service. Source: `cipherraise.livePhase3E2E.gasUsed` in [`apps/web/src/data/bsc-testnet.json`](../apps/web/src/data/bsc-testnet.json). The transactions are in the same file under `txHashes` and on the proof page (`/proof` in the app).
 
@@ -57,7 +68,7 @@ Recorded on 19 Dec 2026 on the `v3.0.0` launcher. The relayer-bound `claimToWith
 | `finalize` (refund path), run 2 | 406,315 |
 | `refund` | 507,706 |
 
-#### Live on v3.2.0 with a minimum crowd
+### Flap v3.2.0, with a minimum crowd
 
 Recorded on 22 Dec 2026 by `scripts/evidence-run.ts`. Run 11 had five wallets against a minimum of three and launched. Run 12 had three wallets against a minimum of five and refunded. Run 14 had fifty wallets, all ours, against a minimum of thirty and launched. Transactions: [Run 11](../evidence/testnet-run-11-crowd/transactions.md), [Run 12](../evidence/testnet-run-12-crowd-miss/transactions.md), [Run 14](../evidence/testnet-run-14-large-crowd/transactions.md).
 
@@ -74,13 +85,13 @@ Recorded on 22 Dec 2026 by `scripts/evidence-run.ts`. Run 11 had five wallets ag
 
 The cost of a contribution, of settlement and of a claim did not grow with the number of wallets.
 
-#### OpenFour v1.4.0 with our modules
+### OpenFour v1.4.0 with our modules
 
 Recorded on 22 Dec 2026 on our fork, [Run 13](../evidence/testnet-run-13-openfour-modules/transactions.md): `create` 826,011, `confirmCrowd` 438,805, `finalize` 837,927, `launch` 9,386,969 (includes the move to a PancakeSwap pool), `claimTo` 504,677, `claimLeftoverTo` 478,709. The refused outside buy cost its sender 179,461.
 
 On 20 Dec 2026, [raise A](https://testnet.bscscan.com/tx/0x43f911ec22f87c58a4d46d18e6b1044d6bb05919af8ba4048d0f675990f84b8d) used 384,503 gas for `abortLaunch` and 507,706 gas for the subsequent refund. These are receipt figures, not HCU measurements.
 
-### Three-wallet Flap run
+### Three-wallet run on v3.0.0
 
 The separate [scripted Run 1](../evidence/testnet-run-1/transactions.md) uses `ev1_*` in the deployment record, not `livePhase3E2E`. All 11 receipts below succeeded at blocks 149362956 through 149363696. Three distinct addresses sent contributions. Gas is `gasUsed` per transaction, not a measurement of private credits or proof that wallet count caused the difference between launches.
 
@@ -97,42 +108,24 @@ The separate [scripted Run 1](../evidence/testnet-run-1/transactions.md) uses `e
 ## What the numbers show
 
 - **No step depends on the crowd.** The contract keeps one encrypted total and one encrypted amount per wallet. It never walks a list of wallets, so there is no step whose cost multiplies by the wallet count.
-- **The largest single transaction is `launch`.** It cost 8,492,335 gas live on the deployed `v3.0.0` launcher with a 10% creator share; the 18 Dec `v2.0.0` launcher, which had no creator share, used 7,867,633. A fork run of the `v3.0.0` source against the real Portal used 8,160,668 gas without a creator share and 8,752,673 with one, because a vesting wallet is deployed. The keeper and the web app now send `launch` with a 12,000,000 gas limit. Anyone can send it, and the [keeper](./keeper.md) does so when nobody else has.
+- **The largest single transaction is `launch`.** The keeper and the web app send it with a 12,000,000 gas limit. Anyone can send it, and the [keeper](./keeper.md) does so when nobody else has.
 - **A contributor pays for their own contribution, and for their own claim unless they sign it for a named relayer to send, who then pays the gas and receives nothing from the contract.** Neither the creator nor the keeper pays per wallet.
-- **A refused contribution costs about as much as an accepted one** (1,223,871 against 1,237,380 live). This is by design: the contract does not branch on whether a contribution was over the cap, so the cost does not reveal the outcome.
-
-## What the mock leaves out
-
-The mock figures and the live figures differ, in both directions, so the mock is not an estimate of live cost.
-
-| Step | Mock, 1 to 100 wallets | Live | Reading |
-|---|---|---|---|
-| contribute | 3.2 to 3.4 million | 1.2 to 1.3 million | the mock charges about 2.6 times more |
-| `claimTo` | 1.69 million | 0.53 million | the mock uses about 3.2 times as much gas |
-| `launch` | 4.59 million | 7.82 to 8.49 million | the mock charges less: `PortalMock` derives the pool address from a hash and never creates a pool or deploys the token (`test/mocks/PortalMock.sol:72,82`) |
-| `finalizeUnwrap` | 102,000 | 397,000 | the mock charges less. It checks one signer's signature; the live check and the wrapper's live work were not compared |
-
-Three things are not measured at all:
-
-- **Live cost at more than three wallets.** The five-wallet Flap recording is pending.
-- **The live coprocessor's own limits.** The Zama service limits how much encrypted work one transaction or block may carry. The mock does not model this. The count of each transaction type against Zama's published limits is in [the FHE cost count](#fhe-cost-by-transaction-a-count-not-a-measurement); it is a count from a price table, not a measurement.
-- **Block space.** Whether many contributions in the same block would crowd each other out was not tested.
-
-Closing these gaps needs live raises with more wallets. The proof page lists that as not yet shown.
+- **A refused contribution costs about as much as an accepted one** (1,223,871 against 1,237,380 on `v3.0.0`). This is by design: the contract does not branch on whether a contribution was over the wallet limit, so the cost does not reveal the outcome.
 
 ## FHE cost by transaction (a count, not a measurement)
 
-Counted by hand on 20 Dec 2026 from the source, not measured. Zama's coprocessor refuses a transaction whose encrypted work exceeds 20,000,000 HCU (homomorphic complexity units) in total or 5,000,000 HCU along its longest chain of dependent operations ([HCU limits](https://docs.zama.org/protocol/solidity-guides/development-guide/hcu)). The same two figures were read on 20 Dec from the BSC testnet `HCULimit` contract (`0x7bDfa66E82659de3e47C6bc69E97B82f7142441E`, `HCULimit v0.5.0`) with `getMaxHCUPerTx()` and `getMaxHCUDepthPerTx()`. Prices come from Zama's [costs per operation](https://docs.zama.org/protocol/solidity-guides/fhe-computation-costs/costs) table. A "token move" is one ERC-7984 transfer, mint or burn in OpenZeppelin's confidential contracts 0.5.3: on `euint64`, one `ge`, two `add` or `sub`, two `select` and one encrypted zero, which comes to 586,032 HCU.
+Counted by hand on 22 Dec 2026 from the `v3.3.0` source, not measured. Zama's coprocessor refuses a transaction whose encrypted work exceeds 20,000,000 HCU (homomorphic complexity units) in total or 5,000,000 HCU along its longest chain of dependent operations ([HCU limits](https://docs.zama.org/protocol/solidity-guides/development-guide/hcu)). The same two figures were read on 20 Dec from the BSC testnet `HCULimit` contract (`0x7bDfa66E82659de3e47C6bc69E97B82f7142441E`, `HCULimit v0.5.0`) with `getMaxHCUPerTx()` and `getMaxHCUDepthPerTx()`. Prices come from Zama's [costs per operation](https://docs.zama.org/protocol/solidity-guides/fhe-computation-costs/costs) table. A "token move" is one ERC-7984 transfer, mint or burn in OpenZeppelin's confidential contracts 0.5.3: on `euint64`, one `ge`, two `add` or `sub`, two `select` and one encrypted zero, which comes to 586,032 HCU.
 
 | Transaction | Encrypted operations counted | HCU | Share of 20,000,000 | Longest chain (share of 5,000,000) | Run live |
 |---|---|---|---|---|---|
 | Create a raise | 3 encrypted constants | 96 | under 0.1% | 32 | yes |
-| contribute (token transfer and our callback, one transaction) | 2 token moves; callback: 2 `le`, 1 `and`, 2 `select`, 1 `sub`, 1 `add` on the total, plus 1 `sub` and 1 `add` when the wallet has contributed before; refund amount `select`; final `sub` | 2,146,128 (first from a wallet), 2,470,096 (later) | 10.7%, 12.4% | about 805,000 (16%) | yes, including one refused over the wallet limit |
-| `close` | none | 0 | 0% | 0 | yes |
+| contribute (token transfer and our callback, one transaction) | 2 token moves; callback: `le`, `select`, `add` on the total, plus `sub` and `add` when the wallet has contributed before; with a minimum crowd `lt`, `ge`, `and`, a cast and `add` on the count; refund amount `select`; final `sub` | 2,176,096 (first from a wallet), 2,500,096 (later) | 10.9%, 12.5% | about 876,000 (18%) | yes |
+| `close` | 2 `ge`, 1 `and`, 1 `select` | 312,000 | 1.6% | 196,000 (4%) | yes |
 | `finalize` | launch path: 1 token move (the unwrap burn); refund path: none | 586,032 or 0 | 2.9% or 0% | about 369,000 (7%) | yes, both paths |
 | `finalizeUnwrap` | none | 0 | 0% | 0 | yes |
 | `launch` | wrap into the new share token: 1 `select`, 1 `add`, 4 encrypted constants | 217,128 | 1.1% | about 217,000 (4%) | yes |
 | `claim`, `claimTo`, `claimToWithSig` | 2 casts, `euint128` multiply by a plain number (696,000), `euint128` divide by a plain number (1,225,000); 1 token move | 2,507,128 | 12.5% | about 2,290,000 (46%) | `claimTo` and `claimToWithSig` yes; `claim` not in the records read (same internal code) |
+| The same claims on an oversubscribed Flap raise | everything above twice: once for the shares, once for the returned money | 5,014,256 | 25.1% | about 2,290,000 (46%), the two halves do not depend on each other | `claimTo` yes, Run 16 |
 | Vault `syncRevenue` | wrap: 1 token move and 1 encrypted constant; none when there is no new revenue | 586,064 or 0 | 2.9% | about 531,000 (11%) | yes |
 | Vault dividend `claim`, `claimTo`, `claimToWithSig` | the sync above; the same 128-bit multiply and divide; `gt`, `sub` (from the second claim), 2 `select`, 1 encrypted zero; 1 token move | up to 3,517,224 | 17.6% | about 2,507,000 (50%) | `claimTo` and the relayed claim (no tip) yes |
 | `refund` | 1 encrypted zero; 1 token move | 586,064 | 2.9% | about 369,000 (7%) | yes |
@@ -142,6 +135,6 @@ Counted by hand on 20 Dec 2026 from the source, not measured. Zama's coprocessor
 - Figures are the most expensive case: balances already set, and a wallet's second contribution or second dividend claim. Each value the library finds unset and replaces with an encrypted zero adds 32 HCU.
 - Zama's table gives no price for checking an encrypted input (`fromExternal` in `contribute`), for access grants, for marking a value publicly decryptable or for checking a decryption signature. They are counted as zero.
 - The chain length follows Zama's rule: each result costs its operation plus its costliest input. Values read from storage are taken to start at zero.
-- The OpenFour launcher's `claimTo` and `claimLeftoverTo` do the same work as `claim` (2,507,128 HCU). Its `claimTo` has run live.
+- The OpenFour launcher's `claimTo` and `claimLeftoverTo` each do the same work as `claim` (2,507,128 HCU). Both have run live.
 - Every live transaction in this document succeeded, so for those types the true cost was under both limits. For the types that have not run live, this count is the only figure.
-- Read this way, no transaction comes near either limit. The dividend claim is the largest, and its chain length (half of 5,000,000) is closer to a limit than its total is.
+- Read this way, no transaction comes near either limit. The oversubscribed claim has the largest total, a quarter of the limit. The dividend claim has the longest chain, half of its limit.

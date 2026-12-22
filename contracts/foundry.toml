@@ -11,6 +11,7 @@ optimizer_runs = 50
 remappings = [
   "forge-std/=lib/forge-std/src/",
   "@fhevm/solidity/=../node_modules/@fhevm/solidity/",
+  "@fhevm/forge/=../node_modules/@fhevm/forge/src/",
   "encrypted-types/=../node_modules/.pnpm/encrypted-types@0.0.4/node_modules/encrypted-types/",
   "@openzeppelin/confidential-contracts/=../node_modules/@openzeppelin/confidential-contracts/",
   "@openzeppelin/contracts/=../node_modules/@openzeppelin/contracts/",
@@ -19,6 +20,7 @@ remappings = [
   "@openzeppelin-contracts-upgradeable/=../node_modules/@openzeppelin/contracts-upgradeable/",
   "solady/=../node_modules/solady/src/"
 ]
+fs_permissions = [{ access = "read", path = "./test/fixtures" }]
 
 [fmt]
 line_length = 120

@@ -17,9 +17,7 @@ contract AbortLaunchTest is BaseUnitTest {
         // Close & finalize -> enters Unwrapping, quote not yet unwrapped
         vm.warp(launcher.saleDeadline());
         launcher.close();
-        bytes memory closeProof = kms.signDecryptionProof(
-            vm, KMS_SIGNER_PK, euint64.unwrap(launcher.totalRaised()), 1000e6
-        );
+        bytes memory closeProof = _proof(euint64.unwrap(launcher.totalRaised()));
         launcher.finalize(1000e6, closeProof);
 
         // Before 24h -> AbortDelayNotElapsed
@@ -34,7 +32,7 @@ contract AbortLaunchTest is BaseUnitTest {
 
         // Finish unwrap and launch -> abortLaunch reverts InvalidState
         bytes32 reqId = launcher.unwrapRequestId();
-        bytes memory unwrapProof = kms.signDecryptionProof(vm, KMS_SIGNER_PK, reqId, 1000e6);
+        bytes memory unwrapProof = _proof(reqId);
         cQuote.finalizeUnwrap(reqId, 1000e6, unwrapProof);
         launcher.launch();
 
@@ -51,8 +49,8 @@ contract AbortLaunchTest is BaseUnitTest {
         assertEq(usd.balanceOf(address(launcher)), 1000e6 * RATE);
         assertEq(_clearBalanceOf(address(launcher)), 0);
 
-        // Simulate Portal unable to launch (floor moved / paused)
-        portal.setForceLaunchRevert(true);
+        // Flap raises the liquidity floor above this raise, so the Portal refuses the launch.
+        _setFloorMultiplier(10_000);
         vm.expectRevert();
         launcher.launch();
 
@@ -79,9 +77,8 @@ contract AbortLaunchTest is BaseUnitTest {
     }
 
     function test_abortLaunchCancelsStalledUnwrapAndRefundsWithCancellableWrapper() public {
-        CancellableConfidentialQuoteToken cancellable = new CancellableConfidentialQuoteToken(
-            "Cancellable cUSD", "ccUSD", "", IERC20(address(usd)), fheConfig
-        );
+        CancellableConfidentialQuoteToken cancellable =
+            new CancellableConfidentialQuoteToken("Cancellable cUSD", "ccUSD", "", IERC20(address(usd)), fheConfig);
         Erc20QuoteAdapter cAdapter = new Erc20QuoteAdapter(address(usd), address(cancellable));
         vm.prank(guardian);
         factory.setQuoteAdapterAllowed(address(cAdapter), true);
@@ -91,7 +88,7 @@ contract AbortLaunchTest is BaseUnitTest {
         ConfidentialCrowdLauncher launcher = _createLauncherWithConfig(cfg);
 
         uint256 raw = uint256(600e6) * RATE;
-        usd.mint(alice, raw);
+        _mintUsd(alice, raw);
         vm.startPrank(alice);
         usd.approve(address(cancellable), raw);
         euint64 wrapped = cancellable.wrap(alice, raw);
@@ -101,9 +98,7 @@ contract AbortLaunchTest is BaseUnitTest {
 
         vm.warp(launcher.saleDeadline());
         launcher.close();
-        bytes memory closeProof = kms.signDecryptionProof(
-            vm, KMS_SIGNER_PK, euint64.unwrap(launcher.totalRaised()), 600e6
-        );
+        bytes memory closeProof = _proof(euint64.unwrap(launcher.totalRaised()));
         launcher.finalize(600e6, closeProof);
         assertEq(uint256(launcher.state()), uint256(ConfidentialCrowdLauncher.RaiseState.Unwrapping));
 
@@ -116,6 +111,6 @@ contract AbortLaunchTest is BaseUnitTest {
 
         vm.prank(alice);
         launcher.refund();
-        assertEq(executor.clearValue(euint64.unwrap(cancellable.confidentialBalanceOf(alice))), 600e6);
+        assertEq(_clear(euint64.unwrap(cancellable.confidentialBalanceOf(alice))), 600e6);
     }
 }

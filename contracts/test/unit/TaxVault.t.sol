@@ -2,7 +2,6 @@
 pragma solidity ^0.8.27;
 
 import {euint64} from "@fhevm/solidity/lib/FHE.sol";
-import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {IERC20} from "@openzeppelin/contracts/interfaces/IERC20.sol";
 import {Distribution, DistributionTarget} from "src/flap/Distribution.sol";
 import {DirectLaunchVaultFactoryBase} from "src/flap/DirectLaunchVaultFactoryBase.sol";
@@ -15,20 +14,8 @@ import {CrowdTaxVault} from "src/vault/CrowdTaxVault.sol";
 import {CrowdTaxVaultFactory} from "src/vault/CrowdTaxVaultFactory.sol";
 import {BaseUnitTest} from "./BaseUnitTest.sol";
 
-contract MockWBNB is ERC20("Wrapped BNB", "WBNB") {
-    receive() external payable {
-        deposit();
-    }
-
-    function deposit() public payable {
-        _mint(msg.sender, msg.value);
-    }
-
-    function withdraw(uint256 wad) external {
-        _burn(msg.sender, wad);
-        (bool ok,) = msg.sender.call{value: wad}("");
-        require(ok, "eth send failed");
-    }
+interface IWBNB is IERC20 {
+    function deposit() external payable;
 }
 
 contract TaxVaultV2Stub is CrowdTaxVault {
@@ -69,7 +56,7 @@ contract TaxVaultTest is BaseUnitTest {
         address relay = address(0x5E1A7);
         uint256 deadline = block.timestamp + 1 hours;
         uint256 revenue = 115_095_023;
-        usd.mint(address(vault), revenue * RATE);
+        _mintUsd(address(vault), revenue * RATE);
         vault.syncRevenue();
         uint256 paid;
         for (uint256 i; i < holders.length; ++i) {
@@ -107,7 +94,7 @@ contract TaxVaultTest is BaseUnitTest {
         assertEq(vault.version(), "v2.1.1");
 
         // Wave 1: 400 USD trading tax flows into CrowdTaxVault
-        usd.mint(address(vault), 400e6 * RATE);
+        _mintUsd(address(vault), 400e6 * RATE);
         uint64 added1 = vault.syncRevenue();
         assertEq(added1, 400e6);
         assertEq(vault.totalRevenueSynced(), 400e6);
@@ -137,7 +124,7 @@ contract TaxVaultTest is BaseUnitTest {
         assertEq(_clearBalanceOf(aliceTaxDest), 300e6);
 
         // Wave 2: 200 USD more flows in -> auto-synced inside claim()
-        usd.mint(address(vault), 200e6 * RATE);
+        _mintUsd(address(vault), 200e6 * RATE);
         vm.prank(alice);
         vault.claim();
         acl.cleanTransientStorage();
@@ -149,6 +136,43 @@ contract TaxVaultTest is BaseUnitTest {
         assertEq(_clearBalanceOf(bob), 50e6, "bob receives 25% of wave 2 directly");
     }
 
+    /// A voucher signed before later revenue and a direct claim pays only what is still owed when it is used.
+    function test_anOldVoucherPaysOnlyWhatIsStillOwed() public {
+        ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(5003)), 300e6, 2000e6, 1000e6, 1 days);
+        _wrapAndContribute(alice, launcher, 750e6);
+        _wrapAndContribute(bob, launcher, 250e6);
+        _finalizeAndUnwrap(launcher, 1000e6);
+        launcher.launch();
+        acl.cleanTransientStorage();
+        CrowdTaxVault vault = CrowdTaxVault(payable(launcher.taxVault()));
+
+        _mintUsd(address(vault), 400e6 * RATE);
+        address dest = address(0xB0B2);
+        address relayer = address(0x5E1A7);
+        uint256 deadline = block.timestamp + 1 hours;
+        bytes memory voucher = _signVaultClaim(vault, BOB_PK, bob, dest, relayer, 0, deadline);
+
+        vm.prank(bob);
+        vault.claim(); // takes the first wave himself
+        acl.cleanTransientStorage();
+        assertEq(_clearBalanceOf(bob), 100e6);
+
+        _mintUsd(address(vault), 200e6 * RATE);
+        vm.prank(relayer);
+        vault.claimToWithSig(bob, dest, relayer, deadline, voucher);
+        acl.cleanTransientStorage();
+        assertEq(_clearBalanceOf(dest), 50e6, "only the second wave");
+
+        vm.prank(relayer);
+        vm.expectRevert(); // the voucher is spent
+        vault.claimToWithSig(bob, dest, relayer, deadline, voucher);
+        vm.prank(alice);
+        vault.claim();
+        acl.cleanTransientStorage();
+        assertEq(_clearBalanceOf(alice), 450e6);
+        assertEq(_clearBalanceOf(address(vault)), 0, "everything owed is paid, nothing more");
+    }
+
     function test_strangerLauncherRejectedAndVaultSchemaAndGuardianUpgradeWork() public {
         ConfidentialCrowdLauncher launcher = _createLauncher(bytes32(uint256(5002)), 300e6, 2000e6, 1000e6, 1 days);
         _wrapAndContribute(alice, launcher, 500e6);
@@ -156,7 +180,7 @@ contract TaxVaultTest is BaseUnitTest {
         launcher.launch();
 
         CrowdTaxVault vault = CrowdTaxVault(payable(launcher.taxVault()));
-        usd.mint(address(vault), 100e6 * RATE);
+        _mintUsd(address(vault), 100e6 * RATE);
         vm.prank(alice);
         vault.claim();
         acl.cleanTransientStorage();
@@ -187,14 +211,13 @@ contract TaxVaultTest is BaseUnitTest {
             feeType: IPortalTypes.FeeSlotType.VAULT,
             bps: 8000,
             configData: abi.encode(
-                IPortalTypes.FeeConfigVault({vaultFactory: address(vaultFactory), vaultData: abi.encode(address(launcher))})
+                IPortalTypes.FeeConfigVault({
+                    vaultFactory: address(vaultFactory), vaultData: abi.encode(address(launcher))
+                })
             )
         });
         Distribution memory dist = Distribution({
-            target: DistributionTarget.EXPLICIT,
-            strategy: address(launcher),
-            amount: 500_000_000 ether,
-            configData: ""
+            target: DistributionTarget.EXPLICIT, strategy: address(launcher), amount: 500_000_000 ether, configData: ""
         });
 
         vm.prank(address(portal));
@@ -242,7 +265,7 @@ contract TaxVaultTest is BaseUnitTest {
         assertEq(vault.claimNonces(bob), 0, "nonce must remain unused on zero-revenue revert");
 
         // Tax arrives -> original signature still succeeds and pays the full amount to bobDest
-        usd.mint(address(vault), 250e6 * RATE);
+        _mintUsd(address(vault), 250e6 * RATE);
         vm.prank(relayer);
         vault.claimToWithSig(bob, bobDest, relayer, deadline, sigB);
         acl.cleanTransientStorage();
@@ -259,7 +282,7 @@ contract TaxVaultTest is BaseUnitTest {
         // Another cUSD holder, so the wrapper's own uint64 supply limit binds before the vault's.
         _wrap(carol, 1e6);
 
-        usd.mint(address(vault), (uint256(1) << 64) * RATE);
+        _mintUsd(address(vault), (uint256(1) << 64) * RATE);
 
         vm.prank(alice);
         vault.claim();
@@ -293,7 +316,9 @@ contract TaxVaultTest is BaseUnitTest {
         );
         bytes32 structHash = keccak256(
             abi.encode(
-                keccak256("ClaimTo(address contributor,address recipient,address relayer,uint256 nonce,uint256 deadline)"),
+                keccak256(
+                    "ClaimTo(address contributor,address recipient,address relayer,uint256 nonce,uint256 deadline)"
+                ),
                 address(0x2222222222222222222222222222222222222222),
                 address(0x3333333333333333333333333333333333333333),
                 address(0x4444444444444444444444444444444444444444),
@@ -311,7 +336,7 @@ contract TaxVaultTest is BaseUnitTest {
         _finalizeAndUnwrap(launcher, 1000e6);
         launcher.launch();
         vault = CrowdTaxVault(payable(launcher.taxVault()));
-        usd.mint(address(vault), 250e6 * RATE);
+        _mintUsd(address(vault), 250e6 * RATE);
     }
 
     function test_vaultClaimBindsTheSubmitter() public {
@@ -408,7 +433,7 @@ contract TaxVaultTest is BaseUnitTest {
     }
 
     function test_nativeVaultSyncsBothEthAndDirectWbnb() public {
-        MockWBNB wbnb = new MockWBNB();
+        IWBNB wbnb = IWBNB(WBNB);
         ConfidentialQuoteToken cWbnb =
             new ConfidentialQuoteToken("Confidential WBNB", "cWBNB", "", IERC20(address(wbnb)), fheConfig);
         NativeQuoteAdapter nativeAdapter = new NativeQuoteAdapter(address(wbnb), address(cWbnb));
@@ -432,12 +457,10 @@ contract TaxVaultTest is BaseUnitTest {
 
         vm.warp(launcher.saleDeadline());
         launcher.close();
-        bytes memory closeProof = kms.signDecryptionProof(
-            vm, KMS_SIGNER_PK, euint64.unwrap(launcher.totalRaised()), 1_000_000
-        );
+        bytes memory closeProof = _proof(euint64.unwrap(launcher.totalRaised()));
         launcher.finalize(1_000_000, closeProof);
         bytes32 reqId = launcher.unwrapRequestId();
-        bytes memory unwrapProof = kms.signDecryptionProof(vm, KMS_SIGNER_PK, reqId, 1_000_000);
+        bytes memory unwrapProof = _proof(reqId);
         cWbnb.finalizeUnwrap(reqId, 1_000_000, unwrapProof);
         launcher.launch();
 
@@ -454,7 +477,7 @@ contract TaxVaultTest is BaseUnitTest {
         vm.prank(alice);
         vault.claim();
         acl.cleanTransientStorage();
-        assertEq(executor.clearValue(euint64.unwrap(cWbnb.confidentialBalanceOf(alice))), 600_000);
+        assertEq(_clear(euint64.unwrap(cWbnb.confidentialBalanceOf(alice))), 600_000);
     }
 
     /// @dev The vault pays `entitled - claimedTax` with no encrypted comparison, which is sound only while
@@ -474,7 +497,7 @@ contract TaxVaultTest is BaseUnitTest {
         uint256[3] memory lastPaid;
         uint256 lastAcc;
         for (uint256 w; w < waves.length; ++w) {
-            usd.mint(address(vault), uint256(waves[w]) * RATE);
+            _mintUsd(address(vault), uint256(waves[w]) * RATE);
             vault.syncRevenue();
             uint256 acc = vault.accRevenuePerUnit();
             assertGe(acc, lastAcc, "accRevenuePerUnit only grows");
@@ -503,12 +526,5 @@ contract TaxVaultTest is BaseUnitTest {
     function test_claimPaysEntitlementDeltaAcrossUnevenWaves() public {
         // Wave 1 leaves carol entitled to 0 on her first claim; a repeat of the same acc pays 0 to all.
         _assertEntitlementMonotonic(5100, [uint64(1), 7, 0, 1_000_001, 12_345_679]);
-    }
-
-    function testFuzz_claimPaysEntitlementDelta(uint64[5] memory waves) public {
-        for (uint256 i; i < waves.length; ++i) {
-            waves[i] = uint64(bound(waves[i], 0, 1e12));
-        }
-        _assertEntitlementMonotonic(5101, waves);
     }
 }

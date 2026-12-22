@@ -91,7 +91,7 @@ export const OPENFOUR_LAUNCHER_CREATED_EVENT = parseAbiItem(
 
 /**
  * Lists every launcher `factory` created, reading its creation `event` (which must have a `launcher` argument) forwards
- * from the factory's deployment block to the chain head, which it returns as `scannedTo`. Throws if any window fails,
+ * from the factory's deployment block to `until` or the chain head, returned as `scannedTo`. Throws if any window fails,
  * so a caller never mistakes a partial list for the full set.
  */
 export async function scanFactoryLaunchers(
@@ -99,8 +99,10 @@ export async function scanFactoryLaunchers(
   factory: Address,
   fromBlock: bigint,
   event: AbiEvent = LAUNCHER_CREATED_EVENT,
+  until?: bigint,
 ): Promise<{ launchers: Address[]; scannedTo: bigint }> {
-  const head = await publicClient.getBlockNumber();
+  const latest = await publicClient.getBlockNumber();
+  const head = until !== undefined && until < latest ? until : latest;
   const windows: { from: bigint; to: bigint }[] = [];
   for (let from = fromBlock; from <= head; from += LOG_CHUNK_BLOCKS) {
     const to = from + LOG_CHUNK_BLOCKS - 1n;

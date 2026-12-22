@@ -1,0 +1,3 @@
+positive control: skipped (PRIVATE_KEY is not the contributor's key)
+user decryption by a stranger: refused
+public decryption of the contribution: refused

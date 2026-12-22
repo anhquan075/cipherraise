@@ -25,7 +25,7 @@ import { OpenFourLeftoverPanel } from "../components/OpenFourLeftoverPanel";
 import { launcherKindFromVersion } from "../lib/launcher-kind";
 import { OPENFOUR_LAUNCHER_ABI, templateIssue } from "../lib/openfour";
 import { classifyError, describeError } from "../lib/friendly-error";
-import { LAUNCHER_BOUND_RELAYER_MAJOR, majorVersion } from "../lib/contract-version";
+import { LAUNCHER_BOUND_RELAYER_MAJOR, hasSealedClose, majorVersion } from "../lib/contract-version";
 import { RaiseLoadError, RaiseLoadSkeleton, type RaiseLoadFailure } from "../components/RaiseLoadState";
 import { ConnectPrompt } from "../components/ConnectPrompt";
 import { RaiseBlock } from "../components/RaiseBlock";
@@ -177,7 +177,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         kind === "openfour" && (Number(state) === 0 || Number(state) === 3 || Number(state) === 5)
           ? publicClient.readContract({ address: addr, abi: OPENFOUR_LAUNCHER_ABI, functionName: "paramsHash" }).catch(() => undefined)
           : undefined,
-        Number(state) === 2
+        Number(state) === 2 && !hasSealedClose(launcherVersion)
           ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "crowdFailed" }).catch(() => false)
           : false,
         // Only an open raise uses these, and launchers before v3.2.0 / openfour-v1.4.0 do not have them.
@@ -203,6 +203,9 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
 
       if (inspection) setLoadStage(2);
       const info = await inspection;
+      const sealsFailures = hasSealedClose(launcherVersion);
+      const finalized = info?.state === 2 && !!info.finalizedAt;
+      const totalSealed = Number(state) === 2 && revealedTotal === 0n && (crowdFailed || (sealsFailures && finalized));
       if (request !== revision.current) return;
       setRefunded(alreadyRefunded);
       setRaise({
@@ -217,7 +220,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         walletCap,
         contributorCount,
         revealedTotal,
-        totalFinalized: Number(state) === 3 || Number(state) === 4 || (Number(state) === 2 && (revealedTotal > 0n || (info?.state === 2 && !!info.finalizedAt))),
+        totalFinalized: Number(state) === 3 || Number(state) === 4 || (Number(state) === 2 && !totalSealed && (revealedTotal > 0n || finalized)),
         creator,
         auditor,
         cQuote,
@@ -231,6 +234,8 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         reservedUnits,
         launcherVersion,
         crowdFailed,
+        sealsFailures,
+        totalSealed,
         minContributors,
         minCountedUnit,
         openFourParamsHash,
@@ -550,7 +555,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                 <PrivacyMap data={raise} />
                 <div className="raise-context">
                   <RaiseBlock title="What an observer can infer" plain>
-                    <PrivacyFloor state={raise.state} contributorCount={raise.contributorCount} crowdFailed={raise.crowdFailed} minContributors={raise.minContributors} />
+                    <PrivacyFloor state={raise.state} contributorCount={raise.contributorCount} totalSealed={raise.totalSealed} sealsFailures={raise.sealsFailures} minContributors={raise.minContributors} />
                   </RaiseBlock>
                   <RaiseDetails data={raise} />
                 </div>

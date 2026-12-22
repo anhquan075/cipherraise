@@ -9,12 +9,13 @@ const finalizedAt = 10_000n;
 const launchWindow = finalizedAt + 86_400n;
 const closeWindow = 1_000n + 604_800n;
 
-function fixture(now: bigint, state: number = RaiseState.Unwrapping) {
+function fixture(now: bigint, state: number = RaiseState.Unwrapping, overrides: Record<string, unknown> = {}) {
   const values: Record<string, unknown> = {
     state, saleDeadline: 900n, closedAt: 1_000n, CLOSE_TIMEOUT: 604_800n,
-    finalizedAt, ABORT_LAUNCH_DELAY: 86_400n, quoteAdapter: "adapter",
-    underlyingToken: "token", revealedTotal: 2n, rate: 100n, balanceOf: 200n, totalRaised: handle,
+    finalizedAt, ABORT_LAUNCH_DELAY: 86_400n, quoteAdapter: "adapter", cQuote: "cquote", unwrapRequestId: handle,
+    underlyingToken: "token", revealedTotal: 2n, hardCap: 5n, rate: 100n, balanceOf: 200n, totalRaised: handle,
   };
+  Object.assign(values, overrides);
   const calls: string[] = [];
   const failures = { simulation: undefined as Error | undefined, revert: "" };
   const ctx = {
@@ -91,4 +92,11 @@ test("a stalled close uses the close timeout and the correct abort call", async 
   failures.revert = "finalize";
   assert.deepEqual(await run(), { kind: "progressed" });
   assert.deepEqual(calls, ["finalize", "receipt finalize", "abortStalledClose", "receipt abortStalledClose"]);
+});
+
+test("an oversubscribed raise launches with the hard cap, not the whole total", async () => {
+  // Total 9, cap 2: only 2 units (200 wei here) are ever unwrapped, and that is enough.
+  const { run, calls } = fixture(finalizedAt + 1n, RaiseState.Unwrapping, { revealedTotal: 9n, hardCap: 2n });
+  assert.deepEqual(await run(), { kind: "progressed" });
+  assert.deepEqual(calls, ["simulate launch", "launch", "receipt launch"]);
 });

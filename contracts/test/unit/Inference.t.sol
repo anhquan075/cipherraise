@@ -11,10 +11,9 @@ import {BaseUnitTest} from "./BaseUnitTest.sol";
 ///         with encrypted selects, so an accepted and a refused contribution must run the same FHE operations in the
 ///         same order and emit the same events.
 ///
-///         Why not compare gas: the mock executor stores each plaintext, so a zero result costs a different storage
-///         write than a non-zero one (a difference of about 1-10% was measured). Real FHE operations are priced per
-///         operation and not per value, so what carries over from the mock to a real network is the operation
-///         trace, not the mock's gas. The trace is what these tests compare.
+///         Why not compare gas: the test kit stores each plaintext, so a zero result costs a different storage write
+///         than a non-zero one. Real FHE operations are priced per operation and not per value, so what carries over
+///         to a real network is the operation trace, not the gas. The trace is what these tests compare.
 contract InferenceTest is BaseUnitTest {
     address internal dave = address(0xDA0E);
     address internal erin = address(0xE41B);
@@ -26,7 +25,10 @@ contract InferenceTest is BaseUnitTest {
         uint256 eventCount;
     }
 
-    function _traceOf(address user, ConfidentialCrowdLauncher launcher, euint64 handle) internal returns (Trace memory t) {
+    function _traceOf(address user, ConfidentialCrowdLauncher launcher, euint64 handle)
+        internal
+        returns (Trace memory t)
+    {
         vm.startStateDiffRecording();
         vm.recordLogs();
         vm.prank(user);
@@ -37,7 +39,7 @@ contract InferenceTest is BaseUnitTest {
 
         bytes memory ops;
         for (uint256 i = 0; i < accesses.length; ++i) {
-            if (accesses[i].account == address(executor) && accesses[i].data.length >= 4) {
+            if (accesses[i].account == fheConfig.CoprocessorAddress && accesses[i].data.length >= 4) {
                 ops = bytes.concat(ops, bytes4(accesses[i].data));
                 t.fheOpCount++;
             }
@@ -115,7 +117,7 @@ contract InferenceTest is BaseUnitTest {
         acl.cleanTransientStorage();
         uint256 plainOps;
         for (uint256 i = 0; i < accesses.length; ++i) {
-            if (accesses[i].account == address(executor) && accesses[i].data.length >= 4) plainOps++;
+            if (accesses[i].account == fheConfig.CoprocessorAddress && accesses[i].data.length >= 4) plainOps++;
         }
         assertLt(plainOps, contribution.fheOpCount, "a transfer without the callback runs fewer FHE operations");
     }

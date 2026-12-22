@@ -34,7 +34,8 @@ contract LauncherUpgradeTest is Test {
     function test_upgradingTheLegacyBeaconStopsTheLegacyFactoryCreatingRaises() public {
         vm.createSelectFork(vm.envOr("BSC_TESTNET_RPC_URL", string("https://bsc-testnet-rpc.publicnode.com")));
         assertEq(block.chainid, 97);
-        ConfidentialCrowdLauncherFactory legacy = ConfidentialCrowdLauncherFactory(0x0E1265A330C048B074a93E33Ee24273F33f01342);
+        ConfidentialCrowdLauncherFactory legacy =
+            ConfidentialCrowdLauncherFactory(0x0E1265A330C048B074a93E33Ee24273F33f01342);
         address creator = address(0xC0DE0001);
         vm.deal(creator, 1 ether);
 
@@ -118,7 +119,7 @@ contract LauncherUpgradeTest is Test {
 
         ConfidentialCrowdLauncher next =
             candidate == address(0) ? new ConfidentialCrowdLauncher() : ConfidentialCrowdLauncher(payable(candidate));
-        assertEq(next.version(), "v3.2.0");
+        assertEq(next.version(), candidate == address(0) ? "v3.3.0" : "v3.2.0");
         vm.prank(factory.guardian());
         factory.upgradeVaultImplementation(address(next));
         assertEq(live.version(), next.version());

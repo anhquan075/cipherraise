@@ -8,11 +8,10 @@ const TOKEN = 1_000_000n;
 
 // The rule `initialize` applies in ConfidentialCrowdLauncher.sol.
 const accepted = (t: Pick<ReturnType<typeof raiseTerms>, "minRaise" | "hardCap" | "walletCap" | "minContributors">) =>
-  t.hardCap >= t.minRaise && t.walletCap <= t.hardCap
-  && (t.minContributors < 2 || t.walletCap * BigInt(t.minContributors - 1) < t.hardCap);
+  t.hardCap >= t.minRaise && t.walletCap <= t.hardCap;
 
 test("the contract accepts the terms of every mode", () => {
-  for (const [mode, wallets] of [["launch", 3], ["refund", 3], ["crowd", 5], ["crowd-miss", 3]] as const) {
+  for (const [mode, wallets] of [["launch", 3], ["refund", 3], ["crowd", 5], ["crowd-miss", 3], ["oversubscribed", 3]] as const) {
     assert.ok(accepted(raiseTerms(mode, wallets)), mode);
   }
 });
@@ -42,6 +41,16 @@ test("every crowd contribution is large enough for the contract to count its wal
     const countedUnit = t.minRaise / BigInt(t.minContributors * 4);
     assert.ok(BigInt(Math.floor(t.low / wallets)) * 1_000_000n >= countedUnit, mode);
   }
+});
+
+test("an oversubscribed total is always above the hard cap, and no wallet passes its own limit", () => {
+  for (const wallets of [3, 4, 5]) {
+    const t = raiseTerms("oversubscribed", wallets);
+    assert.ok(BigInt(t.low) * TOKEN > t.hardCap);
+    assert.ok(BigInt(Math.floor(t.high / wallets) + 1) * TOKEN <= t.walletCap);
+    assert.ok(BigInt(Math.floor(t.low / wallets)) * TOKEN >= t.minRaise / BigInt(t.minContributors * 4));
+  }
+  assert.throws(() => raiseTerms("oversubscribed", 2), /at least 3 wallets/);
 });
 
 test("the open raise lasts as long as the contract allows and accepts its own terms", () => {

@@ -82,7 +82,7 @@ export function OpenFourLeftoverPanel({ raise }: { raise: RaiseSnapshot }) {
       <p className="meta-txt with-hint">
         Your share of the unused funds, in encrypted c{quoteSymbol}
         <Hint label="About the returned quote">
-          The curve sold out, so what it did not use comes back, rounded down. The total returned and recipient addresses are public.
+          The curve sold out, so what it did not use comes back, rounded down{raise.revealedTotal > raise.hardCap && ", together with your part above the raise maximum"}. The total returned and recipient addresses are public.
         </Hint>
       </p>
       <label className="field-group meta-txt">

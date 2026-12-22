@@ -29,6 +29,22 @@ library ShareMath {
         return SafeCast.toUint64(rawTokens / tokenRate);
     }
 
+    /// @notice Smallest credited amount that makes a wallet count towards the minimum crowd: a quarter of an equal
+    ///         split of `minRaise`, at least 1 and never more than one wallet may contribute.
+    /// @param minRaise Minimum raise in 6-decimal units.
+    /// @param walletCap Per-wallet limit in 6-decimal units, non-zero.
+    /// @param minContributors Minimum crowd, non-zero.
+    /// @return unit Counting threshold in 6-decimal units.
+    function countedUnit(uint64 minRaise, uint64 walletCap, uint16 minContributors)
+        internal
+        pure
+        returns (uint64 unit)
+    {
+        unit = minRaise / (uint64(minContributors) * 4);
+        if (unit == 0) unit = 1;
+        if (unit > walletCap) unit = walletCap;
+    }
+
     /// @notice Compute `floor(contribution * reservedUnits / revealedTotal)` over ciphertexts without uint64 overflow.
     /// @dev Uses 128-bit intermediate multiplication (`uint64 * uint64 < 2^128`) before dividing by plaintext `revealedTotal`.
     /// @param contribution Contributor's encrypted 6-decimal quote contribution.
