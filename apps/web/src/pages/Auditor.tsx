@@ -3,13 +3,14 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, Ban, Calculator, Eye, Plus, Search, Signature } from "lucide-react";
 import { AccessPreview } from "../components/AccessPreview";
+import { AuditedExample } from "../components/AuditedExample";
 import { FactStrip } from "../components/FactStrip";
 import { usePageMeta } from "../lib/use-page-meta";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, zeroAddress, type Address, type Hex } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import { LAUNCHER_ABI, addressUrl, shortHex } from "../lib/contracts";
-import { flapDemo } from "../lib/flap-demo";
+import { auditedRun, withRecordedWallets } from "../lib/audited-run";
 import { scanContributedWallets, type ContributedScan } from "../lib/launcher-events";
 import { checkLauncherInput } from "../lib/launcher-address";
 import { decryptUserHandles, formatUnits6 } from "../lib/zama";
@@ -72,12 +73,13 @@ function LauncherPicker() {
             <HintButton type="submit" className="btn btn--primary btn--sm" reason={!valid && "Enter the launcher address: 0x followed by 40 hex digits."}>
               Open auditor view
             </HintButton>
-            <Link to={`/auditor/${flapDemo.launcher}`} className="accent-link row-wrap">
-              <span>Check CRFIVE without a wallet</span>
+            <Link to={`/auditor/${auditedRun.launcher}`} className="accent-link row-wrap">
+              <span>Check Run 15 without a wallet</span>
               <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>
         </form>
+        <AuditedExample />
         <AccessPreview initialRole="Auditor" />
       </div>
     </div>
@@ -136,7 +138,7 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
         const found = await scanContributedWallets(publicClient, launcher);
         if (!live) return;
         setScan(found);
-        setRows(found.wallets.map((wallet) => ({ wallet })));
+        setRows(withRecordedWallets(launcher, found.wallets).map((wallet) => ({ wallet })));
       } catch (err) {
         if (live) setLoadError(describeError(err, "Could not read this launcher from BSC Testnet"));
       }

@@ -1,0 +1,22 @@
+{
+  "launcher": "0xd7952357265C9f213B0C8B8Bf1D73dA90F902bE1",
+  "auditor": "0x2727C562Cf6071cA7Be1Dc899B3c40CD750cB475",
+  "wallets": [
+    "0xDb4f8D213ec87CdEE6294C7eD617948397aC784B",
+    "0x5599158d6Ea385e146aaD82769CF091bf2Eb1292",
+    "0x3632917331924EB3E1091a15a3be825FEE0E1666"
+  ],
+  "txHashes": {
+    "A.create": "0x1f3f67a8018b3519d5b9c820c5f5d23473cc8274b6f447d506bb5870998b5fd3",
+    "A.contribute": "0x20044cc6268bf48f69d8392b9b40fe680ef9b6b66b1242347cae3813bdd367be",
+    "C.contribute": "0x247ba70a27b8b6cf02f7aa55d0844a632b78014740ce5a4b7dec526bc734e8f0",
+    "B.contribute": "0x6e6e704cb2263939e152cc9d66a8cd1ec5a4b3fcfe057c389f4ad91f113e1fda",
+    "C.close": "0xd0cfbb2e0aa027eaa55913ec7c78631278fbbe7712c0706eff341144535e52fe",
+    "C.finalize": "0x77a6ac1faa10bb5e3adfadd0581eea92ce4171d3299fa4b0918e879701a7f27f",
+    "C.finalizeUnwrap": "0xd2d6d8e9edf46868dc8ce14e59c2129654fa382a4496dd1e1d9fb61113be5035",
+    "C.launch": "0x889e5a5911ef8fb29c6c85046129d3ed54a43f2ab76816220b577bee2502bbe9",
+    "A.claim": "0xdc78ae2f5dfd6c82f71c989045313f2f547abd2e2955c816ffc7791c4d9ba49e",
+    "B.claim": "0xbc45ef4b02dcc7dba84331ac689eb3cca0ce0157be5370f8b46a05e094cde219",
+    "C.claim": "0x4860c7ff316fef4b39c7461e104b3e41eb2877920c79269d1b9374e2c3f73acb"
+  }
+}

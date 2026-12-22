@@ -10,6 +10,7 @@
 import crowd from "../data/flap-crowd-runs.json" with { type: "json" };
 import visitor from "../data/visitor-check.json" with { type: "json" };
 import large from "../data/flap-run-14.json" with { type: "json" };
+import audited from "../data/flap-run-15.json" with { type: "json" };
 import modules from "../data/openfour-run-13.json" with { type: "json" };
 import eight from "../data/openfour-run-8.json" with { type: "json" };
 import { demoHolders, flapDemo } from "./flap-demo.ts";
@@ -24,6 +25,8 @@ export type ProofEvidence =
   | { kind: "none"; reason: string };
 
 export interface ProofSpec {
+  /** Lets a page link straight to this row: /proof?row=<id>. */
+  id?: string;
   title?: string;
   claim: string;
   status: ProofStatus;
@@ -31,6 +34,7 @@ export interface ProofSpec {
 }
 
 export interface ProofRow {
+  id?: string;
   title?: string;
   claim: string;
   status: ProofStatus;
@@ -191,6 +195,7 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
   for (const [step, hash] of Object.entries(flapDemo.txHashes)) hashes[`run10.${step}`] = hash;
   for (const [step, hash] of Object.entries(modules.txHashes)) hashes[`run13.${step}`] = hash;
   for (const [step, hash] of Object.entries(large.txHashes)) hashes[`run14.${step}`] = hash;
+  for (const [step, hash] of Object.entries(audited.txHashes)) hashes[`run15.${step}`] = hash;
   hashes["visitor.create"] = visitor.createTx;
   hashes["visitor.contribute"] = visitor.contributeTx;
   for (const run of ["run11", "run12"] as const) {
@@ -219,6 +224,29 @@ export const PROOF_SPECS: ProofSpec[] = [
       receipts: [["Wallet 1 contributes", "run14.wallet1.contribute"], ["Wallet 50 contributes", "run14.wallet50.contribute"], ["Count wallets", "run14.confirmCrowd"],
         ["Reveal total", "run14.finalize"], ["Launch", "run14.launch"], ["Wallet 50 claims", "run14.wallet50.claimTo"]],
       note: "Run 14 · v3.2.0 · One operator, 50 scripted wallets, not 50 people. A contribution, settlement and a claim cost the same gas as with five wallets. It shows the contracts handle a crowd, not that one has joined.",
+    },
+  },
+  {
+    id: "auditor-read",
+    title: "Named auditor read the contributions",
+    claim: "On the Auditor page, the named auditor decrypted all three contributions exactly. A contributor who was not the auditor could not.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Create with auditor", "run15.A.create"], ["Wallet A contributes", "run15.A.contribute"], ["Wallet B contributes", "run15.B.contribute"], ["Wallet C contributes", "run15.C.contribute"]],
+      note: "Run 15 · One operator, four scripted browser wallets. The amounts were compared in our test. Receipts cannot prove a private read.",
+    },
+  },
+  {
+    id: "live-flow",
+    title: "Contribution to claim on the live site",
+    claim: "Three new wallets contributed, launched the token and claimed their shares through the live site. Each page showed its owner's amount and never another wallet's.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Create", "run15.A.create"], ["Wallet C closes", "run15.C.close"], ["Reveal total", "run15.C.finalize"], ["Unwrap", "run15.C.finalizeUnwrap"], ["Launch", "run15.C.launch"],
+        ["Wallet A claims", "run15.A.claim"], ["Wallet B claims", "run15.B.claim"], ["Wallet C claims", "run15.C.claim"]],
+      note: "Run 15 · v3.2.0 · One operator, scripted browser wallets. Real wallet extensions and people outside the team were not tested. No trades or dividends in this run.",
     },
   },
   {
@@ -525,11 +553,6 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: { kind: "none", reason: "Raise B's seven-day timeout ends on 26 Dec 2026. No live abort or refund recorded for this path yet." },
   },
   {
-    claim: "A named auditor decrypts a contribution through the Auditor page.",
-    status: "open",
-    evidence: { kind: "none", reason: "Only the SDK was tested. The auditor decrypted both contributions and an unrelated wallet was denied. No saved output." },
-  },
-  {
     claim: "A wallet from outside the team joins a raise.",
     status: "open",
     evidence: {
@@ -554,11 +577,6 @@ export const PROOF_SPECS: ProofSpec[] = [
     claim: "Five hosted wallets verify the dividends they received.",
     status: "open",
     evidence: { kind: "none", reason: "Run 10 checked five balances and their permissions with scripts, not wallet extensions on the hosted app." },
-  },
-  {
-    claim: "A stranger completes the whole flow in the hosted app.",
-    status: "open",
-    evidence: { kind: "none", reason: "The hosted stranger test has not been run." },
   },
   {
     claim: "Our contracts are verified on BscScan.",
@@ -603,6 +621,7 @@ export function buildProofRows(
     const ev = spec.evidence;
     if (ev.kind === "tx") {
       return {
+        id: spec.id,
         title: spec.title,
         claim: spec.claim,
         status: spec.status,

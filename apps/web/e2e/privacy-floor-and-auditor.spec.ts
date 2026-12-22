@@ -1,3 +1,4 @@
+import auditedRun from "../src/data/flap-run-15.json" with { type: "json" };
 import { expect, test, type Page } from "@playwright/test";
 import {
   decodeFunctionData,
@@ -223,5 +224,33 @@ test.describe("privacy floor meter and auditor view", () => {
     await picker.getByLabel("Launcher address").fill(LAUNCHER);
     await picker.getByRole("button", { name: "Open auditor view" }).click();
     await expect(page).toHaveURL(new RegExp(`/auditor/${LAUNCHER}$`));
+  });
+
+  test("the auditor page shows a real audited raise and leads to its receipts", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/auditor");
+    const example = page.getByTestId("audited-example");
+    await expect(example.getByRole("listitem")).toHaveCount(3);
+    await expect(example.getByText("Auditor read it")).toHaveCount(3);
+    await expect(example.getByRole("button", { name: "About this example" })).toHaveAccessibleDescription(/scripted.*receipt cannot prove/);
+    for (const width of [320, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px`).toBe(0);
+    }
+    await expect(example.getByRole("link", { name: "Open the raise" })).toHaveAttribute("href", `/raise/${auditedRun.launcher}`);
+    await example.getByRole("link", { name: "See receipts" }).click();
+    const row = page.locator("#proof-auditor-read");
+    await expect(row.getByRole("button")).toHaveAttribute("aria-expanded", "true");
+    await expect(row).toBeInViewport();
+    await expect(row.locator('a[href*="/tx/0x"]')).toHaveCount(4);
+  });
+
+  test("the example opens in the auditor view with its auditor and wallets, all encrypted", async ({ page }) => {
+    await page.goto("/auditor");
+    await page.getByRole("link", { name: "Check Run 15 without a wallet" }).click();
+    await expect(page.getByTestId("auditor-named")).toContainText(auditedRun.auditor, { timeout: 60_000 });
+    for (const wallet of auditedRun.wallets) {
+      await expect(page.getByTestId("auditor-wallets").getByRole("row").filter({ hasText: wallet })).toContainText("Encrypted", { timeout: 60_000 });
+    }
   });
 });

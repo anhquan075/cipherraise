@@ -64,6 +64,8 @@ A creator may name one auditor at creation (`ConfidentialCrowdLauncher.sol:280-2
 
 In the [keeper run](../apps/web/scripts/check-recorded-runs.ts), A was the auditor with permission on both records. B had permission on B's but not A's. At block 149628631 the [launcher](https://testnet.bscscan.com/address/0x369d8adb5966e723921FfB6979E05dB0C890dc81) reported `reservedUnits = 500000000000000` and `revealedTotal = 2039750000`. For a credited contribution `c` in base units the share is `floor(c * 500000000000000 / 2039750000)`. Cumulative dividend entitlement is `floor(c * accRevenuePerUnit / ACC_PRECISION)`. This example uses public figures only. The permission check did not read `c` or verify a payout.
 
+In [Run 15](../evidence/testnet-run-15-auditor/run.json), the named auditor opened the live Auditor page and decrypted all three contributions exactly. This happened while the raise was still open, so an auditor can read amounts before the public total appears.
+
 The grant cannot be withdrawn, and the creator may name its own wallet. Leave the field blank unless necessary. Check the auditor shown on Raise before contributing and do not contribute if you do not trust it.
 
 ### A signed vault claim cannot be withdrawn before its deadline

@@ -91,8 +91,11 @@ export async function connect(page: Page) {
 
 export async function wrap(page: Page, amount: string) {
   await page.locator("#wrap-amt").fill(amount);
-  await page.getByRole("button", { name: "Check my balance" }).click();
+  // After a mint the page has already checked the balance and moved on to the next action.
   const action = page.getByRole("button", { name: /^(Deposit BNB|Approve wrapper|Wrap to c)/ });
+  const check = page.getByRole("button", { name: "Check my balance" });
+  await expect(action.or(check)).toBeEnabled({ timeout: 120_000 });
+  if (await check.isVisible()) await check.click();
   for (const label of ["Deposit BNB", "Approve wrapper"]) {
     await expect(action).toBeEnabled({ timeout: 120_000 });
     if (await action.innerText() === label) {

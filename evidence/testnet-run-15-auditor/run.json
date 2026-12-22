@@ -1,0 +1,14 @@
+{
+  "mode": "auditor",
+  "site": "https://cipherraise.vercel.app",
+  "date": "2026-12-22",
+  "wallets": 3,
+  "saleSeconds": 600,
+  "auditorRead": {
+    "A": true,
+    "B": true,
+    "C": true
+  },
+  "nonAuditorRefused": true,
+  "auditedAt": 149927748
+}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChevronDown, ExternalLink, FileCheck2, ListChecks, Receipt, ScanLine } from "lucide-react";
@@ -90,12 +90,16 @@ function Evidence({ row }: { row: ProofRow }) {
   return <span className="meta-txt">{row.reason}</span>;
 }
 
-function EvidenceEntry({ row }: { row: ProofRow }) {
-  const [expanded, setExpanded] = useState(false);
+function EvidenceEntry({ row, linked }: { row: ProofRow; linked: boolean }) {
+  const [expanded, setExpanded] = useState(linked);
+  const item = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (linked) item.current?.scrollIntoView({ block: "center" });
+  }, [linked]);
   const Icon = row.links ? FileCheck2 : Receipt;
   const count = row.links?.length ?? row.receipts.length;
   return (
-    <li>
+    <li ref={item} id={row.id && `proof-${row.id}`}>
       <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         <Icon size={18} aria-hidden="true" />
         <span>{row.title ?? row.claim}</span>
@@ -235,7 +239,7 @@ export function Proof() {
               {active === "testnet" ? (
                 <div className="stack-md">
                   <ul className="ledger-list">
-                    {rows.slice(0, all ? undefined : FIRST_ROWS).map(row => <EvidenceEntry key={row.claim} row={row} />)}
+                    {rows.slice(0, all ? undefined : FIRST_ROWS).map(row => <EvidenceEntry key={row.claim} row={row} linked={!!row.id && row.id === params.get("row")} />)}
                   </ul>
                   <button type="button" className="btn btn--secondary btn--sm show-all" aria-expanded={all} onClick={() => setAll(!all)}>
                     {all ? "Show fewer" : `Show all ${rows.length}`}

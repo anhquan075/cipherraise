@@ -1,0 +1,22 @@
+| Step | Wallet | Transaction | Status |
+|---|---|---|---|
+| create | A | [0x1f3f67a8…](https://testnet.bscscan.com/tx/0x1f3f67a8018b3519d5b9c820c5f5d23473cc8274b6f447d506bb5870998b5fd3) | ok |
+| mint | A | [0x3ea5f0da…](https://testnet.bscscan.com/tx/0x3ea5f0da2c915564fff71dfde592aebbf5245a7ef0f84130abb0f67d727bf4ec) | ok |
+| approve | A | [0x2e898400…](https://testnet.bscscan.com/tx/0x2e898400ac4cab585dfd1d6c4e0db4c3894c722de273ff4f1099c39c3eebfe50) | ok |
+| wrap | A | [0x883870b9…](https://testnet.bscscan.com/tx/0x883870b9adbb3a3cc7fc2ed0c849ac86a37bf7090b5e06f77ce800ad3369dc4d) | ok |
+| contribute | A | [0x20044cc6…](https://testnet.bscscan.com/tx/0x20044cc6268bf48f69d8392b9b40fe680ef9b6b66b1242347cae3813bdd367be) | ok |
+| mint | C | [0x2ec70619…](https://testnet.bscscan.com/tx/0x2ec70619ee56dc844923ea8fd2a8c5a427871b46e623584bdc843c4befa9cf3c) | ok |
+| approve | C | [0x88497e3b…](https://testnet.bscscan.com/tx/0x88497e3bd86882401cf91369f2ff063987b7d55edd10e2597c6c2106e4f03b06) | ok |
+| wrap | C | [0xca6e2a85…](https://testnet.bscscan.com/tx/0xca6e2a85829a8180bb695bd87043bbe8bce0fc4289d4b985e89e464ddb9896b6) | ok |
+| contribute | C | [0x247ba70a…](https://testnet.bscscan.com/tx/0x247ba70a27b8b6cf02f7aa55d0844a632b78014740ce5a4b7dec526bc734e8f0) | ok |
+| mint | B | [0xd574509a…](https://testnet.bscscan.com/tx/0xd574509a353aa68e125ec9c3c48a0bdaa4d0acac52d471b3151809e3fe554cdf) | ok |
+| approve | B | [0x33339d02…](https://testnet.bscscan.com/tx/0x33339d026d31477c17ddee67ace04a401500f50b00089b16a63d94d291011beb) | ok |
+| wrap | B | [0x705ee671…](https://testnet.bscscan.com/tx/0x705ee6718587fc4640fab7e27c43c5adf21abe3e3985a4bc93f2be25b4cf5cb0) | ok |
+| contribute | B | [0x6e6e704c…](https://testnet.bscscan.com/tx/0x6e6e704cb2263939e152cc9d66a8cd1ec5a4b3fcfe057c389f4ad91f113e1fda) | ok |
+| close | C | [0xd0cfbb2e…](https://testnet.bscscan.com/tx/0xd0cfbb2e0aa027eaa55913ec7c78631278fbbe7712c0706eff341144535e52fe) | ok |
+| finalize | C | [0x77a6ac1f…](https://testnet.bscscan.com/tx/0x77a6ac1faa10bb5e3adfadd0581eea92ce4171d3299fa4b0918e879701a7f27f) | ok |
+| finalizeUnwrap | C | [0xd2d6d8e9…](https://testnet.bscscan.com/tx/0xd2d6d8e9edf46868dc8ce14e59c2129654fa382a4496dd1e1d9fb61113be5035) | ok |
+| launch | C | [0x889e5a59…](https://testnet.bscscan.com/tx/0x889e5a5911ef8fb29c6c85046129d3ed54a43f2ab76816220b577bee2502bbe9) | ok |
+| claim | A | [0xdc78ae2f…](https://testnet.bscscan.com/tx/0xdc78ae2f5dfd6c82f71c989045313f2f547abd2e2955c816ffc7791c4d9ba49e) | ok |
+| claim | B | [0xbc45ef4b…](https://testnet.bscscan.com/tx/0xbc45ef4b02dcc7dba84331ac689eb3cca0ce0157be5370f8b46a05e094cde219) | ok |
+| claim | C | [0x4860c7ff…](https://testnet.bscscan.com/tx/0x4860c7ff316fef4b39c7461e104b3e41eb2877920c79269d1b9374e2c3f73acb) | ok |
