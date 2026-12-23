@@ -1,7 +1,10 @@
 // What a raise needs to launch with CipherRaise's own OpenFour modules: the trade module (slot 3), which lets only the
 // raise's launcher buy on the curve, and the custom-data module (slot 5), which records where the raise came from.
 // scripts/openfour-register-modules.ts puts them in our fork's Registry; scripts/openfour-run.ts uses them with "sealed".
-import { encodeAbiParameters, keccak256, parseAbiParameters, toHex, type Address, type Hex } from "viem";
+import { keccak256, toHex, type Address, type Hex } from "viem";
+import { SEALED_PRESET_ID } from "../apps/web/src/lib/openfour.ts";
+
+export { SEALED_PRESET_ID, blobsHash, sealedBlobs, type Blobs } from "../apps/web/src/lib/openfour.ts";
 
 const entry = <K extends number>(tag: string, kind: K, name: string, description: string) => ({ tag, key: keccak256(toHex(tag)), kind, name, description });
 
@@ -11,33 +14,6 @@ export const MODULES = {
   customData: entry("module.data.cipherraise_sealed_v1", 5, "CipherRaiseCustomData", "Links a token to the sealed raise that funded it"),
 } as const;
 export const MODULE_VERSION = "1.0.0";
-export const SEALED_PRESET_ID = 20261222n;
-
-export interface Blobs {
-  tokenParams: Hex;
-  vaultParams: Hex;
-  curveParams: Hex;
-  tradeParams: Hex;
-  migrateParams: Hex;
-  customDataParams: Hex;
-}
-
-export const sealedBlobs = (launcher: Address, factory: Address): Blobs => ({
-  tokenParams: "0x",
-  vaultParams: "0x",
-  curveParams: "0x",
-  tradeParams: encodeAbiParameters(parseAbiParameters("address"), [launcher]),
-  migrateParams: "0x",
-  customDataParams: encodeAbiParameters(parseAbiParameters("address, address"), [launcher, factory]),
-});
-
-/** The commitment `OpenFourCrowdLauncher` stores at creation and checks again at launch. */
-export const blobsHash = (b: Blobs): Hex =>
-  keccak256(
-    encodeAbiParameters(parseAbiParameters("bytes, bytes, bytes, bytes, bytes, bytes"), [
-      b.tokenParams, b.vaultParams, b.curveParams, b.tradeParams, b.migrateParams, b.customDataParams,
-    ]),
-  );
 
 export interface Preset {
   id: bigint;

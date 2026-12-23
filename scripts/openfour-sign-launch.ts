@@ -24,6 +24,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
+import { SEALED_PRESET_ID, blobsHash, sealedBlobs, type Blobs } from "./openfour-modules.ts";
 import { poolUnits } from "../supabase/functions/_shared/keeper-decision.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -149,6 +150,21 @@ export async function verifyFactoryLauncher(client: LauncherClient, launcher: Ad
  */
 export const raiseAmountFor = (total: bigint, hardCap: bigint, rate: bigint) => (poolUnits(total, hardCap) * rate * 9890n) / 10000n;
 
+/**
+ * The token settings to sign: the hand-made template's, or our modules' settings for exactly this launcher. The raise
+ * committed to their hash at creation, and Core reads them by preset, so both have to match.
+ */
+export function presetFor(raise: {
+  launcher: Address; factory: Address; presetId: bigint; paramsHash: Hex; standard: { presetId: bigint; blobs: Blobs };
+}): Blobs {
+  const { launcher, factory, presetId, paramsHash, standard } = raise;
+  const blobs = presetId === SEALED_PRESET_ID ? sealedBlobs(launcher, factory) : presetId === standard.presetId ? standard.blobs : null;
+  if (!blobs || blobsHash(blobs) !== paramsHash) {
+    throw new Error("this launcher committed to different preset settings than the ones this script holds; nothing was signed");
+  }
+  return blobs;
+}
+
 async function main() {
   const launcherArg = process.argv[2];
   if (!launcherArg || !isAddress(launcherArg)) throw new Error("usage: PRIVATE_KEY=0x... tsx scripts/openfour-sign-launch.ts <launcher address>");
@@ -175,20 +191,11 @@ async function main() {
   if (!launcherCore || launcherCore.toLowerCase() !== core.toLowerCase()) {
     throw new Error("this address is not an OpenFour launcher that points at the fork Core; nothing was signed");
   }
-  // The token blobs come from the hand-made bondingV1 token; the raise committed to their hash at creation.
+  // The standard preset's settings come from the hand-made bondingV1 token.
   const template = decodeAbiParameters(
     CREATE_ARGS_TYPE,
     readFileSync(resolve(here, "fixtures/openfour-bondingV1-create-args.hex"), "utf8").trim() as Hex,
   )[0];
-  const ip = template.initParams;
-  const templateHash = keccak256(
-    encodeAbiParameters(parseAbiParameters("bytes, bytes, bytes, bytes, bytes, bytes"), [
-      ip.tokenParams, ip.vaultParams, ip.curveParams, ip.tradeParams, ip.migrateParams, ip.customDataParams,
-    ]),
-  );
-  if (launcherParamsHash !== templateHash) {
-    throw new Error("this launcher committed to different preset blobs than the template this script holds; nothing was signed");
-  }
   const state = await client.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "state" });
   if (state !== 3) throw new Error(`the launcher is in state ${state}; launch needs state 3 (Unwrapping) with the quote in hand`);
   const [total, hardCap, name, symbol, meta, presetId, maxSupply, saleAmount] = await Promise.all([
@@ -205,6 +212,13 @@ async function main() {
     client.readContract({ address: adapter, abi: ADAPTER_ABI, functionName: "underlyingToken" }),
     client.readContract({ address: adapter, abi: ADAPTER_ABI, functionName: "rate" }),
   ]);
+  const code = (await client.getCode({ address: L })) ?? "0x";
+  const { factory } = signingOrigins.find(o => code.toLowerCase() === cloneRuntimeCode(o.implementation))!; // verified above
+  const { tokenParams, vaultParams, curveParams, tradeParams, migrateParams, customDataParams } = template.initParams;
+  const blobs = presetFor({
+    launcher: L, factory, presetId, paramsHash: launcherParamsHash,
+    standard: { presetId: template.presetId, blobs: { tokenParams, vaultParams, curveParams, tradeParams, migrateParams, customDataParams } },
+  });
   const raiseAmount = raiseAmountFor(BigInt(total), BigInt(hardCap), rate);
 
   const args = {
@@ -212,7 +226,7 @@ async function main() {
     presetId,
     requestId: BigInt(`0x${keccak256(encodePacked(["address", "uint256"], [L, BigInt(Date.now())])).slice(2, 18)}`),
     validTimestamp: BigInt(Math.floor(Date.now() / 1000) + 3600),
-    initParams: { ...template.initParams, name, symbol, tokenUri: meta, maxSupply, saleAmount, raiseAmount, quoteAsset },
+    initParams: { ...template.initParams, ...blobs, name, symbol, tokenUri: meta, maxSupply, saleAmount, raiseAmount, quoteAsset },
   };
   const createArgs = encodeAbiParameters(CREATE_ARGS_TYPE, [args]);
   const digest = keccak256(encodePacked(["string", "uint256", "address", "bytes32"], ["createOpenFourToken", 97n, L, keccak256(createArgs)]));

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowDown, Eye, Lock, Signature, Wallet } from "lucide-react";
+import { ArrowDown, Eye, Lock, Puzzle, Signature, Wallet } from "lucide-react";
 import { FactStrip } from "../components/FactStrip";
 import { dividendDemo, flapDemo, flapTokenUrl } from "../lib/flap-demo";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
@@ -23,7 +23,7 @@ import { FlapLauncher } from "../components/FlapLauncher";
 import { OpenFourLaunchPanel } from "../components/OpenFourLaunchPanel";
 import { OpenFourLeftoverPanel } from "../components/OpenFourLeftoverPanel";
 import { launcherKindFromVersion } from "../lib/launcher-kind";
-import { OPENFOUR_LAUNCHER_ABI, templateIssue } from "../lib/openfour";
+import { OPENFOUR_LAUNCHER_ABI, launchPreset, templateIssue } from "../lib/openfour";
 import { classifyError, describeError } from "../lib/friendly-error";
 import { LAUNCHER_BOUND_RELAYER_MAJOR, hasSealedClose, majorVersion } from "../lib/contract-version";
 import { RaiseLoadError, RaiseLoadSkeleton, type RaiseLoadFailure } from "../components/RaiseLoadState";
@@ -174,7 +174,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         hasCreatorShare ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "creatorBps" }) : 0,
         hasCreatorShare ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "vestingDuration" }) : 0,
         hasCreatorShare ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "vestingWallet" }) : zeroAddress,
-        kind === "openfour" && (Number(state) === 0 || Number(state) === 3 || Number(state) === 5)
+        kind === "openfour"
           ? publicClient.readContract({ address: addr, abi: OPENFOUR_LAUNCHER_ABI, functionName: "paramsHash" }).catch(() => undefined)
           : undefined,
         Number(state) === 2 && !hasSealedClose(launcherVersion)
@@ -301,7 +301,8 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
   }
 
   const checkTemplate = raise.launcherKind === "openfour" && (raise.state === 0 || raise.state === 3);
-  const issue = checkTemplate ? templateIssue(raise.launcherVersion, raise.openFourParamsHash) : null;
+  const issue = checkTemplate ? templateIssue(raise.launcherVersion, raise.address, raise.openFourParamsHash) : null;
+  const ownModules = !!raise.openFourParamsHash && launchPreset(raise.address, raise.openFourParamsHash) === "cipherraise";
 
   const handleStep = async (openFour?: OpenFourLaunchInput) => {
     if (!publicClient || !walletClient || !stepInfo || busy || pending || wrongNetwork) return;
@@ -442,6 +443,11 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
               [Signature, "Core signer approval · No tax vault"],
               [Lock, "Encrypted deposits"],
               [Eye, "Public addresses, timing and final total"],
+              ...(ownModules ? [[Puzzle, <span className="with-hint">Our two modules
+                <Hint label="About our two modules">
+                  While the token is on its curve, only this raise can buy it. The token also stores which raise and factory
+                  made it. Four.meme has not reviewed these modules.
+                </Hint></span>] satisfies [typeof Puzzle, ReactNode]] : []),
             ]} />
           </div>
         )}

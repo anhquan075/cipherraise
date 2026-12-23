@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cloneRuntimeCode, raiseAmountFor, verifyFactoryLauncher, type LauncherOrigin } from "./openfour-sign-launch.ts";
+import { cloneRuntimeCode, presetFor, raiseAmountFor, verifyFactoryLauncher, type LauncherOrigin } from "./openfour-sign-launch.ts";
+import { blobsHash, SEALED_PRESET_ID, sealedBlobs } from "./openfour-modules.ts";
 import deployment from "../contracts/deployments/bsc-testnet.json" with { type: "json" };
 import type { Address } from "viem";
 
@@ -107,4 +108,18 @@ test("the signed raise amount is taken from what the pool gets, so an oversubscr
   assert.equal(raiseAmountFor(1_000n, 2_000n, 10n), 9_890n);
   assert.equal(raiseAmountFor(2_000n, 2_000n, 10n), 19_780n);
   assert.equal(raiseAmountFor(9_000n, 2_000n, 10n), 19_780n);
+});
+
+test("the signer fills in the settings a raise committed to, and refuses anything else", () => {
+  const empty = { tokenParams: "0x", vaultParams: "0x", curveParams: "0x", tradeParams: "0x", migrateParams: "0x", customDataParams: "0x" } as const;
+  const standard = { presetId: 7n, blobs: empty };
+  const sealed = sealedBlobs(launcher, origin.factory);
+  assert.deepEqual(presetFor({ launcher, factory: origin.factory, presetId: 7n, paramsHash: blobsHash(empty), standard }), empty);
+  assert.deepEqual(presetFor({ launcher, factory: origin.factory, presetId: SEALED_PRESET_ID, paramsHash: blobsHash(sealed), standard }), sealed);
+  const refused = [
+    { launcher, presetId: 7n, paramsHash: blobsHash(sealed) },
+    { launcher, presetId: SEALED_PRESET_ID, paramsHash: blobsHash(empty) },
+    { launcher: attacker, presetId: SEALED_PRESET_ID, paramsHash: blobsHash(sealed) },
+  ] as const;
+  for (const raise of refused) assert.throws(() => presetFor({ factory: origin.factory, standard, ...raise }), /nothing was signed/);
 });

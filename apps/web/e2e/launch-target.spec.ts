@@ -60,3 +60,36 @@ test("an OpenFour raise page loads without Flap-only parts", async ({ page }) =>
   await expect(page.getByTestId("raise-status")).not.toContainText("Pool");
   expect(errors).toEqual([]);
 });
+
+// Run 22's launcher, which launched with our two modules (evidence/testnet-run-22-openfour-modules).
+const MODULES_RAISE = "0x57751e95140Bd704Fed533749469aE27bCAeFc94";
+
+test("a creator can pick our two OpenFour modules, and the form says what they do", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/create?target=fourmeme");
+  const form = page.getByTestId("create-openfour-form");
+  const settings = form.getByRole("group", { name: "Token settings" });
+  const standard = settings.getByRole("button", { name: "Bonding V1" });
+  const ours = settings.getByRole("button", { name: /Our modules/ });
+  await expect(standard).toHaveAttribute("aria-pressed", "true");
+  await expect(form).toContainText("Preset 1778027615722");
+
+  await ours.click();
+  await expect(ours).toHaveAttribute("aria-pressed", "true");
+  await expect(standard).toHaveAttribute("aria-pressed", "false");
+  await expect(form).toContainText("Preset 20261222");
+  await expect(form).not.toContainText("Preset 1778027615722");
+  await expect(form).toContainText("Set from the raise’s own address");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+
+  await page.getByRole("button", { name: "About token settings" }).click();
+  await expect(page.getByRole("tooltip")).toContainText("Four.meme has not reviewed them");
+});
+
+test("the raise page names our modules on a raise that used them, and only there", async ({ page }) => {
+  await page.goto(`/raise/${MODULES_RAISE}`);
+  await expect(page.getByTestId("openfour-raise-note")).toContainText("Our two modules", { timeout: 20_000 });
+  await page.goto(`/raise/${OPENFOUR_RAISE}`);
+  await expect(page.getByTestId("openfour-raise-note")).toContainText("our own fork of OpenFour", { timeout: 20_000 });
+  await expect(page.getByTestId("openfour-raise-note")).not.toContainText("Our two modules");
+});

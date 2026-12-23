@@ -3,7 +3,10 @@ import {
   ERC20_ADAPTER_ADDRESS, LAUNCHER_FACTORY_ADDRESS, NATIVE_ADAPTER_ADDRESS,
   PORTAL_ABI, PORTAL_ADDRESS, VAULT_FACTORY_ADDRESS,
 } from "./contracts.ts";
-import { OPENFOUR_FACTORY_ABI, OPENFOUR_FACTORY_ADDRESS, OPENFOUR_QUOTE_ADAPTER_ADDRESS, OPENFOUR_TEMPLATE } from "./openfour.ts";
+import {
+  OPENFOUR_FACTORY_ABI, OPENFOUR_FACTORY_ADDRESS, OPENFOUR_QUOTE_ADAPTER_ADDRESS, OPENFOUR_TEMPLATE, SEALED_PRESET_ID,
+  blobsHash, sealedBlobs,
+} from "./openfour.ts";
 
 export const FLAP_PRESETS = {
   cUSD: { quoteAdapter: ERC20_ADAPTER_ADDRESS, minRaise: "2000", hardCap: "3000", walletCap: "1500" },
@@ -66,5 +69,18 @@ export function openFourRequest(form: Record<string, string>, account: Address) 
     account, address: OPENFOUR_FACTORY_ADDRESS, abi: OPENFOUR_FACTORY_ABI, functionName: "create",
     args: [{ ...terms(form), ...preset, meta: tokenUri, quoteAdapter: OPENFOUR_QUOTE_ADAPTER_ADDRESS }],
     gas: 3_000_000n,
+  } as const;
+}
+
+/**
+ * The same raise with our two modules. `launcher` is `predictLauncher(account, salt)`: the modules answer only to that
+ * address, so the raise has to be created there.
+ */
+export function sealedOpenFourRequest(form: Record<string, string>, account: Address, salt: Hex, launcher: Address) {
+  const { args: [config], ...request } = openFourRequest(form, account);
+  const paramsHash = blobsHash(sealedBlobs(launcher, OPENFOUR_FACTORY_ADDRESS));
+  return {
+    ...request, functionName: "createDeterministic",
+    args: [{ ...config, presetId: SEALED_PRESET_ID, paramsHash }, salt],
   } as const;
 }

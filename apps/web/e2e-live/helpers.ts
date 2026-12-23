@@ -20,8 +20,8 @@ export const launcherAbi = parseAbi([
 
 export interface State {
   keys: { a: Hex; b: Hex; c: Hex };
-  /** The two contributions. Made fresh for each run and kept only in the git-ignored state file, never in the code. */
-  amounts: { a: string; b: string };
+  /** The contributions. Made fresh for each run and kept only in the git-ignored state file, never in the code. */
+  amounts: { a: string; b: string; c?: string };
   raise?: Address;
 }
 

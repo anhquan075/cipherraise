@@ -5,10 +5,11 @@ import { decodeAbiParameters, encodeAbiParameters, keccak256, parseAbiParameters
 import {
   DEPLOYMENTS, LAUNCHER_FACTORY_ADDRESS, PORTAL_ADDRESS, TOKEN_IMPL_ADDRESS, VAULT_FACTORY_ADDRESS, VERIFIED_E2E_RUN1, WBNB_ADDRESS,
 } from "../src/lib/contracts.ts";
+import runTwentyTwo from "../src/data/openfour-run-22.json" with { type: "json" };
 import snapshot from "../src/data/preset-checks.json" with { type: "json" };
-import { FLAP_DEFAULTS, FLAP_PRESETS, OF_DEFAULTS, OF_PRESETS, flapRequest, openFourRequest } from "../src/lib/create-request.ts";
+import { FLAP_DEFAULTS, FLAP_PRESETS, OF_DEFAULTS, OF_PRESETS, flapRequest, openFourRequest, sealedOpenFourRequest } from "../src/lib/create-request.ts";
 import { tokenPredictor } from "../src/lib/flap-token.ts";
-import { OPENFOUR_FACTORY_ADDRESS, OPENFOUR_QUOTE_ADAPTER_ADDRESS, OPENFOUR_TEMPLATE, templateIssue } from "../src/lib/openfour.ts";
+import { OPENFOUR_FACTORY_ADDRESS, OPENFOUR_QUOTE_ADAPTER_ADDRESS, OPENFOUR_TEMPLATE, SEALED_PRESET_ID, blobsHash, launchPreset, sealedBlobs, templateIssue } from "../src/lib/openfour.ts";
 import { launcherLabel } from "../src/lib/launcher-kind.ts";
 import { validateRaiseForm } from "../src/lib/raise-form-validation.ts";
 
@@ -28,11 +29,11 @@ test("Create uses v3.2/v1.4 while existing launches retain their own labels and 
   assert.equal(OPENFOUR_FACTORY_ADDRESS, openfour.launcherFactory);
   assert.notEqual(OPENFOUR_FACTORY_ADDRESS, openfour.run.factory);
   for (const version of [openfour.version, previousV13.version, previous.version, openfour.run.version]) {
-    assert.equal(templateIssue(version, OPENFOUR_TEMPLATE.paramsHash), null);
-    assert.match(templateIssue(version)!, /Refresh step/);
-    for (const digit of ["0", "f"]) assert.match(templateIssue(version, `0x${digit.repeat(64)}`)!, /does not match/);
+    assert.equal(templateIssue(version, account, OPENFOUR_TEMPLATE.paramsHash), null);
+    assert.match(templateIssue(version, account)!, /Refresh step/);
+    for (const digit of ["0", "f"]) assert.match(templateIssue(version, account, `0x${digit.repeat(64)}`)!, /does not match/);
   }
-  assert.match(templateIssue("openfour-v1.0.0", OPENFOUR_TEMPLATE.paramsHash)!, /does not support/);
+  assert.match(templateIssue("openfour-v1.0.0", account, OPENFOUR_TEMPLATE.paramsHash)!, /does not support/);
 });
 
 test("the recorded preset checks cover the active factories and minimums", () => {
@@ -96,6 +97,34 @@ test("all OpenFour presets commit to the signer's WBNB template and ignore Flap 
     assert.equal(config.saleAmount, init[4]);
     assert.equal(config.paramsHash, hash);
   }
+});
+
+test("a raise with our modules commits to settings that name its own launcher", () => {
+  const launcher = "0x57751e95140Bd704Fed533749469aE27bCAeFc94";
+  const form = { ...FLAP_DEFAULTS, ...OF_DEFAULTS };
+  const request = sealedOpenFourRequest(form, account, salt, launcher);
+  const plain = openFourRequest(form, account);
+  assert.equal(request.address, OPENFOUR_FACTORY_ADDRESS);
+  assert.equal(request.functionName, "createDeterministic");
+  assert.equal(request.args[1], salt);
+  assert.equal(request.args[0].presetId, BigInt(DEPLOYMENTS.openfour.sealedPreset.presetId));
+  // Run 22 launched this launcher with our modules, so its recorded commitment is the right answer.
+  assert.equal(request.args[0].paramsHash, runTwentyTwo.paramsHash);
+  const { presetId: _a, paramsHash: _b, ...terms } = request.args[0];
+  const { presetId: _c, paramsHash: _d, ...plainTerms } = plain.args[0];
+  assert.deepEqual(terms, plainTerms);
+});
+
+test("the raise page tells our modules from the standard preset, and refuses settings that name another raise", () => {
+  const launcher = "0x57751e95140Bd704Fed533749469aE27bCAeFc94";
+  const { version } = DEPLOYMENTS.openfour;
+  const hash = blobsHash(sealedBlobs(launcher, OPENFOUR_FACTORY_ADDRESS));
+  assert.equal(launchPreset(launcher, hash), "cipherraise");
+  assert.equal(launchPreset(launcher, OPENFOUR_TEMPLATE.paramsHash), "standard");
+  assert.equal(launchPreset(account, hash), null);
+  assert.equal(templateIssue(version, launcher, hash), null);
+  assert.match(templateIssue(version, account, hash)!, /does not match/);
+  assert.equal(SEALED_PRESET_ID, 20261222n);
 });
 
 test("a new raise asks for a minimum crowd of three unless the creator changes it", () => {

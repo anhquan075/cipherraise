@@ -8,17 +8,19 @@ import { DetailRows } from "./DetailRows";
 import { MotionCollapse } from "./MotionSwap";
 import { RaiseVisualPreview } from "./RaiseVisualPreview";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
-import { decodeEventLog, isAddress, zeroAddress } from "viem";
+import { bytesToHex, decodeEventLog, isAddress, zeroAddress } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import {
   OPENFOUR_CORE_ADDRESS,
   OPENFOUR_FACTORY_ABI,
   OPENFOUR_FACTORY_ADDRESS,
   OPENFOUR_QUOTE_ADAPTER_ADDRESS,
+  OPENFOUR_MODULES,
   OPENFOUR_TEMPLATE,
+  SEALED_PRESET_ID,
 } from "../lib/openfour";
 import { addressUrl, shortHex } from "../lib/contracts";
-import { OF_DEFAULTS, OF_PRESETS, openFourRequest } from "../lib/create-request";
+import { OF_DEFAULTS, OF_PRESETS, openFourRequest, sealedOpenFourRequest } from "../lib/create-request";
 import { describeError } from "../lib/friendly-error";
 import { NO_CROWD_NOTE, formatDuration, validateRaiseForm } from "../lib/raise-form-validation";
 import { ConnectPrompt } from "./ConnectPrompt";
@@ -71,6 +73,7 @@ export function CreateOpenFour() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [ownModules, setOwnModules] = useState(false);
 
   // The shared validator also checks fields this form does not have; give those a valid stand-in.
   const errors = validateRaiseForm({
@@ -105,11 +108,25 @@ export function CreateOpenFour() {
     setBusy(true);
     try {
       setStatus("Checking OpenFour fork creation on BSC Testnet...");
-      const request = openFourRequest(form, address);
-      const { result } = await publicClient.simulateContract(request);
-      if (result === zeroAddress) throw new Error("The fork returned no launcher address.");
-      setStatus("Review the OpenFour raise in your wallet.");
-      const hash = await walletClient.writeContract({ ...request, chain: bscTestnet });
+      let hash: `0x${string}`;
+      if (ownModules) {
+        const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
+        const launcher = await publicClient.readContract({
+          address: OPENFOUR_FACTORY_ADDRESS, abi: OPENFOUR_FACTORY_ABI, functionName: "predictLauncher", args: [address, salt],
+        });
+        const request = sealedOpenFourRequest(form, address, salt, launcher);
+        const { result } = await publicClient.simulateContract(request);
+        // The modules answer only to the address in their settings. Anywhere else this raise could never launch.
+        if (result !== launcher) throw new Error("The fork would create the raise at another address.");
+        setStatus("Review the OpenFour raise in your wallet.");
+        hash = await walletClient.writeContract({ ...request, chain: bscTestnet });
+      } else {
+        const request = openFourRequest(form, address);
+        const { result } = await publicClient.simulateContract(request);
+        if (result === zeroAddress) throw new Error("The fork returned no launcher address.");
+        setStatus("Review the OpenFour raise in your wallet.");
+        hash = await walletClient.writeContract({ ...request, chain: bscTestnet });
+      }
       const receipt = await waitForSuccess(publicClient, hash);
       let created: string | undefined;
       for (const log of receipt.logs) {
@@ -150,7 +167,24 @@ export function CreateOpenFour() {
             </p>
           </header>
           <div className="stack-xs">
-            <span className="label-txt">Set limits by raise size</span>
+            <span className="label-txt with-hint">Token settings
+              <Hint label="About token settings">
+                Our two modules add a rule and a record. While the token is on its curve, only this raise can buy it. The token also
+                stores which raise and factory made it. A launch here buys the whole sale at once, so the buy rule matters only
+                when a curve stays open. Four.meme has not reviewed them.
+              </Hint>
+            </span>
+            <div className="choice-grid" role="group" aria-label="Token settings">
+              <button type="button" className="quick-chip" aria-pressed={!ownModules} onClick={() => setOwnModules(false)}>
+                <span>Bonding V1</span>
+              </button>
+              <button type="button" className="quick-chip" aria-pressed={ownModules} onClick={() => setOwnModules(true)}>
+                <span>Our modules <small>Buy rule</small></span>
+              </button>
+            </div>
+          </div>
+          <div className="stack-xs">
+            <span className="label-txt">Raise size</span>
             <div className="chip-row" role="group" aria-label="OpenFour raise presets">
               {OF_PRESETS.map((preset) => (
                 <button
@@ -270,8 +304,12 @@ export function CreateOpenFour() {
             </MotionCollapse>
           </div>
           <DetailRows rows={[
-            [`Preset ${OPENFOUR_TEMPLATE.presetId}`, "Fixed WBNB quote, supply and sale amount"],
-            ["Required hash", <span title={OPENFOUR_TEMPLATE.paramsHash}>{shortHex(OPENFOUR_TEMPLATE.paramsHash)} · Rechecked at launch</span>],
+            [`Preset ${ownModules ? SEALED_PRESET_ID : OPENFOUR_TEMPLATE.presetId}`, "Fixed supply and sale amount"],
+            ["Required hash", ownModules
+              ? "Set from the raise’s own address · Rechecked at launch"
+              : <span title={OPENFOUR_TEMPLATE.paramsHash}>{shortHex(OPENFOUR_TEMPLATE.paramsHash)} · Rechecked at launch</span>],
+            ...(ownModules ? OPENFOUR_MODULES.map(([name, module]) => [name, <a key={module} className="accent-link num"
+              href={addressUrl(module)} target="_blank" rel="noreferrer">{shortHex(module)}</a>] as const) : []),
             ["Fork Core", <a className="accent-link num" href={addressUrl(OPENFOUR_CORE_ADDRESS)} target="_blank" rel="noreferrer">
               {shortHex(OPENFOUR_CORE_ADDRESS)}
             </a>],

@@ -1,4 +1,4 @@
-import { parseAbi, type Address, type Hex } from "viem";
+import { encodeAbiParameters, keccak256, parseAbi, parseAbiParameters, type Address, type Hex } from "viem";
 import deploymentsJson from "../data/bsc-testnet.json" with { type: "json" };
 import template from "../data/openfour-template.json" with { type: "json" };
 
@@ -28,6 +28,42 @@ export const OPENFOUR_TEMPLATE = {
   paramsHash: template.paramsHash as Hex,
 };
 
+/** Bonding V1 with our trade and custom-data modules in it, registered on our fork. */
+export const SEALED_PRESET_ID = BigInt(of.sealedPreset.presetId);
+
+/** The two module contracts that preset uses. */
+export const OPENFOUR_MODULES = [
+  ["Buy rule module", of.nativeModules.tradeModuleImpl as Address],
+  ["Record module", of.nativeModules.customDataImpl as Address],
+] as const;
+
+export interface Blobs {
+  tokenParams: Hex;
+  vaultParams: Hex;
+  curveParams: Hex;
+  tradeParams: Hex;
+  migrateParams: Hex;
+  customDataParams: Hex;
+}
+
+/** The settings our two modules need. They name the launcher, so its address must be known before the raise is created. */
+export const sealedBlobs = (launcher: Address, factory: Address): Blobs => ({
+  tokenParams: "0x",
+  vaultParams: "0x",
+  curveParams: "0x",
+  tradeParams: encodeAbiParameters(parseAbiParameters("address"), [launcher]),
+  migrateParams: "0x",
+  customDataParams: encodeAbiParameters(parseAbiParameters("address, address"), [launcher, factory]),
+});
+
+/** The commitment `OpenFourCrowdLauncher` stores at creation and checks again at launch. */
+export const blobsHash = (b: Blobs): Hex =>
+  keccak256(
+    encodeAbiParameters(parseAbiParameters("bytes, bytes, bytes, bytes, bytes, bytes"), [
+      b.tokenParams, b.vaultParams, b.curveParams, b.tradeParams, b.migrateParams, b.customDataParams,
+    ]),
+  );
+
 export const OPENFOUR_FACTORY_ABI = parseAbi([
   "function create((string name, string symbol, string meta, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address auditor, uint16 creatorBps, uint32 vestingDuration, uint256 presetId, uint256 maxSupply, uint256 saleAmount, bytes32 paramsHash, uint16 minContributors) c) returns (address launcher)",
   "function createDeterministic((string name, string symbol, string meta, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address auditor, uint16 creatorBps, uint32 vestingDuration, uint256 presetId, uint256 maxSupply, uint256 saleAmount, bytes32 paramsHash, uint16 minContributors) c, bytes32 salt) returns (address launcher)",
@@ -50,15 +86,22 @@ export const OPENFOUR_LAUNCHER_ABI = parseAbi([
   "error NoLeftover()",
 ]);
 
-/** Gas for `launch`: it creates the token and buys on the curve in one call. */
-export const OPENFOUR_LAUNCH_GAS = 12_000_000n;
+/** Gas for `launch`: it creates the token and buys on the curve in one call. Our modules add two more contracts to it. */
+export const OPENFOUR_LAUNCH_GAS = 15_000_000n;
 
-export function templateIssue(version: string, hash?: Hex): string | null {
+/** Which settings a raise committed to. Ours count only if they name this launcher and a factory of ours. */
+export function launchPreset(launcher: Address, hash: Hex): "standard" | "cipherraise" | null {
+  const committed = hash.toLowerCase();
+  if (committed === OPENFOUR_TEMPLATE.paramsHash.toLowerCase()) return "standard";
+  return SIGNABLE_FACTORIES.some(f => blobsHash(sealedBlobs(launcher, f.launcherFactory as Address)) === committed) ? "cipherraise" : null;
+}
+
+export function templateIssue(version: string, launcher: Address, hash?: Hex): string | null {
   if (!SIGNABLE_FACTORIES.some(record => record.version === version)) {
     return "The signing script does not support this launcher version. Choose a supported raise.";
   }
   if (!hash) return "Could not read the template hash. Select Refresh step to retry.";
-  if (hash.toLowerCase() !== OPENFOUR_TEMPLATE.paramsHash.toLowerCase()) {
+  if (!launchPreset(launcher, hash)) {
     return "The template hash does not match. The signing script will refuse this raise. Choose a different raise.";
   }
   return null;
