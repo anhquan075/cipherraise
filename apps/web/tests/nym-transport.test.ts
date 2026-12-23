@@ -4,11 +4,16 @@ import {
   adaptRequestForMixFetch,
   createBrowserDeadExitHandler,
   createDefaultRouteTable,
+  createDynamicRpcTransport,
   createRoutedFetch,
   FlowLog,
+  getRecordingTimeoutMs,
+  getRpcTimeoutMs,
   MAX_DEAD_EXIT_RELOADS,
   MixnetBypassError,
   MixnetUnavailableError,
+  NYM_SESSION_KEYS,
+  registerMixFetchAdapter,
 } from "../src/lib/nym-transport.ts";
 
 test("routedFetch routes allowlisted RPC hosts, allows clearnet list, and blocks unknown hosts fail-closed", async () => {
@@ -104,4 +109,65 @@ test("dead-exit reload handler caps reloads at MAX_DEAD_EXIT_RELOADS", () => {
   const capped = handler.handleDeadExit("exit-4");
   assert.equal(capped.reloaded, false);
   assert.equal(reloads, MAX_DEAD_EXIT_RELOADS);
+});
+
+/** Runs `body` with Nym mode switched on, the way the app stores it. */
+async function inNymMode(body: () => Promise<void>) {
+  const store = new Map([[NYM_SESSION_KEYS.rpcMode as string, "nym"]]);
+  Object.assign(globalThis, { sessionStorage: { getItem: (k: string) => store.get(k) ?? null } });
+  try {
+    await body();
+  } finally {
+    registerMixFetchAdapter(null);
+    delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+  }
+}
+
+test("a read the app cancels itself is counted as cancelled, not as a mixnet error", async () => {
+  const flowLog = new FlowLog();
+  const routed = createRoutedFetch({
+    routes: createDefaultRouteTable(),
+    flowLog,
+    getAdapter: () => ({ fetch: () => new Promise<Response>(() => {}) }),
+    nativeFetch: async () => assert.fail("no clearnet"),
+  });
+  const controller = new AbortController();
+  const read = routed("https://bsc-testnet-rpc.publicnode.com", { method: "POST", body: "{}", signal: controller.signal });
+  controller.abort();
+  await assert.rejects(read, { name: "AbortError" });
+  const gone = routed("https://bsc-testnet-rpc.publicnode.com", { method: "POST", body: "{}", signal: controller.signal });
+  await assert.rejects(gone, { name: "AbortError" }, "a signal that had already fired cancels too");
+  assert.equal(flowLog.summary().cancelled, 2);
+  assert.equal(flowLog.summary().errors, 0);
+});
+
+test("over Nym, reads made together travel in one mixnet request", async () => {
+  await inNymMode(async () => {
+    let requests = 0;
+    registerMixFetchAdapter({
+      fetch: async (_url, init) => {
+        requests += 1;
+        const calls = JSON.parse(String(init.body)) as { id: number }[];
+        return new Response(JSON.stringify(calls.map(({ id }) => ({ jsonrpc: "2.0", id, result: `0x${id}` }))), {
+          headers: { "content-type": "application/json" },
+        });
+      },
+    });
+    const { request } = createDynamicRpcTransport("https://bsc-testnet-rpc.publicnode.com")({});
+    const results = await Promise.all(Array.from({ length: 23 }, () => request({ method: "eth_blockNumber" })));
+    assert.equal(results.length, 23);
+    assert.equal(requests, 1);
+  });
+});
+
+test("over Nym, a whole check gets longer than one read; the direct limit does not change", async () => {
+  assert.equal(getRecordingTimeoutMs(), 8_000);
+  await inNymMode(async () => assert.ok(getRecordingTimeoutMs() >= 4 * getRpcTimeoutMs()));
+});
+
+test("over Nym, a read that is too slow is an error: the mixnet limit fires before viem's own", async () => {
+  await inNymMode(async () => {
+    assert.ok(createDynamicRpcTransport("https://bsc-testnet-rpc.publicnode.com")({}).config.timeout! > getRpcTimeoutMs());
+    assert.ok(createDynamicRpcTransport("https://bsc-testnet-rpc.publicnode.com", { timeout: 4_000 })({}).config.timeout! > getRpcTimeoutMs());
+  });
 });

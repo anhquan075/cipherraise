@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LAUNCH_GAS_LIMIT, MIN_GAS_PRICE_WEI, RaiseState } from "./keeper-decision.ts";
-import { stepLauncher } from "./keeper.ts";
+import { stepLauncher } from "./keeper-step.ts";
 
 const launcher = "0x0000000000000000000000000000000000000001";
 const handle = `0x${"01".repeat(32)}`;

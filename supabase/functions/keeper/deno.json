@@ -1,0 +1,8 @@
+{
+  "imports": {
+    "viem": "npm:viem@2.58.13",
+    "viem/accounts": "npm:viem@2.58.13/accounts",
+    "viem/chains": "npm:viem@2.58.13/chains",
+    "postgres": "npm:postgres@3.4.7"
+  }
+}

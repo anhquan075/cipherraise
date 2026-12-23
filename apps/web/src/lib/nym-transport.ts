@@ -14,7 +14,7 @@ import { http, type Transport } from "viem";
 
 export type RpcMode = "direct" | "nym";
 
-export type FlowOutcome = "routed" | "clearnet-allowed" | "blocked" | "error";
+export type FlowOutcome = "routed" | "clearnet-allowed" | "blocked" | "cancelled" | "error";
 
 export interface FlowEntry {
   at: string;
@@ -91,14 +91,16 @@ export class FlowLog {
     let routed = 0;
     let clearnetAllowed = 0;
     let blocked = 0;
+    let cancelled = 0;
     let errors = 0;
     for (const e of this.entries) {
       if (e.outcome === "routed") routed += 1;
       else if (e.outcome === "clearnet-allowed") clearnetAllowed += 1;
       else if (e.outcome === "blocked") blocked += 1;
+      else if (e.outcome === "cancelled") cancelled += 1;
       else errors += 1;
     }
-    return { routed, clearnetAllowed, blocked, errors, total: this.entries.length };
+    return { routed, clearnetAllowed, blocked, cancelled, errors, total: this.entries.length };
   }
 
   toJSON() {
@@ -191,7 +193,9 @@ export function createRoutedFetch(opts: {
     try {
       const race = new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error(`Nym mixnet request timed out after ${timeoutMs}ms`)), timeoutMs);
-        signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+        const cancel = () => reject(new DOMException("Aborted", "AbortError"));
+        if (signal?.aborted) cancel();
+        signal?.addEventListener("abort", cancel, { once: true });
       });
       const res = await Promise.race([adapter.fetch(urlStr, cleanInit), race]);
       opts.flowLog.record({ host, method, outcome: "routed", latencyMs: Date.now() - start });
@@ -200,7 +204,8 @@ export function createRoutedFetch(opts: {
       opts.flowLog.record({
         host,
         method,
-        outcome: "error",
+        // The caller gave up on this read (a page was left, or its check ran out of time). The mixnet did not fail it.
+        outcome: signal?.aborted ? "cancelled" : "error",
         latencyMs: Date.now() - start,
         reason: err instanceof Error ? err.message : String(err),
       });
@@ -307,6 +312,11 @@ export function getRpcTimeoutMs(): number {
   return getRpcMode() === "nym" ? 60_000 : 8_000;
 }
 
+/** Limit for a check made of many reads. Over the mixnet one read can take half a minute, and they queue. */
+export function getRecordingTimeoutMs(): number {
+  return getRpcMode() === "nym" ? 300_000 : 8_000;
+}
+
 export function createAppRoutedFetch(nativeFetch?: typeof fetch): typeof fetch {
   const origin = typeof globalThis.location !== "undefined" ? globalThis.location.origin : undefined;
   return createRoutedFetch({
@@ -321,13 +331,16 @@ export function createAppRoutedFetch(nativeFetch?: typeof fetch): typeof fetch {
 }
 
 /** Returns a viem transport that routes through Nym (fail-closed) when Nym mode is active, else direct HTTP. */
-export function createDynamicRpcTransport(url: string, opts?: { batch?: boolean; retryCount?: number; timeout?: number }): Transport {
+export function createDynamicRpcTransport(url: string, opts?: { batch?: boolean; retryCount?: number; timeout?: number; signal?: AbortSignal }): Transport {
   const mode = getRpcMode();
   const routedFetch = mode === "nym" ? createAppRoutedFetch() : undefined;
   return http(url, {
-    batch: opts?.batch,
+    // Each mixnet request takes seconds, so reads made together share one.
+    batch: opts?.batch ?? (mode === "nym" ? { batchSize: 25, wait: 50 } : undefined),
     retryCount: mode === "nym" ? 0 : opts?.retryCount,
-    timeout: opts?.timeout ?? (mode === "nym" ? 60_000 : 8_000),
+    // Over Nym the routed fetch times out first, so a slow read is logged as an error and not as a cancelled one.
+    timeout: mode === "nym" ? getRpcTimeoutMs() + 5_000 : (opts?.timeout ?? 8_000),
+    fetchOptions: opts?.signal ? { signal: opts.signal } : undefined,
     fetchFn: routedFetch,
   });
 }

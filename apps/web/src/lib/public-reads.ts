@@ -1,8 +1,7 @@
 import { createPublicClient } from "viem";
 import { bscTestnet } from "viem/chains";
 import { BSC_TESTNET_RPC } from "./contracts";
-import { createAppRoutedFetch, createDynamicRpcTransport, getRpcMode, getRpcTimeoutMs } from "./nym-transport";
-import { http } from "viem";
+import { createDynamicRpcTransport, getRecordingTimeoutMs } from "./nym-transport";
 
 // Imported on demand by read-only panels, never for the initial page shell.
 export const testnetClient = createPublicClient({
@@ -16,16 +15,14 @@ export async function readRecording<T>(
   read: (client: typeof testnetClient, backup: boolean) => Promise<T>,
 ) {
   const urls = [BSC_TESTNET_RPC, "https://data-seed-prebsc-1-s1.bnbchain.org:8545"];
-  const nym = getRpcMode() === "nym";
-  const timeoutMs = getRpcTimeoutMs();
-  const fetchFn = nym ? createAppRoutedFetch() : undefined;
+  const timeoutMs = getRecordingTimeoutMs();
   for (const [index, url] of urls.entries()) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       return await read(createPublicClient({
         chain: bscTestnet,
-        transport: http(url, { retryCount: 0, timeout: timeoutMs, fetchFn, fetchOptions: { signal: controller.signal } }),
+        transport: createDynamicRpcTransport(url, { retryCount: 0, signal: controller.signal }),
         batch: { multicall: true },
       }), index > 0);
     } catch (error) {

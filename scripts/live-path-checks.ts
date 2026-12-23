@@ -4,6 +4,8 @@
 //                               A: closed, finalized and unwrapped, but never launched  -> abortLaunch after 24 h
 //                               B: closed, never finalized                              -> abortStalledClose after 7 days
 //                             Run it with no keeper watching the factory, or the keeper will launch A and finalize B.
+//   timed-cancel  <state.json>  Creates one raise that Alice alone funds and stops at the unwrap request, so that abortLaunch
+//                               has to cancel the unwrap 24 h later. Nobody may send finalizeUnwrap for it.
 //   abort-launch  <raise>       After A's 24 h delay: abortLaunch, then Alice's refund.
 //   abort-stalled <raise>       After B's 7 day timeout: abortStalledClose, then Alice's refund.
 //                               Before the delay passes, both send nothing: they check that the refund token's balance
@@ -101,6 +103,7 @@ const WRAPPER_ABI = parseAbi([
   "function unwrap(address from, address to, bytes32 encryptedAmount, bytes inputProof) returns (bytes32)",
   "function confidentialBalanceOf(address account) view returns (bytes32)",
   "function rate() view returns (uint256)",
+  "function unwrapCancelled(bytes32 unwrapRequestId) view returns (bool)",
   "event UnwrapRequested(address indexed receiver, bytes32 indexed unwrapRequestId, bytes32 amount)",
 ]);
 const ROUTER_ABI = parseAbi([
@@ -314,6 +317,43 @@ async function timedSetup(statePath: string, alice: Wallet) {
   sdk.terminate();
 }
 
+async function timedCancel(statePath: string, alice: Wallet) {
+  const sdk = sdkFor(alice);
+  try {
+    const raise = await createAndFund("cancl", alice, sdk, 300);
+    const read = <T>(functionName: string) =>
+      publicClient.readContract({ address: raise, abi: LAUNCHER_ABI, functionName } as never) as Promise<T>;
+    await waitUntil(await read<bigint>("saleDeadline"), "sale deadline");
+    await send("cancl.close", alice, { address: raise, abi: LAUNCHER_ABI, functionName: "close", gas: 1_500_000n });
+    const totalHandle = await read<Hex>("totalRaised");
+    const dec = await decryptPublic(sdk, totalHandle, "cancl total");
+    await send("cancl.finalize", alice, {
+      address: raise,
+      abi: LAUNCHER_ABI,
+      functionName: "finalize",
+      args: [clearOf(dec, totalHandle, "cancl total"), dec.decryptionProof],
+      gas: 2_000_000n,
+    });
+    const [state, finalizedAt, delay] = [await read<number>("state"), await read<bigint>("finalizedAt"), await read<bigint>("ABORT_LAUNCH_DELAY")];
+    if (state !== RaiseState.Unwrapping) throw new Error(`raise is in state ${state}, expected Unwrapping`);
+    await expectRevert("abortLaunch before the 24 h delay", () =>
+      publicClient.simulateContract({ address: raise, abi: LAUNCHER_ABI, functionName: "abortLaunch", account: alice.account }),
+    );
+    writeFileSync(statePath, JSON.stringify({ raise, finalizedAt: finalizedAt.toString(), abortableAt: (finalizedAt + delay).toString() }, null, 2));
+    console.log(`stopped at the unwrap request; abortLaunch opens at ${new Date(Number(finalizedAt + delay) * 1000).toISOString()}`);
+  } finally {
+    sdk.terminate();
+  }
+}
+
+/** Did this raise's unwrap end in a cancel? The first wrapper version cannot cancel and has no such read. */
+async function unwrapWasCancelled(raise: Address, quote: Address): Promise<boolean> {
+  const id = await publicClient.readContract({ address: raise, abi: LAUNCHER_ABI, functionName: "unwrapRequestId" });
+  return publicClient
+    .readContract({ address: quote, abi: WRAPPER_ABI, functionName: "unwrapCancelled", args: [id] })
+    .catch(() => false);
+}
+
 async function abortAndRefund(raise: Address, alice: Wallet, call: AbortCall) {
   const read = (address: Address, functionName: string, args: unknown[] = []) =>
     publicClient.readContract({ address, abi: LAUNCHER_ABI, functionName, args } as never) as Promise<unknown>;
@@ -346,6 +386,10 @@ async function abortAndRefund(raise: Address, alice: Wallet, call: AbortCall) {
       await send(call, alice, { address: raise, abi: LAUNCHER_ABI, functionName: call, gas: 1_500_000n });
       const state = await read(raise, "state");
       if (state !== RaiseState.Refunding) throw new Error(`state after ${call} is ${state}, expected Refunding`);
+      if (call === "abortLaunch") {
+        const cancelled = await unwrapWasCancelled(raise, target.quote);
+        console.log(cancelled ? "[proven] the pending unwrap was cancelled" : "the unwrap had arrived, so the quote was wrapped again");
+      }
     } else {
       console.log(`${raise} is already in Refunding; going on with the refund`);
     }
@@ -488,8 +532,8 @@ async function quick(launcher: Address, pk: Hex) {
 
 const [mode, arg] = process.argv.slice(2);
 const pk = process.env.PRIVATE_KEY as Hex | undefined;
-if (!pk || !arg || !["timed-setup", "abort-launch", "abort-stalled", "quick"].includes(mode ?? "")) {
-  console.error("usage: PRIVATE_KEY=0x... tsx scripts/live-path-checks.ts timed-setup <state.json>");
+if (!pk || !arg || !["timed-setup", "timed-cancel", "abort-launch", "abort-stalled", "quick"].includes(mode ?? "")) {
+  console.error("usage: PRIVATE_KEY=0x... tsx scripts/live-path-checks.ts <timed-setup|timed-cancel> <state.json>");
   console.error("       PRIVATE_KEY=0x... tsx scripts/live-path-checks.ts <abort-launch|abort-stalled> <raise address>");
   console.error("       PRIVATE_KEY=0x... tsx scripts/live-path-checks.ts quick <launcher address>");
   process.exit(2);
@@ -499,7 +543,9 @@ const alice = walletFor(key);
 const run =
   mode === "timed-setup"
     ? () => timedSetup(arg, alice)
-    : mode === "abort-launch"
+    : mode === "timed-cancel"
+      ? () => timedCancel(arg, alice)
+      : mode === "abort-launch"
       ? () => abortAndRefund(arg as Address, alice, "abortLaunch")
       : mode === "abort-stalled"
         ? () => abortAndRefund(arg as Address, alice, "abortStalledClose")

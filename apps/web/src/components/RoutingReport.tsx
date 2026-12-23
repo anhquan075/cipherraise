@@ -75,8 +75,8 @@ export function RoutingReport() {
       )}
       <div className="row-between">
         <p className="meta-txt num">
-          Routed: {summary.routed} · Clearnet-allowed: {summary.clearnetAllowed} · Blocked: {summary.blocked} · Errors:{" "}
-          {summary.errors}
+          Routed: {summary.routed} · Clearnet-allowed: {summary.clearnetAllowed} · Blocked: {summary.blocked} · Cancelled: {summary.cancelled} ·
+          Errors: {summary.errors}
         </p>
         <div className="row-wrap">
           <button type="button" className="btn btn--secondary btn--sm" onClick={() => setSummary(appFlowLog.summary())}>
