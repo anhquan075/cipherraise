@@ -17,7 +17,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/package.json
 RUN pnpm install --frozen-lockfile --filter cipherraise
 
-COPY scripts/keeper.ts scripts/keeper-step.ts scripts/keeper-decision.ts scripts/
+COPY scripts/keeper.ts scripts/
+COPY supabase/functions/_shared supabase/functions/_shared
 COPY apps/web/src/data/bsc-testnet.json apps/web/src/data/bsc-testnet.json
 
 RUN mkdir -p /data && chown node:node /data

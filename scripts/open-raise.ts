@@ -19,7 +19,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { FLAP_RAISE_CONFIG } from "../apps/web/src/lib/create-request.ts";
 import { openRaiseTerms } from "./evidence-terms.ts";
-import { gasPriceWithFloor } from "./keeper-decision.ts";
+import { gasPriceWithFloor } from "../supabase/functions/_shared/keeper-decision.ts";
 import { mineTaxTokenSalt } from "./mine-salt.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));

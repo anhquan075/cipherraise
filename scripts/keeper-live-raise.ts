@@ -34,7 +34,7 @@ import {
   type Hex,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { gasPriceWithFloor } from "./keeper-decision.ts";
+import { gasPriceWithFloor } from "../supabase/functions/_shared/keeper-decision.ts";
 import { FLAP_RAISE_CONFIG } from "../apps/web/src/lib/create-request.ts";
 
 const deployments = JSON.parse(

@@ -1,5 +1,5 @@
 // One step of a raise: read its state, then send the one permissionless call that moves it forward.
-// Shared by the long-running keeper (keeper.ts) and the scheduled one (supabase/functions/keeper).
+// Shared by the long-running keeper (scripts/keeper.ts) and the scheduled one (../keeper).
 // No Node APIs here, so it also runs in Deno.
 import { createPublicClient, createWalletClient, parseAbi, parseAbiItem, type Address, type Hex } from "viem";
 import {

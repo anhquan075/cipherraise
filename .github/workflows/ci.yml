@@ -82,6 +82,8 @@ jobs:
       - run: pnpm --filter @cipherraise/web test:unit
       - run: pnpm --filter @cipherraise/web build
       - run: node --test scripts/*.test.ts
+      # The hosted keeper runs in Deno, so check it there too.
+      - run: pnpm dlx deno@2.9.10 check --no-lock --config supabase/functions/keeper/deno.json supabase/functions/keeper/index.ts
 
   browser:
     name: Web app (browser tests)

@@ -14,7 +14,7 @@ import {
   LAUNCH_GAS_LIMIT,
   RaiseState,
   type LauncherSnapshot,
-} from "./keeper-decision.ts";
+} from "../supabase/functions/_shared/keeper-decision.ts";
 
 const base: LauncherSnapshot = {
   state: RaiseState.Open,

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createPublicClient, createWalletClient, getAddress, http, parseAbi, zeroAddress, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
-import { gasPriceWithFloor } from "./keeper-decision.ts";
+import { gasPriceWithFloor } from "../supabase/functions/_shared/keeper-decision.ts";
 import { MODULES, MODULE_VERSION, SEALED_PRESET_ID, sealedPreset, type Preset } from "./openfour-modules.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));

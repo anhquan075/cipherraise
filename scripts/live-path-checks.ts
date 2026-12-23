@@ -44,7 +44,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { FLAP_RAISE_CONFIG } from "../apps/web/src/lib/create-request.ts";
 import { claimTypedData } from "../apps/web/src/lib/claim-typed-data.ts";
 import { abortStep, readAbortTarget, type AbortCall } from "./abort-target.ts";
-import { gasPriceWithFloor, RaiseState } from "./keeper-decision.ts";
+import { gasPriceWithFloor, RaiseState } from "../supabase/functions/_shared/keeper-decision.ts";
 
 const deployments = JSON.parse(
   readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../contracts/deployments/bsc-testnet.json"), "utf8"),

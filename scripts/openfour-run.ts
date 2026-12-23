@@ -51,7 +51,7 @@ import { blobsHash, MODULES, SEALED_PRESET_ID, SEALED_TERMS, sealedBlobs } from 
 import { OPENFOUR_FACTORY_ABI } from "../apps/web/src/lib/openfour.ts";
 import { evidenceWallets } from "./evidence-wallets.ts";
 import { raiseAmountFor, verifyFactoryLauncher } from "./openfour-sign-launch.ts";
-import { gasPriceWithFloor, LAUNCH_GAS_LIMIT } from "./keeper-decision.ts";
+import { gasPriceWithFloor, LAUNCH_GAS_LIMIT } from "../supabase/functions/_shared/keeper-decision.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const deployments = JSON.parse(readFileSync(resolve(here, "../contracts/deployments/bsc-testnet.json"), "utf8"));

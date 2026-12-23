@@ -57,7 +57,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { evidenceWallets } from "./evidence-wallets.ts";
-import { gasPriceWithFloor, LAUNCH_GAS_LIMIT, RaiseState as State } from "./keeper-decision.ts";
+import { gasPriceWithFloor, LAUNCH_GAS_LIMIT, RaiseState as State } from "../supabase/functions/_shared/keeper-decision.ts";
 import { claimTypedData } from "../apps/web/src/lib/claim-typed-data.ts";
 import { payoutMatches } from "../apps/web/src/lib/payout-check.ts";
 import { classifyDecrypt } from "./amount-leak.ts";

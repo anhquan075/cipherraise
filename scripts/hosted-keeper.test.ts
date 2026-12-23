@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { StepResult } from "./keeper-step.ts";
+import type { StepResult } from "../supabase/functions/_shared/keeper-step.ts";
 import { publicDecrypt } from "../supabase/functions/keeper/public-decrypt.ts";
 import { runPass, type Saved } from "../supabase/functions/keeper/pass.ts";
 

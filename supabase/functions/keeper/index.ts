@@ -9,7 +9,7 @@ import postgres from "postgres";
 import { createPublicClient, createWalletClient, http, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
-import { LAUNCHER_CREATED_EVENT, errorText, log, sleep, stepLauncher, type Ctx } from "../../../scripts/keeper-step.ts";
+import { LAUNCHER_CREATED_EVENT, errorText, log, sleep, stepLauncher, type Ctx } from "../_shared/keeper-step.ts";
 import { createGuard } from "./guard.ts";
 import { runPass } from "./pass.ts";
 import { publicDecrypt } from "./public-decrypt.ts";

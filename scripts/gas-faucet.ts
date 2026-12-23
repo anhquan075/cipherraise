@@ -8,7 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createPublicClient, createWalletClient, formatEther, http, isAddress, parseAbi, parseEther, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
-import { gasPriceWithFloor } from "./keeper-decision.ts";
+import { gasPriceWithFloor } from "../supabase/functions/_shared/keeper-decision.ts";
 
 const recordPath = new URL("../apps/web/src/data/gas-faucet.json", import.meta.url);
 const artifactPath = new URL("../contracts/out/GasFaucet.sol/GasFaucet.json", import.meta.url);

@@ -24,7 +24,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
-import { poolUnits } from "./keeper-decision.ts";
+import { poolUnits } from "../supabase/functions/_shared/keeper-decision.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const deployments = JSON.parse(readFileSync(resolve(here, "../contracts/deployments/bsc-testnet.json"), "utf8"));

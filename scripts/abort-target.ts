@@ -1,5 +1,5 @@
 import type { Address } from "viem";
-import { RaiseState } from "./keeper-decision.ts";
+import { RaiseState } from "../supabase/functions/_shared/keeper-decision.ts";
 
 export type AbortCall = "abortLaunch" | "abortStalledClose";
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { abortBudget, prepareAbort } from "./evidence-abort.ts";
-import { RaiseState, RevertedError } from "./keeper-decision.ts";
+import { RaiseState, RevertedError } from "../supabase/functions/_shared/keeper-decision.ts";
 
 test("a disabled factory uses the full floor; enabled factories apply the discount", () => {
   assert.deepEqual(abortBudget(false, 0, 5), { low: 375, high: 750 });

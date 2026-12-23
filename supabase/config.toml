@@ -1,0 +1,8 @@
+# Read by Supabase's GitHub integration: a push to main applies new migrations and deploys the functions listed here.
+project_id = "cipherraise-keeper"
+
+[functions.keeper]
+enabled = true
+verify_jwt = true
+import_map = "./functions/keeper/deno.json"
+entrypoint = "./functions/keeper/index.ts"

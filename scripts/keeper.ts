@@ -12,7 +12,7 @@ import {
   type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { errorText, LAUNCHER_CREATED_EVENT, log, sleep, stepLauncher, type Ctx } from "./keeper-step.ts";
+import { errorText, LAUNCHER_CREATED_EVENT, log, sleep, stepLauncher, type Ctx } from "../supabase/functions/_shared/keeper-step.ts";
 
 const deployments = JSON.parse(
   readFileSync(new URL("../apps/web/src/data/bsc-testnet.json", import.meta.url), "utf8"),

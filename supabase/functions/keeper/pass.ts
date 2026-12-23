@@ -1,6 +1,6 @@
 // One scheduled pass: which raises to step, when to stop, and when to look at each one again. No chain or database here.
 import type { Address } from "viem";
-import { errorText, type StepResult } from "../../../scripts/keeper-step.ts";
+import { errorText, type StepResult } from "../_shared/keeper-step.ts";
 
 /** An Edge Function has 2 s of CPU and 150 s of wall time, so a pass is short and the next minute carries on. */
 const MAX_TRANSACTIONS = 3;

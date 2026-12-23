@@ -1,5 +1,5 @@
 import { MEASURED_FLOOR_MICRO } from "../apps/web/src/lib/creation-floor.ts";
-import { isRevert, RaiseState } from "./keeper-decision.ts";
+import { isRevert, RaiseState } from "../supabase/functions/_shared/keeper-decision.ts";
 
 /** Keep the total well below the estimated floor. A simulation still has to confirm a revert. */
 export function abortBudget(enabled: boolean, multiplierBps: number, wallets: number) {

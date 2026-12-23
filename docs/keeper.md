@@ -2,7 +2,7 @@
 
 The keeper is a long-running process that moves every raise forward by making the contract calls anyone is allowed to make. Without it, a raise sits at the close, the reveal, or the launch until someone clicks a button in the app. With it, a raise goes from open to launched with nobody present.
 
-It holds no special rights. Every call it makes is permissionless, and the wallet it uses only pays gas. Source: [`scripts/keeper.ts`](../scripts/keeper.ts), decisions in [`scripts/keeper-decision.ts`](../scripts/keeper-decision.ts), container in [`scripts/keeper.Dockerfile`](../scripts/keeper.Dockerfile).
+It holds no special rights. Every call it makes is permissionless, and the wallet it uses only pays gas. Source: [`scripts/keeper.ts`](../scripts/keeper.ts), one step of a raise in [`keeper-step.ts`](../supabase/functions/_shared/keeper-step.ts), decisions in [`keeper-decision.ts`](../supabase/functions/_shared/keeper-decision.ts), container in [`scripts/keeper.Dockerfile`](../scripts/keeper.Dockerfile).
 
 ## What it does for each raise
 
@@ -60,6 +60,60 @@ docker run -d --name cipherraise-keeper --restart unless-stopped \
 
 The image runs as a non-root user and contains no key. Its health check calls `/healthz`, which answers 503 if no pass has finished within six poll intervals (at least two minutes).
 
+## The hosted keeper (Supabase)
+
+A Supabase Edge Function, [`supabase/functions/keeper`](../supabase/functions/keeper/index.ts), runs the same step code as the container. The database calls it every minute. It watches the Flap launcher factory. OpenFour raises are not covered.
+
+- **A pass is short.** It sends at most three transactions, starts nothing new after 45 seconds, and leaves the rest for the next minute. A lease in the database keeps two passes from overlapping.
+- **It asks Zama's relayer directly** instead of loading the full SDK, which does not fit the function's CPU limit. The contract checks the returned proof, so a wrong answer reverts and changes nothing.
+
+### Who can call it
+
+| Protection | What it does |
+|---|---|
+| Gateway token | Supabase turns away a request without a project token before the function starts. That token is not a secret, so it is only the outer door. |
+| Signed calls | The database signs the current time with a secret in Supabase Vault. The function accepts a signature for two minutes. The secret is never sent, and it changes every month. |
+| No browsers | A request with an `Origin` or `Sec-Fetch-Site` header is refused, and no answer from the function allows another site to read it. |
+| No input | The function never reads a request's body or address, so a caller cannot pick a raise, an amount or a recipient. |
+| No public data | Status needs a signature too. The `keeper` tables are outside the API and closed to the API roles. |
+| Its own key | The function made its wallet's key and keeps it in Vault. No person, file or log has held it. The wallet only pays testnet gas and holds little. |
+
+What this does not cover: anyone who can push to `main`, or who administers the Supabase project, can change the function and so reach its key. Anyone can create raises, and each one costs the keeper some gas, so the wallet can be drained of its test BNB that way. Raises can still be moved forward by hand if that happens.
+
+### Operate it
+
+Run these in the project's SQL editor.
+
+```sql
+-- Is it running? last_pass_at should be under two minutes old. low_gas means: send test BNB to address.
+select address, paused, low_gas, last_pass_at, last_error from keeper.config;
+select * from keeper.raises order by next_attempt_at;
+
+-- Pause it before a recorded run or a timing test, or hold back one raise (lower-case address).
+update keeper.config set paused = true;
+insert into keeper.raises (launcher, ignored, note) values ('0x...', true, 'why')
+  on conflict (launcher) do update set ignored = true, note = excluded.note;
+```
+
+A free Supabase project can be paused after a week of low activity. Whether this schedule counts as activity is not something we have confirmed, so check `last_pass_at` now and then.
+
+### Deploy it
+
+`supabase/config.toml` lists the function. With Supabase's GitHub integration connected and **Deploy to production** on, a push to `main` applies new files in `supabase/migrations` and deploys the function. It does not wait for CI.
+
+A new project also needs this once, after the migrations. The gateway token is the project's `anon` key.
+
+```sql
+select vault.create_secret('https://<project>.supabase.co/functions/v1/keeper', 'keeper_url');
+select vault.create_secret('<anon key>', 'keeper_gateway_token');
+insert into keeper.config (factory, from_block) values ('<launcher factory>', <recent block>);
+select cron.schedule('keeper', '* * * * *', 'select keeper.tick()');
+select cron.schedule('keeper-rotate-secret', '41 4 1 * *', 'select keeper.rotate_secret()');
+select cron.schedule('keeper-tidy', '17 3 * * *', $$delete from cron.job_run_details where end_time < now() - interval '2 days'$$);
+```
+
+Wait for one pass, then send test BNB to `keeper.config.address`.
+
 ## Limits to know
 
 - **Public RPC history.** The default public node keeps roughly the last half day of blocks and refuses log ranges wider than 10,000 blocks. The keeper scans in 10,000-block steps and skips pruned ranges with a warning. A raise created longer ago than the node remembers is not found by the scan, so list it in `KEEPER_EXTRA_LAUNCHERS`, or point `BSC_TESTNET_RPC_URL` at an archive node.
@@ -71,7 +125,7 @@ The image runs as a non-root user and contains no key. Its health check calls `/
 
 Verified:
 
-- Run `node --test scripts/keeper-decision.test.ts scripts/keeper-step.test.ts` on Node 22.23.5. The offline step tests exercise simulation, receipt handling and both abort calls with mocked clients. They need no key or network and do not prove hosted recovery.
+- Run `node --test scripts/*keeper*.test.ts` on Node 22.23.5. The offline step tests exercise simulation, receipt handling and both abort calls with mocked clients. They need no key or network and do not prove hosted recovery.
 - `abortStalledClose` still behaves as the keeper expects: `forge test --root contracts --match-test abortStalledClose` passes.
 - A real pass against BSC Testnet with an unfunded throwaway key: it found the watched launcher, read it as Refunding, and left it alone. In `--watch` mode `/healthz` returned 200 with the launcher counted, any other path returned 404, and `SIGTERM` stopped it cleanly.
 - The filtered install the Dockerfile uses (`pnpm install --frozen-lockfile --filter cipherraise`) works with exactly the files the Dockerfile copies, and the keeper runs from that tree.

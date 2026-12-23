@@ -18,7 +18,7 @@ flowchart TB
     NymNet["Nym Mixnet Gateways"]
     ZamaKMS["Zama Relayer / KMS (Cloudflare)<br/>relayer.testnet.zama.org"]
     BSC["BSC Testnet RPC (chain 97)"]
-    Keeper["Permissionless Keeper (scripts/keeper.ts)<br/>KEEPER_IGNORE_LAUNCHERS guard"]
+    Keeper["Permissionless Keeper (hosted on Supabase, or scripts/keeper.ts)<br/>ignore list for held raises"]
   end
 
   subgraph Flap["Flap Track (Primary — v3.3.0)"]

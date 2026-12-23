@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { abortStep, readAbortTarget } from "./abort-target.ts";
-import { RaiseState } from "./keeper-decision.ts";
+import { RaiseState } from "../supabase/functions/_shared/keeper-decision.ts";
 
 const raise = "0x00000000000000000000000000000000000000aa";
 const olderQuote = "0x00000000000000000000000000000000000000bb";
