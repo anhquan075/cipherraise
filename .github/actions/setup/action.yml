@@ -3,8 +3,8 @@ description: Installs pnpm, Node and the locked packages. The pnpm store is cach
 runs:
   using: composite
   steps:
-    - uses: pnpm/action-setup@v4
-    - uses: actions/setup-node@v4
+    - uses: pnpm/action-setup@v5
+    - uses: actions/setup-node@v5
       with:
         node-version: 22
         cache: pnpm
