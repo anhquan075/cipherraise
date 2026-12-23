@@ -1,7 +1,7 @@
 // The hosted keeper: a Supabase Edge Function that pg_cron calls every minute. Setup: docs/keeper.md.
 //   GET   status: is it running, and which address pays the gas
 //   POST  one pass
-// Both need the x-keeper-secret header that only the database knows (guard.ts). A request's body and URL are never read,
+// Both need a fresh signature that only the database can make (guard.ts). A request's body and URL are never read,
 // so a caller cannot choose a raise, an amount or an address.
 // Every call it makes is one that anyone may make. Its wallet only pays gas. The key is created here on the first
 // pass and kept in Supabase Vault: no person or repository ever holds it.
