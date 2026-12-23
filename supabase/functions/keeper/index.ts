@@ -1,6 +1,8 @@
 // The hosted keeper: a Supabase Edge Function that pg_cron calls every minute. Setup: docs/keeper.md.
-//   GET   public status: is it running, and which address pays the gas
-//   POST  one pass; needs the x-keeper-secret header that only the database knows
+//   GET   status: is it running, and which address pays the gas
+//   POST  one pass
+// Both need the x-keeper-secret header that only the database knows (guard.ts). A request's body and URL are never read,
+// so a caller cannot choose a raise, an amount or an address.
 // Every call it makes is one that anyone may make. Its wallet only pays gas. The key is created here on the first
 // pass and kept in Supabase Vault: no person or repository ever holds it.
 import postgres from "postgres";
@@ -8,6 +10,7 @@ import { createPublicClient, createWalletClient, http, type Address, type Hex } 
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { LAUNCHER_CREATED_EVENT, errorText, log, sleep, stepLauncher, type Ctx } from "../../../scripts/keeper-step.ts";
+import { createGuard } from "./guard.ts";
 import { runPass } from "./pass.ts";
 import { publicDecrypt } from "./public-decrypt.ts";
 
@@ -22,7 +25,10 @@ const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 1, prepare: false 
 const transport = http(RPC, { timeout: 10_000 });
 const publicClient = createPublicClient({ chain: bscTestnet, transport, batch: { multicall: true } });
 const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" },
+  });
 
 async function secret(name: string): Promise<string | undefined> {
   const [row] = await sql`select decrypted_secret from vault.decrypted_secrets where name = ${name}`;
@@ -116,13 +122,13 @@ async function status() {
   };
 }
 
+const guard = createGuard({ loadSecret: () => secret("keeper_cron"), now: Date.now });
+
 Deno.serve(async (req) => {
   try {
-    if (req.method === "GET") return json(200, await status());
-    if (req.method !== "POST") return json(405, { error: "method" });
-    const expected = await secret("keeper_cron");
-    if (!expected || req.headers.get("x-keeper-secret") !== expected) return json(401, { error: "unauthorized" });
-    return json(200, await pass());
+    const refused = await guard(req);
+    if (refused) return json(refused, { error: "refused" });
+    return json(200, req.method === "GET" ? await status() : await pass());
   } catch (err) {
     log(errorText(err));
     return json(500, { error: "failed" });

@@ -6,6 +6,8 @@
 //                             Run it with no keeper watching the factory, or the keeper will launch A and finalize B.
 //   timed-cancel  <state.json>  Creates one raise that Alice alone funds and stops at the unwrap request, so that abortLaunch
 //                               has to cancel the unwrap 24 h later. Nobody may send finalizeUnwrap for it.
+//   for-keeper    <state.json>  Creates one raise that Alice alone funds and then leaves it alone: a running keeper has to
+//                               close, reveal and launch it.
 //   abort-launch  <raise>       After A's 24 h delay: abortLaunch, then Alice's refund.
 //   abort-stalled <raise>       After B's 7 day timeout: abortStalledClose, then Alice's refund.
 //                               Before the delay passes, both send nothing: they check that the refund token's balance
@@ -317,6 +319,18 @@ async function timedSetup(statePath: string, alice: Wallet) {
   sdk.terminate();
 }
 
+async function forKeeper(statePath: string, alice: Wallet) {
+  const sdk = sdkFor(alice);
+  try {
+    const raise = await createAndFund("keepr", alice, sdk, 300);
+    const deadline = await publicClient.readContract({ address: raise, abi: LAUNCHER_ABI, functionName: "saleDeadline" });
+    writeFileSync(statePath, JSON.stringify({ raise, saleDeadline: deadline.toString() }, null, 2));
+    console.log(`left to the keeper; the sale closes at ${new Date(Number(deadline) * 1000).toISOString()}`);
+  } finally {
+    sdk.terminate();
+  }
+}
+
 async function timedCancel(statePath: string, alice: Wallet) {
   const sdk = sdkFor(alice);
   try {
@@ -532,25 +546,23 @@ async function quick(launcher: Address, pk: Hex) {
 
 const [mode, arg] = process.argv.slice(2);
 const pk = process.env.PRIVATE_KEY as Hex | undefined;
-if (!pk || !arg || !["timed-setup", "timed-cancel", "abort-launch", "abort-stalled", "quick"].includes(mode ?? "")) {
-  console.error("usage: PRIVATE_KEY=0x... tsx scripts/live-path-checks.ts <timed-setup|timed-cancel> <state.json>");
+if (!pk || !arg || !["timed-setup", "timed-cancel", "for-keeper", "abort-launch", "abort-stalled", "quick"].includes(mode ?? "")) {
+  console.error("usage: PRIVATE_KEY=0x... tsx scripts/live-path-checks.ts <timed-setup|timed-cancel|for-keeper> <state.json>");
   console.error("       PRIVATE_KEY=0x... tsx scripts/live-path-checks.ts <abort-launch|abort-stalled> <raise address>");
   console.error("       PRIVATE_KEY=0x... tsx scripts/live-path-checks.ts quick <launcher address>");
   process.exit(2);
 }
 const key = pk as Hex;
 const alice = walletFor(key);
-const run =
-  mode === "timed-setup"
-    ? () => timedSetup(arg, alice)
-    : mode === "timed-cancel"
-      ? () => timedCancel(arg, alice)
-      : mode === "abort-launch"
-      ? () => abortAndRefund(arg as Address, alice, "abortLaunch")
-      : mode === "abort-stalled"
-        ? () => abortAndRefund(arg as Address, alice, "abortStalledClose")
-        : () => quick(arg as Address, key);
-run()
+const runs: Record<string, () => Promise<void>> = {
+  "timed-setup": () => timedSetup(arg, alice),
+  "timed-cancel": () => timedCancel(arg, alice),
+  "for-keeper": () => forKeeper(arg, alice),
+  "abort-launch": () => abortAndRefund(arg as Address, alice, "abortLaunch"),
+  "abort-stalled": () => abortAndRefund(arg as Address, alice, "abortStalledClose"),
+  quick: () => quick(arg as Address, key),
+};
+runs[mode!]!()
   .then(() => process.exit(process.exitCode ?? 0))
   .catch((err) => {
     console.error(err instanceof Error ? err.message : String(err));
