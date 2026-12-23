@@ -8,76 +8,77 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces the run before it. Runs on main always finish.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   contracts:
-    name: Contracts (build and unit tests)
+    name: Contracts (build and random tests)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - uses: foundry-rs/foundry-toolchain@v1
-      - name: Resolve each dependency once for the Foundry linter
-        working-directory: contracts
-        run: |
-          python3 - <<'PY' >> "$GITHUB_ENV"
-          import tomllib
-          from pathlib import Path
-
-          profile = tomllib.loads(Path("foundry.toml").read_text())["profile"]["default"]
-          print("FOUNDRY_REMAPPINGS<<EOF")
-          for remapping in profile["remappings"]:
-              prefix, path = remapping.split("=", 1)
-              print(f"{prefix}={Path(path).resolve(strict=True)}/")
-          print("EOF")
-          PY
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/foundry
       - run: forge build --root contracts
       # These need no network: they run on a saved copy of the partners' testnet contracts.
       - run: forge test --root contracts --match-path "test/fuzz/*"
-      # Plants 12 bugs one at a time and fails if the random tests miss any.
-      - run: python3 scripts/seeded-bugs.py
 
-  contracts-fork:
-    name: Contracts (unit and fork suites on live BSC state, 56 and 97)
+  # Plants 12 bugs one at a time and fails if the random tests miss any.
+  planted-bugs:
+    name: Contracts (planted bugs, ${{ matrix.part }} of 3)
     runs-on: ubuntu-latest
-    # A public RPC can fail for reasons outside our code; this job reports but does not block a merge.
-    continue-on-error: true
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - uses: foundry-rs/foundry-toolchain@v1
-      # The unit suite pins one testnet block, so the fetched state can be reused between runs.
+        with:
+          version: v1.11.0
+          cache: false
+      - run: python3 scripts/seeded-bugs.py --shard ${{ matrix.part }}/3
+
+  contracts-fork:
+    name: Contracts (${{ matrix.suite }} suite on live BSC state)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # A public RPC can fail for reasons outside our code; this job reports but does not block a merge.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, fork]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/foundry
+      # The tests pin their blocks, so the fetched state can be reused between runs.
       - uses: actions/cache@v4
         with:
           path: ~/.foundry/cache/rpc
-          key: rpc-${{ hashFiles('contracts/test/unit/BaseUnitTest.sol') }}
-      - run: forge test --root contracts --match-path "test/unit/*"
-      - run: forge test --root contracts --match-path "test/fork/*"
+          key: rpc-${{ matrix.suite }}-${{ hashFiles('contracts/test/**') }}
+          restore-keys: rpc-${{ matrix.suite }}-
+      - run: forge test --root contracts --match-path "test/${{ matrix.suite }}/*"
 
   web-and-scripts:
     name: Web app and scripts (typecheck, unit tests, build)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm --filter @cipherraise/web typecheck
       - run: pnpm --filter @cipherraise/web test:unit
       - run: pnpm --filter @cipherraise/web build
@@ -86,24 +87,79 @@ jobs:
       - run: pnpm dlx deno@2.9.10 check --no-lock --config supabase/functions/keeper/deno.json supabase/functions/keeper/index.ts
 
   browser:
-    name: Web app (browser tests)
+    name: Web app (browser tests, ${{ matrix.part }} of 4)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v4
         with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @cipherraise/web exec playwright install --with-deps chromium
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # The runner image already has the libraries Chromium needs. Does nothing when the cache has the browser.
+      - run: pnpm --filter @cipherraise/web exec playwright install --only-shell chromium
       - run: pnpm --filter @cipherraise/web build
       # Some tests read BSC Testnet through a public RPC. Retries absorb a slow answer; a real break still fails.
-      - run: pnpm --filter @cipherraise/web test:e2e --retries=2 --trace=on-first-retry
+      - run: pnpm --filter @cipherraise/web test:e2e --fully-parallel --shard=${{ matrix.part }}/4 --retries=2 --trace=on-first-retry
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.part }}
           path: apps/web/test-results
           retention-days: 7
+
+  # Applies new migrations and deploys the hosted keeper. Setup: docs/keeper.md.
+  deploy-keeper:
+    name: Deploy the keeper to Supabase
+    needs: [contracts, planted-bugs, web-and-scripts, browser]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One deploy at a time, and never stopped halfway.
+    concurrency:
+      group: deploy-keeper
+      cancel-in-progress: false
+    env:
+      PROJECT_REF: pmndnadkppzomvxaself
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check that there is something to do
+        id: check
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          latest=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::Not deployed: this repository has no SUPABASE_ACCESS_TOKEN secret. See docs/keeper.md."
+          elif [ "$latest" != "$GITHUB_SHA" ]; then
+            echo "::notice::Not deployed: main has a newer commit, and its own run will deploy it."
+          else
+            echo "deploy=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        if: steps.check.outputs.deploy == 'yes'
+        with:
+          version: 3.8.0
+      - name: Apply new migrations
+        if: steps.check.outputs.deploy == 'yes'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase db push --skip-vault --remote="$PROJECT_REF" --yes
+      - name: Deploy the function
+        if: steps.check.outputs.deploy == 'yes'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy keeper --use-api --remote="$PROJECT_REF" --yes
+      - name: Check that the keeper still refuses a call without a token
+        if: steps.check.outputs.deploy == 'yes'
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --retry 3 -X POST "https://$PROJECT_REF.supabase.co/functions/v1/keeper")
+          echo "answered $status"
+          test "$status" = 401

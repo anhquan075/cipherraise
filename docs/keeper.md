@@ -99,7 +99,9 @@ A free Supabase project can be paused after a week of low activity. Whether this
 
 ### Deploy it
 
-`supabase/config.toml` lists the function. With Supabase's GitHub integration connected and **Deploy to production** on, a push to `main` applies new files in `supabase/migrations` and deploys the function. It does not wait for CI.
+A push to `main` runs the tests in GitHub Actions. When they pass, the last job applies new files in `supabase/migrations`, deploys the function and checks that it still refuses a call without a token. The two test jobs that read a public RPC through Foundry report but do not hold back a deploy.
+
+The job needs one repository secret, `SUPABASE_ACCESS_TOKEN`. Without it the job says so and deploys nothing. Create the token under Account, Access Tokens in Supabase. If your account offers scoped tokens, limit it to this project with write access to the database and Edge Functions and read access to the project and its pooling settings; a classic token reaches every project in the account. Keep **Deploy to production** off in Supabase's own GitHub integration, or two systems will deploy at once.
 
 To check a deploy, look for a higher version number on `keeper` under Edge Functions in the dashboard, then for a `last_pass_at` later than the deploy and an empty `last_error` in the query above. To undo one, revert the commit and push.
 

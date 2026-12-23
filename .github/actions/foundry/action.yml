@@ -1,0 +1,32 @@
+name: Foundry
+description: Installs one fixed Foundry version and brings back the last contract build, so only changed files compile.
+runs:
+  using: composite
+  steps:
+    - uses: foundry-rs/foundry-toolchain@v1
+      with:
+        version: v1.11.0
+        cache: false
+    - name: Resolve each dependency once for the Foundry linter
+      shell: bash
+      working-directory: contracts
+      run: |
+        python3 - <<'PY' >> "$GITHUB_ENV"
+        import tomllib
+        from pathlib import Path
+
+        profile = tomllib.loads(Path("foundry.toml").read_text())["profile"]["default"]
+        print("FOUNDRY_REMAPPINGS<<EOF")
+        for remapping in profile["remappings"]:
+            prefix, path = remapping.split("=", 1)
+            print(f"{prefix}={Path(path).resolve(strict=True)}/")
+        print("EOF")
+        PY
+    # Foundry compares file contents, so an older build is safe to start from.
+    - uses: actions/cache@v4
+      with:
+        path: |
+          contracts/out
+          contracts/cache/solidity-files-cache.json
+        key: forge-1.11.0-${{ hashFiles('contracts/src/**', 'contracts/test/**', 'contracts/script/**', 'contracts/foundry.toml', 'pnpm-lock.yaml') }}
+        restore-keys: forge-1.11.0-
