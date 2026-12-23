@@ -1,4 +1,5 @@
 # Read by Supabase's GitHub integration: a push to main applies new migrations and deploys the functions listed here.
+# It does not wait for CI, so run the tests before pushing. How to check a deploy: docs/keeper.md.
 project_id = "cipherraise-keeper"
 
 [functions.keeper]

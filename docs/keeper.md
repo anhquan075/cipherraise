@@ -101,6 +101,8 @@ A free Supabase project can be paused after a week of low activity. Whether this
 
 `supabase/config.toml` lists the function. With Supabase's GitHub integration connected and **Deploy to production** on, a push to `main` applies new files in `supabase/migrations` and deploys the function. It does not wait for CI.
 
+To check a deploy, look for a higher version number on `keeper` under Edge Functions in the dashboard, then for a `last_pass_at` later than the deploy and an empty `last_error` in the query above. To undo one, revert the commit and push.
+
 A new project also needs this once, after the migrations. The gateway token is the project's `anon` key.
 
 ```sql
