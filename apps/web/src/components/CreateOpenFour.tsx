@@ -304,7 +304,7 @@ export function CreateOpenFour() {
             </MotionCollapse>
           </div>
           <DetailRows rows={[
-            [`Preset ${ownModules ? SEALED_PRESET_ID : OPENFOUR_TEMPLATE.presetId}`, "Fixed supply and sale amount"],
+            [`Preset ${ownModules ? SEALED_PRESET_ID : OPENFOUR_TEMPLATE.presetId}`, "Fixed supply and sale"],
             ["Required hash", ownModules
               ? "Set from the raise’s own address · Rechecked at launch"
               : <span title={OPENFOUR_TEMPLATE.paramsHash}>{shortHex(OPENFOUR_TEMPLATE.paramsHash)} · Rechecked at launch</span>],
