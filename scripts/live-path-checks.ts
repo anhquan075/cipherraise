@@ -4,8 +4,10 @@
 //                               A: closed, finalized and unwrapped, but never launched  -> abortLaunch after 24 h
 //                               B: closed, never finalized                              -> abortStalledClose after 7 days
 //                             Run it with no keeper watching the factory, or the keeper will launch A and finalize B.
-//   abort-launch  <state.json>  After A's 24 h delay: abortLaunch, then Alice's refund.
-//   abort-stalled <state.json>  After B's 7 day timeout: abortStalledClose, then Alice's refund.
+//   abort-launch  <raise>       After A's 24 h delay: abortLaunch, then Alice's refund.
+//   abort-stalled <raise>       After B's 7 day timeout: abortStalledClose, then Alice's refund.
+//                               Before the delay passes, both send nothing: they check that the refund token's balance
+//                               can be decrypted, say when the call opens, and exit 3.
 //   quick <launcher>            On an already launched raise: Alice claims her share, a vault dividend is claimed through
 //                               a signed claim that a separate relayer submits, and the share is converted back to
 //                               the plain token.
@@ -37,6 +39,7 @@ import {
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { FLAP_RAISE_CONFIG } from "../apps/web/src/lib/create-request.ts";
 import { claimTypedData } from "../apps/web/src/lib/claim-typed-data.ts";
+import { abortStep, readAbortTarget, type AbortCall } from "./abort-target.ts";
 import { gasPriceWithFloor, RaiseState } from "./keeper-decision.ts";
 
 const deployments = JSON.parse(
@@ -65,6 +68,9 @@ const LAUNCHER_ABI = parseAbi([
   "function unwrapRequestId() view returns (bytes32)",
   "function finalizedAt() view returns (uint64)",
   "function closedAt() view returns (uint64)",
+  "function cQuote() view returns (address)",
+  "function CLOSE_TIMEOUT() view returns (uint64)",
+  "function ABORT_LAUNCH_DELAY() view returns (uint64)",
   "function shareToken() view returns (address)",
   "function taxVault() view returns (address)",
   "function launchedToken() view returns (address)",
@@ -308,56 +314,46 @@ async function timedSetup(statePath: string, alice: Wallet) {
   sdk.terminate();
 }
 
-async function abortAndRefund(
-  which: "A" | "B",
-  statePath: string,
-  alice: Wallet,
-  call: "abortLaunch" | "abortStalledClose",
-) {
-  const state = JSON.parse(readFileSync(statePath, "utf8"))[which] as { launcher: Address; abortableAt: string };
-  const now = await chainNow();
-  if (now < BigInt(state.abortableAt)) {
-    console.log(`NOT YET: ${call} opens at chain time ${state.abortableAt}, in ${BigInt(state.abortableAt) - now}s`);
-    process.exitCode = 3;
-    return;
-  }
+async function abortAndRefund(raise: Address, alice: Wallet, call: AbortCall) {
+  const read = (address: Address, functionName: string, args: unknown[] = []) =>
+    publicClient.readContract({ address, abi: LAUNCHER_ABI, functionName, args } as never) as Promise<unknown>;
   const addr = alice.account!.address;
+  const target = await readAbortTarget(read, raise, call);
+  const step = abortStep(call, target, await chainNow(), (await read(raise, "refunded", [addr])) as boolean);
+
   const sdk = sdkFor(alice);
   try {
-    const beforeHandle = await publicClient.readContract({
-      address: cUsd,
-      abi: WRAPPER_ABI,
-      functionName: "confidentialBalanceOf",
-      args: [addr],
-    });
-    const beforeVals = await sdk.decryption.decryptValues([{ encryptedValue: beforeHandle, contractAddress: cUsd }]);
-    const balBefore = BigInt(beforeVals[beforeHandle] ?? 0n);
-
-    await send(call, alice, { address: state.launcher, abi: LAUNCHER_ABI, functionName: call, gas: 1_500_000n });
-    const s = await publicClient.readContract({ address: state.launcher, abi: LAUNCHER_ABI, functionName: "state" });
-    if (s !== RaiseState.Refunding) throw new Error(`state after ${call} is ${s}, expected Refunding`);
-
-    await send("refund", alice, { address: state.launcher, abi: LAUNCHER_ABI, functionName: "refund", gas: 3_000_000n });
-    const refunded = await publicClient.readContract({
-      address: state.launcher,
-      abi: LAUNCHER_ABI,
-      functionName: "refunded",
-      args: [addr],
-    });
-    if (!refunded) throw new Error("refund() succeeded but refunded(alice) is false");
-
-    const afterHandle = await publicClient.readContract({
-      address: cUsd,
-      abi: WRAPPER_ABI,
-      functionName: "confidentialBalanceOf",
-      args: [addr],
-    });
-    const afterVals = await sdk.decryption.decryptValues([{ encryptedValue: afterHandle, contractAddress: cUsd }]);
-    const balAfter = BigInt(afterVals[afterHandle] ?? 0n);
-    if (balAfter <= balBefore) {
-      throw new Error("refund() completed but decrypted cQuote balance did not increase");
+    // The balance in the raise's own wrapped token. Never printed.
+    const balance = async () => {
+      const handle = (await publicClient.readContract({
+        address: target.quote,
+        abi: WRAPPER_ABI,
+        functionName: "confidentialBalanceOf",
+        args: [addr],
+      })) as Hex;
+      const values = await sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress: target.quote }]);
+      if (values[handle] === undefined) throw new Error("the refund token's balance did not decrypt");
+      return BigInt(values[handle] as bigint);
+    };
+    const before = await balance();
+    if (step === "wait") {
+      console.log(`[ready] balance in the refund token ${target.quote} decrypts`);
+      console.log(`NOT YET: ${call} opens at ${new Date(Number(target.opens) * 1000).toISOString()} (chain time ${target.opens})`);
+      process.exitCode = 3;
+      return;
     }
-    console.log(`[proven] ${call} moved ${state.launcher} to Refunding; refund flag set and decrypted cQuote balance increased`);
+    if (step === "abort") {
+      await send(call, alice, { address: raise, abi: LAUNCHER_ABI, functionName: call, gas: 1_500_000n });
+      const state = await read(raise, "state");
+      if (state !== RaiseState.Refunding) throw new Error(`state after ${call} is ${state}, expected Refunding`);
+    } else {
+      console.log(`${raise} is already in Refunding; going on with the refund`);
+    }
+
+    await send("refund", alice, { address: raise, abi: LAUNCHER_ABI, functionName: "refund", gas: 3_000_000n });
+    if (!(await read(raise, "refunded", [addr]))) throw new Error("refund() succeeded but refunded(alice) is false");
+    if ((await balance()) <= before) throw new Error("refund() completed but the decrypted balance did not increase");
+    console.log(`[proven] ${raise} is in Refunding after ${call}; refund flag set and decrypted balance increased`);
   } finally {
     sdk.terminate();
   }
@@ -493,7 +489,8 @@ async function quick(launcher: Address, pk: Hex) {
 const [mode, arg] = process.argv.slice(2);
 const pk = process.env.PRIVATE_KEY as Hex | undefined;
 if (!pk || !arg || !["timed-setup", "abort-launch", "abort-stalled", "quick"].includes(mode ?? "")) {
-  console.error("usage: PRIVATE_KEY=0x... tsx scripts/live-path-checks.ts <timed-setup|abort-launch|abort-stalled> <state.json>");
+  console.error("usage: PRIVATE_KEY=0x... tsx scripts/live-path-checks.ts timed-setup <state.json>");
+  console.error("       PRIVATE_KEY=0x... tsx scripts/live-path-checks.ts <abort-launch|abort-stalled> <raise address>");
   console.error("       PRIVATE_KEY=0x... tsx scripts/live-path-checks.ts quick <launcher address>");
   process.exit(2);
 }
@@ -503,9 +500,9 @@ const run =
   mode === "timed-setup"
     ? () => timedSetup(arg, alice)
     : mode === "abort-launch"
-      ? () => abortAndRefund("A", arg, alice, "abortLaunch")
+      ? () => abortAndRefund(arg as Address, alice, "abortLaunch")
       : mode === "abort-stalled"
-        ? () => abortAndRefund("B", arg, alice, "abortStalledClose")
+        ? () => abortAndRefund(arg as Address, alice, "abortStalledClose")
         : () => quick(arg as Address, key);
 run()
   .then(() => process.exit(process.exitCode ?? 0))
