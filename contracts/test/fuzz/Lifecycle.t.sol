@@ -47,9 +47,12 @@ abstract contract LifecycleModel is SnapshotBase {
         }
     }
 
-    function _amount(uint256 seed, uint256 step, Model memory m) internal pure returns (uint64) {
+    function _amount(uint256 seed, uint256 step, bool last, Model memory m) internal pure returns (uint64) {
         uint256 r = uint256(keccak256(abi.encode(seed, "amount", step)));
         uint256 kind = r % 9;
+        // The last step often aims for the minimum too. Without this only 1 raise in 80 ended exactly on it, so 1 test
+        // run in 20 never checked that limit.
+        if (last && kind < 6 && m.total + 1 < m.minRaise) return uint64(m.minRaise - m.total - kind % 2);
         if (kind == 0) return m.walletCap;
         if (kind == 1) return m.walletCap == 1 ? 1 : m.walletCap - 1;
         if (kind == 2) return m.walletCap + 1; // over the limit: must come back
@@ -82,7 +85,7 @@ abstract contract LifecycleModel is SnapshotBase {
         uint256 steps = uint256(keccak256(abi.encode(seed, "steps"))) % 8; // 0: nobody joins
         for (uint256 s; s < steps; ++s) {
             uint256 i = uint256(keccak256(abi.encode(seed, "who", s))) % 4;
-            uint64 amount = _amount(seed, s, m);
+            uint64 amount = _amount(seed, s, s + 1 == steps, m);
             address user = _wallet(i);
             euint64 wrapped = _wrap(user, amount);
             vm.prank(user);
