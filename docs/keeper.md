@@ -130,6 +130,9 @@ Verified:
 - A real pass against BSC Testnet with an unfunded throwaway key: it found the watched launcher, read it as Refunding, and left it alone. In `--watch` mode `/healthz` returned 200 with the launcher counted, any other path returned 404, and `SIGTERM` stopped it cleanly.
 - The filtered install the Dockerfile uses (`pnpm install --frozen-lockfile --filter cipherraise`) works with exactly the files the Dockerfile copies, and the keeper runs from that tree.
 
+- **The hosted keeper took a raise from the end of its sale to launch with nobody present.** On 23 Dec 2026 a scripted wallet of ours funded [a practice raise](https://testnet.bscscan.com/address/0xFca9747535a6abCCeE798B9A551AB1C8D9677f6E) and stopped. The Supabase function sent [close](https://testnet.bscscan.com/tx/0x498a4cb43f716f89a88d1abce06a77bc27e4578734180ea94a7d8b3c8e62b049), [finalize](https://testnet.bscscan.com/tx/0x35467b76769d0d06e6e4a8bea827740eaa514276b215e86e1a42e215f750c936), [finalizeUnwrap](https://testnet.bscscan.com/tx/0xdd5087d85550b1c07c33f73467ceb9261ce104e3b230a9c76fb6ccc004466647) and [launch](https://testnet.bscscan.com/tx/0x9548d55d607627de47dc02af03a01f15d7c22b438b8b2b502817cd6bf7e84850), and the token was live 71 seconds after the sale ended.
+- The hosted function refused a call with no token, with no signature, with a forged signature and from a website's origin, and the API refused reads of its tables, its vault, its request queue and its schedule.
+
 Not verified:
 
-- **Always-on hosting and recovery from a reverted launch.** On 19 Dec a local Docker container drove a funded BSC testnet raise from open to launched, using the creator's wallet. The 20 Dec launch abort used a separate script, not the keeper. Do not run a factory-wide keeper while the stalled-close test is pending.
+- **Months of hosted running, and recovery from a reverted launch.** On 19 Dec a local Docker container drove a funded BSC testnet raise from open to launched, using the creator's wallet. The 20 Dec launch abort used a separate script, not the keeper. Do not run a factory-wide keeper while the stalled-close test is pending.
