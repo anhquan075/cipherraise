@@ -98,4 +98,6 @@ async function visit(guests: Address) {
   }
   console.log(`token ${await client.readContract({ ...view, functionName: "launchedToken" })}`);
   await confirmed(await wallet.writeContract({ ...view, functionName: "claimTo", args: [account.address], gas: 2_500_000n, gasPrice }), "claimed");
+  // The encryption worker would keep Node running.
+  process.exit();
 }
