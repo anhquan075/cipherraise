@@ -13,11 +13,17 @@
   <p>BSC Testnet (97) &nbsp; / &nbsp; Zama FHE &nbsp; / &nbsp; Flap Portal &nbsp; / &nbsp; OpenFour fork</p>
 </div>
 
-## Two transfers succeeded. Did both count?
+## Your amount stays encrypted, even if the raise fails
 
-A public presale shows everyone how much a wallet put in. CipherRaise checks caps and adds contributions while the amounts are encrypted. A successful transfer can still credit **zero**. At close the contract checks two minimums, money and number of wallets, while both are still encrypted. It opens the pool total only if both are met. If a raise fails, the total stays sealed and everyone can claim a refund.
+A public presale shows everyone how much each wallet put in, and a raise that falls short shows by how much. CipherRaise adds up contributions while they are encrypted, then launches the token. Three things to check on BSC Testnet:
 
-1. Open the [Sandbox tour](https://cipherraise.vercel.app/sandbox?tour=1) without a wallet. Switch from **Public view** to **Holder view**. These are simulated balances.
+- **A failed raise keeps its total sealed.** The contract compares the money and the number of wallets with their minimums while both are encrypted. If either falls short, it publishes a zero and everyone can claim a refund. This ran with [too little money](evidence/testnet-run-17-sealed-refund/transactions.md) and with [too few wallets](evidence/testnet-run-18-sealed-crowd-miss/transactions.md).
+- **Privacy continues after the launch.** Token shares and dividends are encrypted too. In [Run 23](evidence/testnet-run-23-dividends/) one wallet bought and sold the token on its real Flap pool, the [trading tax reached the vault](https://testnet.bscscan.com/tx/0x132a665d5ef22b75d944980a1ae44c86cb60e451264ef82e87905ecc74be9d55), and all five contributors claimed a dividend.
+- **It handles a crowd.** [Fifty wallets](evidence/testnet-run-14-large-crowd/transactions.md) joined one raise and all claimed their shares. Each step cost [about the same gas as with five](docs/gas-table.md).
+
+The wallets in these runs were ours and ran by script. To look around yourself:
+
+1. Open the [Sandbox tour](https://cipherraise.vercel.app/sandbox?tour=1) without a wallet. Two transfers succeed, but only one counts, because the other went over the wallet limit. Switch from **Public view** to **Holder view** to see which. These are simulated balances.
 2. Open [Proof](https://cipherraise.vercel.app/proof?run=23) to follow a five-wallet launch from contribution to dividend. View [CRDIV on Flap](https://testnet.flap.sh/bnb-testnet/0x7eedc7d0ff112fe2d076ff1d00d59ce127f67777) or check the public receipts against BSC Testnet.
 3. Join the [open raise](https://cipherraise.vercel.app/raise/0x4a0287F32976A5E4c7f31FA041cCCfF8df9631DA) with a testnet wallet, until 21 January 2027, 16:08 UTC. It runs on `v3.3.0`. The page mints the test USD and can send a new wallet 0.002 test BNB for gas, once. The raise needs three wallets that each put in at least 167 test USD, and 2,000 in total. If it misses either, the total stays sealed and everyone can claim a refund.
 4. Read [what stays visible](https://cipherraise.vercel.app/visible). Addresses, timing, wraps, recipients and the total of a successful raise are public. A small pool or a full unwrap can reveal an individual amount. A named auditor can decrypt contributions and infer payouts.
@@ -26,9 +32,9 @@ A public presale shows everyone how much a wallet put in. CipherRaise checks cap
 
 ## For judges
 
-**What is new:** a raise that launches a real token through Flap, or through our OpenFour fork, while each contribution stays encrypted. A raise that misses its money minimum or its minimum number of wallets refunds everyone, and nobody learns its total.
+**What is new:** each contribution stays encrypted from the raise to the dividend, on a token launched through Flap's testnet Portal. If the raise misses its money minimum or its minimum number of wallets, everyone can claim a refund and the total is never opened. The raise also runs on our OpenFour fork.
 
-**Videos (mp4):** [pitch, 2:02](https://assets.hackquest.io/hackathons/projects/pitchVideo/Iq3Ch8_hQ0GmHhYqOd-Sv.mp4) · [demo, 2:06](https://assets.hackquest.io/hackathons/projects/demoVideo/rdOIBfQLyr6l6NMmQqeUk.mp4) · [short film on X](https://x.com/CipherRaisePad/status/2135568430397063359). The demo is built from screenshots of the live site and real testnet transactions. The wallet in it is ours and runs by script. The narration is AI-generated.
+**Videos (mp4):** [pitch, 2:03](https://assets.hackquest.io/hackathons/projects/pitchVideo/G2WBudKmpArGLAhxU8znX.mp4) · [demo, 2:11](https://assets.hackquest.io/hackathons/projects/demoVideo/728EsYpZisFRhMLuzXyjk.mp4) · [short film on X](https://x.com/CipherRaisePad/status/2135568430397063359). The demo is built from screenshots of the live site and real testnet transactions. The wallet in it is ours and runs by script. The narration is AI-generated.
 
 CipherRaise is entered for the Flap, Four.meme and Zama tracks. Every private amount depends on Zama's protocol. The Four.meme weights are provisional.
 
