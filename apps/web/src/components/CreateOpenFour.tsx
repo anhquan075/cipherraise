@@ -8,7 +8,7 @@ import { DetailRows } from "./DetailRows";
 import { MotionCollapse } from "./MotionSwap";
 import { RaiseVisualPreview } from "./RaiseVisualPreview";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
-import { bytesToHex, decodeEventLog, isAddress, zeroAddress } from "viem";
+import { bytesToHex, decodeEventLog, formatEther, isAddress, zeroAddress } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import {
   OPENFOUR_CORE_ADDRESS,
@@ -57,9 +57,13 @@ const OF_DURATIONS = [
   { label: "1h", value: "3600" },
 ] as const;
 
+/** 800000000 tokens as "800M". */
+const tokenCount = (wei: bigint) =>
+  new Intl.NumberFormat("en", { notation: "compact" }).format(Number(formatEther(wei)));
+
 /**
  * The create form for the Four.meme target. It builds an OpenFour raise through our own factory on the OpenFour fork:
- * the token preset, supply and sale amount are fixed (they come from the token the fork's own smoke script made), and the
+ * the token preset, supply and sale amount are fixed (the supply is one Four.meme's mainnet preset accepts too), and the
  * token itself is created later, by `launch`, with a signature from the fork's Core signer.
  */
 export function CreateOpenFour() {
@@ -304,7 +308,7 @@ export function CreateOpenFour() {
             </MotionCollapse>
           </div>
           <DetailRows rows={[
-            [`Preset ${ownModules ? SEALED_PRESET_ID : OPENFOUR_TEMPLATE.presetId}`, "Fixed supply and sale"],
+            [`Preset ${ownModules ? SEALED_PRESET_ID : OPENFOUR_TEMPLATE.presetId}`, `${tokenCount(OPENFOUR_TEMPLATE.saleAmount)} of ${tokenCount(OPENFOUR_TEMPLATE.maxSupply)} tokens`],
             ["Required hash", ownModules
               ? "Set from the raise’s own address · Rechecked at launch"
               : <span title={OPENFOUR_TEMPLATE.paramsHash}>{shortHex(OPENFOUR_TEMPLATE.paramsHash)} · Rechecked at launch</span>],

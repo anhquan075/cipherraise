@@ -46,7 +46,7 @@ Each item is something that can be checked, not a promise.
 - [ ] Flap has enabled the launcher factory on mainnet (without it `Portal.newLauncher` reverts) and has reviewed the Portal calls.
 - [x] An OpenFour raise launches on a mainnet fork with Four.meme's official Core, with our two modules listed by the test ([tests](../contracts/test/fork/OpenFourOfficialCore.fork.t.sol)).
 - [ ] Four.meme has signed a launch and listed our two modules on its own Core. Only Four.meme can do either.
-- [ ] The OpenFour raise settings use a mainnet supply. Four.meme's mainnet Bonding V1 sells at most 1 billion tokens, and our testnet template sells 8 billion.
+- [x] New OpenFour raises use a token supply that Four.meme's mainnet Bonding V1 accepts: 800 million for sale of 1 billion.
 - [x] The `Unwrapping` stall is fixed in the contract for CipherRaise's own wrappers.
 - [ ] A decision is recorded on the guardian's upgrade power: accepted, or constrained (for example a delay or a multisig), and stated to users.
 - [x] A minimum crowd is enforced on chain and is on by default in the app.

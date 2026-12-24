@@ -93,8 +93,9 @@ test("all OpenFour presets commit to the signer's WBNB template and ignore Flap 
     assert.equal(config.minRaise, [2000n, 10_000n, 50_000n][index]);
     assert.equal(config.presetId, presetId);
     assert.equal(config.meta, init[2]);
-    assert.equal(config.maxSupply, init[3]);
-    assert.equal(config.saleAmount, init[4]);
+    // Four.meme's mainnet Bonding V1 sells at most 1 billion tokens, so the hand-made token's 8 billion is not used.
+    assert.equal(config.maxSupply, 1_000_000_000n * 10n ** 18n);
+    assert.equal(config.saleAmount, 800_000_000n * 10n ** 18n);
     assert.equal(config.paramsHash, hash);
   }
 });

@@ -48,7 +48,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { blobsHash, MODULES, SEALED_PRESET_ID, SEALED_TERMS, sealedBlobs } from "./openfour-modules.ts";
-import { OPENFOUR_FACTORY_ABI } from "../apps/web/src/lib/openfour.ts";
+import { OPENFOUR_FACTORY_ABI, OPENFOUR_TEMPLATE } from "../apps/web/src/lib/openfour.ts";
 import { evidenceWallets } from "./evidence-wallets.ts";
 import { raiseAmountFor, verifyFactoryLauncher } from "./openfour-sign-launch.ts";
 import { gasPriceWithFloor, LAUNCH_GAS_LIMIT } from "../supabase/functions/_shared/keeper-decision.ts";
@@ -87,6 +87,8 @@ const DATA_MODULE_ABI = parseAbi([
 /** What this fork's Core answers when a trade module refuses a buy. It does not pass on the module's own reason. */
 const TRADE_REJECTED = toFunctionSelector("CoreErrTradeRejected()");
 const LAUNCHER_ABI = parseAbi([
+  "function maxSupply() view returns (uint256)",
+  "function saleAmount() view returns (uint256)",
   "function saleDeadline() view returns (uint64)",
   "function state() view returns (uint8)",
   "function totalRaised() view returns (bytes32)",
@@ -447,7 +449,7 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex, varian
     run.writeJson("amounts.private.json", amounts);
   }
 
-  // The token the raise commits to: the template is the exact call data of the hand-made bondingV1 token.
+  // The token the raise commits to: the hand-made bondingV1 token's call data, with the supply new raises use.
   const template = decodeAbiParameters(
     CREATE_ARGS_TYPE,
     readFileSync(resolve(here, "fixtures/openfour-bondingV1-create-args.hex"), "utf8").trim() as Hex,
@@ -463,7 +465,11 @@ async function main(dir: string, n: number, saleSeconds: number, pk: Hex, varian
   }
   const salt = addrs.launchSalt as Hex;
   const expected = launcher ?? await publicClient.readContract({ address: of.launcherFactory, abi: OPENFOUR_FACTORY_ABI, functionName: "predictLauncher", args: [creatorAddr, salt] });
-  const ip = { ...template.initParams, ...(sealed ? sealedBlobs(expected, of.launcherFactory) : {}) };
+  // A raise already created keeps the supply it was created with.
+  const [maxSupply, saleAmount] = launcher
+    ? await Promise.all((["maxSupply", "saleAmount"] as const).map((functionName) => publicClient.readContract({ address: launcher!, abi: LAUNCHER_ABI, functionName })))
+    : [OPENFOUR_TEMPLATE.maxSupply, OPENFOUR_TEMPLATE.saleAmount];
+  const ip = { ...template.initParams, maxSupply, saleAmount, ...(sealed ? sealedBlobs(expected, of.launcherFactory) : {}) };
   const presetId = sealed ? SEALED_PRESET_ID : template.presetId;
   const paramsHash = blobsHash(ip);
   const tokenName = sealed ? "CipherRaise Sealed Modules" : "CipherRaise OpenFour";

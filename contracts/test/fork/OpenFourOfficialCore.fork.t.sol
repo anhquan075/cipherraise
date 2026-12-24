@@ -68,16 +68,9 @@ contract OpenFourOfficialMainnetForkTest is OfficialCoreForkTest {
         return 0x912CEf0C3aE9Ab6eB3Ec87cab69371cFb317Ab94;
     }
 
-    /// @dev Mainnet's Bonding V1 sells at most 1 billion tokens. Testnet's allows 100 billion, and our testnet raises
-    ///      sell 8 billion of 10 billion. The supply is a setting of each raise, so the launcher itself is unchanged.
-    function _template() internal view override returns (OpenFourCreateArgs memory t) {
-        t = super._template();
-        t.initParams.maxSupply = 1_000_000_000 ether;
-        t.initParams.saleAmount = 800_000_000 ether;
-    }
-
-    function test_mainnetRefusesTheTokenSupplyOurTestnetRaisesUse() public {
-        OpenFourCreateArgs memory t = super._template();
+    /// @dev Mainnet's Bonding V1 sells at most 1 billion tokens. Testnet's allows 100 billion.
+    function test_mainnetRefusesTheTokenSupplyOurEarlierRaisesUsed() public {
+        OpenFourCreateArgs memory t = _handMadeTemplate();
         assertEq(t.initParams.saleAmount, 8_000_000_000 ether);
         OpenFourCrowdLauncher launcher = _newLauncher(t, 2000, 10_000, 4000);
         _contributeWbnb(alice, launcher, 1000);

@@ -65,7 +65,16 @@ contract OpenFourForkTest is BaseUnitTest {
         ofFactory = new OpenFourCrowdLauncherFactory(core, address(shareDeployer), fheConfig, adapters);
     }
 
+    /// @dev The settings new raises use: 800 million of 1 billion tokens for sale. Mainnet's Bonding V1 sells at most
+    ///      1 billion.
     function _template() internal view virtual returns (OpenFourCreateArgs memory t) {
+        t = _handMadeTemplate();
+        t.initParams.maxSupply = 1_000_000_000 ether;
+        t.initParams.saleAmount = 800_000_000 ether;
+    }
+
+    /// @dev The hand-made token's own settings, 8 billion of 10 billion. Raises made up to 24 Dec 2026 use them.
+    function _handMadeTemplate() internal view returns (OpenFourCreateArgs memory t) {
         t = abi.decode(TEMPLATE, (OpenFourCreateArgs));
         t.initParams.quoteAsset = wbnb;
     }
@@ -236,6 +245,11 @@ contract OpenFourForkTest is BaseUnitTest {
 
 /// @notice Repeat the presets and three-wallet payout test with the deployed v1.4 factory and its clones.
 contract OpenFourDeployedForkTest is OpenFourForkTest {
+    /// @dev Raises on this factory keep the supply they were created with.
+    function _template() internal view override returns (OpenFourCreateArgs memory) {
+        return _handMadeTemplate();
+    }
+
     function setUp() public override {
         super.setUp();
         assertEq(block.chainid, 97);
