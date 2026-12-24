@@ -6,7 +6,7 @@ import { DeploymentChecks } from "../components/DeploymentChecks";
 import { PresetChecks } from "../components/PresetChecks";
 import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { ReceiptTrail } from "../components/ReceiptTrail";
-import { acceptsContributions, openRaise, openRaiseClosing } from "../lib/open-raise";
+import { acceptsContributions, openRaise } from "../lib/open-raise";
 import { largeRaise } from "../lib/recorded-raises";
 import { usePageMeta } from "../lib/use-page-meta";
 import deployment from "../data/bsc-testnet.json";
@@ -160,21 +160,22 @@ export function Proof() {
           </nav>
         </header>
         {contracts ? <DeploymentChecks /> : presets ? <PresetChecks /> : <ReceiptTrail />}
-        {acceptsContributions() && !contracts && !presets && (
+        {!contracts && !presets && (
           <section className="notice-band row-between" aria-labelledby="proof-join">
             <div className="stack-xs">
               <div className="with-hint">
                 <h2 id="proof-join" className="wb-section__title">Test it yourself</h2>
-                <Hint label="About the open raise">
-                  Connect a testnet wallet and send an encrypted amount. The page helps you get free test USD and test BNB. Then check on
-                  BscScan that the amount you contributed is not there.
+                <Hint label="About testing it">
+                  Connect a testnet wallet and take a guest raise from your encrypted amount to the token launch by yourself. Two of its
+                  three wallets are ours. We give you test USD and test BNB. Then check on BscScan that the amount you contributed is not
+                  there.
                 </Hint>
               </div>
-              <p className="meta-txt">Open until {openRaiseClosing}</p>
             </div>
             <div className="row-wrap">
-              <Link className="btn btn--primary" to={`/raise/${openRaise.address}`}>Join the open raise</Link>
-              <Link className="btn btn--secondary" to={`/raise/${largeRaise.address}`}>See a raise with {largeRaise.contributorCount.toString()} test wallets</Link>
+              <Link className="btn btn--primary" to="/guest">Start a guest raise</Link>
+              {acceptsContributions() && <Link className="btn btn--secondary" to={`/raise/${openRaise.address}`}>Join the open raise</Link>}
+              <Link className="btn btn--secondary" to={`/raise/${largeRaise.address}`}>See {largeRaise.contributorCount.toString()} test wallets</Link>
             </div>
           </section>
         )}

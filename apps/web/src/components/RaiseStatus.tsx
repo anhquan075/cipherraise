@@ -55,6 +55,8 @@ export interface RaiseSnapshot {
   vaultFactory: `0x${string}`;
   /** Which launcher this is: the Flap launcher or the OpenFour (Four.meme) variant, from `version()`. */
   launcherKind: "flap" | "openfour";
+  /** The visitor who started this guest raise. Unset for every other raise. */
+  guest?: `0x${string}`;
 }
 
 const ZERO = "0x0000000000000000000000000000000000000000";

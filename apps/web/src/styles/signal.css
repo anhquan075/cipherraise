@@ -15,7 +15,7 @@
   margin-inline: 0;
 }
 .hero-console .hero-actions { justify-content: flex-start; }
-/* Four buttons while a raise is open: two rows of two. */
+/* Four buttons: two rows of two. */
 .hero-console .hero-actions:has(.hero-join) { max-width: 30rem; }
 .hero-console .hero-actions .btn { padding-inline: clamp(var(--space-sm), 3cqi, var(--space-lg)); }
 @container (max-width: 34rem) {

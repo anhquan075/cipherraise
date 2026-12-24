@@ -415,14 +415,16 @@
   font-size: var(--text-title);
 }
 
-.claim-guide ol {
+.claim-guide ol,
+.guest-steps {
   list-style: none;
   margin: 0;
   padding: 0;
   counter-reset: step;
 }
 
-.claim-guide li {
+.claim-guide li,
+.guest-steps li {
   counter-increment: step;
   position: relative;
   display: grid;
@@ -431,11 +433,13 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.claim-guide li + li {
+.claim-guide li + li,
+.guest-steps li + li {
   margin-top: var(--space-lg);
 }
 
-.claim-guide li::before {
+.claim-guide li::before,
+.guest-steps li::before {
   content: counter(step);
   position: absolute;
   display: grid;
@@ -1205,4 +1209,32 @@
 
 .privacy-chip[data-access="public"] {
   color: var(--color-ink-2);
+}
+
+/* The guest raise: its page, and the band above a raise started there. */
+.guest-page {
+  max-width: 46rem;
+}
+
+.guest-steps h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.guest-guide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  border-color: var(--color-accent);
+}
+
+.guest-guide > :first-child {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.guest-guide__clock {
+  font-size: var(--text-lg);
 }

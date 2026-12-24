@@ -4,7 +4,7 @@ import { useInView } from "motion/react";
 import { ArrowRight, Lock, Play, Receipt } from "lucide-react";
 import { parseAbiItem, type Address } from "viem";
 import { useMediaQuery } from "../lib/use-media-query";
-import { acceptsContributions, openRaise, openRaiseClosing, raisesToLoad } from "../lib/open-raise";
+import { openRaise, openRaiseClosing, raisesToLoad } from "../lib/open-raise";
 import { recordedRaises } from "../lib/recorded-raises";
 import { HeroGrid } from "../components/HeroGrid";
 import { SignalCore } from "../components/SignalCore";
@@ -176,12 +176,10 @@ export function Home() {
                 <Play size={14} aria-hidden="true" />
                 <span>Wallet-free demo</span>
               </Link>
-              {acceptsContributions() && (
-                <Link to={`/raise/${openRaise.address}`} className="btn btn--secondary hero-join">
-                  <Lock size={14} aria-hidden="true" />
-                  <span>Join the open raise</span>
-                </Link>
-              )}
+              <Link to="/guest" className="btn btn--secondary hero-join">
+                <Lock size={14} aria-hidden="true" />
+                <span>Start a guest raise</span>
+              </Link>
               <Link to="/proof?run=23" className="btn btn--secondary">
                 <Receipt size={16} aria-hidden="true" />
                 <span>View proof</span>

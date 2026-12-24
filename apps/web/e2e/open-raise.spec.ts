@@ -4,26 +4,6 @@ import large from "../src/data/flap-run-14.json" with { type: "json" };
 
 const beforeClose = (open.closesAt - 86_400) * 1000;
 
-for (const width of [320, 390, 1440]) {
-  test(`the home page invites visitors to the open raise at ${width}px`, async ({ page }) => {
-    await page.clock.setFixedTime(beforeClose);
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto("/");
-    const join = page.locator(".hero-actions").getByRole("link", { name: "Join the open raise" });
-    await expect(join).toBeInViewport({ ratio: 1 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await join.click();
-    await expect(page).toHaveURL(`/raise/${open.launcher}`);
-  });
-}
-
-test("the invitation goes away once the sale is over", async ({ page }) => {
-  await page.clock.setFixedTime((open.closesAt + 60) * 1000);
-  await page.goto("/");
-  await expect(page.getByRole("link", { name: "Wallet-free demo" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Join the open raise" })).toHaveCount(0);
-});
-
 test("the raise list leads with the open raise", async ({ page }) => {
   await page.goto("/");
   const list = page.locator("section", { has: page.getByRole("heading", { name: "Raises on BSC Testnet" }) });
@@ -105,15 +85,16 @@ test("a visitor who arrives on the shared link gets the normal title back on the
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^Explore encrypted contributions/);
 });
 
-test("the proof page invites readers to test a contribution themselves, until the sale is over", async ({ page }) => {
+test("the proof page invites readers to test a contribution themselves", async ({ page }) => {
   await page.clock.setFixedTime(beforeClose);
   await page.goto("/proof");
   const invite = page.getByRole("region", { name: "Test it yourself" });
   await expect(invite).toContainText("Connect a testnet wallet");
   await expect(invite.getByRole("link", { name: "Join the open raise" })).toHaveAttribute("href", `/raise/${open.launcher}`);
-  await expect(invite.getByRole("link", { name: "See a raise with 50 test wallets" })).toHaveAttribute("href", `/raise/${large.launcher}`);
+  await expect(invite.getByRole("link", { name: "See 50 test wallets" })).toHaveAttribute("href", `/raise/${large.launcher}`);
   await page.clock.setFixedTime((open.closesAt + 60) * 1000);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Proof", exact: true })).toBeVisible();
-  await expect(invite).toHaveCount(0);
+  // The open raise ends, but anyone can still start a guest raise.
+  await expect(invite.getByRole("link", { name: "Start a guest raise" })).toHaveAttribute("href", "/guest");
+  await expect(invite.getByRole("link", { name: "Join the open raise" })).toHaveCount(0);
 });

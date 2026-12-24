@@ -118,7 +118,7 @@ test("an info hint explains a term by mouse, keyboard and screen reader, and sta
 
 // Explanations belong in a hint or behind a click. This is what a visitor sees before touching anything.
 for (const [path, limit] of [["/", 365], ["/sandbox", 315], ["/proof", 245], [`/raise/${open.launcher}`, 255],
-  ["/raise/0xB01b12EcF0eaFdeBF3821872094fac3a9DBE1169", 230], ["/create", 150], ["/create?target=fourmeme", 138], ["/wallet", 140], ["/visible", 255], ["/auditor", 115]] as const) {
+  ["/raise/0xB01b12EcF0eaFdeBF3821872094fac3a9DBE1169", 230], ["/create", 150], ["/create?target=fourmeme", 138], ["/wallet", 140], ["/visible", 255], ["/auditor", 115], ["/guest", 95]] as const) {
   test(`${path} keeps its visible text short`, async ({ page }) => {
     await page.goto(path);
     await expect(page.locator("main h1, main h2").first()).toBeVisible({ timeout: 20_000 });

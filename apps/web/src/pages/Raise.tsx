@@ -28,6 +28,8 @@ import { classifyError, describeError } from "../lib/friendly-error";
 import { LAUNCHER_BOUND_RELAYER_MAJOR, hasSealedClose, majorVersion } from "../lib/contract-version";
 import { RaiseLoadError, RaiseLoadSkeleton, type RaiseLoadFailure } from "../components/RaiseLoadState";
 import { ConnectPrompt } from "../components/ConnectPrompt";
+import { GuestGuide } from "../components/GuestGuide";
+import { GUEST_RAISE_ABI, guestRaise, isGuestRaise } from "../lib/guest-raise";
 import { RaiseBlock } from "../components/RaiseBlock";
 import { PrivacyFloor } from "../components/PrivacyFloor";
 import { AuditorNote } from "../components/AuditorNote";
@@ -194,11 +196,14 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         return;
       }
 
-      const [quoteSymbol, alreadyRefunded] = await Promise.all([
+      const [quoteSymbol, alreadyRefunded, guest] = await Promise.all([
         isNativeQuote ? "BNB" : publicClient.readContract({ address: underlyingToken, abi: ERC20_ABI, functionName: "symbol" }),
         Number(state) === 2 && userAddr
           ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "refunded", args: [userAddr] })
           : false,
+        isGuestRaise(creator)
+          ? publicClient.readContract({ address: guestRaise.address, abi: GUEST_RAISE_ABI, functionName: "guestOf", args: [addr] })
+          : undefined,
       ]);
 
       if (inspection) setLoadStage(2);
@@ -244,6 +249,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         vestingWallet,
         vaultFactory,
         launcherKind: kind,
+        guest,
       });
       setStepInfo(info?.state === Number(state) ? info : null);
     } catch (err) {
@@ -472,6 +478,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
           </button>
         </div>
 
+        {raise.guest && <GuestGuide raise={raise} reload={loadRaise} />}
         {wrongNetwork && <p role="alert">Switch your wallet to BSC Testnet (chain 97) to continue.</p>}
         {status && (
           <div className="notice-band stack-xs">

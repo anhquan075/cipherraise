@@ -47,6 +47,7 @@ function Pages() {
         <Route path="/" element={<Page name="" />} />
         <Route path="/sandbox" element={<Page name="sandbox" />} />
         <Route path="/create" element={<Page name="create" />} />
+        <Route path="/guest" element={<Page name="guest" />} />
         <Route path="/raise/:address" element={<Page name="raise" />} />
         <Route path="/auditor/:address?" element={<Page name="auditor" />} />
         <Route path="/wallet" element={<Page name="wallet" />} />

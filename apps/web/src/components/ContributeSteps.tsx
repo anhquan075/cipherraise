@@ -53,8 +53,10 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
   const [status, setStatus] = useState("");
   const [lastHash, setLastHash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [currentStep, setCurrentStep] = useState(1);
-  const [wrappedUnits, setWrappedUnits] = useState<bigint>();
+  // Starting a guest raise already gave this wallet the wrapped amount.
+  const prewrapped = !!raise.guest && raise.guest === address;
+  const [currentStep, setCurrentStep] = useState(prewrapped ? 2 : 1);
+  const [wrappedUnits, setWrappedUnits] = useState(prewrapped ? raise.walletCap : undefined);
   const [contributed, setContributed] = useState(false);
 
   const isOpen = raise.state === 0;
@@ -252,6 +254,7 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
         <StepperItem step={1} completed={wrappedUnits !== undefined}>
           <StepperTrigger>Step 1: wrap {raise.quoteSymbol} into encrypted {wrappedSymbol}</StepperTrigger>
           <StepperContent>
+            {prewrapped ? <p className="meta-txt">Starting the raise already gave you {suggestedLabel}, wrapped.</p> :
             <div className="stack-sm">
               <div className="field-group">
                 <label htmlFor="wrap-amt" className="meta-txt">
@@ -306,7 +309,7 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
                     next === "approve" ? "Approve wrapper" : `Wrap to ${wrappedSymbol}`}</span>
                 </HintButton>
               </div>
-            </div>
+            </div>}
           </StepperContent>
         </StepperItem>
 

@@ -139,3 +139,13 @@ These describe the deployment under `previousDeployments.v2_0_0` in `apps/web/sr
 - The raise page can send a wallet 0.002 test BNB, once, from [`GasFaucet`](../contracts/src/testnet/GasFaucet.sol) at `0x3cd77155c1c6fbbd140316c167cce0009f7d38c6` on BSC Testnet. It is a convenience for testers and no part of a raise.
 - Each payout is a public transaction, so anyone can list the wallets that used it. Use a wallet you do not mind showing.
 - The contract refuses a wallet that already claimed, and pays at most 25 wallets a day. A cookie stops one browser claiming for a second wallet. Clearing cookies gets around the cookie, not the contract. We keep no IP address.
+
+## 6. The guest raise
+
+- The [Guest raise page](https://cipherraise.vercel.app/guest) lets one person take a raise to its launch. [`GuestRaise`](../contracts/src/testnet/GuestRaise.sol) at `0xe6befac478107c57900d30f19bb0db05b74bb79d` on BSC Testnet creates it and fills two of its three places. It is a demonstration, not evidence of outside demand.
+- The two other contributors are contracts of ours: `0x93580F2Cc8A9cfB6e2Bf372e6D0d9e565fFdA905` and `0x13523F9b435587c2a834aBD3F161DA237AeA528C`. The page and the raise both say so.
+- **A guest raise hides your amount less well than a real crowd.** Our two amounts are drawn at random while encrypted, but the range they come from is public: together about 1,900 to 2,974 test USD. Once the total opens, anyone can subtract that range and place your amount within it. Your address is public too.
+- Flap charges 0.005 test BNB for each raise. The contract pays for two raises per wallet and ten a day while its balance lasts. After that a visitor can pay the fee themselves.
+- Our hosted keeper closes and launches the raise. If it stops, anyone can take the same steps from the raise page.
+- On 24 December 2026 a scripted wallet of ours took two of them from start to claim ([first](https://testnet.bscscan.com/address/0x9DcE5AC82ffF6292c385564945944b82882B97d2), [second](https://testnet.bscscan.com/address/0x5557ccBF457fB2A71483D52Abd0C7D5efa41cc1C)). The second used only the page and the hosted keeper, and spent 0.00105 test BNB on gas. The tokens launched 59 and 110 seconds after the sale.
+- An amount under 167 test USD does not count toward the crowd of three. That raise fails, its total stays sealed and the amount can be claimed back.
