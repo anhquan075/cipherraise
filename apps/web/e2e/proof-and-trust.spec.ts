@@ -23,7 +23,7 @@ test("the dividend run separates public receipts from local checks on Home, Proo
   const token = `https://testnet.flap.sh/bnb-testnet/${demo.token.toLowerCase()}`;
   const flap = page.getByRole("link", { name: `${demo.symbol} on Flap` });
   await page.goto("/");
-  await expect(flap).toHaveAttribute("href", token);
+  await expect(page.locator("section", { has: page.getByRole("heading", { name: `${demo.symbol} on BSC Testnet` }) }).getByRole("link", { name: `${demo.symbol} on Flap` })).toHaveAttribute("href", token);
   await page.getByRole("link", { name: "Inspect dividends" }).click();
   await expect(page).toHaveURL("/proof?run=23&step=dividends");
   await expect(flap).toHaveAttribute("href", token);
@@ -62,7 +62,9 @@ test("the dividend run separates public receipts from local checks on Home, Proo
   }
   await trail.getByRole("link", { name: "Open Run 23 raise" }).click();
   await expect(page.getByTestId("raise-status")).toContainText(`${demo.name} (${demo.symbol})`, { timeout: 15_000 });
-  await expect(flap).toHaveAttribute("href", token);
+  // The band above the raise, and the token's row in its details.
+  await expect(flap).toHaveCount(2);
+  for (const link of await flap.all()) await expect(link).toHaveAttribute("href", token);
   await expect(page.getByRole("link", { name: "See five payouts" })).toHaveAttribute("href", "/proof?run=23&step=dividends");
   await page.getByTestId("raise-timeline").getByRole("button", { name: /Launch/ }).click();
   await expect(page.getByRole("region", { name: "Launch evidence" }).getByRole("link", { name: /^Launch / })).toHaveAttribute("href", new RegExp(demo.txHashes.launch));

@@ -26,3 +26,13 @@ test("no featured raise can be read by one subtraction from its public total", (
   const retired = [deployment.cipherraise.livePhase3E2E.run1.launcher, deployment.cipherraise.livePhase3E2E.run2.launcher];
   for (const { address } of recordedRaises) assert.ok(!retired.includes(address));
 });
+
+test("every raise that launched on Flap names its token, and no other raise does", () => {
+  const fork = recordedRaises.filter(({ version }) => version === deployment.openfour.version);
+  for (const raise of recordedRaises) {
+    const onFlap = raise.outcome === "Launched" && !fork.includes(raise);
+    // Flap's vanity salt ends every one of these token addresses in 7777.
+    if (onFlap) assert.match(raise.flapToken ?? "", /^0x[0-9a-fA-F]{36}7777$/, raise.name);
+    else assert.equal(raise.flapToken, undefined, raise.name);
+  }
+});

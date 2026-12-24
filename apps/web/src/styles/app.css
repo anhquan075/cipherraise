@@ -3329,6 +3329,18 @@ button.status-row {
   color: var(--color-accent-hi);
 }
 
+.flap-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.flap-link__mark {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-flap);
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 60rem) {
   .hero-stage {

@@ -4,6 +4,7 @@ import { RAISE_STATE_LABELS, addressUrl, shortHex } from "../lib/contracts";
 import { formatUnits6 } from "../lib/zama";
 import { formatDuration } from "../lib/raise-form-validation";
 import { RaiseMeter } from "./RaiseMeter";
+import { FlapTokenLink } from "./FlapTokenLink";
 import { Hint } from "./HintButton";
 import { splitTotal } from "../lib/recovery";
 import { launcherLabel } from "../lib/launcher-kind";
@@ -205,9 +206,12 @@ export function RaiseDetails({ data }: { data: RaiseSnapshot }) {
         </div>
         {data.launchedToken !== ZERO && (
           <>
-            <div className="fact-row">
+            <div className="fact-row" data-testid="token-row">
               <span className="label-txt">Token</span>
-              {link(data.launchedToken)}
+              <span className="row-wrap">
+                {data.launcherKind === "flap" && <FlapTokenLink token={data.launchedToken} symbol={data.symbol} />}
+                {link(data.launchedToken)}
+              </span>
             </div>
             {data.launcherKind === "flap" && (
               <div className="fact-row">

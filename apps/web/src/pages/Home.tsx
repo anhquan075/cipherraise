@@ -19,6 +19,7 @@ import {
   RAISE_STATE_LABELS,
 } from "../lib/contracts";
 import { FlapMark } from "../components/FlapMark";
+import { FlapTokenLink } from "../components/FlapTokenLink";
 import { FourMemeMark } from "../components/FourMemeMark";
 import { HomeHowItWorks, HomeProof, HomeVisibility } from "../components/HomeSections";
 
@@ -57,6 +58,7 @@ interface RaiseListItem {
   minRaise: bigint;
   contributorCount?: bigint;
   note: string;
+  flapToken?: Address;
 }
 
 const openRaiseNote = `Minimum crowd ${openRaise.minContributors} · Contributions close ${openRaiseClosing}`;
@@ -106,6 +108,7 @@ export function Home() {
               client.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "minRaise" }),
               client.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "contributorCount" }),
             ]);
+            const launched = Number(st) === 4;
             return {
               address: addr,
               name,
@@ -114,6 +117,8 @@ export function Home() {
               minRaise,
               contributorCount: count,
               note: addr === openRaise.address ? openRaiseNote : "Latest factory events",
+              // This factory launches on Flap only.
+              flapToken: launched ? await client.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "launchedToken" }) : undefined,
             };
           })
         );
@@ -218,6 +223,7 @@ export function Home() {
                   <span className="meta-txt num">{item.note}</span>
                 </div>
                 <div className="row-wrap num">
+                  {item.flapToken && <FlapTokenLink token={item.flapToken} symbol={item.symbol} />}
                   {item.contributorCount !== undefined && <span className="meta-txt">Wallets {item.contributorCount.toString()}</span>}
                   <span>{item.state === undefined ? "Not checked yet" : RAISE_STATE_LABELS[item.state] ?? "Unknown"}</span>
                 </div>
