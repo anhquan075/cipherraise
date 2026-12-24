@@ -10,7 +10,7 @@ import {IERC20} from "@openzeppelin/contracts/interfaces/IERC20.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {OpenFourCreateArgs, OpenFourCrowdLauncher, OpenFourRaiseConfig} from "src/adapters/OpenFourCrowdLauncher.sol";
 import {OpenFourCrowdLauncherFactory} from "src/adapters/OpenFourCrowdLauncherFactory.sol";
-import {IWBNBFork, OpenFourDeployedForkTest, OpenFourForkTest} from "./OpenFourFork.t.sol";
+import {ICoreFork, IWBNBFork, OpenFourDeployedForkTest, OpenFourForkTest} from "./OpenFourFork.t.sol";
 
 struct RegistryModuleMetadata {
     bytes32 moduleId;
@@ -49,6 +49,7 @@ interface IRegistryFork {
     ) external;
     function upsertPreset(RegistryPreset calldata preset) external;
     function getPreset(uint256 id) external view returns (RegistryPreset memory);
+    function owner() external view returns (address);
 }
 
 interface ICoreTrade {
@@ -69,7 +70,7 @@ contract OpenFourNativeModulesForkTest is OpenFourForkTest {
     address internal constant REGISTRY = 0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50;
 
     function test_nativeModulesEnforceLinkedLauncherAndAttestOnFork() public {
-        assertGt(CORE.code.length, 0, "OpenFour fork Core missing");
+        assertGt(core.code.length, 0, "OpenFour fork Core missing");
         assertGt(REGISTRY.code.length, 0, "OpenFour fork Registry missing");
 
         OpenFourRaiseConfig memory cfg = OpenFourRaiseConfig({
@@ -99,8 +100,8 @@ contract OpenFourNativeModulesForkTest is OpenFourForkTest {
         address fakeToken = address(0x9999999999999999999999999999999999997777);
         CipherRaiseTradeModule tradeMod = CipherRaiseTradeModule(LibClone.clone(address(new CipherRaiseTradeModule())));
         CipherRaiseCustomData customData = CipherRaiseCustomData(LibClone.clone(address(new CipherRaiseCustomData())));
-        tradeMod.init(fakeToken, CORE, abi.encode(launcher), "1.0.0");
-        customData.init(fakeToken, CORE, abi.encode(launcher, address(ofFactory)), "1.0.0");
+        tradeMod.init(fakeToken, core, abi.encode(launcher), "1.0.0");
+        customData.init(fakeToken, core, abi.encode(launcher, address(ofFactory)), "1.0.0");
 
         // External buyer blocked non-revertingly.
         OpenFourModuleTypes.TradeContext memory ctx = OpenFourModuleTypes.TradeContext({
@@ -124,12 +125,12 @@ contract OpenFourNativeModulesForkTest is OpenFourForkTest {
         assertTrue(tradeMod.evaluate(ctx).allowed);
 
         // Core records migration provenance.
-        vm.prank(CORE);
+        vm.prank(core);
         customData.onMigrate(
             OpenFourModuleTypes.MigrateHookContext({
                 vault: address(0),
                 token: fakeToken,
-                quoteAsset: WBNB,
+                quoteAsset: wbnb,
                 creator: launcher,
                 totalRaised: 0.01 ether,
                 remainingForSale: 0,
@@ -144,26 +145,29 @@ contract OpenFourNativeModulesForkTest is OpenFourForkTest {
 /// @notice Registers the DEPLOYED Slot-3 and Slot-5 modules in our fork's real Registry (locally, as its owner) and runs
 ///         a raise through the real Core with them: Core itself builds the module proxies and calls every hook.
 contract OpenFourModulesInCoreForkTest is OpenFourForkTest {
-    IRegistryFork internal constant REG = IRegistryFork(0xcEFf50BBFba6735D879dC76B52931dF4d2b21F50);
     uint256 internal constant BONDING_V1 = 1778027615722;
     uint256 internal constant SEALED_PRESET = 999_000_097; // local to this test
-    address internal constant TRADE_IMPL = 0x33c712C5822CDb4405f047F63924139B10Cb4c1e;
-    address internal constant DATA_IMPL = 0xab45ccDf38B890EFD154616Be7Ce57Aeff7dc3c4;
+
+    /// @dev The two modules as deployed on BSC testnet.
+    function _moduleImplementations() internal virtual returns (address trade, address data) {
+        return (0x33c712C5822CDb4405f047F63924139B10Cb4c1e, 0xab45ccDf38B890EFD154616Be7Ce57Aeff7dc3c4);
+    }
 
     function _registerModules() internal {
+        IRegistryFork reg = IRegistryFork(ICoreFork(core).registry());
+        address owner = reg.owner();
+        (address trade, address data) = _moduleImplementations();
         bytes32 tradeKey = keccak256("module.trade.cipherraise_sealed_v1");
         bytes32 dataKey = keccak256("module.data.cipherraise_sealed_v1");
-        RegistryPreset memory p = REG.getPreset(BONDING_V1);
+        RegistryPreset memory p = reg.getPreset(BONDING_V1);
         p.id = SEALED_PRESET;
         p.name = "CipherRaise sealed raise";
         p.tradeModuleId = tradeKey;
         p.customDataId = dataKey;
-        vm.startPrank(DEPLOYER);
-        REG.upsertModule(
-            tradeKey, TRADE_IMPL, 3, RegistryModuleMetadata(tradeKey, "1.0.0", "Trade", "", DEPLOYER, 0), true
-        );
-        REG.upsertModule(dataKey, DATA_IMPL, 5, RegistryModuleMetadata(dataKey, "1.0.0", "Data", "", DEPLOYER, 0), true);
-        REG.upsertPreset(p);
+        vm.startPrank(owner);
+        reg.upsertModule(tradeKey, trade, 3, RegistryModuleMetadata(tradeKey, "1.0.0", "Trade", "", owner, 0), true);
+        reg.upsertModule(dataKey, data, 5, RegistryModuleMetadata(dataKey, "1.0.0", "Data", "", owner, 0), true);
+        reg.upsertPreset(p);
         vm.stopPrank();
     }
 
@@ -174,7 +178,7 @@ contract OpenFourModulesInCoreForkTest is OpenFourForkTest {
     }
 
     function _args(address launcher) internal view returns (OpenFourCreateArgs memory t) {
-        t = abi.decode(TEMPLATE, (OpenFourCreateArgs));
+        t = _template();
         t.presetId = SEALED_PRESET;
         t.initParams.tradeParams = abi.encode(launcher);
         t.initParams.customDataParams = abi.encode(launcher, address(ofFactory));
@@ -215,7 +219,7 @@ contract OpenFourModulesInCoreForkTest is OpenFourForkTest {
     }
 
     function _moduleOf(address token, uint256 word) internal view returns (address) {
-        (bool ok, bytes memory ret) = CORE.staticcall(abi.encodeWithSignature("tokens(address)", token));
+        (bool ok, bytes memory ret) = core.staticcall(abi.encodeWithSignature("tokens(address)", token));
         assertTrue(ok);
         return address(uint160(uint256(_word(ret, word))));
     }
@@ -244,13 +248,18 @@ contract OpenFourModulesInCoreForkTest is OpenFourForkTest {
         CipherRaiseCustomData data = CipherRaiseCustomData(_moduleOf(token, 15));
         assertEq(trade.linkedLauncher(), address(launcher));
         assertEq(trade.boundToken(), token);
-        assertEq(trade.fourCore(), CORE);
+        assertEq(trade.fourCore(), core);
         assertEq(data.linkedLauncher(), address(launcher));
         assertEq(data.factory(), address(ofFactory));
         assertEq(data.tradeCount(), 1, "Core recorded the launcher's buy");
         assertTrue(data.migrated(), "Core called onMigrate");
         assertEq(data.migrationRemainingForSale(), 0);
         assertEq(launcher.reservedTokens(), t.initParams.saleAmount);
+    }
+
+    /// @dev The testnet Core answers a module refusal with its own error and drops the module's reason.
+    function _refusalOf(address, address) internal view virtual returns (bytes memory) {
+        return abi.encodePacked(ICoreTrade.CoreErrTradeRejected.selector);
     }
 
     function test_coreRefusesAnOutsideBuyerWhileTheCurveIsOpen() public {
@@ -261,26 +270,25 @@ contract OpenFourModulesInCoreForkTest is OpenFourForkTest {
         t.validTimestamp = block.timestamp + 1 hours;
         bytes memory enc = abi.encode(t);
         vm.prank(creator);
-        address token = ICoreTrade(CORE).createToken(enc, _sign(enc, creator));
+        address token = ICoreTrade(core).createToken(enc, _sign(enc, creator));
 
         vm.deal(bob, 1 ether);
         vm.startPrank(bob);
-        IWBNBFork(WBNB).deposit{value: 0.001 ether}();
-        IWBNBFork(WBNB).approve(CORE, 0.001 ether);
-        // This Core answers a module refusal with its own error and drops the module's reason. A budget buy tries
-        // smaller sizes, is refused at each one, and ends in a different general error.
-        vm.expectRevert(ICoreTrade.CoreErrTradeRejected.selector);
-        ICoreTrade(CORE).buy(token, 1e24, 0.001 ether, 0, "");
+        IWBNBFork(wbnb).deposit{value: 0.001 ether}();
+        IWBNBFork(wbnb).approve(core, 0.001 ether);
+        // A budget buy tries smaller sizes, is refused at each one, and ends in a different general error.
+        vm.expectRevert(_refusalOf(bob, address(launcher)));
+        ICoreTrade(core).buy(token, 1e24, 0.001 ether, 0, "");
         vm.expectRevert(ICoreTrade.CoreErrBudgetNotExecutable.selector);
-        ICoreTrade(CORE).buyByBudget(token, 0.001 ether, 0, 0, "");
+        ICoreTrade(core).buyByBudget(token, 0.001 ether, 0, 0, "");
         vm.stopPrank();
 
         // The same buy from the linked launcher goes through, so the refusal is about who buys and nothing else.
         vm.deal(address(launcher), 1 ether);
         vm.startPrank(address(launcher));
-        IWBNBFork(WBNB).deposit{value: 0.001 ether}();
-        IWBNBFork(WBNB).approve(CORE, 0.001 ether);
-        ICoreTrade(CORE).buy(token, 1e24, 0.001 ether, 0, "");
+        IWBNBFork(wbnb).deposit{value: 0.001 ether}();
+        IWBNBFork(wbnb).approve(core, 0.001 ether);
+        ICoreTrade(core).buy(token, 1e24, 0.001 ether, 0, "");
         vm.stopPrank();
         assertGt(IERC20(token).balanceOf(address(launcher)), 0);
     }

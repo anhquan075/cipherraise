@@ -18,15 +18,17 @@ interface IWBNBFork {
 interface ICoreFork {
     function setSigner(address) external;
     function signer() external view returns (address);
+    function owner() external view returns (address);
+    function registry() external view returns (address);
+    function wrappedNative() external view returns (address);
 }
 
 /// @notice Runs the launcher against OpenFour's REAL fork Core on a BSC testnet fork (nothing is sent on chain).
-///         The deployer is impersonated to point `Core.signer` at a test key, so no real key is used. The
+///         The Core's owner is impersonated to point `Core.signer` at a test key, so no real key is used. The
 ///         `createArgs` template is the exact call data of the hand-made token from the 19 Dec smoke run.
 ///         Run: `forge test --match-contract OpenFourForkTest --fork-url $BSC_TESTNET_RPC_URL`.
 contract OpenFourForkTest is BaseUnitTest {
-    address internal constant CORE = 0x4C4ED54F3c9277d7284b115F42E02C4427B02999;
-    address internal constant DEPLOYER = 0xb892f92b1d9DC71Bcdca2F9C3342aabEd5e51A50;
+    address internal constant OUR_FORK_CORE = 0x4C4ED54F3c9277d7284b115F42E02C4427B02999;
     uint256 internal constant SIGNER_PK = 0x0F0E0D;
 
     bytes internal constant TEMPLATE =
@@ -36,25 +38,44 @@ contract OpenFourForkTest is BaseUnitTest {
     Erc20QuoteAdapter internal wAdapter;
     ConfidentialQuoteToken internal cWbnb;
 
+    /// The Core under test and its wrapped BNB.
+    address internal core;
+    address internal wbnb;
+
+    /// @dev Overridden to run every test here against another Core.
+    function _coreUnderTest() internal pure virtual returns (address) {
+        return OUR_FORK_CORE;
+    }
+
     function setUp() public virtual override {
         super.setUp();
+        _openFactoryOnCore();
+    }
 
-        vm.prank(DEPLOYER);
-        ICoreFork(CORE).setSigner(vm.addr(SIGNER_PK));
+    function _openFactoryOnCore() internal {
+        core = _coreUnderTest();
+        wbnb = ICoreFork(core).wrappedNative();
+        vm.prank(ICoreFork(core).owner());
+        ICoreFork(core).setSigner(vm.addr(SIGNER_PK));
 
-        cWbnb = new ConfidentialQuoteToken("Confidential WBNB", "cWBNB", "", IERC20(WBNB), fheConfig);
-        wAdapter = new Erc20QuoteAdapter(WBNB, address(cWbnb));
+        cWbnb = new ConfidentialQuoteToken("Confidential WBNB", "cWBNB", "", IERC20(wbnb), fheConfig);
+        wAdapter = new Erc20QuoteAdapter(wbnb, address(cWbnb));
         address[] memory adapters = new address[](1);
         adapters[0] = address(wAdapter);
-        ofFactory = new OpenFourCrowdLauncherFactory(CORE, address(shareDeployer), fheConfig, adapters);
+        ofFactory = new OpenFourCrowdLauncherFactory(core, address(shareDeployer), fheConfig, adapters);
+    }
+
+    function _template() internal view virtual returns (OpenFourCreateArgs memory t) {
+        t = abi.decode(TEMPLATE, (OpenFourCreateArgs));
+        t.initParams.quoteAsset = wbnb;
     }
 
     function _contributeWbnb(address user, OpenFourCrowdLauncher launcher, uint64 units6) internal {
         uint256 raw = uint256(units6) * wAdapter.rate();
         vm.deal(user, raw + 1 ether);
         vm.startPrank(user);
-        IWBNBFork(WBNB).deposit{value: raw}();
-        IWBNBFork(WBNB).approve(address(cWbnb), raw);
+        IWBNBFork(wbnb).deposit{value: raw}();
+        IWBNBFork(wbnb).approve(address(cWbnb), raw);
         euint64 wrapped = cWbnb.wrap(user, raw);
         cWbnb.confidentialTransferAndCall(address(launcher), wrapped, "");
         vm.stopPrank();
@@ -143,7 +164,7 @@ contract OpenFourForkTest is BaseUnitTest {
     }
 
     function _launchAtMinimum(uint64 minimum, uint64 cap, uint64 limit) internal {
-        OpenFourCreateArgs memory t = abi.decode(TEMPLATE, (OpenFourCreateArgs));
+        OpenFourCreateArgs memory t = _template();
         OpenFourCrowdLauncher launcher = _newLauncher(t, minimum, cap, limit);
         _contributeWbnb(alice, launcher, minimum / 2);
         _contributeWbnb(bob, launcher, minimum / 2);
@@ -156,7 +177,7 @@ contract OpenFourForkTest is BaseUnitTest {
     }
 
     function test_launchOnTheRealForkCoreSellsTheCurveOutAndReturnsTheLeftover() public {
-        OpenFourCreateArgs memory t = abi.decode(TEMPLATE, (OpenFourCreateArgs));
+        OpenFourCreateArgs memory t = _template();
         OpenFourCrowdLauncher launcher = _newLauncher(t, 1000, 10_000, 5000);
 
         _contributeWbnb(alice, launcher, 2000); // 0.002 WBNB
@@ -166,7 +187,7 @@ contract OpenFourForkTest is BaseUnitTest {
 
         uint256 rate = wAdapter.rate();
         uint256 quoteWei = 4000 * rate;
-        uint256 coreBefore = IERC20(WBNB).balanceOf(CORE);
+        uint256 coreBefore = IERC20(wbnb).balanceOf(core);
         (bytes memory enc, bytes memory sig) = _signedArgs(t, launcher, quoteWei, 9900);
         vm.prank(address(0x574A9)); // a stranger sends launch
         launcher.launch(enc, sig);
@@ -175,7 +196,7 @@ contract OpenFourForkTest is BaseUnitTest {
         address token = launcher.launchedToken();
         assertGt(token.code.length, 0, "token exists on the real Core");
         // tokens(address) returns a struct whose head word 1 is the creator and word 17 is `exists`
-        (bool ok, bytes memory ret) = CORE.staticcall(abi.encodeWithSignature("tokens(address)", token));
+        (bool ok, bytes memory ret) = core.staticcall(abi.encodeWithSignature("tokens(address)", token));
         assertTrue(ok);
         assertEq(address(uint160(uint256(_word(ret, 1)))), address(launcher), "the launcher is the creator on Core");
         assertEq(uint256(_word(ret, 17)), 1, "Core knows the token");
@@ -186,13 +207,13 @@ contract OpenFourForkTest is BaseUnitTest {
         assertGe(leftover, quoteWei - raiseAmount, "Core handed back at least the budget beyond the raise");
         assertLe(leftover, quoteWei - raiseAmount + 1e9, "and kept about the raise amount");
         assertEq(launcher.leftoverUnits(), leftover / rate);
-        assertEq(IERC20(WBNB).balanceOf(address(launcher)), leftover % rate, "only sub-unit dust stays as WBNB");
+        assertEq(IERC20(wbnb).balanceOf(address(launcher)), leftover % rate, "only sub-unit dust stays as WBNB");
         assertEq(
             _clear(euint64.unwrap(cWbnb.confidentialBalanceOf(address(launcher)))),
             launcher.leftoverUnits(),
             "the leftover is held as cWBNB"
         );
-        emit log_named_uint("WBNB Core kept", IERC20(WBNB).balanceOf(CORE) - coreBefore);
+        emit log_named_uint("WBNB Core kept", IERC20(wbnb).balanceOf(core) - coreBefore);
         emit log_named_uint("leftover wei", leftover);
 
         uint256 units = launcher.reservedUnits();
@@ -222,7 +243,7 @@ contract OpenFourDeployedForkTest is OpenFourForkTest {
         wAdapter = Erc20QuoteAdapter(0xA52a7538ebF486E85f707A063a2Be67aA5a623be);
         assertEq(ofFactory.implementation(), 0x40E857c952a75D9b9D4F7B8EDFe7cEe92075FD64);
         assertEq(OpenFourCrowdLauncher(ofFactory.implementation()).version(), "openfour-v1.4.0");
-        assertEq(ofFactory.openFourCore(), CORE);
+        assertEq(ofFactory.openFourCore(), core);
         assertEq(wAdapter.confidentialQuoteToken(), 0xFC337eBFf8bd53377bC2237AEbAdB2589F47fdD5);
 
         fheConfig = ofFactory.fheConfig();
@@ -233,6 +254,6 @@ contract OpenFourDeployedForkTest is OpenFourForkTest {
         // The deployed wrapper itself. Its encrypted supply was computed before the fork, so the test has to be told
         // what it holds: the WBNB it backs, one unit per 1e12 wei. New balances are computed on the fork.
         cWbnb = ConfidentialQuoteToken(0xFC337eBFf8bd53377bC2237AEbAdB2589F47fdD5);
-        forkUnknown(cWbnb.confidentialTotalSupply(), uint64(IERC20(WBNB).balanceOf(address(cWbnb)) / wAdapter.rate()));
+        forkUnknown(cWbnb.confidentialTotalSupply(), uint64(IERC20(wbnb).balanceOf(address(cWbnb)) / wAdapter.rate()));
     }
 }

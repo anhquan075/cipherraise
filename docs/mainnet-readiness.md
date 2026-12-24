@@ -44,6 +44,9 @@ Each item is something that can be checked, not a promise.
 - [ ] The full flow, including Zama's decryption service, runs on mainnet itself.
 - [ ] An independent audit of `ConfidentialCrowdLauncher`, the factories, `CrowdTaxVault` and the quote adapters is complete, with every high and medium finding fixed or accepted in writing.
 - [ ] Flap has enabled the launcher factory on mainnet (without it `Portal.newLauncher` reverts) and has reviewed the Portal calls.
+- [x] An OpenFour raise launches on a mainnet fork with Four.meme's official Core, with our two modules listed by the test ([tests](../contracts/test/fork/OpenFourOfficialCore.fork.t.sol)).
+- [ ] Four.meme has signed a launch and listed our two modules on its own Core. Only Four.meme can do either.
+- [ ] The OpenFour raise settings use a mainnet supply. Four.meme's mainnet Bonding V1 sells at most 1 billion tokens, and our testnet template sells 8 billion.
 - [x] The `Unwrapping` stall is fixed in the contract for CipherRaise's own wrappers.
 - [ ] A decision is recorded on the guardian's upgrade power: accepted, or constrained (for example a delay or a multisig), and stated to users.
 - [x] A minimum crowd is enforced on chain and is on by default in the app.
