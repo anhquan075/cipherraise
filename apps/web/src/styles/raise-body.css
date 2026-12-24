@@ -989,6 +989,10 @@
   border-radius: var(--radius-card);
 }
 
+.gas-step .row-wrap {
+  align-items: start;
+}
+
 .gas-step h4 {
   display: flex;
   align-items: center;

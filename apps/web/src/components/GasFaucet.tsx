@@ -4,7 +4,7 @@ import { Fuel } from "lucide-react";
 import { formatEther, parseEther } from "viem";
 import { useAccount, useBalance } from "wagmi";
 import { bscTestnet } from "wagmi/chains";
-import { ConnectButton } from "./WalletConnection";
+import { ConnectButton, TemporaryWalletButton } from "./WalletConnection";
 import { txUrl } from "../lib/contracts";
 import { Hint } from "./HintButton";
 
@@ -70,7 +70,7 @@ export function GasFaucet() {
         </Hint>
       </div>
       {gas && <p className="meta-txt">This wallet has {gas.value === 0n ? "no" : "too little"} test BNB.</p>}
-      {!address && <ConnectButton />}
+      {!address && <div className="row-wrap"><ConnectButton /><TemporaryWalletButton /></div>}
       {address && open && !refused && (
         <button type="button" className="btn btn--primary btn--sm" disabled={status === "sending" || status === "sent"} onClick={request}>
           {status === "sending" ? "Sending test BNB..." : status === "sent" ? "Test BNB sent" : "Get 0.002 test BNB"}

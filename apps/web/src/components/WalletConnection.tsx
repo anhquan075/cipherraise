@@ -1,22 +1,24 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Copy, ExternalLink, RefreshCw, Smartphone, Wallet, X } from "lucide-react";
+import { Check, Copy, ExternalLink, KeyRound, RefreshCw, Smartphone, Wallet, X } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useConnect, type Connector } from "wagmi";
 import { bscTestnet } from "wagmi/chains";
 import { describeError } from "../lib/friendly-error";
+import { TEMPORARY_WALLET } from "../lib/wagmi";
+import { Hint } from "./HintButton";
 
-const WalletContext = createContext<(() => void) | null>(null);
+const WalletContext = createContext<{ open: () => void; useTemporary: () => void } | null>(null);
 
 export function ConnectButton({ header = false, primary = false, compact = false }: { header?: boolean; primary?: boolean; compact?: boolean }) {
-  const open = useContext(WalletContext);
-  if (!open) throw new Error("ConnectButton needs a WalletConnection");
+  const wallet = useContext(WalletContext);
+  if (!wallet) throw new Error("ConnectButton needs a WalletConnection");
   return (
     <button
       type="button"
       className={`btn ${header || primary ? "btn--primary" : "btn--secondary"}${primary ? "" : " btn--sm"}`}
       aria-label={header ? "Connect testnet" : "Connect testnet wallet"}
       aria-haspopup="dialog"
-      onClick={open}
+      onClick={wallet.open}
     >
       <Wallet size={14} aria-hidden="true" />
       <span>Connect{header ? <span className="nav-connect__more"> testnet</span> : !compact && " testnet wallet"}</span>
@@ -24,7 +26,30 @@ export function ConnectButton({ header = false, primary = false, compact = false
   );
 }
 
-async function availableWallets(connectors: readonly Connector[]) {
+/** For a visitor without a wallet extension. */
+export function TemporaryWalletButton() {
+  const wallet = useContext(WalletContext);
+  if (!wallet) throw new Error("TemporaryWalletButton needs a WalletConnection");
+  return (
+    <div className="stack-xs temporary-wallet">
+      <button type="button" className="btn btn--secondary btn--sm" onClick={wallet.useTemporary}>
+        <KeyRound size={14} aria-hidden="true" />
+        <span>Use a temporary wallet</span>
+      </button>
+      <p className="meta-txt with-hint">
+        Test money only
+        <Hint label="About the temporary wallet">
+          Nothing to install. Its key is made in this browser and stays here. It works on BSC Testnet only and signs without asking you.
+          Clearing this site's data deletes it, so never send it real money.
+        </Hint>
+      </p>
+    </div>
+  );
+}
+
+async function availableWallets(all: readonly Connector[]) {
+  // Offered on its own, so that it never connects in place of a wallet the visitor has.
+  const connectors = all.filter(({ id }) => id !== TEMPORARY_WALLET);
   // The generic injected connector can be absent or refer to a wallet also announced by EIP-6963.
   const wallets = new Map<unknown, Connector>();
   const providers = await Promise.allSettled(connectors.map((connector) => connector.getProvider()));
@@ -146,8 +171,21 @@ export function WalletConnection({ children, onOpen }: { children: ReactNode; on
     if (found.length === 1 && dialog.current?.open) await connect(found[0]);
   }
 
+  async function useTemporary() {
+    const connector = connectors.find(({ id }) => id === TEMPORARY_WALLET)!;
+    try {
+      await connectAsync({ connector, chainId: bscTestnet.id });
+      dialog.current?.close();
+    } catch (err) {
+      onOpen();
+      setWallets([connector]);
+      setError(describeError(err, "Could not make a temporary wallet"));
+      if (!dialog.current?.open) dialog.current?.showModal();
+    }
+  }
+
   return (
-    <WalletContext.Provider value={open}>
+    <WalletContext.Provider value={{ open, useTemporary }}>
       {children}
       <dialog ref={dialog} className="search-panel wallet-dialog" aria-labelledby="connect-title" onClose={() => setVisible(false)}>
         <div className="row-between">
@@ -185,6 +223,7 @@ export function WalletConnection({ children, onOpen }: { children: ReactNode; on
             </div>
           </>
         )}
+        {visible && !checking && !isPending && <TemporaryWalletButton />}
       </dialog>
     </WalletContext.Provider>
   );

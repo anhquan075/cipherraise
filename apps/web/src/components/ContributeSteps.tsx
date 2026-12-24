@@ -280,7 +280,7 @@ export function ContributeSteps({ raise, onSuccess }: ContributeStepsProps) {
                 {wrapAmount && <p id="wrap-standard" className="meta-txt with-hint">
                   {standsOut
                     ? `Differs from the suggested ${suggestedLabel}, so it can hint at your deposit.`
-                    : `Suggested: ${suggestedLabel}, the wallet limit`}
+                    : `Suggested: ${suggestedLabel} (wallet limit)`}
                   <Hint label="About the amount to wrap">
                     Every wallet gets the same suggestion, so this public amount gives less away. You can contribute less than you wrap.
                     Keep what is left encrypted, because unwrapping it shows the difference.

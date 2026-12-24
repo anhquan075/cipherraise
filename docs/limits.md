@@ -149,3 +149,10 @@ These describe the deployment under `previousDeployments.v2_0_0` in `apps/web/sr
 - Our hosted keeper closes and launches the raise. If it stops, anyone can take the same steps from the raise page.
 - On 24 December 2026 a scripted wallet of ours took two of them from start to claim ([first](https://testnet.bscscan.com/address/0x9DcE5AC82ffF6292c385564945944b82882B97d2), [second](https://testnet.bscscan.com/address/0x5557ccBF457fB2A71483D52Abd0C7D5efa41cc1C)). The second used only the page and the hosted keeper, and spent 0.00105 test BNB on gas. The tokens launched 59 and 110 seconds after the sale.
 - An amount under 167 test USD does not count toward the crowd of three. That raise fails, its total stays sealed and the amount can be claimed back.
+
+## 7. The temporary wallet
+
+- A visitor without a wallet extension can use one made by the page ([`temporary-wallet.ts`](../apps/web/src/lib/temporary-wallet.ts)). It is for testing only and must never hold real money.
+- Its private key is generated in the browser and kept unencrypted in this site's local storage. It is not sent to us. Any script running on our site could read it, and so could anyone who can use that browser profile.
+- It signs without asking, because there is no separate wallet to ask. It sends transactions to BSC Testnet only and refuses every other chain.
+- Disconnecting keeps the key, because our test BNB is once per person. Clearing the site's data deletes it for good, with whatever the wallet still holds.

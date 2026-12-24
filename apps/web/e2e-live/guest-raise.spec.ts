@@ -1,24 +1,22 @@
-// One judge, alone: a new wallet with only the 0.002 test BNB our faucet gives starts a guest raise on the page, sends one
-// encrypted amount, waits for the hosted keeper to launch the token, and claims.
+// One judge, alone, takes a guest raise from start to claim. The hosted keeper launches the token in between.
 //
-//   PRIVATE_KEY=0x... playwright test -c playwright.live.config.ts guest-raise
+//   with a wallet extension, on 0.002 test BNB, which is what our faucet gives:
+//   PRIVATE_KEY=0x... playwright test -c playwright.live.config.ts guest-raise -g extension
 //
-// It uses one of the day's ten guest raises. No amount is printed.
-import { expect, test } from "@playwright/test";
-import { formatEther } from "viem";
+//   without one, on the deployed site, with the temporary wallet and the real faucet (one of its 25 daily payouts):
+//   LIVE_SITE=https://cipherraise.vercel.app playwright test -c playwright.live.config.ts guest-raise -g temporary
+//
+// Each uses one of the day's ten guest raises. No amount and no key is printed.
+import { expect, test, type Page } from "@playwright/test";
+import { formatEther, type Address } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { connect, decryptMine, fund, openWithWallet } from "./helpers";
+import { Capture, connect, decryptMine, fund, openWithWallet } from "./helpers";
 import { publicClient } from "./wallet";
 
-test("one visitor takes a raise from start to claim", async ({ browser }, testInfo) => {
-  test.setTimeout(20 * 60_000);
-  const key = generatePrivateKey();
-  const visitor = privateKeyToAccount(key).address;
-  await fund(visitor, "0.002");
-  const { page, capture } = await openWithWallet(await browser.newContext(), key, "/guest");
-  const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true });
-  await connect(page);
-  await expect(page.getByText(/enough for the gas/)).toBeVisible({ timeout: 30_000 });
+type Shot = (name: string) => Promise<unknown>;
+
+async function startToClaim(page: Page, visitor: Address, shot: Shot) {
+  await expect(page.getByText(/enough for the gas/)).toBeVisible({ timeout: 60_000 });
   await shot("1-start");
   const began = Date.now();
   const at = (what: string) => console.log(`${String(Math.round((Date.now() - began) / 1000)).padStart(4)}s  ${what}`);
@@ -54,5 +52,28 @@ test("one visitor takes a raise from start to claim", async ({ browser }, testIn
   const mine = (await decryptMine(page)).replaceAll(",", "");
   expect(mine.includes(String(suggested)), "the page reads back the amount this visitor sent").toBe(true);
   const left = await publicClient.getBalance({ address: visitor });
-  console.log(`gas used: ${formatEther(2_000_000_000_000_000n - left)} of 0.002 tBNB; bodies not read: ${capture.unreadBodies}`);
+  console.log(`gas used: ${formatEther(2_000_000_000_000_000n - left)} of 0.002 tBNB`);
+}
+
+test("one visitor with a wallet extension takes a raise from start to claim", async ({ browser }, testInfo) => {
+  test.setTimeout(20 * 60_000);
+  const key = generatePrivateKey();
+  const visitor = privateKeyToAccount(key).address;
+  await fund(visitor, "0.002");
+  const { page } = await openWithWallet(await browser.newContext(), key, "/guest");
+  await connect(page);
+  await startToClaim(page, visitor, (name) => page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true }));
+});
+
+test("one visitor with only the temporary wallet takes a raise from start to claim", async ({ page }, testInfo) => {
+  test.setTimeout(20 * 60_000);
+  const capture = new Capture(page);
+  await page.goto("/guest");
+  await page.getByRole("button", { name: "Use a temporary wallet" }).click();
+  await page.getByRole("button", { name: "Get 0.002 test BNB" }).click({ timeout: 30_000 });
+  const key = await page.evaluate(() => localStorage.getItem("cipherraise.temporary-wallet")) as `0x${string}`;
+  await startToClaim(page, privateKeyToAccount(key).address, (name) => page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true }));
+  const seen = (await capture.text()).toLowerCase();
+  expect(seen.includes("eth_sendrawtransaction"), "the capture sees this wallet's traffic").toBe(true);
+  expect(seen.includes(key.slice(2)), "the key never leaves the browser").toBe(false);
 });
