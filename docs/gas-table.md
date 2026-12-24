@@ -1,6 +1,6 @@
 # CipherRaise gas by wallet count
 
-- **Updated:** 22 Dec 2026. Every gas figure here is `gasUsed` from a receipt on BSC Testnet. The earlier table that ran on mock contracts is gone, because it was wrong by up to three times in both directions.
+- **Updated:** 24 Dec 2026. Every gas figure here is `gasUsed` from a receipt on BSC Testnet. The earlier table that ran on mock contracts is gone, because it was wrong by up to three times in both directions.
 - **What this answers:** does the cost of a raise grow with the number of wallets that join it?
 - **Short answer:** no. On `v3.2.0`, contributions, settlement and claims cost the same with 50 wallets as with 5. The contract never loops over contributors, and `v3.3.0` keeps it that way. The one thing that grows with the crowd is the number of contribution transactions, and each of those is paid by the wallet that sends it.
 - **What this does not answer:** how many contributions Zama's service and BSC can take in one block. That was not tested.
@@ -23,6 +23,8 @@ Recorded on 22 Dec 2026 with scripted wallets of ours. Transactions: [Run 16](..
 | `refund`, highest | n/a | n/a | 461,481 | 461,481 |
 
 Dividends, from [Run 23](../evidence/testnet-run-23-dividends/transactions.md) with five wallets: moving the trading tax into the vault (`syncRevenue`) 644,326, a direct dividend `claim` 678,908, a claim sent by a relayer (`claimToWithSig`) 711,432.
+
+Cancelling a stuck unwrap, recorded on 24 Dec 2026 on a test raise of ours: [`abortLaunch`](https://testnet.bscscan.com/tx/0x9911c1fd283c12a479a24245e6284b8caaab7731735bfde0b38a22b69fdb3bdc), which calls `cancelUnwrap`, 395,562, then [`refund`](https://testnet.bscscan.com/tx/0x02e396b95b5292337b3e6c38a041ba56fd899d9ed7f85defa6bd3878e53e34ed) 461,481.
 
 **OpenFour v1.5.0, on our fork**
 
@@ -131,7 +133,7 @@ Counted by hand on 22 Dec 2026 from the `v3.3.0` source, not measured. Zama's co
 | Vault `syncRevenue` | wrap: 1 token move and 1 encrypted constant; none when there is no new revenue | 586,064 or 0 | 2.9% | about 531,000 (11%) | yes |
 | Vault dividend `claim`, `claimTo`, `claimToWithSig` | the sync above; the same 128-bit multiply and divide; `gt`, `sub` (from the second claim), 2 `select`, 1 encrypted zero; 1 token move | up to 3,517,224 | 17.6% | about 2,507,000 (50%) | `claimTo` and the relayed claim (no tip) yes |
 | `refund` | 1 encrypted zero; 1 token move | 586,064 | 2.9% | about 369,000 (7%) | yes |
-| `abortLaunch` | wrap: 1 token move and 1 encrypted constant | 586,064 | 2.9% | about 531,000 (11%) | yes, 20 Dec |
+| `abortLaunch` | wrap: 1 token move and 1 encrypted constant; cancelling the unwrap: 1 token move | up to 586,064 | 2.9% | about 531,000 (11%) | yes, 20 Dec and, cancelling, 24 Dec |
 | `abortStalledClose` | none | 0 | 0% | 0 | no, possible from 26 Dec |
 
 - Figures are the most expensive case: balances already set, and a wallet's second contribution or second dividend claim. Each value the library finds unset and replaces with an encrypted zero adds 32 HCU.

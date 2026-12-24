@@ -123,7 +123,7 @@ flowchart TD
 
 Earlier raises keep the code they were created with. [What earlier versions reveal](docs/limits.md#3-limits-of-raises-made-before-this-version).
 
-**Recovery** depends on the stage. Stalled `CheckingCrowd`/`Closing` decryptions time out after 7 days via `abortStalledClose()`, and `abortLaunch()` after 24 h either re-wraps unwrapped quote or calls `cancelUnwrap()` on CipherRaise v2 wrappers. A [keeper](docs/keeper.md) can advance eligible Flap raises and skips Raise B by default via `KEEPER_IGNORE_LAUNCHERS`. See [docs/architecture.md](docs/architecture.md) for the full diagram.
+**Recovery** depends on the stage. Stalled `CheckingCrowd`/`Closing` decryptions time out after 7 days via `abortStalledClose()`, and `abortLaunch()` after 24 h either re-wraps unwrapped quote or calls `cancelUnwrap()` on CipherRaise v2 wrappers ([run live](https://testnet.bscscan.com/tx/0x9911c1fd283c12a479a24245e6284b8caaab7731735bfde0b38a22b69fdb3bdc) on 24 December 2026, [refund](https://testnet.bscscan.com/tx/0x02e396b95b5292337b3e6c38a041ba56fd899d9ed7f85defa6bd3878e53e34ed) included). A [keeper](docs/keeper.md) can advance eligible Flap raises and skips Raise B by default via `KEEPER_IGNORE_LAUNCHERS`. See [docs/architecture.md](docs/architecture.md) for the full diagram.
 
 ## What stays encrypted, and who can decrypt it
 
