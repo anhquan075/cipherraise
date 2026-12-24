@@ -2,10 +2,9 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useInView } from "motion/react";
 import { ArrowRight, Lock, Play, Receipt } from "lucide-react";
-import { parseAbiItem, type Address } from "viem";
 import { useMediaQuery } from "../lib/use-media-query";
-import { openRaise, openRaiseClosing, raisesToLoad } from "../lib/open-raise";
-import { recordedRaises } from "../lib/recorded-raises";
+import { openRaise, openRaiseClosing } from "../lib/open-raise";
+import { findNewLaunches, listRaises, type RaiseListItem } from "../lib/new-launches";
 import { HeroGrid } from "../components/HeroGrid";
 import { SignalCore } from "../components/SignalCore";
 import { HeroReadout } from "../components/HeroReadout";
@@ -13,9 +12,7 @@ import { PortalTelemetry } from "../components/PortalTelemetry";
 import { ContainerScroll } from "../components/ContainerScroll";
 import { LeakComparator } from "../components/LeakComparator";
 import {
-  DEPLOYMENTS,
   LAUNCHER_ABI,
-  LAUNCHER_FACTORY_ADDRESS,
   RAISE_STATE_LABELS,
 } from "../lib/contracts";
 import { FlapMark } from "../components/FlapMark";
@@ -49,23 +46,11 @@ function HeroMotion() {
   );
 }
 
-interface RaiseListItem {
-  address: Address;
-  name: string;
-  symbol: string;
-  /** Missing until the chain answers. Finished raises carry their recorded values. */
-  state?: number;
-  minRaise: bigint;
-  contributorCount?: bigint;
-  note: string;
-  flapToken?: Address;
-}
-
 const openRaiseNote = `Minimum crowd ${openRaise.minContributors} · Contributions close ${openRaiseClosing}`;
-const FALLBACK_RAISES: RaiseListItem[] = [{ ...openRaise, note: openRaiseNote }, ...recordedRaises];
+const OPEN_RAISE: RaiseListItem = { ...openRaise, note: openRaiseNote };
 
 export function Home() {
-  const [raises, setRaises] = useState<RaiseListItem[]>(FALLBACK_RAISES);
+  const [raises, setRaises] = useState<RaiseListItem[]>(() => listRaises(OPEN_RAISE, []));
   const pageRef = useRef<HTMLDivElement | null>(null);
   const raisesRef = useRef<HTMLElement>(null);
   const portalRef = useRef<HTMLElement>(null);
@@ -75,60 +60,20 @@ export function Home() {
   useEffect(() => {
     if (!showRaises) return;
     async function discoverRaises() {
-      try {
-        const { testnetClient: client } = await import("../lib/public-reads");
-        const latestBlock = await client.getBlockNumber();
-        const deployBlock = BigInt(DEPLOYMENTS.cipherraise.blockNumber);
-        const fromBlock = latestBlock - deployBlock > 40_000n ? latestBlock - 40_000n : deployBlock;
-        // A refused log search must not hide the open raise.
-        const logs = await client.getLogs({
-          address: LAUNCHER_FACTORY_ADDRESS,
-          event: parseAbiItem(
-            "event ConfidentialLauncherCreated(address indexed factory, address indexed launcher, address indexed creator, bytes32 launchSalt)"
-          ),
-          fromBlock,
-          toBlock: latestBlock,
-        }).catch(() => []);
-
-        const uniqueAddrs = raisesToLoad(Array.from(
-          new Set(
-            logs
-              .map((l) => l.args.launcher)
-              .filter((x): x is Address => Boolean(x))
-              .reverse()
-          )
-        ));
-
-        const loaded = await Promise.all(
-          uniqueAddrs.map(async (addr): Promise<RaiseListItem> => {
-            const [name, symbol, st, minRaise, count] = await Promise.all([
-              client.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "name" }),
-              client.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "symbol" }),
-              client.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "state" }),
-              client.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "minRaise" }),
-              client.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "contributorCount" }),
-            ]);
-            const launched = Number(st) === 4;
-            return {
-              address: addr,
-              name,
-              symbol,
-              state: Number(st),
-              minRaise,
-              contributorCount: count,
-              note: addr === openRaise.address ? openRaiseNote : "Latest factory events",
-              // This factory launches on Flap only.
-              flapToken: launched ? await client.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "launchedToken" }) : undefined,
-            };
-          })
-        );
-        setRaises(logs.length > 0 ? loaded : [...loaded, ...recordedRaises]);
-      } catch {
-        // Public RPC log range limits gracefully fall back to verified deployment records.
-      }
+      const { testnetClient: client } = await import("../lib/public-reads");
+      const read = { address: openRaise.address, abi: LAUNCHER_ABI } as const;
+      // Either read can fail alone. The recorded raises stay listed whatever happens.
+      const [open, launches] = await Promise.all([
+        Promise.all([
+          client.readContract({ ...read, functionName: "state" }),
+          client.readContract({ ...read, functionName: "contributorCount" }),
+        ]).then(([state, contributorCount]) => ({ ...OPEN_RAISE, state: Number(state), contributorCount })).catch(() => OPEN_RAISE),
+        findNewLaunches(client, 3).catch(() => []),
+      ]);
+      setRaises(listRaises(open, launches));
     }
 
-    void discoverRaises();
+    discoverRaises().catch(() => undefined);
   }, [showRaises]);
 
   useEffect(() => {

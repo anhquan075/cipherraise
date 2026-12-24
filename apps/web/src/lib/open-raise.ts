@@ -22,9 +22,3 @@ export function acceptsContributions(nowMs = Date.now()) {
 
 export const openRaiseClosing = new Date(openRaise.closesAt * 1000)
   .toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
-/** The open raise first, then the newest raises found on chain, without repeating it. */
-export function raisesToLoad(found: Address[], limit = 6): Address[] {
-  const pinned = openRaise.address.toLowerCase();
-  return [openRaise.address, ...found.filter((address) => address.toLowerCase() !== pinned)].slice(0, limit);
-}
