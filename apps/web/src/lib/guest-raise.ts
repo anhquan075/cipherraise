@@ -44,11 +44,14 @@ export function startOption(r: {
   return { kind: r.walletBalance >= r.fee + START_COST ? "pay" : "closed", why };
 }
 
-export type GuestStep = "send" | "wait" | "launch" | "claim" | "done" | "refund" | "missed" | "over";
+export type GuestStep = "send" | "wait" | "launch" | "slow" | "claim" | "done" | "refund" | "missed" | "over";
 
-/** The one thing a visitor does, or waits for, in their raise. */
-export function guestGuide({ state, secondsLeft, contributed, claimed }: {
-  state: number; secondsLeft: number; contributed: boolean; claimed: boolean;
+/** Our keeper settles a guest raise in one to two minutes. After this many seconds something is holding it up. */
+const SLOW_AFTER_SECONDS = 300;
+
+/** The one thing a visitor does, or waits for, in their raise. `secondsLate` counts from the end of the sale. */
+export function guestGuide({ state, secondsLeft, secondsLate = 0, contributed, claimed }: {
+  state: number; secondsLeft: number; secondsLate?: number; contributed: boolean; claimed: boolean;
 }): { step: GuestStep; text: string } {
   if (state === 2 && contributed) return { step: "refund", text: "The raise missed a minimum, so its total stays sealed. Claim your refund." };
   if (state === 4) {
@@ -63,5 +66,10 @@ export function guestGuide({ state, secondsLeft, contributed, claimed }: {
       : { step: "send", text: "Two of the three places are filled. Send your encrypted amount before the time is up." };
   }
   if (!contributed) return { step: "missed", text: "The sale ended before you sent an amount. You can start another raise." };
+  if (secondsLate >= SLOW_AFTER_SECONDS) {
+    // Only the steps after closing need Zama to open a value.
+    const cause = state === 0 ? "This is taking longer than usual." : "Zama's testnet service seems slow, so this is taking longer than usual.";
+    return { step: "slow", text: `${cause} Our keeper keeps trying. You can close this page and come back later.` };
+  }
   return { step: "launch", text: "Our keeper is closing the raise and launching the token on Flap. This takes one to two minutes." };
 }

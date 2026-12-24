@@ -18,7 +18,8 @@ export function GuestGuide({ raise, reload }: { raise: RaiseSnapshot; reload: ()
   const { address } = useAccount();
   const client = usePublicClient({ chainId: bscTestnet.id });
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
-  const secondsLeft = Math.max(0, Number(raise.saleDeadline) - now);
+  const untilClose = Number(raise.saleDeadline) - now;
+  const secondsLeft = Math.max(0, untilClose);
   const settled = raise.state === 2 || raise.state === 4;
 
   const { data: mine } = useQuery({
@@ -49,7 +50,7 @@ export function GuestGuide({ raise, reload }: { raise: RaiseSnapshot; reload: ()
     return () => clearInterval(id);
   }, [working, reload]);
 
-  const guide = guestGuide({ state: raise.state, secondsLeft, contributed: !!mine?.contributed, claimed: !!mine?.claimed });
+  const guide = guestGuide({ state: raise.state, secondsLeft, secondsLate: Math.max(0, -untilClose), contributed: !!mine?.contributed, claimed: !!mine?.claimed });
   const text = mine?.refunded ? "Your refund arrived. The raise's total was never opened." : guide.text;
   return (
     <section className="notice-band guest-guide" aria-labelledby="guest-guide-title" data-testid="guest-guide" data-step={guide.step}>

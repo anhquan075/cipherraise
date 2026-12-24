@@ -54,3 +54,24 @@ test("a visitor who missed the sale can start another, and one who sent too litt
   // A stranger who opens a launched guest raise has nothing to claim.
   assert.equal(guestGuide({ ...failed, state: 4 }).step, "over");
 });
+
+test("a raise that is late to settle stops promising one to two minutes", () => {
+  const at = { state: 1, secondsLeft: 0, contributed: true, claimed: false };
+  assert.match(guestGuide({ ...at, secondsLate: 299 }).text, /one to two minutes/);
+  // Closing, checking the crowd and funding the launch each wait for Zama to open a value.
+  for (const state of [1, 5, 3]) {
+    const late = guestGuide({ ...at, state, secondsLate: 300 });
+    assert.equal(late.step, "slow");
+    assert.match(late.text, /Zama/);
+    assert.match(late.text, /keeps trying/);
+    assert.doesNotMatch(late.text, /one to two minutes/);
+  }
+  // Closing the sale needs nothing from Zama, so a sale that is late to close is not blamed on it.
+  const unclosed = guestGuide({ ...at, state: 0, secondsLate: 300 });
+  assert.equal(unclosed.step, "slow");
+  assert.doesNotMatch(unclosed.text, /Zama/);
+  // Once it settles, the delay no longer matters.
+  assert.equal(guestGuide({ ...at, state: 4, secondsLate: 9_000 }).step, "claim");
+  assert.equal(guestGuide({ ...at, state: 2, secondsLate: 9_000 }).step, "refund");
+  assert.equal(guestGuide({ ...at, contributed: false, secondsLate: 9_000 }).step, "missed");
+});
