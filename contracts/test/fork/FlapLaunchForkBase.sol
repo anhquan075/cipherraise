@@ -3,6 +3,7 @@ pragma solidity ^0.8.27;
 
 import {console2} from "forge-std/Test.sol";
 import {TestFhevm} from "@fhevm/forge/TestFhevm.sol";
+import {SettledFork} from "./SettledFork.sol";
 import {FHE, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {CoprocessorConfig} from "@fhevm/solidity/lib/Impl.sol";
 import {IERC20} from "@openzeppelin/contracts/interfaces/IERC20.sol";
@@ -101,7 +102,7 @@ abstract contract FlapLaunchForkBase is TestFhevm {
     function _setUpFork(FhevmChain memory chain, uint256 expectedChainId, address wbnbAddr, address routerAddr)
         internal
     {
-        fhevm.createSelectFork(chain);
+        fhevm.createSelectFork(chain, SettledFork.select(chain.rpcUrl));
         disableHCULimits();
         require(block.chainid == expectedChainId, "unexpected fork chainid");
 

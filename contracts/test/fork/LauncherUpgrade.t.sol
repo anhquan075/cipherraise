@@ -2,6 +2,7 @@
 pragma solidity ^0.8.27;
 
 import {Test} from "forge-std/Test.sol";
+import {SettledFork} from "./SettledFork.sol";
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 import {IPortal} from "src/flap/IPortal.sol";
 import {ConfidentialCrowdLauncher} from "src/ConfidentialCrowdLauncher.sol";
@@ -32,7 +33,7 @@ contract LauncherUpgradeTest is Test {
     /// @notice Pointing the legacy beacon at the `v3.2.0` implementation keeps existing raises working but
     ///         stops the legacy factory creating new ones, because `initialize` gained a field and its selector changed.
     function test_upgradingTheLegacyBeaconStopsTheLegacyFactoryCreatingRaises() public {
-        vm.createSelectFork(vm.envOr("BSC_TESTNET_RPC_URL", string("https://bsc-testnet-rpc.publicnode.com")));
+        SettledFork.select(vm.envOr("BSC_TESTNET_RPC_URL", string("https://bsc-testnet-rpc.publicnode.com")));
         assertEq(block.chainid, 97);
         ConfidentialCrowdLauncherFactory legacy =
             ConfidentialCrowdLauncherFactory(0x0E1265A330C048B074a93E33Ee24273F33f01342);
@@ -101,7 +102,7 @@ contract LauncherUpgradeTest is Test {
     }
 
     function _checkUpgrade(address candidate) internal {
-        vm.createSelectFork(vm.envOr("BSC_TESTNET_RPC_URL", string("https://bsc-testnet-rpc.publicnode.com")));
+        SettledFork.select(vm.envOr("BSC_TESTNET_RPC_URL", string("https://bsc-testnet-rpc.publicnode.com")));
         assertEq(block.chainid, 97);
         ConfidentialCrowdLauncherFactory factory =
             ConfidentialCrowdLauncherFactory(0x0E1265A330C048B074a93E33Ee24273F33f01342);

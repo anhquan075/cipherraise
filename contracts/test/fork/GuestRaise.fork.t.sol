@@ -2,6 +2,7 @@
 pragma solidity ^0.8.27;
 
 import {TestFhevm} from "@fhevm/forge/TestFhevm.sol";
+import {SettledFork} from "./SettledFork.sol";
 import {FHE, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {CoprocessorConfig} from "@fhevm/solidity/lib/Impl.sol";
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
@@ -31,7 +32,7 @@ contract GuestRaiseForkTest is TestFhevm {
     function setUp() public override {
         FhevmChain memory chain = getFhevmChain("bnb_smart_chain_testnet");
         chain.rpcUrl = vm.envOr("BSC_TESTNET_RPC_URL", string("https://bsc-testnet-rpc.publicnode.com"));
-        fhevm.createSelectFork(chain);
+        fhevm.createSelectFork(chain, SettledFork.select(chain.rpcUrl));
         acl = IZamaACL(chain.acl);
         CoprocessorConfig memory config = CoprocessorConfig({
             ACLAddress: chain.acl, CoprocessorAddress: chain.fhevmExecutor, KMSVerifierAddress: chain.kmsVerifier

@@ -2,6 +2,7 @@
 pragma solidity ^0.8.27;
 
 import {Test} from "forge-std/Test.sol";
+import {SettledFork} from "./SettledFork.sol";
 import {euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {CrowdTaxVault} from "src/vault/CrowdTaxVault.sol";
 import {CrowdTaxVaultFactory} from "src/vault/CrowdTaxVaultFactory.sol";
@@ -16,7 +17,7 @@ contract VaultUpgradeTest is Test {
     }
 
     function _checkUpgrade(address candidate) internal {
-        vm.createSelectFork(vm.envOr("BSC_TESTNET_RPC_URL", string("https://bsc-testnet-rpc.publicnode.com")));
+        SettledFork.select(vm.envOr("BSC_TESTNET_RPC_URL", string("https://bsc-testnet-rpc.publicnode.com")));
         assertEq(block.chainid, 97);
         CrowdTaxVaultFactory factory = CrowdTaxVaultFactory(0x0F9BAD6BDE288D3a101a624c99031E860bb183f2);
         CrowdTaxVault vault = CrowdTaxVault(payable(0xB3EA1f4AffEd5857CFBE9BaAD817Fe1DA1b5F6c1));
