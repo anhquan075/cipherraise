@@ -15,6 +15,7 @@ export interface RaiseListItem {
   contributorCount?: bigint;
   note: string;
   flapToken?: Address;
+  fork?: { token: Address; pool: Address };
 }
 
 export type LaunchReader = Pick<PublicClient, "readContract" | "getTransactionCount">;

@@ -17,6 +17,7 @@ import {
 } from "../lib/contracts";
 import { FlapMark } from "../components/FlapMark";
 import { FlapTokenLink } from "../components/FlapTokenLink";
+import { ForkTokenLinks } from "../components/ForkTokenLinks";
 import { FourMemeMark } from "../components/FourMemeMark";
 import { HomeHowItWorks, HomeProof, HomeVisibility } from "../components/HomeSections";
 
@@ -169,6 +170,7 @@ export function Home() {
                 </div>
                 <div className="row-wrap num">
                   {item.flapToken && <FlapTokenLink token={item.flapToken} symbol={item.symbol} />}
+                  {item.fork && <ForkTokenLinks {...item.fork} symbol={item.symbol} short />}
                   {item.contributorCount !== undefined && <span className="meta-txt">Wallets {item.contributorCount.toString()}</span>}
                   <span>{item.state === undefined ? "Not checked yet" : RAISE_STATE_LABELS[item.state] ?? "Unknown"}</span>
                 </div>

@@ -16,6 +16,8 @@ export interface RecordedRaise {
   note: string;
   /** The launched token, for raises on Flap. */
   flapToken?: Address;
+  /** The launched token and its PancakeSwap pool, for raises on our OpenFour fork. */
+  fork?: { token: Address; pool: Address };
 }
 
 const recorded = (run: CurrentRun, note: string, flapToken?: Address): RecordedRaise => ({
@@ -46,6 +48,7 @@ export const recordedRaises: RecordedRaise[] = [
   {
     address: modules.launcher as Address, name: modules.name, symbol: modules.symbol, version: modules.version,
     outcome: "Launched", state: 4, minRaise: BigInt(modules.minRaise), contributorCount: 3n, note: "Run 22 · OpenFour fork, our modules",
+    fork: { token: modules.token as Address, pool: "0xa0640fc98751C5509CB870219aD052294E58a291" },
   },
   largeRaise,
   {

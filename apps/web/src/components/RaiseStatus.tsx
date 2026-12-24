@@ -213,8 +213,8 @@ export function RaiseDetails({ data }: { data: RaiseSnapshot }) {
                 {link(data.launchedToken)}
               </span>
             </div>
-            {data.launcherKind === "flap" && (
-              <div className="fact-row">
+            {data.launchedPool !== ZERO && (
+              <div className="fact-row" data-testid="pool-row">
                 <span className="label-txt">Pool</span>
                 {link(data.launchedPool)}
               </div>

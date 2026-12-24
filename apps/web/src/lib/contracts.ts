@@ -26,6 +26,8 @@ export function addressUrl(addr: string, chainId: 97 | 56 = 97): string {
     : `https://testnet.bscscan.com/address/${addr}`;
 }
 
+export const tokenUrl = (token: string) => `https://testnet.bscscan.com/token/${token}`;
+
 export function txUrl(hash: string, chainId: 97 | 56 = 97): string {
   return chainId === 56
     ? `https://bscscan.com/tx/${hash}`

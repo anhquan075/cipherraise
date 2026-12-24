@@ -23,6 +23,8 @@ import { FlapLauncher } from "../components/FlapLauncher";
 import { OpenFourLaunchPanel } from "../components/OpenFourLaunchPanel";
 import { OpenFourLeftoverPanel } from "../components/OpenFourLeftoverPanel";
 import { launcherKindFromVersion } from "../lib/launcher-kind";
+import { forkPoolOf } from "../lib/fork-pool";
+import { ForkTokenLinks } from "../components/ForkTokenLinks";
 import { OPENFOUR_LAUNCHER_ABI, launchPreset, templateIssue } from "../lib/openfour";
 import { classifyError, describeError } from "../lib/friendly-error";
 import { LAUNCHER_BOUND_RELAYER_MAJOR, hasSealedClose, majorVersion } from "../lib/contract-version";
@@ -170,7 +172,10 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
       ] = await Promise.all([
         publicClient.readContract({ address: quoteAdapter, abi: ADAPTER_ABI, functionName: "underlyingToken" }),
         publicClient.readContract({ address: quoteAdapter, abi: ADAPTER_ABI, functionName: "isNative" }),
-        kind === "openfour" ? zeroAddress : publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "launchedPool" }),
+        kind === "flap" ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "launchedPool" })
+          : launchedToken === zeroAddress ? zeroAddress
+          // The fork's launcher does not store its pool. A failed lookup only leaves the link out.
+          : forkPoolOf(publicClient, launchedToken).then((pool) => pool ?? zeroAddress).catch(() => zeroAddress),
         kind === "openfour" ? zeroAddress : publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "taxVault" }),
         kind === "openfour" ? zeroAddress : publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "vaultFactory" }),
         hasCreatorShare ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "creatorBps" }) : 0,
@@ -444,7 +449,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         )}
         {raise.launcherKind === "openfour" && (
           <div className="stack-xs" data-testid="openfour-raise-note">
-            <strong>Four.meme testnet · our own fork of OpenFour</strong>
+            <strong>BSC Testnet · our own fork of OpenFour, not listed on Four.meme</strong>
             <FactStrip label="Fork terms" items={[
               [Signature, "Core signer approval · No tax vault"],
               [Lock, "Encrypted deposits"],
@@ -455,6 +460,12 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                   made it. Four.meme has not reviewed these modules.
                 </Hint></span>] satisfies [typeof Puzzle, ReactNode]] : []),
             ]} />
+            {raise.launchedToken !== zeroAddress && (
+              <div className="row-wrap">
+                <ForkTokenLinks token={raise.launchedToken} symbol={raise.symbol}
+                  pool={raise.launchedPool === zeroAddress ? undefined : raise.launchedPool} />
+              </div>
+            )}
           </div>
         )}
         <div className="seg-group raise-tabs" role="tablist" aria-label="Raise view switcher" hidden={raise.launcherKind === "openfour"}>
