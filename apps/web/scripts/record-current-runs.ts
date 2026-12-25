@@ -2,12 +2,13 @@
 //
 //   pnpm exec tsx apps/web/scripts/record-current-runs.ts
 //
-// Writes src/data/current-runs.json (Runs 16 to 21), src/data/openfour-run-22.json and src/data/flap-run-23.json. Only hashes, addresses and values
-// the contracts already publish go in. The amounts files in the evidence folders are never read.
+// Writes src/data/current-runs.json (Runs 16 to 21), src/data/openfour-run-22.json, src/data/openfour-run-25.json and
+// src/data/flap-run-23.json. Only hashes, addresses and values the contracts already publish go in. The amounts files in the evidence folders are never read.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createPublicClient, http, parseAbi, parseEventLogs, type Address, type Hex } from "viem";
 import { bscTestnet } from "viem/chains";
+import { forkPoolOf } from "../src/lib/fork-pool.ts";
 import { dividendRecord } from "../src/lib/payout-check.ts";
 
 const RUNS = {
@@ -19,6 +20,7 @@ const RUNS = {
   run21: "testnet-run-21-openfour-refund",
   run22: "testnet-run-22-openfour-modules",
   run23: "testnet-run-23-dividends",
+  run25: "testnet-run-25-mainnet-supply",
 } as const;
 const KEPT = /^(create|close|finalize|finalizeUnwrap|launch|openCurve\.createToken|outsider\.buy|swap\.(buy|sell)|vault\.syncRevenue|wallet\d+\.(contribute|claimTo|claimLeftoverTo|refund|dividend))$/;
 const abi = parseAbi([
@@ -33,6 +35,17 @@ const client = createPublicClient({ chain: bscTestnet, transport: http(process.e
 assert.equal(await client.getChainId(), bscTestnet.id);
 const data = (name: string) => new URL(`../src/data/${name}`, import.meta.url);
 const write = (name: string, value: unknown) => writeFileSync(data(name), `${JSON.stringify(value, null, 2)}\n`);
+
+const supplyAbi = parseAbi(["function saleAmount() view returns (uint256)", "function totalSupply() view returns (uint256)"]);
+/** What the raise sold, what the token has in all, and the PancakeSwap pool that holds the rest. */
+async function supply(launcher: Address, token: Address) {
+  const [saleAmount, totalSupply, pool] = await Promise.all([
+    client.readContract({ address: launcher, abi: supplyAbi, functionName: "saleAmount" }),
+    client.readContract({ address: token, abi: supplyAbi, functionName: "totalSupply" }),
+    forkPoolOf(client, token),
+  ]);
+  return { saleAmount: String(saleAmount), totalSupply: String(totalSupply), pool };
+}
 
 const records: Record<string, object> = {};
 for (const [id, dir] of Object.entries(RUNS)) {
@@ -55,10 +68,11 @@ for (const [id, dir] of Object.entries(RUNS)) {
     wallets: addresses.wallets, minContributors: Number(minContributors), minRaise: String(minRaise), hardCap: String(hardCap),
     outcome: state === 4 ? "Launched" : "Refunded", state, revealedTotal: String(revealedTotal),
   };
-  if (id === "run22") {
-    write("openfour-run-22.json", {
+  if (id === "run22" || id === "run25") {
+    write(`openfour-run-${common.number}.json`, {
       chainId: 97, ...common, core: addresses.core, token: addresses.token, shareToken: addresses.shareToken, openCurveToken: addresses.openCurveToken,
-      paramsHash: await read("paramsHash"), total: String(revealedTotal), leftoverWei: String(await read("leftoverWei")), txHashes,
+      paramsHash: await read("paramsHash"), total: String(revealedTotal), leftoverWei: String(await read("leftoverWei")),
+      ...(id === "run25" ? await supply(address, addresses.token) : {}), txHashes,
     });
   } else if (id === "run23") {
     // The wallets' own checks: one line for each dividend, then one for who may open the dividend records.

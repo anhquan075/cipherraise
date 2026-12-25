@@ -21,6 +21,10 @@ test("the large crowd is listed, and its note says the wallets are ours", () => 
   assert.match(largeRaise.note, /test wallets/);
 });
 
+test("no two featured raises share a symbol, because the search opens a raise by its symbol", () => {
+  assert.equal(new Set(recordedRaises.map(({ symbol }) => symbol)).size, recordedRaises.length);
+});
+
 test("no featured raise can be read by one subtraction from its public total", () => {
   for (const raise of recordedRaises) assert.ok(raise.contributorCount >= 3n, raise.name);
   const retired = [deployment.cipherraise.livePhase3E2E.run1.launcher, deployment.cipherraise.livePhase3E2E.run2.launcher];

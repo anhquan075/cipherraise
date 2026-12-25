@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Address, PublicClient } from "viem";
+import run25 from "../src/data/openfour-run-25.json" with { type: "json" };
 import { WBNB_ADDRESS } from "../src/lib/contracts.ts";
 import { forkPoolOf } from "../src/lib/fork-pool.ts";
 import { recordedRaises } from "../src/lib/recorded-raises.ts";
@@ -31,7 +32,8 @@ test("no pool is named while the token is on its curve, or for a pair the token 
 });
 
 test("the featured fork raise names its token and pool, and no other raise does", () => {
-  for (const { symbol, fork } of recordedRaises) {
-    assert.deepEqual(fork, symbol === "CRSEAL" ? { token, pool } : undefined, symbol);
+  for (const { address, symbol, fork } of recordedRaises) {
+    assert.deepEqual(fork, symbol === "CRSEAL" ? { token: run25.token, pool: run25.pool } : undefined, symbol);
+    if (fork) assert.equal(address, run25.launcher);
   }
 });

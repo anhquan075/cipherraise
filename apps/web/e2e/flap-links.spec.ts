@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import dividends from "../src/data/flap-run-23.json" with { type: "json" };
 import fork from "../src/data/openfour-run-22.json" with { type: "json" };
+import supply from "../src/data/openfour-run-25.json" with { type: "json" };
 import { currentRuns } from "../src/lib/current-runs";
 import { flapTokenUrl } from "../src/lib/flap-demo";
 import { recordedRaises } from "../src/lib/recorded-raises";
@@ -49,8 +50,8 @@ test("a fork raise links its token and PancakeSwap pool, and says it is not on F
   await page.route("https://bsc-testnet-rpc.publicnode.com/**", (route) => route.abort());
   await page.goto("/");
   const row = page.locator(".hair-row", { hasText: "(CRSEAL)" });
-  await expect(row.getByRole("link", { name: "CRSEAL token" })).toHaveAttribute("href", token);
-  await expect(row.getByRole("link", { name: "CRSEAL pool" })).toHaveAttribute("href", pool);
+  await expect(row.getByRole("link", { name: "CRSEAL token" })).toHaveAttribute("href", `https://testnet.bscscan.com/token/${supply.token}`);
+  await expect(row.getByRole("link", { name: "CRSEAL pool" })).toHaveAttribute("href", `https://testnet.bscscan.com/address/${supply.pool}`);
 });
 
 test("a refunded fork raise has no token or pool to link", async ({ page }) => {

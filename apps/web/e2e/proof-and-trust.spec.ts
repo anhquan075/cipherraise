@@ -467,3 +467,12 @@ test("the visibility page lists who can do what, each row with its source file",
   }
   await expect(trust).not.toContainText(/anonymous|untraceable|unlinkable/i);
 });
+
+test("a link to a result past the first eight opens that result", async ({ page }) => {
+  await page.goto("/proof?row=mainnet-supply");
+  const row = page.locator("#proof-mainnet-supply");
+  await expect(row).toBeInViewport({ timeout: 20_000 });
+  await expect(row).toContainText("800 million of 1 billion tokens");
+  await expect(row.getByRole("link")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Show fewer" })).toBeVisible();
+});

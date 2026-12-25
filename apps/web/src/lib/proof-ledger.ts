@@ -13,6 +13,7 @@ import large from "../data/flap-run-14.json" with { type: "json" };
 import audited from "../data/flap-run-15.json" with { type: "json" };
 import modules from "../data/openfour-run-13.json" with { type: "json" };
 import twentyTwo from "../data/openfour-run-22.json" with { type: "json" };
+import twentyFive from "../data/openfour-run-25.json" with { type: "json" };
 import { currentRuns } from "./current-runs.ts";
 import eight from "../data/openfour-run-8.json" with { type: "json" };
 import { demoHolders, flapRuns, holdersOf, type FlapRun } from "./flap-demo.ts";
@@ -208,6 +209,7 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
   }
   for (const [step, hash] of Object.entries(modules.txHashes)) hashes[`run13.${step}`] = hash;
   for (const [step, hash] of Object.entries(twentyTwo.txHashes)) hashes[`run22.${step}`] = hash;
+  for (const [step, hash] of Object.entries(twentyFive.txHashes)) hashes[`run25.${step}`] = hash;
   for (const [run, { txHashes }] of Object.entries(currentRuns)) {
     for (const [step, hash] of Object.entries(txHashes)) hashes[`${run}.${step}`] = hash;
   }
@@ -347,6 +349,17 @@ export const PROOF_SPECS: ProofSpec[] = [
       kind: "tx",
       receipts: [["Open-curve token", "run22.openCurve.createToken"], ["Refused buy", "run22.outsider.buy"]],
       note: "Run 22 · Our fork. The refused transaction shows as failed on BscScan. It used a second token with the same modules, because a raise's own token sells out in the transaction that creates it.",
+    },
+  },
+  {
+    id: "mainnet-supply",
+    title: "A size Four.meme's mainnet accepts",
+    claim: "A raise on our fork sold 800 million of 1 billion tokens, and the rest went to a PancakeSwap pool. Four.meme sells at most 1 billion on mainnet.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Create raise", "run25.create"], ["Reveal total", "run25.finalize"], ["Launch and pool", "run25.launch"]],
+      note: "Run 25 · openfour-v1.5.0 · Our fork, not Four.meme production. One operator, three scripted wallets. The total opened about six hours after the close, because Zama's testnet service was slow.",
     },
   },
   {
@@ -580,6 +593,11 @@ export const PROOF_SPECS: ProofSpec[] = [
     claim: "The Flap launch path works on forks of BSC mainnet and BSC testnet.",
     status: "tests",
     evidence: { kind: "file", path: "contracts/test/fork/", note: "Flap's real Portal on forks of the live chains. Zama's test kit does the encryption, because its service does not run on a fork. Zama has contracts on BNB Smart Chain but has not opened the network." },
+  },
+  {
+    claim: "Our OpenFour launcher and both modules work with Four.meme's own testnet and mainnet contracts.",
+    status: "tests",
+    evidence: { kind: "file", path: "contracts/test/fork/OpenFourOfficialCore.fork.t.sol", note: "On local copies of both chains. The tests stand in for Four.meme's owner, so they show that the contracts fit together, not that Four.meme approved anything." },
   },
   {
     claim: "Upgrading the legacy v3.0.0 beacon to the staged v3.2.0 launcher retains Run 2 refunds and Run 4 claims.",

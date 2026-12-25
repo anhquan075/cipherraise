@@ -6,6 +6,7 @@ import { buildProofRows, problems, PROOF_SPECS, proofHashes, RUN_FOUR, RUN_SEVEN
 import { RUN_TEN, RUN_TWENTY_THREE, verifiedSources } from "../src/lib/proof-ledger.ts";
 import thirteen from "../src/data/openfour-run-13.json" with { type: "json" };
 import modules from "../src/data/openfour-run-22.json" with { type: "json" };
+import supply from "../src/data/openfour-run-25.json" with { type: "json" };
 import { currentRuns } from "../src/lib/current-runs.ts";
 import { flapDemo, flapRuns, flapTokenUrl, holdersOf, matchedDividends } from "../src/lib/flap-demo.ts";
 
@@ -241,4 +242,25 @@ test("the module rows cite the recorded run where our fork's Core ran both modul
   assert.deepEqual(ran.receipts.map((r) => r.hash), ["create", "close", "launch"].map((s) => hash(s)));
   assert.deepEqual(refused.receipts.map((r) => r.hash), [hash("openCurve.createToken"), hash("outsider.buy", "refused")]);
   assert.match(refused.note ?? "", /second token/);
+});
+
+test("the supply row cites Run 25, which sold 800 million of 1 billion tokens on the version new raises use", () => {
+  const dir = "testnet-run-25-mainnet-supply";
+  const addresses = evidence(dir, "addresses.json");
+  for (const key of ["factory", "core", "launcher", "wallets", "token", "shareToken"] as const) assert.deepEqual(supply[key], addresses[key], key);
+  assert.equal(supply.factory, record.openfour.launcherFactory);
+  assert.equal(BigInt(supply.saleAmount), 800_000_000n * 10n ** 18n);
+  assert.equal(BigInt(supply.totalSupply), 1_000_000_000n * 10n ** 18n);
+  const row = buildProofRows(realHashes).find((r) => r.id === "mainnet-supply");
+  assert.equal(row?.status, "testnet");
+  const all: { step: string; status: string; hash: string }[] = evidence(dir, "transactions.json");
+  assert.deepEqual(row.receipts.map((r) => r.hash), ["create", "finalize", "launch"].map((step) => all.find((t) => t.step === step && t.status === "ok")?.hash));
+  assert.match(row.claim, /800 million of 1 billion/);
+  assert.match(row.note!, /Our fork, not Four\.meme production/);
+});
+
+test("the test on Four.meme's own contracts is not shown as a testnet run or an approval", () => {
+  const row = buildProofRows(realHashes).find((r) => r.path?.endsWith("OpenFourOfficialCore.fork.t.sol"));
+  assert.equal(row?.status, "tests");
+  assert.match(row.note!, /not that Four\.meme approved/);
 });

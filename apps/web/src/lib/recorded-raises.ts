@@ -1,6 +1,6 @@
 import type { Address } from "viem";
 import large from "../data/flap-run-14.json" with { type: "json" };
-import modules from "../data/openfour-run-22.json" with { type: "json" };
+import supply from "../data/openfour-run-25.json" with { type: "json" };
 import { currentRuns, type CurrentRun } from "./current-runs.ts";
 import { flapDemo } from "./flap-demo.ts";
 
@@ -46,9 +46,9 @@ export const recordedRaises: RecordedRaise[] = [
   currentRaise,
   oversubscribedRaise,
   {
-    address: modules.launcher as Address, name: modules.name, symbol: modules.symbol, version: modules.version,
-    outcome: "Launched", state: 4, minRaise: BigInt(modules.minRaise), contributorCount: 3n, note: "Run 22 · OpenFour fork, our modules",
-    fork: { token: modules.token as Address, pool: "0xa0640fc98751C5509CB870219aD052294E58a291" },
+    address: supply.launcher as Address, name: supply.name, symbol: supply.symbol, version: supply.version,
+    outcome: "Launched", state: 4, minRaise: BigInt(supply.minRaise), contributorCount: 3n, note: "Run 25 · OpenFour fork, our modules",
+    fork: { token: supply.token as Address, pool: supply.pool as Address },
   },
   largeRaise,
   {

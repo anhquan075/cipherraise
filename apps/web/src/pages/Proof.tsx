@@ -138,7 +138,7 @@ export function Proof() {
 
   const section = SECTIONS.find((s) => s.status === active) ?? SECTIONS[0];
   const rows = ROWS.filter((r) => r.status === section.status);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(() => rows.findIndex((r) => r.id && r.id === params.get("row")) >= FIRST_ROWS);
 
   return (
     <div className="section-pad-tight">
