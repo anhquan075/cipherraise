@@ -1,0 +1,17 @@
+testnet-run-25-mainnet-supply: gas, input size and logs of each encrypted step, wallet against wallet
+
+wrap (0xbf376c7a): 3 wallets, 3 compared, no unexplained difference
+  gas used 370,903 to 370,903, input 68 bytes
+  first in its block: 3 at 370,271 gas without the cost of the input bytes
+contribute (0xde642119): 3 wallets, 2 compared, no unexplained difference
+  gas used 1,265,908 to 1,322,768, input 452 bytes
+  first in the raise: 1 at 1,317,732 gas without the cost of the input bytes
+  first in its block: 2 at 1,260,884 gas without the cost of the input bytes
+claimTo (0xa262f5f8): 3 wallets, 3 compared, no unexplained difference
+  gas used 504,655 to 504,655, input 36 bytes
+  first in its block: 3 at 504,223 gas without the cost of the input bytes
+claimLeftoverTo (0x049d55c7): 3 wallets, 3 compared, no unexplained difference
+  gas used 478,709 to 478,709, input 36 bytes
+  first in its block: 3 at 478,277 gas without the cost of the input bytes
+
+The input bytes are ciphertext, so their cost varies at random. Position in the block or the raise is public.

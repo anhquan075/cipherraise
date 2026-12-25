@@ -1,0 +1,17 @@
+testnet-run-14-large-crowd: gas, input size and logs of each encrypted step, wallet against wallet
+
+wrap (0xbf376c7a): 50 wallets, 50 compared, no unexplained difference
+  gas used 372,431 to 372,447, input 68 bytes
+  first in its block: 20 at 371,803 gas without the cost of the input bytes
+  any other: 30 at 371,799 gas without the cost of the input bytes
+contribute (0xde642119): 50 wallets, 49 compared, no unexplained difference
+  gas used 1,330,049 to 1,369,873, input 452 bytes
+  first in the raise: 1 at 1,364,825 gas without the cost of the input bytes
+  first in its block: 24 at 1,325,077 gas without the cost of the input bytes
+  any other: 25 at 1,325,073 gas without the cost of the input bytes
+claimTo (0xa262f5f8): 50 wallets, 50 compared, no unexplained difference
+  gas used 511,896 to 511,912, input 36 bytes
+  first in its block: 14 at 511,480 gas without the cost of the input bytes
+  any other: 36 at 511,476 gas without the cost of the input bytes
+
+The input bytes are ciphertext, so their cost varies at random. Position in the block or the raise is public.

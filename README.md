@@ -19,7 +19,7 @@ A public presale shows everyone how much each wallet put in, and a raise that fa
 
 - **A failed raise keeps its total sealed.** The contract compares the money and the number of wallets with their minimums while both are encrypted. If either falls short, it publishes a zero and everyone can claim a refund. This ran with [too little money](evidence/testnet-run-17-sealed-refund/transactions.md) and with [too few wallets](evidence/testnet-run-18-sealed-crowd-miss/transactions.md).
 - **Privacy continues after the launch.** Token shares and dividends are encrypted too. In [Run 23](evidence/testnet-run-23-dividends/) one wallet bought and sold the token on its real Flap pool, the [trading tax reached the vault](https://testnet.bscscan.com/tx/0x132a665d5ef22b75d944980a1ae44c86cb60e451264ef82e87905ecc74be9d55), and all five contributors claimed a dividend.
-- **It handles a crowd.** [Fifty wallets](evidence/testnet-run-14-large-crowd/transactions.md) joined one raise and all claimed their shares. Each step cost [about the same gas as with five](docs/gas-table.md).
+- **It handles a crowd.** [Fifty wallets](evidence/testnet-run-14-large-crowd/transactions.md) joined one raise and all claimed their shares. Each step cost [about the same gas as with five](docs/gas-table.md), and [gas and logs did not tell the amounts apart](docs/limits.md#gas-and-logs-did-not-tell-amounts-apart).
 
 The wallets in these runs were ours and ran by script. To look around yourself:
 

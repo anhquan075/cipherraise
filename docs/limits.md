@@ -72,6 +72,19 @@ Wrapping the plain quote token into the confidential one shows the wrapped amoun
 
 Which wallets sent to a raise and when, who claims to whom (also with `claimTo` or a relayed claim), the total, the launch and all trading after it.
 
+### Gas and logs did not tell amounts apart
+
+We compared what the chain shows for each wallet in eight recorded runs: gas used, input size, and the order and size of the logs. Every wallet contributed a different amount. In [Run 14](../evidence/testnet-run-14-large-crowd/gas-and-logs.txt), 49 of the 50 contributions cost the same to within 4 gas once the cost of the random ciphertext bytes is taken off, with the same 48 logs. Two public things explain what is left:
+
+- **First in the block, 4 gas more.** The first encrypted transaction in a block costs 4 gas more, whatever it does. The wraps show it too, and all 50 wrapped the same amount.
+- **First in the raise, about 40,000 to 57,000 gas more.** The first contribution also does one-time setup. In Run 14 that added one log, for encrypting a public zero.
+
+Claims, refunds and dividends matched in the same way. The other runs are 16, 17, 18, 19 and 23 on Flap `v3.3.0`, and 22 and 25 on `openfour-v1.5.0`. Each has its own `gas-and-logs.txt`. Repeat it with `npx tsx scripts/check-step-uniformity.ts evidence/testnet-run-14-large-crowd`.
+
+- Every contribution compared was accepted. A refused one, above the wallet limit, was not compared on chain. A local test shows that it emits the same events.
+- A second contribution from the same wallet takes a different path. Anyone can already see that it is the second.
+- The wallets were ours and ran by script. The check covers these three signals, not timing or how people behave.
+
 ### The auditor learns more than contributions
 
 A creator may name one auditor at creation (`initialize`). The auditor can decrypt each running contribution (`_grantContribAcl`). A refund replaces the record with an encrypted zero that the auditor can also read (`refund`). It receives no direct grant on claimed shares or dividends, but can calculate entitlements using public figures.

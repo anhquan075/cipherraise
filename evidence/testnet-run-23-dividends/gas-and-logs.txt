@@ -1,0 +1,20 @@
+testnet-run-23-dividends: gas, input size and logs of each encrypted step, wallet against wallet
+
+wrap (0xbf376c7a): 5 wallets, 5 compared, no unexplained difference
+  gas used 372,447 to 372,447, input 68 bytes
+  first in its block: 5 at 371,803 gas without the cost of the input bytes
+contribute (0xde642119): 5 wallets, 4 compared, no unexplained difference
+  gas used 1,273,592 to 1,313,376, input 452 bytes
+  first in the raise: 1 at 1,308,316 gas without the cost of the input bytes
+  first in its block: 4 at 1,268,568 gas without the cost of the input bytes
+claimTo (0xa262f5f8): 5 wallets, 5 compared, no unexplained difference
+  gas used 516,779 to 516,779, input 36 bytes
+  first in its block: 5 at 516,347 gas without the cost of the input bytes
+dividend (0x4e71d92d): 4 wallets, 4 compared, no unexplained difference
+  gas used 678,908 to 678,908, input 4 bytes
+  first in its block: 4 at 678,844 gas without the cost of the input bytes
+dividend (0xd38bd27a): 1 wallets, 0 compared, nothing to compare with
+  gas used 711,432 to 711,432, input 292 bytes
+  first in its block: 1 at 708,644 gas without the cost of the input bytes
+
+The input bytes are ciphertext, so their cost varies at random. Position in the block or the raise is public.
