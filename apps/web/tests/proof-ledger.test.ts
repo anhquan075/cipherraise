@@ -264,3 +264,16 @@ test("the test on Four.meme's own contracts is not shown as a testnet run or an 
   assert.equal(row?.status, "tests");
   assert.match(row.note!, /not that Four\.meme approved/);
 });
+
+test("the gas row cites Run 14 contributions and claims, and matches the recorded comparison", () => {
+  const dir = "testnet-run-14-large-crowd";
+  const row = buildProofRows(realHashes).find((r) => r.id === "gas-and-logs");
+  assert.equal(row?.status, "testnet");
+  const all: { step: string; status: string; hash: string }[] = evidence(dir, "transactions.json");
+  assert.deepEqual(row.receipts.map((r) => r.hash),
+    ["wallet1.contribute", "wallet50.contribute", "wallet1.claimTo", "wallet50.claimTo"].map((step) => all.find((t) => t.step === step && t.status === "ok")?.hash));
+  const compared = readFileSync(new URL(`../../../evidence/${dir}/gas-and-logs.txt`, import.meta.url), "utf8");
+  assert.match(compared, /contribute \(0x\w{8}\): 50 wallets, 49 compared, no unexplained difference/);
+  assert.match(row.claim, /49 of 50 contributions/);
+  assert.match(row.note!, /accepted contributions only/i);
+});

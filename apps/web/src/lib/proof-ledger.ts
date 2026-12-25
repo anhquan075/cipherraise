@@ -299,6 +299,17 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
+    id: "gas-and-logs",
+    title: "Gas and logs did not tell amounts apart",
+    claim: "Fifty wallets sent different amounts, and 49 of 50 contributions matched: the same logs, and gas within 4 units once the random ciphertext bytes are taken off. The other was the raise's first, which also pays for setup.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Wallet 1 contributes", "run14.wallet1.contribute"], ["Wallet 50 contributes", "run14.wallet50.contribute"], ["Wallet 1 claims", "run14.wallet1.claimTo"], ["Wallet 50 claims", "run14.wallet50.claimTo"]],
+      note: "Run 14 · v3.2.0 · Seven later runs on the current versions agree. Accepted contributions only, from our scripted wallets. It does not cover timing. docs/limits.md has the method.",
+    },
+  },
+  {
     id: "auditor-read",
     title: "Named auditor read the contributions",
     claim: "On the Auditor page, the named auditor decrypted all three contributions exactly. A contributor who was not the auditor could not.",
