@@ -1,0 +1,6 @@
+pass: a new wallet opens the link and is told the amount is not shared with it
+pass: the contributor shares for one day · 0x20c5a48bc68b466c8d25c3b175f7a33710ba15596d31355bcd87a0ed86ce781c
+pass: the new wallet decrypts the amount, and it matches the contributor's own page
+pass: the contributor stops sharing · 0x5e6beefb2604877d96682d39c00d8535ac126f6198acfbf42bf60467ad94a33c
+pass: the open page cannot decrypt again
+pass: after a reload the amount is encrypted again

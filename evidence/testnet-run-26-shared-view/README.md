@@ -12,6 +12,8 @@ Recorded 26 Dec 2026 on BSC Testnet (chain 97) by `scripts/share-view-live.ts`. 
 
 `checks.txt` is the script's own output.
 
+The same steps then ran through [the live site](https://cipherraise.vercel.app) with `scripts/share-view-browser.ts`, in two separate browsers: [share](https://testnet.bscscan.com/tx/0x20c5a48bc68b466c8d25c3b175f7a33710ba15596d31355bcd87a0ed86ce781c), decrypt, [stop](https://testnet.bscscan.com/tx/0x5e6beefb2604877d96682d39c00d8535ac126f6198acfbf42bf60467ad94a33c). `live-site.txt` has the output. Both browsers used the site's temporary wallet, so no wallet extension was tested.
+
 **How we know the refusals are Zama's.** The SDK checks the chain first and stops by itself when there is no share. That would prove nothing, because a viewer could remove those checks. The script answers them falsely on purpose, so the request reaches Zama. Only the answer `not_allowed_on_host_acl` counts as a refusal. An outage fails the check. The same request succeeds while the share is active.
 
 What this does not show:
