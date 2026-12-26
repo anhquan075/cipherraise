@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "kind": "launcher-ui",
+  "artifactId": "cipherraise-launcher-detail",
+  "name": "CipherRaise",
+  "chainId": 97,
+  "factoryAddress": "0xb482E57d49991891b1fc01f4060D0474d13c1Ce0",
+  "configContract": "launcher-detail/v1",
+  "surfaces": ["launcher-ui"],
+  "entry": "Component.tsx",
+  "reads": {
+    "state": { "functionName": "state", "returns": "uint256" },
+    "deadline": { "functionName": "saleDeadline", "returns": "uint256" },
+    "minRaise": { "functionName": "minRaise", "returns": "uint256" },
+    "hardCap": { "functionName": "hardCap", "returns": "uint256" },
+    "minWallets": { "functionName": "minContributors", "returns": "uint256" },
+    "total": { "functionName": "revealedTotal", "returns": "uint256" },
+    "quote": { "functionName": "cQuote", "returns": "address" },
+    "token": { "functionName": "launchedToken", "returns": "address" }
+  }
+}
