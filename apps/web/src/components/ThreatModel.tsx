@@ -89,7 +89,7 @@ const LIMITS: { title: string; detail: string }[] = [
   {
     title: "One price, not an auction",
     detail:
-      "The opening price is the total raised divided by the pool tokens. Everyone pays that one price and gets a pro-rata share.",
+      "The opening price is the total raised divided by the pool tokens. Everyone pays that one price and gets a pro-rata share. If the creator keeps some tokens, contributors pay more than the pool price.",
   },
   {
     title: "About 18.4 trillion units",

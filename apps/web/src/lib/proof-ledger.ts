@@ -11,6 +11,7 @@ import crowd from "../data/flap-crowd-runs.json" with { type: "json" };
 import visitor from "../data/visitor-check.json" with { type: "json" };
 import large from "../data/flap-run-14.json" with { type: "json" };
 import audited from "../data/flap-run-15.json" with { type: "json" };
+import sharedView from "../data/shared-view.json" with { type: "json" };
 import modules from "../data/openfour-run-13.json" with { type: "json" };
 import twentyTwo from "../data/openfour-run-22.json" with { type: "json" };
 import twentyFive from "../data/openfour-run-25.json" with { type: "json" };
@@ -215,6 +216,7 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
   }
   for (const [step, hash] of Object.entries(large.txHashes)) hashes[`run14.${step}`] = hash;
   for (const [step, hash] of Object.entries(audited.txHashes)) hashes[`run15.${step}`] = hash;
+  for (const [step, hash] of Object.entries(sharedView.txHashes)) hashes[`share.${step}`] = hash;
   hashes["visitor.create"] = visitor.createTx;
   hashes["visitor.contribute"] = visitor.contributeTx;
   for (const run of ["run11", "run12"] as const) {
@@ -318,6 +320,28 @@ export const PROOF_SPECS: ProofSpec[] = [
       kind: "tx",
       receipts: [["Create with auditor", "run15.A.create"], ["Wallet A contributes", "run15.A.contribute"], ["Wallet B contributes", "run15.B.contribute"], ["Wallet C contributes", "run15.C.contribute"]],
       note: "Run 15 · One operator, four scripted browser wallets. The amounts were compared in our test. Receipts cannot prove a private read.",
+    },
+  },
+  {
+    id: "shared-view",
+    title: "One amount shared, then taken back",
+    claim: "A contributor let one new wallet read their amount. That wallet read it exactly, could not open anyone else's, and was refused again after the contributor stopped sharing.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Share for one day", "share.start"], ["Stop sharing", "share.stop"]],
+      note: "26 Dec 2026 · Run 23 · Two scripted wallets of ours. Zama's service gave the refusals, 3 seconds after the stop. The amounts were compared in our test. Stopping cannot erase what a viewer already read.",
+    },
+  },
+  {
+    id: "one-price",
+    title: "Contributors paid the pool's opening price",
+    claim: "In five launches, contributors paid the same price per token that the Flap pool opened at. The first outside buyer got no better price than they did.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Run 14", "run14.launch"], ["Run 15", "run15.C.launch"], ["Run 16", "run16.launch"], ["Run 19", "run19.launch"], ["Run 23", "run23.launch"]],
+      note: "Read from public pool reserves by check-launch-price.ts. Before trading tax and fees. If the creator keeps a share of the tokens, contributors pay more than the pool price, and the raise page says how much.",
     },
   },
   {

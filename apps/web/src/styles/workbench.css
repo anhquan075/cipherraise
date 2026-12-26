@@ -881,3 +881,19 @@
   padding: 0;
   list-style: none;
 }
+
+/* ---------- Sharing one amount ---------- */
+.shared-page { max-width: 48rem; }
+/* The link is a flex box, so the address inside it needs permission to shrink before it can wrap. */
+.shared-page .raise-mono > span { min-width: 0; overflow-wrap: anywhere; }
+.share-amount summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: 44px;
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.share-amount summary:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.share-amount[open] summary { margin-bottom: var(--space-sm); }

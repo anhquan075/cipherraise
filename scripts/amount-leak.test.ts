@@ -97,6 +97,10 @@ test("an amount equal to a public value is flagged as ambiguous", () => {
 
 test("only the access-control refusal counts as refused", () => {
   assert.equal(classifyDecrypt({ ok: false, error: new Error("User 0x1 is not entitled to decrypt handle") }), "refused");
+  // The relayer's answer to a wallet nobody shared with, seen live on 26 Dec 2026.
+  assert.equal(classifyDecrypt({ ok: false, error: new Error("Delegated user decryption: Relayer API error [not_allowed_on_host_acl]: Not allowed on host ACL") }), "refused");
+  // The SDK's own check on the reader's computer. It is not Zama's answer, so it proves nothing.
+  assert.equal(classifyDecrypt({ ok: false, error: new Error("Delegate 0x1 is not delegated by 0x2 to user decrypt handle 0x3 on contract 0x4!") }), "inconclusive");
   assert.equal(classifyDecrypt({ ok: false, error: new Error("429 Too Many Requests") }), "inconclusive");
   assert.equal(classifyDecrypt({ ok: false, error: "relayer timeout" }), "inconclusive");
   assert.equal(classifyDecrypt({ ok: true }), "decrypted");

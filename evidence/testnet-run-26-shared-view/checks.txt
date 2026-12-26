@@ -1,0 +1,8 @@
+pass: before sharing, the viewer is refused · Zama refused
+pass: the contributor shares for one day · 0xcdfd0eb30f86d99d21084eb7788ca6c8a9b01a6a1fd3ad5eb7d4b9558897da18
+pass: the viewer reads the same amount as the contributor · decrypted after 3 s
+pass: the same request with the SDK's own checks forged also works while the share is active · decrypted
+pass: the viewer is refused on another contributor · Zama refused
+pass: the viewer cannot use this share to open another contributor's amount · Zama refused
+pass: the contributor stops sharing · 0x7732d5a289ba85c06f431b8ed4427ecca8715cb23d4f12cd470f3445d8712498
+pass: after that, the viewer is refused · Zama refused, 3 s after the transaction confirmed

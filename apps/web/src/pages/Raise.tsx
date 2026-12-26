@@ -14,6 +14,7 @@ import { RaiseActions } from "../components/RaiseActions";
 import { RaiseTimeline } from "../components/RaiseTimeline";
 import { ContributeSteps } from "../components/ContributeSteps";
 import { MyAmount } from "../components/MyAmount";
+import { ShareAmount } from "../components/ShareAmount";
 import { PrivacyMap } from "../components/PrivacyMap";
 import { RaiseNextStep } from "../components/RaiseNextStep";
 import { ClaimPanel } from "../components/ClaimPanel";
@@ -60,7 +61,10 @@ function ClaimGuide({ raise }: { raise: RaiseSnapshot }) {
         <li aria-current={address && !checked ? "step" : undefined}>
           <strong>Check your contribution</strong>
           {address ? (
-            <MyAmount raise={raise} onChecked={() => setChecked(true)} />
+            <>
+              <MyAmount raise={raise} onChecked={() => setChecked(true)} />
+              <ShareAmount raise={raise} owner={address} />
+            </>
           ) : (
             <span className="row-wrap meta-txt"><Signature size={16} aria-hidden="true" />Sign to read in this browser</span>
           )}
@@ -530,6 +534,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                 {userAddr && (
                   <RaiseBlock title="Your balances" privacy="locked">
                     <MyAmount key={`${raise.address}:${userAddr}:${refundHash}`} raise={raise} />
+                    <ShareAmount key={`share:${userAddr}`} raise={raise} owner={userAddr} />
                     {raise.state === 2 && <PayoutCheck raise={raise} kind="refund" lastHash={refundHash} />}
                   </RaiseBlock>
                 )}

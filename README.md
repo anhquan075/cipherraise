@@ -15,11 +15,12 @@
 
 ## Your amount stays encrypted, even if the raise fails
 
-A public presale shows everyone how much each wallet put in, and a raise that falls short shows by how much. CipherRaise adds up contributions while they are encrypted, then launches the token. Three things to check on BSC Testnet:
+A public presale shows everyone how much each wallet put in, and a raise that falls short shows by how much. CipherRaise adds up contributions while they are encrypted, then launches the token. Four things to check on BSC Testnet:
 
 - **A failed raise keeps its total sealed.** The contract compares the money and the number of wallets with their minimums while both are encrypted. If either falls short, it publishes a zero and everyone can claim a refund. This ran with [too little money](evidence/testnet-run-17-sealed-refund/transactions.md) and with [too few wallets](evidence/testnet-run-18-sealed-crowd-miss/transactions.md).
 - **Privacy continues after the launch.** Token shares and dividends are encrypted too. In [Run 23](evidence/testnet-run-23-dividends/) one wallet bought and sold the token on its real Flap pool, the [trading tax reached the vault](https://testnet.bscscan.com/tx/0x132a665d5ef22b75d944980a1ae44c86cb60e451264ef82e87905ecc74be9d55), and all five contributors claimed a dividend.
 - **It handles a crowd.** [Fifty wallets](evidence/testnet-run-14-large-crowd/transactions.md) joined one raise and all claimed their shares. Each step cost [about the same gas as with five](docs/gas-table.md), and [gas and logs did not tell the amounts apart](docs/limits.md#gas-and-logs-did-not-tell-amounts-apart).
+- **Contributors pay the price the pool opens at.** Half the tokens go to the Flap pool with the money raised, and contributors share the other half for the same money. In [Run 23](evidence/testnet-run-23-dividends/) both prices came to 5.1429 test USD per million tokens, and [five launches](https://cipherraise.vercel.app/proof?row=one-price) match on chain. A creator share raises the contributors' price, and the raise page says by how much.
 
 The wallets in these runs were ours and ran by script. To look around yourself:
 
@@ -49,7 +50,7 @@ CipherRaise is entered for the Flap, Four.meme and Zama tracks. Every private am
 | Four.meme | Execution, tests and security reasoning, 15% | [CI runs](https://github.com/anhquan075/cipherraise/actions) · [how to run the tests](#tests) · [security properties](docs/architecture.md#key-contract--security-properties) |
 | Four.meme | User experience, 10% | [Sandbox tour](https://cipherraise.vercel.app/sandbox?tour=1), no wallet needed |
 | Zama | Is confidentiality essential? | With public amounts, anyone could copy or front-run large contributors, and a failed raise would expose its total. [Compare both views](https://cipherraise.vercel.app/sandbox?tour=1) |
-| Zama | What stays encrypted, and who can decrypt it? | [Table below](#what-stays-encrypted-and-who-can-decrypt-it) · [named auditor test](https://cipherraise.vercel.app/proof?row=auditor-read) |
+| Zama | What stays encrypted, and who can decrypt it? | [Table below](#what-stays-encrypted-and-who-can-decrypt-it) · [named auditor test](https://cipherraise.vercel.app/proof?row=auditor-read) · [sharing one amount, then stopping](evidence/testnet-run-26-shared-view/) |
 | Zama | Does it work end to end on BSC Testnet? | [Evidence](#evidence), including a [50-wallet run](evidence/testnet-run-14-large-crowd/) |
 | Zama | Is it ready for mainnet? | Not yet. [What blocks it and what comes next](docs/mainnet-readiness.md) |
 
@@ -130,7 +131,7 @@ Earlier raises keep the code they were created with. [What earlier versions reve
 
 | Value | Encrypted on chain | Who can decrypt it |
 | :--- | :--- | :--- |
-| Your contribution | Yes | You, and the auditor if the creator named one before the raise opened |
+| Your contribution | Yes | You, the auditor if the creator named one before the raise opened, and any wallet you [share it with](https://cipherraise.vercel.app/proof?row=shared-view) until the date you set |
 | Your refund, token shares, dividends and returned quote | Yes | You. A named auditor can also decrypt refunds and calculate shares and dividends from public figures |
 | Pool total | Until a successful close | Everyone after a successful close. If the raise fails, nobody: it is never opened |
 | Number of wallets counted toward the minimum crowd | Yes | Nobody. The contract only compares it with the minimum |
@@ -157,6 +158,7 @@ Open the URL Vite prints. Sandbox and Proof need no keys. For a new raise, use a
 pnpm exec tsx apps/web/scripts/check-recorded-runs.ts
 pnpm exec tsx apps/web/scripts/check-source-coverage.ts
 pnpm exec tsx apps/web/scripts/check-demo-targets.ts
+pnpm exec tsx apps/web/scripts/check-launch-price.ts
 ```
 
 The first command reads Runs 4, 7, 10, 17, 22 and 23 back from the chain, including the trades in the launched Flap pools, the original Run 7 factory event and the zero that Run 17 published in place of its total. It reconciles the public OpenFour budgets against spend, rewrapped quote and rounding residue. It also checks sampled permissions, not private amounts.
@@ -165,7 +167,9 @@ The second follows factory pointers and compares [deployment records](contracts/
 
 The staged [Flap launcher v3.2.0](https://repo.sourcify.dev/97/0x86D21a4461D2e94282b0952E8eb547Fc47bC3c30) (`match`, block `149782623`, preserving legacy `_packedFlags` for `v3.0.0` proxies) and [vault v2.1.1](https://repo.sourcify.dev/97/0xF28E54aad9b8fC65732dD342A93Bbf6ca2Bd5D02) (`exact_match`) are verified on Sourcify. Neither is active on the legacy `v3.0.0` beacons. Only Flap's Guardian can change the beacon targets. The new vault caps each sync at the remaining capacity of both the vault and the wrapper. Do not activate the superseded v2.1.0 vault.
 
-The last command simulates creation for two Flap and three OpenFour presets. Add `--snapshot` to replay [the recorded block](apps/web/src/data/preset-checks.json) with a historical `BSC_TESTNET_RPC_URL`. A simulation does not reserve a salt or deploy a token.
+The third command simulates creation for two Flap and three OpenFour presets. Add `--snapshot` to replay [the recorded block](apps/web/src/data/preset-checks.json) with a historical `BSC_TESTNET_RPC_URL`. A simulation does not reserve a salt or deploy a token.
+
+The last command compares what contributors paid per token in five launches with the first reserves their Flap pools reported.
 
 ### Tests
 
@@ -191,6 +195,6 @@ For the browser tests, build the web app, run `pnpm --filter @cipherraise/web ex
 
 The app also includes an opt-in **Nym app-RPC routing** toggle with a 4-part JSON report (`/visible`, covering app-originated RPC reads only — wallet-extension broadcasts use the wallet's own RPC) and **WebCrypto PBKDF2+AES-GCM stealth keystores** for `claimTo` / `claimToWithSig` across share, dividend, and OpenFour returned-quote claims, plus an in-memory stealth balance viewer on `/wallet`. See [docs/limits.md](docs/limits.md) for the `Claimed(contributor, recipient)` and gas-funding boundaries.
 
-Uniform-price auction feasibility spike: NO-GO pre-deadline (Flap `poolToken + distribution.amount == totalSupply` coupling). Nym routing check: [nym-routing-report.json](evidence/nym-routing-report.json) comes from a strict-CSP Playwright run that shows no direct app RPC calls in Nym mode. A separate [live mixnet run](evidence/nym-live-routing-report.json) connected the tunnel, routed 20 app reads and sent 0 direct RPC requests. The Run 10 on-chain check did not finish over the mixnet, so this shows routing works, not that every page does. The cause was ours: one 60-second limit covered the whole check, and the app then cancelled its own queued reads. Reads made together now share one request and a check has its own five-minute limit. No live mixnet run has repeated the check since.
+Nym routing check: [nym-routing-report.json](evidence/nym-routing-report.json) comes from a strict-CSP Playwright run that shows no direct app RPC calls in Nym mode. A separate [live mixnet run](evidence/nym-live-routing-report.json) connected the tunnel, routed 20 app reads and sent 0 direct RPC requests. The Run 10 on-chain check did not finish over the mixnet, so this shows routing works, not that every page does. The cause was ours: one 60-second limit covered the whole check, and the app then cancelled its own queued reads. Reads made together now share one request and a check has its own five-minute limit. No live mixnet run has repeated the check since.
 
 The [Flap interfaces and base contracts](contracts/src/flap/) are vendored from [FlapPoolLaunchVaultExample](https://github.com/flap-sh/FlapPoolLaunchVaultExample/tree/29334f689774f6b3a39720b3fc802ab0d6a61718). Third-party licenses and marks remain with their owners.

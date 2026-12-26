@@ -1,5 +1,5 @@
 import type { ZamaSDK } from "@zama-fhe/sdk";
-import type { Address, Hex, PublicClient, WalletClient } from "viem";
+import { parseAbi, type Address, type Hex, type PublicClient, type WalletClient } from "viem";
 import { BSC_TESTNET_RPC } from "./contracts";
 import { getRpcMode } from "./nym-transport";
 
@@ -110,6 +110,49 @@ export async function decryptUserHandles(
     out.set(handle, BigInt(value));
   }
   return out;
+}
+
+/** Zama's access-control contract on BSC Testnet, the same address the SDK uses. */
+const ZAMA_ACL: Address = "0x9Adac873Ae2f737AF011f0778305Cff0B220ac36";
+
+type ShareCall = { publicClient: PublicClient; walletClient: WalletClient; launcher: Address; viewer: Address };
+
+/**
+ * Lets `viewer` decrypt whatever the connected wallet can decrypt on this raise, until the given time. Zama records it
+ * in a public transaction, so both addresses are visible.
+ */
+export async function shareReading({ publicClient, walletClient, launcher, viewer, until }: ShareCall & { until: Date }): Promise<Hex> {
+  const sdk = await buildSdk(publicClient, walletClient);
+  return (await sdk.delegations.delegateDecryption({ contractAddress: launcher, delegateAddress: viewer, expirationDate: until })).txHash;
+}
+
+/** Ends a share early. The viewer keeps whatever they already read. */
+export async function stopSharing({ publicClient, walletClient, launcher, viewer }: ShareCall): Promise<Hex> {
+  const sdk = await buildSdk(publicClient, walletClient);
+  return (await sdk.delegations.revokeDelegation({ contractAddress: launcher, delegateAddress: viewer })).txHash;
+}
+
+/** When the share ends, in seconds. Zero means it was never made, or was stopped. */
+export function sharedUntil({ publicClient, launcher, owner, viewer }: {
+  publicClient: PublicClient; launcher: Address; owner: Address; viewer: Address;
+}): Promise<bigint> {
+  return publicClient.readContract({
+    address: ZAMA_ACL,
+    abi: parseAbi(["function getUserDecryptionDelegationExpirationDate(address delegator, address delegate, address contractAddress) view returns (uint64)"]),
+    functionName: "getUserDecryptionDelegationExpirationDate",
+    args: [owner, viewer, launcher],
+  });
+}
+
+/** Decrypts a contribution that `owner` shared with the connected wallet. The viewer signs and pays no gas. */
+export async function decryptShared({ publicClient, walletClient, launcher, owner, handle }: {
+  publicClient: PublicClient; walletClient: WalletClient; launcher: Address; owner: Address; handle: Hex;
+}): Promise<bigint> {
+  const sdk = await buildSdk(publicClient, walletClient);
+  const values = await sdk.decryption.delegatedDecryptValues([{ encryptedValue: handle, contractAddress: launcher }], owner);
+  const value = values[handle];
+  if (value == null) throw new Error("Missing decryption result");
+  return BigInt(value);
 }
 
 export async function decryptPublicHandleWithRetry(params: {

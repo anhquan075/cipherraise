@@ -87,9 +87,10 @@ export function ambiguousAmounts(amounts: AmountMap, publicValues: bigint[]): st
 
 export type DecryptOutcome = "refused" | "decrypted" | "inconclusive";
 
-// What Zama's relayer says when the access list says no: for a user decryption, and for a public one (seen live on
-// BSC testnet, 19 Dec 2026; the public refusal sits in the `cause` of a generic "Public decryption failed").
-const REFUSALS = [/not entitled to decrypt/i, /is not allowed for public decryption/i];
+// What Zama's relayer says when the access list says no: for a user decryption, for a public one (seen live on BSC
+// testnet, 19 Dec 2026; the public refusal sits in the `cause` of a generic "Public decryption failed"), and for a
+// wallet reading on someone else's behalf (26 Dec 2026).
+const REFUSALS = [/not entitled to decrypt/i, /is not allowed for public decryption/i, /not_allowed_on_host_acl/];
 
 function messagesOf(error: unknown, depth = 0): string[] {
   if (error === undefined || error === null || depth > 5) return [];

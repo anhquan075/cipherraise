@@ -50,6 +50,7 @@ function Pages() {
         <Route path="/guest" element={<Page name="guest" />} />
         <Route path="/raise/:address" element={<Page name="raise" />} />
         <Route path="/auditor/:address?" element={<Page name="auditor" />} />
+        <Route path="/shared/:address/:owner" element={<Page name="shared" />} />
         <Route path="/wallet" element={<Page name="wallet" />} />
         <Route path="/visible" element={<Page name="visible" />} />
         <Route path="/proof" element={<Page name="proof" />} />

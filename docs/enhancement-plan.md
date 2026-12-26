@@ -26,7 +26,7 @@
 | :--- | :--- | :--- |
 | The creator keeps part of the tokens | Contributors pay more per token than the pool price. The page says so and does not claim one price | 1 |
 | The raise took in more than its maximum | The price uses the maximum, not the total | 1 |
-| The named auditor tries to share | Refused. Their access covers every contributor, so sharing it would expose all of them | 2 |
+| The named auditor tries to share | Our page refuses. Their access covers every contributor, so sharing it would expose all of them. Zama's contract itself would allow it, which `docs/limits.md` says | 2 |
 | The sharing period ends, or the contributor stops it | The viewer is refused, and the page says why | 2 |
 | Flap's page opens without a raise address, or a read fails | The page shows a plain message, not an error | 3 |
 
@@ -51,17 +51,17 @@ export interface LaunchPrice {
 export function launchPrice(raise: { revealedTotal: bigint; hardCap: bigint; reservedUnits: bigint }): LaunchPrice | null;
 ```
 
-- [ ] **Step 1: Write the tests**
+- [x] **Step 1: Write the tests**
   - Run 23 (`2571450157n`, cap `3000000000n`, all 500 million shared): `poolQuote === 2571450157n`, `samePrice`, `premiumBps === 0`
   - Run 16 (`4072132245n`, cap `3000000000n`): `poolQuote === 3000000000n`, `samePrice`
   - Creator keeps 20% (`reservedUnits = 400_000_000_000_000n`): `samePrice === false`, `premiumBps === 2500`
   - Nothing launched (`reservedUnits` or `revealedTotal` is `0n`): `null`
-- [ ] **Step 2:** Run `node --test tests/launch-price.test.ts` in `apps/web`. It fails because the module is missing.
-- [ ] **Step 3:** Write `launchPrice`. The tests pass.
-- [ ] **Step 4: Check the chain.** `check-launch-price.ts` reads the launch receipt of Flap Runs 14, 15, 16, 19 and 23. It takes the first `Sync` event of the pool and compares both reserves with `launchPrice`. The two sides must match to the unit after converting decimals. It prints one line per run and exits 1 on any mismatch.
-- [ ] **Step 5: Show it.** Add a row "Price per token" to the launcher card: "Same as the pool's opening price", or "x% above the pool's opening price" when there is a creator share. Before launch, show the price range from the minimum to the maximum raise. Add a Proof entry with id `one-price` below the first eight rows, with the five launch receipts.
-- [ ] **Step 6: Fix the README.** Remove the "Uniform-price auction feasibility spike: NO-GO" sentence. Add one line to the list at the top about the shared price, with the creator-share exception and a link to Run 23.
-- [ ] **Step 7:** Run the web tests, type check, build and browser tests. Commit and push.
+- [x] **Step 2:** Run `node --test tests/launch-price.test.ts` in `apps/web`. It fails because the module is missing.
+- [x] **Step 3:** Write `launchPrice`. The tests pass.
+- [x] **Step 4: Check the chain.** `check-launch-price.ts` reads the launch receipt of Flap Runs 14, 15, 16, 19 and 23. It takes the first `Sync` event of the pool and compares both reserves with `launchPrice`. The two sides must match to the unit after converting decimals. It prints one line per run and exits 1 on any mismatch.
+- [x] **Step 5: Show it.** Add a row "Price per token" to the launcher card: "Same as the pool's opening price", or "x% above the pool's opening price" when there is a creator share. Before launch, show the price range from the minimum to the maximum raise. Add a Proof entry with id `one-price` below the first eight rows, with the five launch receipts.
+- [x] **Step 6: Fix the README.** Remove the "Uniform-price auction feasibility spike: NO-GO" sentence. Add one line to the list at the top about the shared price, with the creator-share exception and a link to Run 23.
+- [x] **Step 7:** Run the web tests, type check, build and browser tests. Commit and push.
 
 **Done when:** the script passes on all five runs and the card and Proof entry are on the live site.
 
@@ -92,7 +92,7 @@ export function sharedUntil(p: { publicClient; launcher: Address; owner: Address
 export function decryptShared(p: { publicClient; walletClient; launcher: Address; owner: Address; handle: Hex }): Promise<bigint>;
 ```
 
-- [ ] **Step 1: Prove it live before building any page.** `share-view-live.ts` uses one scripted Run 23 wallet and a new viewer wallet that holds no BNB. It checks five things in order and writes only pass or fail with the two transaction hashes:
+- [x] **Step 1: Prove it live before building any page.** `share-view-live.ts` uses one scripted Run 23 wallet and a new viewer wallet that holds no BNB. It checks five things in order and writes only pass or fail with the two transaction hashes:
   1. The viewer is refused before sharing.
   2. The contributor shares until a set date.
   3. The viewer decrypts, and the result equals what the contributor decrypts. The script compares in memory and prints neither.
@@ -100,14 +100,14 @@ export function decryptShared(p: { publicClient; walletClient; launcher: Address
   5. The contributor stops sharing, and a viewer with an empty cache is refused. Record how long that took.
 
   **If check 3, 4 or 5 fails, stop this task**, write down what happened in `docs/limits.md`, and do not build the page.
-- [ ] **Step 2: Write the `share-view` tests.** `shareProblem` returns a message for an invalid address, the owner's own address, the launcher's address, the zero address, and an owner who is the raise's auditor. It returns `null` for a normal address. `shareExpiry` adds exactly 1, 7 or 30 days. `sharedPath` round-trips both addresses.
-- [ ] **Step 3:** Run them and see them fail. Write `share-view.ts`. They pass.
-- [ ] **Step 4:** Add the four functions to `zama.ts`. They wrap `sdk.delegations.delegateDecryption`, `revokeDelegation`, `getExpiry` and `sdk.decryption.delegatedDecryptValues`.
-- [ ] **Step 5: Build "Share my amount".** A closed panel under the contributor's own balances, before and after launch: viewer address, 1, 7 or 30 days, a "Share" button, then the link to send, the end date and "Stop sharing". A `<Hint>` says what the viewer can work out and that stopping cannot erase what they saw.
-- [ ] **Step 6: Build `/shared/<launcher>/<owner>`.** It names the raise and the contributor, shows the end date once the viewer connects, and has one button, "Decrypt this amount". It has its own message for: not shared with this wallet, sharing ended, wallet did not contribute, and address not a raise.
-- [ ] **Step 7: Browser tests.** The panel refuses a bad address and an auditor. The viewer page shows each of the four messages. Neither page shows an amount without a signature.
-- [ ] **Step 8:** Add the limits to `docs/limits.md` and `docs/threat-model.md`, the Proof entry `shared-view`, a README row and the evidence folder. Run the leak check on the new folder.
-- [ ] **Step 9:** Run every test. Commit and push. Open both pages on the live site.
+- [x] **Step 2: Write the `share-view` tests.** `shareProblem` returns a message for an invalid address, the owner's own address, the launcher's address, the zero address, and an owner who is the raise's auditor. It returns `null` for a normal address. `shareExpiry` adds exactly 1, 7 or 30 days. `sharedPath` round-trips both addresses.
+- [x] **Step 3:** Run them and see them fail. Write `share-view.ts`. They pass.
+- [x] **Step 4:** Add the four functions to `zama.ts`. They wrap `sdk.delegations.delegateDecryption`, `revokeDelegation`, `getExpiry` and `sdk.decryption.delegatedDecryptValues`.
+- [x] **Step 5: Build "Share my amount".** A closed panel under the contributor's own balances, before and after launch: viewer address, 1, 7 or 30 days, a "Share" button, then the link to send, the end date and "Stop sharing". A `<Hint>` says what the viewer can work out and that stopping cannot erase what they saw.
+- [x] **Step 6: Build `/shared/<launcher>/<owner>`.** It names the raise and the contributor, shows the end date once the viewer connects, and has one button, "Decrypt this amount". It has its own message for: not shared with this wallet, sharing ended, wallet did not contribute, and address not a raise.
+- [x] **Step 7: Browser tests.** The panel refuses a bad address and an auditor. The viewer page shows each of the four messages. Neither page shows an amount without a signature.
+- [x] **Step 8:** Add the limits to `docs/limits.md` and `docs/threat-model.md`, the Proof entry `shared-view`, a README row and the evidence folder. Run the leak check on the new folder.
+- [x] **Step 9:** Run every test. Commit and push. Open both pages on the live site.
 
 **Done when:** all five live checks pass on BSC Testnet and both pages work on the live site.
 
@@ -119,14 +119,14 @@ export function decryptShared(p: { publicClient; walletClient; launcher: Address
 
 - Create `flap-ui/launcher-detail/Component.tsx`, `manifest.json`, `i18n.json` (en, zh, ko), `flap-ui/README.md`, `scripts/flap-ui.test.ts`
 
-**Interface:** `configContract: "launcher-detail/v1"`, chain 97, factory `0xb482E57d49991891b1fc01f4060D0474d13c1Ce0`, one named export `Launcher({ context, messages, host })`. The eight reads allowed by Flap: `state`, `saleDeadline`, `minRaise`, `hardCap`, `minContributors`, `contributorCount`, `revealedTotal`, `launchedToken`.
+**Interface:** `configContract: "launcher-detail/v1"`, chain 97, factory `0xb482E57d49991891b1fc01f4060D0474d13c1Ce0`, one named export `Launcher({ context, messages, host })`. The eight reads allowed by Flap: `state`, `saleDeadline`, `minRaise`, `hardCap`, `minContributors`, `revealedTotal`, `cQuote` (for the currency), `launchedToken`.
 
-- [ ] **Step 1: Write the tests.** The manifest names the current factory from `contracts/deployments/bsc-testnet.json`. Every read exists in `LAUNCHER_ABI` with no arguments. The three languages have the same keys. No text claims anonymity or a Flap approval.
-- [ ] **Step 2:** Run `node --test scripts/flap-ui.test.ts` and see it fail.
-- [ ] **Step 3: Write the component.** It shows the stage, the deadline, both minimums, the maximum and what stays encrypted. The total appears only after a successful close. A failed raise says "The total was never opened". Without an address or a snapshot it shows a plain message. It reads only.
-- [ ] **Step 4: Run Flap's own check** from a clean checkout of `flap-sh/flap-vault-component-template` at `1665d136`: `yarn launcher:check-source <dir>`, then `yarn launcher:package <dir>`. Both must pass.
-- [ ] **Step 5:** Render it with sample data for each stage at desktop and phone width and look at the pictures.
-- [ ] **Step 6:** Write the handoff in `flap-ui/README.md`: the ZIP's SHA-256, chain, factory, one open raise, one launched raise and one failed raise. Commit and push.
+- [x] **Step 1: Write the tests.** The manifest names the current factory from `contracts/deployments/bsc-testnet.json`. Every read exists in `LAUNCHER_ABI` with no arguments. The three languages have the same keys. No text claims anonymity or a Flap approval.
+- [x] **Step 2:** Run `node --test scripts/flap-ui.test.ts` and see it fail.
+- [x] **Step 3: Write the component.** It shows the stage, the deadline, both minimums, the maximum and what stays encrypted. The total appears only after a successful close. A failed raise says "The total was never opened". Without an address or a snapshot it shows a plain message. It reads only.
+- [x] **Step 4: Run Flap's own check** from a clean checkout of `flap-sh/flap-vault-component-template` at `1665d136`: `yarn launcher:check-source <dir>`, then `yarn launcher:package <dir>`. Both must pass.
+- [x] **Step 5:** Render it with sample data for each stage at desktop and phone width and look at the pictures.
+- [x] **Step 6:** Write the handoff in `flap-ui/README.md`: the ZIP's SHA-256, chain, factory, one open raise, one launched raise and one failed raise. Commit and push.
 
 **Done when:** Flap's checker accepts the package and the ZIP is ready to send. A preview link depends on Flap.
 

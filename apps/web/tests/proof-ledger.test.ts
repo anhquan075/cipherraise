@@ -282,3 +282,14 @@ test("the gas row cites Run 14 contributions and claims, and matches the recorde
   assert.match(row.claim, /49 of 50 contributions/);
   assert.match(row.note!, /accepted contributions only/i);
 });
+
+test("the shared price and the shared amount cite their own receipts", () => {
+  const rows = buildProofRows(realHashes);
+  const price = rows.findIndex(row => row.id === "one-price");
+  assert.ok(price >= 8, "the first eight rows stay as they are");
+  assert.deepEqual(rows[price].receipts.map(r => r.hash),
+    ["run14.launch", "run15.C.launch", "run16.launch", "run19.launch", "run23.launch"].map(key => realHashes[key]));
+  const shared = rows.find(row => row.id === "shared-view");
+  const { share, stop } = evidence("testnet-run-26-shared-view", "addresses.json");
+  assert.deepEqual(shared?.receipts.map(r => r.hash), [share, stop]);
+});

@@ -7,6 +7,8 @@ import { LAUNCHER_ABI, RAISE_STATE_LABELS, addressUrl, shortHex } from "../lib/c
 import { formatUnits6 } from "../lib/zama";
 import type { RaiseSnapshot } from "./RaiseStatus";
 import { describeError } from "../lib/friendly-error";
+import { contributorUnits, launchPrice, pricePerMillion } from "../lib/launch-price";
+import { Hint } from "./HintButton";
 
 interface ParsedDescription {
   name?: string;
@@ -49,6 +51,14 @@ export function FlapLauncher({ raise }: { raise: RaiseSnapshot }) {
       ? `${formatEther(BigInt(desc.targetRaise))} ${raise.quoteSymbol}`
       : `${formatUnits6(raise.minRaise)} ${raise.quoteSymbol}`;
 
+  const units = contributorUnits(raise.creatorBps);
+  const launched = launchPrice(raise);
+  const perMillion = (quote: bigint) => formatUnits6(pricePerMillion(quote, units));
+  const price = launched ? perMillion(launched.poolQuote)
+    : raise.minRaise === raise.hardCap ? perMillion(raise.hardCap)
+    : `${perMillion(raise.minRaise)} to ${perMillion(raise.hardCap)}`;
+  const premium = launchPrice({ revealedTotal: raise.hardCap, hardCap: raise.hardCap, reservedUnits: units })?.premiumBps ?? 0;
+
   return (
     <div className="well--raised stack-md" data-testid="flap-launcher-card">
       <div className="row-between">
@@ -69,6 +79,21 @@ export function FlapLauncher({ raise }: { raise: RaiseSnapshot }) {
           <span className="label-txt">Seeded DEX pool ratio</span>
           <span className="num">{ratioPct}</span>
         </div>
+        {raise.state !== 2 && <>
+          <div className="hair-row" data-testid="contributor-price">
+            <span className="label-txt">Price per million tokens</span>
+            <span className="num">{price} {raise.quoteSymbol}</span>
+          </div>
+          <div className="hair-row" data-testid="price-against-pool">
+            <span className="label-txt with-hint">Against the pool
+              <Hint label="About this price">
+                Everyone in the raise pays one price, set by the total. Half the tokens go to the pool with the money, and
+                contributors share the rest. A creator share comes out of their half, so it raises their price.
+              </Hint>
+            </span>
+            <span className="num">{premium === 0 ? "Same as its opening price" : `${premium / 100}% above its opening price`}</span>
+          </div>
+        </>}
         <div className="hair-row">
           <span className="label-txt">Quote adapter / asset</span>
           <span className="num">

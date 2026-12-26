@@ -95,6 +95,17 @@ In [Run 15](../evidence/testnet-run-15-auditor/run.json), the named auditor open
 
 The grant cannot be withdrawn, and the creator may name its own wallet. Leave the field blank unless necessary. Check the auditor shown on Raise before contributing and do not contribute if you do not trust it.
 
+An auditor can also pass its access on. Zama's contract lets any wallet share what it can decrypt on a contract, so an auditor could let another wallet read every contributor's amount. Our page refuses to do this for an auditor, but the contract does not stop it. The share would be a public transaction.
+
+### Sharing your own amount
+
+A contributor can let one wallet read their amount for 1, 7 or 30 days, and stop early. The app uses the delegation in Zama's access-control contract. [Checked on BSC Testnet](../evidence/testnet-run-26-shared-view/) on 26 December 2026. What to know first:
+
+- **It covers one raise contract, not one number.** The viewer can decrypt whatever your wallet can decrypt on that raise. That is your own contribution. They can work out your token share and dividends from it and the public totals.
+- **It is public.** The transaction shows your address, the viewer's address, the raise and the end date. It does not show the amount.
+- **Stopping cannot erase what was read.** It blocks new reads. In our run Zama refused the viewer 3 seconds after the stop.
+- **An app other than ours can share with no end date.** Ours always sets one.
+
 ### A signed vault claim cannot be withdrawn before its deadline
 
 A direct `claim()` does not cancel a signed dividend voucher. The [tax vault](../contracts/src/vault/CrowdTaxVault.sol) advances the nonce only in `claimToWithSig`. Until the deadline, the named relayer can submit the voucher and send newly accrued dividends to the original recipient. The contributor cannot revoke it if they lose access to that address. The [web app](../apps/web/src/components/ClaimPanel.tsx) sets a one-hour deadline. Other tools can set a longer one. This applies to the tax vault, not the launcher's one-time share claim.

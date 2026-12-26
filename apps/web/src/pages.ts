@@ -24,6 +24,7 @@ export const pages = {
   wallet: page(() => import("./pages/Wallet").then(m => m.Wallet)),
   visible: page(() => import("./pages/Visible").then(m => m.Visible)),
   proof: page(() => import("./pages/Proof").then(m => m.Proof)),
+  shared: page(() => import("./pages/Shared").then(m => m.Shared)),
   auditor: page(() => import("./pages/Auditor").then(m => m.Auditor)),
 };
 

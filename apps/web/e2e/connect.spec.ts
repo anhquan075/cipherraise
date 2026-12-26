@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { decodeFunctionData, encodeAbiParameters, encodeFunctionResult, multicall3Abi, parseEther, toFunctionSelector, zeroAddress, type AbiParameter, type Hex } from "viem";
+import { decodeFunctionData, encodeAbiParameters, encodeFunctionResult, multicall3Abi, parseEther, toFunctionSelector, zeroAddress, zeroHash, type AbiParameter, type Hex } from "viem";
 import {
   ADAPTER_ABI, DEPLOYMENTS, ERC20_ABI, ERC20_ADAPTER_ADDRESS, LAUNCHER_ABI, LAUNCHER_FACTORY_ADDRESS, NATIVE_ADAPTER_ADDRESS, PORTAL_ABI,
   PORTAL_ADDRESS, VERIFIED_E2E_RUN1, WBNB_ADDRESS,
@@ -92,6 +92,8 @@ async function mockRaise(page: Page, funding = false, untrusted = false) {
       getLauncher: { launcherFactory: untrusted ? zeroAddress : LAUNCHER_FACTORY_ADDRESS },
       quoteAdapter: funding ? NATIVE_ADAPTER_ADDRESS : ERC20_ADAPTER_ADDRESS,
       cQuote: funding ? DEPLOYMENTS.cipherraise.confidentialWbnbToken : DEPLOYMENTS.cipherraise.confidentialQuoteToken,
+      // This wallet has not contributed.
+      contributions: zeroHash,
       underlyingToken: funding ? WBNB_ADDRESS : DEPLOYMENTS.flap.quoteUsd, balanceOf: chain.balance, allowance: chain.allowance,
     };
     const outputs: readonly AbiParameter[] = abi.find(f => f.name === functionName)!.outputs;
