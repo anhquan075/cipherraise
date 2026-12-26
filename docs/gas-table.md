@@ -134,7 +134,7 @@ Counted by hand on 22 Dec 2026 from the `v3.3.0` source, not measured. Zama's co
 | Vault dividend `claim`, `claimTo`, `claimToWithSig` | the sync above; the same 128-bit multiply and divide; `gt`, `sub` (from the second claim), 2 `select`, 1 encrypted zero; 1 token move | up to 3,517,224 | 17.6% | about 2,507,000 (50%) | `claimTo` and the relayed claim (no tip) yes |
 | `refund` | 1 encrypted zero; 1 token move | 586,064 | 2.9% | about 369,000 (7%) | yes |
 | `abortLaunch` | wrap: 1 token move and 1 encrypted constant; cancelling the unwrap: 1 token move | up to 586,064 | 2.9% | about 531,000 (11%) | yes, 20 Dec and, cancelling, 24 Dec |
-| `abortStalledClose` | none | 0 | 0% | 0 | no, possible from 26 Dec |
+| `abortStalledClose` | none | 0 | 0% | 0 | yes, 26 Dec (39,623 gas) |
 
 - Figures are the most expensive case: balances already set, and a wallet's second contribution or second dividend claim. Each value the library finds unset and replaces with an encrypted zero adds 32 HCU.
 - Zama's table gives no price for checking an encrypted input (`fromExternal` in `contribute`), for access grants, for marking a value publicly decryptable or for checking a decryption signature. They are counted as zero.

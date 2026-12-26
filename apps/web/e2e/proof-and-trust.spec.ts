@@ -26,6 +26,8 @@ test("the dividend run separates public receipts from local checks on Home, Proo
   await expect(page.locator("section", { has: page.getByRole("heading", { name: `${demo.symbol} on BSC Testnet` }) }).getByRole("link", { name: `${demo.symbol} on Flap` })).toHaveAttribute("href", token);
   await page.getByRole("link", { name: "Inspect dividends" }).click();
   await expect(page).toHaveURL("/proof?run=23&step=dividends");
+  // Home stays mounted while the page change animates, and it has the same link.
+  await expect(flap).toHaveCount(1);
   await expect(flap).toHaveAttribute("href", token);
   const trail = page.locator(".receipt-trail");
   await expect(trail).toContainText("5/5");
@@ -393,6 +395,7 @@ test("the proof page separates shown, tested and not-shown claims, and every sho
   }
   await expect(shown).toContainText("No contribution amount appears");
   await expect(shownRows.filter({ hasText: "abortLaunch" }).getByRole("link")).toHaveCount(2);
+  await expect(shownRows.filter({ hasText: "abortStalledClose" }).getByRole("link")).toHaveCount(2);
   await expect(shownRows.filter({ hasText: "OpenFour v1.1 sale and returns" }).getByRole("link")).toHaveCount(4);
   await shownRows.first().getByRole("button").click();
   await expect(shownRows.first().getByRole("link")).toHaveCount(0);
@@ -403,7 +406,7 @@ test("the proof page separates shown, tested and not-shown claims, and every sho
   await page.getByRole("tab", { name: "Not shown yet" }).click();
   await expect(open).toBeVisible();
   await expect(open.locator('a[href*="/tx/"]')).toHaveCount(0);
-  await expect(open).toContainText("abortStalledClose");
+  await expect(open).not.toContainText("abortStalledClose");
   await expect(open).not.toContainText("abortLaunch");
   await expect(open).not.toContainText("leak-check script is planned");
   await expect(open).toContainText("verified on BscScan");

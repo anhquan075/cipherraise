@@ -575,6 +575,16 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
+    title: "Refund after a stalled close",
+    claim: "Seven days after an unfinished close, abortStalledClose enabled a refund and the contributor claimed it.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Abort close", "abortStalledClose"], ["Refund", "abortStalledCloseRefund"]],
+      note: "Flap raise B · We left the close unfinished on purpose. Zama had not failed.",
+    },
+  },
+  {
     title: "OpenFour v1.3 preset sold out",
     claim: "The launch matched the preset. Three wallets claimed shares and unused funds.",
     status: "testnet",
@@ -641,11 +651,6 @@ export const PROOF_SPECS: ProofSpec[] = [
       kind: "none",
       reason: "Staged and Sourcify-verified at 0x86D2…3c30 (block 149782623, tx 0x9338…0f10). Only the Flap Guardian multisig can upgrade the beacon.",
     },
-  },
-  {
-    claim: "A stalled close is cancelled with abortStalledClose and the contributor gets a refund.",
-    status: "open",
-    evidence: { kind: "none", reason: "Raise B's seven-day timeout ends on 26 Dec 2026. No live abort or refund recorded for this path yet." },
   },
   {
     claim: "A wallet from outside the team joins a raise.",

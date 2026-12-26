@@ -349,6 +349,8 @@
         "lp_finalizeUnwrapShare": "0x0e0a188c6bd13267c513c7225626821d2b8d50907ce236fbc82d9d8140b4477f",
         "abortLaunch": "0x43f911ec22f87c58a4d46d18e6b1044d6bb05919af8ba4048d0f675990f84b8d",
         "abortLaunchRefund": "0xb8d67f774183f6774030c91172e40d69601aebdf43e944952a60eb303c0ba93b",
+        "abortStalledClose": "0xb3c251924fcb6588d6b6cfd062520fb2e62c52c353fc9accb05f4225a638ae6b",
+        "abortStalledCloseRefund": "0x2087a766845ede8bedab10d46495b072917d5126e6a54671e59c1b8ee80630ee",
         "ev3_newLauncher": "0x0625ea0125714e65a0a357f55f02a0320a167e7b9b0c42e254503b90f9a97349",
         "ev3_contributeA": "0x0f74f9eeab258987541d204d2f1d308699d7cba25de0a26c41c376b944c747a9",
         "ev3_contributeB": "0x62f57b02f7dbe76b6bc3541c7e0c0ad3fbf1e340a8ec83dee4d6ba6bd68a1d7f",

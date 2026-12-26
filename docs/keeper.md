@@ -38,7 +38,7 @@ LAUNCHER_ADDR=0x... PRIVATE_KEY_FILE=/path/to/key ./node_modules/.bin/tsx script
 | `PRIVATE_KEY_FILE` | Path to a file holding a funded BSC Testnet key. Use this, not `PRIVATE_KEY`. |
 | `KEEPER_STATE_FILE` | Remembers how far the launcher scan got, so a restart does not rescan. |
 | `KEEPER_EXTRA_LAUNCHERS` | Comma-separated launcher addresses to always watch. |
-| `KEEPER_IGNORE_LAUNCHERS` | Comma-separated launcher addresses to skip (defaults to Raise B `0xC48b130D11f284FF9964A63F238cc8E69f71D446` so its stalled-close test on 26 Dec 2026 08:54 UTC is never prematurely finalized). |
+| `KEEPER_IGNORE_LAUNCHERS` | Comma-separated launcher addresses to skip (defaults to Raise B `0xC48b130D11f284FF9964A63F238cc8E69f71D446`, the raise used for the stalled-close test, which ran on 26 Dec 2026 and is now refunding). |
 | `KEEPER_LOOKBACK_DAYS` | How far back the first scan looks when there is no saved cursor (default 7). |
 | `KEEPER_HEALTH_PORT` | Serves `GET /healthz` on this port. |
 | `BSC_TESTNET_RPC_URL` | RPC endpoint. Use an archive node for anything older than about half a day. |

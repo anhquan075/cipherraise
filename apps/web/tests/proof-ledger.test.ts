@@ -120,12 +120,17 @@ test("the app and contract deployment records agree", () => {
   assert.deepEqual(record, JSON.parse(readFileSync(source, "utf8")));
 });
 
-test("the recorded launch abort is distinct from the pending stalled close", () => {
+test("the launch abort and the stalled close each cite their own abort and refund", () => {
   const rows = buildProofRows(realHashes);
   const abort = rows.find((row) => row.claim.includes("abortLaunch"));
   assert.equal(abort?.status, "testnet");
   assert.deepEqual(abort.receipts.map(r => r.hash), [realHashes.abortLaunch, realHashes.abortLaunchRefund]);
-  assert.equal(rows.find((row) => row.claim.includes("abortStalledClose"))?.status, "open");
+  const stalled = rows.find((row) => row.claim.includes("abortStalledClose"));
+  assert.equal(stalled?.status, "testnet");
+  assert.deepEqual(stalled.receipts.map(r => r.hash), [
+    "0xb3c251924fcb6588d6b6cfd062520fb2e62c52c353fc9accb05f4225a638ae6b",
+    "0x2087a766845ede8bedab10d46495b072917d5126e6a54671e59c1b8ee80630ee",
+  ]);
 });
 
 test("the OpenFour fork row cites run 7's launch and all three leftover claims", () => {
