@@ -77,7 +77,7 @@ The site shows this feature only when it knows a factory address. `apps/web/src/
 
 Before a deployment is shown on the site:
 
-1. Record the factory addresses in `price-limit.json`.
+1. Record the factory addresses and the block of the launcher factory in `price-limit.json`.
 2. Teach the keeper about these raises. Today it does not close, finalize or launch them, so someone has to press each step on the page.
 
 ## Checks

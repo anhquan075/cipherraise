@@ -10,6 +10,8 @@ import { splitTotal } from "./recovery.ts";
 const known = (value: string | null | undefined): Address | null => (value && isAddress(value) ? value : null);
 export const PRICE_FACTORY_ADDRESS = known(import.meta.env?.VITE_PRICE_FACTORY ?? record.launcherFactory);
 export const PRICE_VAULT_FACTORY_ADDRESS = known(import.meta.env?.VITE_PRICE_VAULT_FACTORY ?? record.vaultFactory);
+/** The block the factory was deployed at, where a search for its raises starts. */
+export const PRICE_FACTORY_BLOCK: number | null = record.blockNumber;
 export const PRICE_VERSION = record.version;
 
 /** The launcher that asks each wallet for a hidden highest price reports a version like "price-v0.1.0". */
