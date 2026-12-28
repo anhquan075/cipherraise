@@ -23,6 +23,8 @@ FLAP = "src/ConfidentialCrowdLauncher.sol"
 OPEN4 = "src/adapters/OpenFourCrowdLauncher.sol"
 MATH = "src/ShareMath.sol"
 VAULT = "src/vault/CrowdTaxVault.sol"
+PRICE = "src/ConfidentialPriceLauncher.sol"
+LEVELS = "src/PriceLevels.sol"
 
 # name: (file, the line as it is, the line with the bug)
 BUGS = {
@@ -38,6 +40,16 @@ BUGS = {
     "openfour-excess-kept": (OPEN4, "leftoverUnits = units + excessUnits();", "leftoverUnits = units;"),
     "openfour-failed-total-published": (OPEN4, "FHE.select(met, totalRaised, eZero)", "FHE.select(met, totalRaised, totalRaised)"),
     "tax-paid-twice": (VAULT, None, None),
+    "price-maximum-off-by-one": (LEVELS, "FHE.ge(level, k)", "FHE.gt(level, k)"),
+    "price-pool-off-by-one": (LEVELS, "FHE.ge(book.demand[k], poolUnitsAt(low, high, k))", "FHE.gt(book.demand[k], poolUnitsAt(low, high, k))"),
+    "price-crowd-not-required": (LEVELS, "FHE.and(fills, FHE.ge(book.crowd[k], minCrowd))", "FHE.or(fills, FHE.ge(book.crowd[k], minCrowd))"),
+    "price-crowd-counts-losers": (LEVELS, "FHE.and(accepts, counted)", "counted"),
+    "price-whole-demand-opened": (LEVELS, "FHE.select(fills, book.demand[k], units)", "FHE.select(fills, book.demand[0], units)"),
+    "price-wallet-limit-ignored": (PRICE, "FHE.select(ok, amount, eZero)", "amount"),
+    "price-loser-gets-tokens": (PRICE, "FHE.select(FHE.ge(maxLevel[contributor], level), amount, eZero)", "amount"),
+    "price-loser-money-kept": (PRICE, "FHE.sub(contributions[contributor], winning)", "FHE.sub(winning, winning)"),
+    "price-excess-kept": (PRICE, "back = mayLose ? FHE.add(back, part) : part;", "back = mayLose ? back : part;"),
+    "price-whole-demand-enters-the-pool": (PRICE, "return revealedTotal == 0 ? 0 : poolUnitsAt(clearingLevel);", "return revealedTotal;"),
 }
 
 
@@ -48,6 +60,9 @@ SUITE = {
     "counting-unit-above-wallet-limit": "CountedUnitFuzzTest",
     "tax-paid-twice": "TaxVaultFuzzTest",
 }
+
+
+SUITE.update({name: "PriceLimitFuzzTest" for name in BUGS if name.startswith("price-")})
 
 
 def tax_bug(source):

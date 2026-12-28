@@ -1,0 +1,71 @@
+# Hidden price limits (prototype)
+
+- **Status:** 28 Dec 2026. Contracts and tests only. Nothing here is deployed, and no raise on the site uses it.
+- **What it adds:** each wallet sends an encrypted amount and an encrypted maximum price. Everyone who gets tokens pays one price. A wallet whose maximum is below that price gets all of its money back.
+- **Code:** `ConfidentialPriceLauncher.sol`, its factory, and two libraries, `PriceLevels.sol` (the encrypted search for the price) and `PortalLaunch.sol` (the Flap launch call). `v3.3.0` and the raises that use it are unchanged.
+
+## How the price is found
+
+Flap's pool gets 500 million tokens and contributors get 500 million, so one token costs the money that enters the pool divided by 500 million. A price level is therefore a pool size. There are eight, in even steps from `minRaise` (level 0) to `hardCap` (level 7).
+
+1. A wallet stores its maximum level with `setMaxPrice`, then contributes once.
+2. The contract adds the amount to every level the wallet accepts, and counts the wallet there if it sent enough to count.
+3. `close()` picks the highest level whose own demand fills its pool from at least `minContributors` counted wallets.
+4. That level's pool amount goes to Flap. A wallet that accepted the level gets `amount × tokens / demand`, and `amount × (demand − pool) / demand` of its money back. Every other wallet gets its whole amount back with the same `claim`.
+
+If no level fills, everyone takes a full refund.
+
+## What becomes public
+
+| Opened | When |
+|---|---|
+| The level that set the price, and the demand at that level | After `close()`, when a level filled |
+| Two zeros | After `close()`, when none did |
+
+Nothing else is made decryptable: not the total of all wallets, the demand or crowd at any other level, an amount, or a maximum. Only the wallet itself can read its maximum. The auditor, when a raise has one, reads amounts and not maximums.
+
+Observers also learn, without decryption:
+
+- which wallets set a maximum, contributed and claimed, and when;
+- that no level above the opened one filled with enough wallets.
+
+A claim runs the same encrypted operations and emits the same events for a wallet that won and one that lost.
+
+## Measured cost
+
+Measured on Zama's local test contracts (`HCULimit v0.5.0`) with both limits switched on, for a raise with a minimum crowd and an auditor. Zama refuses a transaction above 20,000,000 HCU in total or 5,000,000 along its longest chain of operations. Gas is from the same local run, not from a chain.
+
+| Transaction | HCU | Share of the limit | Longest chain | Share of the limit | Gas |
+|---|---|---|---|---|---|
+| Create | 64 | under 0.1% | 32 | under 0.1% | 1,269,690 |
+| `setMaxPrice` | 0 | 0% | 0 | 0% | 388,409 |
+| Contribute, highest | 4,899,384 | 24.5% | 750,000 | 15% | 2,480,812 |
+| `close` | 2,625,256 | 13.1% | 581,000 | 11.6% | 1,193,000 |
+| `finalize` | 586,064 | 2.9% | 369,032 | 7.4% | 704,482 |
+| `launch` | 217,128 | 1.1% | 217,032 | 4.3% | 7,920,783 |
+| `claim`, won or lost | 5,445,224 | 27.2% | 2,559,064 | 51.2% | 1,059,272 |
+| Dividend claim, second | 3,362,160 | 16.8% | 2,559,064 | 51.2% | 1,110,894 |
+| `abortLaunch` | 586,064 | 2.9% | 531,032 | 10.6% | 453,661 |
+| `refund` | 586,032 | 2.9% | 369,000 | 7.4% | 486,705 |
+
+Zama's kit gives no price for checking an encrypted input, so `setMaxPrice` reads zero.
+
+| Contract | Bytes | Limit |
+|---|---|---|
+| `ConfidentialPriceLauncher` | 23,527 | 24,576 |
+| `PriceLevels` | 3,251 | 24,576 |
+| `PortalLaunch` | 3,018 | 24,576 |
+
+## Limits of this version
+
+- **One contribution per wallet, even a refused one.** An amount above the wallet limit, or above the wallet's balance, comes back or moves nothing, and still uses up the wallet's only try. The contract cannot tell the wallet so without revealing the outcome. An app has to check both first.
+- **Losing wallets wait for the launch.** Their money comes back with `claim` after `launch()`, or with `refund` if the launch is aborted after 24 hours.
+- **Without a minimum crowd, one winner's amount can be opened.** With `minContributors` at 0 a level may have a single winner, and its demand is that wallet's amount. The count is per level, so a minimum of three means three winners.
+- **Two transactions to join.** Zama ties an encrypted input to the wallet that sends it, so the maximum goes to the launcher directly and the money goes through the token.
+- **A deployment needs the two libraries first.** They are linked into the launcher.
+
+## Checks
+
+`test/unit/PriceLimit.t.sol` runs on a fork of BSC Testnet, and `test/fuzz/PriceLimit.t.sol` runs the same tests without a network, random raises compared with a plain-number auction, and the cost limits above. `scripts/seeded-bugs.py` plants ten bugs in this code and requires the random raises to catch each one.
+
+The fork run has not been done yet: it was written where the BSC Testnet RPC could not be reached.

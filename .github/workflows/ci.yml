@@ -28,7 +28,7 @@ jobs:
       # These need no network: they run on a saved copy of the partners' testnet contracts.
       - run: forge test --root contracts --match-path "test/fuzz/*"
 
-  # Plants 12 bugs one at a time and fails if the random tests miss any.
+  # Plants 22 bugs one at a time and fails if the random tests miss any.
   planted-bugs:
     name: Contracts (planted bugs, ${{ matrix.part }} of 3)
     runs-on: ubuntu-latest
