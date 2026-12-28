@@ -476,8 +476,7 @@ export function Create() {
                 {group.key === "terms" && PRICE_FACTORY_ADDRESS && (
                   <div className="stack-xs" data-testid="pricing-choice">
                     <div className="choice-grid" role="group" aria-label="Pricing">
-                      <button type="button" className="quick-chip" aria-pressed={!priceFactory} onClick={() => pickPricing(false)}>One price</button>
-                      <button type="button" className="quick-chip" aria-pressed={!!priceFactory} onClick={() => pickPricing(true)}>Hidden limits</button>
+                      <button type="button" className="quick-chip" aria-pressed={!!priceFactory} onClick={() => pickPricing(!priceFactory)}>Hidden limits</button>
                       <Hint label="About hidden limits">
                         Each wallet also sets a hidden highest price. Everyone who buys pays one price, and a wallet below it gets all its money back.
                       </Hint>

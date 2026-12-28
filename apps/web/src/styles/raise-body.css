@@ -202,7 +202,7 @@
 /* ---------- The eight prices of a raise with hidden limits ---------- */
 [data-testid="pricing-choice"] .choice-grid {
   grid-auto-flow: row;
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: 1fr auto;
   align-items: center;
 }
 
@@ -230,13 +230,15 @@
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   align-items: end;
-  gap: var(--space-2xs);
   block-size: 72px;
+  margin-inline: calc(var(--space-2xs) / -2);
 }
 
 .price-ladder__steps > span,
 .price-ladder__steps label > span {
   display: block;
+  /* The space between steps belongs to their targets, which keeps each one wide enough for a thumb. */
+  margin-inline: calc(var(--space-2xs) / 2);
   background: var(--color-rule-2);
   transition: background-color var(--dur-short) var(--ease-out);
 }

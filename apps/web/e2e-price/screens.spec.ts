@@ -135,7 +135,9 @@ test("Create offers hidden limits as a second way to price a raise", async ({ pa
   await visit(page, "/create");
   const choice = page.getByTestId("pricing-choice");
   await expect(page.getByTestId("price-ladder")).toHaveCount(0);
-  await choice.getByRole("button", { name: "Hidden limits" }).click();
+  const limits = choice.getByRole("button", { name: "Hidden limits", exact: true });
+  await limits.click();
+  await expect(limits).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(/pricing=limits/);
   await expect(page.getByTestId("create-summary").getByTestId("price-ladder")).toBeVisible();
   await expect(page.getByTestId("launch-target-switch")).toContainText("price-v0.1.0");
@@ -145,7 +147,7 @@ test("Create offers hidden limits as a second way to price a raise", async ({ pa
   await page.locator("#create-hardCap").fill("3000");
   await fits(page);
   await picture(page, "create", (file) => info.outputPath(file));
-  await choice.getByRole("button", { name: "One price" }).click();
+  await limits.click();
   await expect(page.getByTestId("price-ladder")).toHaveCount(0);
 });
 
