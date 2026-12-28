@@ -1,18 +1,27 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {FhevmHCUMeter} from "@fhevm/forge/IFhevm.sol";
-import {LibForgeFhevmHCU} from "@fhevm/forge/_host/LibForgeFhevmHCU.sol";
-import {euint64, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
+import {euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {RaiseConfig} from "src/ConfidentialCrowdLauncher.sol";
 import {ConfidentialPriceLauncher} from "src/ConfidentialPriceLauncher.sol";
-import {CrowdTaxVault} from "src/vault/CrowdTaxVault.sol";
 import {BaseUnitTest} from "../unit/BaseUnitTest.sol";
 import {PriceLimitBase, PriceLimitTest} from "../unit/PriceLimit.t.sol";
+import {PriceLimitCostTest} from "../unit/PriceLimitCost.t.sol";
 import {SnapshotBase} from "./SnapshotBase.sol";
 
 /// @notice The unit tests of `PriceLimit.t.sol`, without a network.
 contract PriceLimitOfflineTest is PriceLimitTest, SnapshotBase {
+    function setUp() public override(BaseUnitTest, PriceLimitBase) {
+        PriceLimitBase.setUp();
+    }
+
+    function _connect() internal override(BaseUnitTest, SnapshotBase) {
+        _connectSnapshot();
+    }
+}
+
+/// @notice The cost tests of `PriceLimitCost.t.sol`, on Zama's local test contracts.
+contract PriceLimitCostOfflineTest is PriceLimitCostTest, SnapshotBase {
     function setUp() public override(BaseUnitTest, PriceLimitBase) {
         PriceLimitBase.setUp();
     }
@@ -234,141 +243,5 @@ contract PriceLimitFuzzTest is PriceLimitBase, SnapshotBase {
         assertGe(exact, 20);
         assertGe(losers, 50);
         assertGe(crowdMattered, 20);
-    }
-}
-
-/// @notice Zama refuses a transaction above 20,000,000 HCU in total or 5,000,000 along its longest chain. These tests run
-///         every step with both limits on and record what it used. Zama's kit holds `HCULimit v0.5.0`, the version on BSC
-///         Testnet.
-contract PriceLimitCostTest is PriceLimitBase, SnapshotBase {
-    uint256 internal constant MAX_TX = 20_000_000;
-    uint256 internal constant MAX_CHAIN = 5_000_000;
-
-    function setUp() public override(BaseUnitTest, PriceLimitBase) {
-        PriceLimitBase.setUp();
-    }
-
-    function _connect() internal override(BaseUnitTest, SnapshotBase) {
-        _connectSnapshot();
-    }
-
-    function _limits(bool on) private {
-        if (on) {
-            LibForgeFhevmHCU.setCaps(type(uint48).max, uint48(MAX_TX), uint48(MAX_CHAIN));
-            resetHCU();
-        } else {
-            disableHCULimits();
-        }
-    }
-
-    function _record(string memory step) private {
-        uint256 gasUsed = vm.lastCallGas().gasTotalUsed;
-        FhevmHCUMeter memory hcu = lastHCU();
-        assertLt(hcu.transaction, MAX_TX);
-        assertLt(hcu.maxHandle, MAX_CHAIN);
-        emit log_named_uint(string.concat(step, " gas"), gasUsed);
-        emit log_named_uint(string.concat(step, " HCU"), hcu.transaction);
-        emit log_named_uint(string.concat(step, " longest chain"), hcu.maxHandle);
-        acl.cleanTransientStorage();
-        _limits(false);
-    }
-
-    function _measuredBid(
-        string memory step,
-        address user,
-        ConfidentialPriceLauncher launcher,
-        uint64 amount,
-        uint8 level
-    ) private {
-        (externalEuint8 handle, bytes memory proof) = encryptUint8(level, address(launcher), user);
-        _limits(true);
-        vm.prank(user);
-        launcher.setMaxPrice(handle, proof);
-        _record("setMaxPrice");
-        euint64 wrapped = _wrap(user, amount);
-        _limits(true);
-        vm.prank(user);
-        cQuote.confidentialTransferAndCall(address(launcher), wrapped, "");
-        _record(step);
-    }
-
-    function test_everyStepStaysInsideZamasLimits() public {
-        RaiseConfig memory cfg = _defaultConfig(bytes32(uint256(40)), LOW, HIGH, HIGH, 1 days);
-        cfg.minContributors = 3;
-        cfg.auditor = auditor;
-        uint256 fee = portal.SALT_LOCK_FEE();
-        bytes memory data = abi.encode(cfg);
-        _limits(true);
-        vm.prank(creator);
-        address at = portal.newLauncher{value: fee}(address(priceFactory), data);
-        _record("create");
-        ConfidentialPriceLauncher launcher = ConfidentialPriceLauncher(payable(at));
-
-        _measuredBid("contribute, first", alice, launcher, 700e6, 7);
-        _measuredBid("contribute, later", bob, launcher, 500e6, 6);
-        _bid(carol, launcher, 300e6, 5);
-        _bid(address(0xDA0E), launcher, 200e6, 0);
-
-        vm.warp(launcher.saleDeadline());
-        _limits(true);
-        launcher.close();
-        _record("close");
-        bytes memory proof = _priceProof(launcher);
-        _limits(true);
-        launcher.finalize(5, 1500e6, proof);
-        _record("finalize");
-        bytes32 id = launcher.unwrapRequestId();
-        proof = _proof(id);
-        _limits(true);
-        cQuote.finalizeUnwrap(id, 1200e6, proof);
-        _record("finalizeUnwrap");
-        _limits(true);
-        launcher.launch();
-        _record("launch");
-        _limits(true);
-        vm.prank(alice);
-        launcher.claim();
-        _record("claim, winner");
-        _limits(true);
-        vm.prank(address(0xDA0E));
-        launcher.claim();
-        _record("claim, loser");
-
-        CrowdTaxVault vault = CrowdTaxVault(payable(launcher.taxVault()));
-        _mintUsd(address(vault), 100e6 * RATE);
-        vm.prank(alice);
-        vault.claim();
-        _mintUsd(address(vault), 100e6 * RATE);
-        _limits(true);
-        vm.prank(alice);
-        vault.claim();
-        _record("dividend claim, second");
-    }
-
-    function test_theWaysOutStayInsideZamasLimits() public {
-        ConfidentialPriceLauncher launcher = _priceRaise(41, 0);
-        _bid(alice, launcher, 700e6, 7);
-        (uint8 level, uint64 units) = _closePrice(launcher);
-        _finalizePrice(launcher, level, units);
-        _finishPriceUnwrap(launcher);
-        vm.warp(launcher.finalizedAt() + launcher.ABORT_LAUNCH_DELAY());
-        _limits(true);
-        launcher.abortLaunch();
-        _record("abortLaunch");
-        _limits(true);
-        vm.prank(alice);
-        launcher.refund();
-        _record("refund");
-    }
-
-    /// The limits really are on in the two tests above.
-    function test_aLowerLimitStopsAContribution() public {
-        ConfidentialPriceLauncher launcher = _priceRaise(42, 3);
-        _setLevel(alice, launcher, 7);
-        euint64 wrapped = _wrap(alice, 700e6);
-        LibForgeFhevmHCU.setCaps(type(uint48).max, 1_000_000, 1_000_000);
-        vm.prank(alice);
-        vm.expectRevert();
-        cQuote.confidentialTransferAndCall(address(launcher), wrapped, "");
     }
 }

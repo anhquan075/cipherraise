@@ -33,20 +33,20 @@ A claim runs the same encrypted operations and emits the same events for a walle
 
 ## Measured cost
 
-Measured on Zama's local test contracts (`HCULimit v0.5.0`) with both limits switched on, for a raise with a minimum crowd and an auditor. Zama refuses a transaction above 20,000,000 HCU in total or 5,000,000 along its longest chain of operations. Gas is from the same local run, not from a chain.
+Measured on 28 Dec 2026 on a fork of BSC Testnet, for a raise with a minimum crowd and an auditor. Zama's own `HCULimit v0.5.0` there refuses a transaction above 20,000,000 HCU in total or 5,000,000 along its longest chain of operations, and both limits were on. Zama's local test contracts gave the same HCU for every step, and gas within 2%. Nothing was sent on chain, so these are not receipts.
 
 | Transaction | HCU | Share of the limit | Longest chain | Share of the limit | Gas |
 |---|---|---|---|---|---|
-| Create | 64 | under 0.1% | 32 | under 0.1% | 1,269,690 |
-| `setMaxPrice` | 0 | 0% | 0 | 0% | 388,409 |
-| Contribute, highest | 4,899,384 | 24.5% | 750,000 | 15% | 2,480,812 |
-| `close` | 2,625,256 | 13.1% | 581,000 | 11.6% | 1,193,000 |
-| `finalize` | 586,064 | 2.9% | 369,032 | 7.4% | 704,482 |
-| `launch` | 217,128 | 1.1% | 217,032 | 4.3% | 7,920,783 |
-| `claim`, won or lost | 5,445,224 | 27.2% | 2,559,064 | 51.2% | 1,059,272 |
-| Dividend claim, second | 3,362,160 | 16.8% | 2,559,064 | 51.2% | 1,110,894 |
-| `abortLaunch` | 586,064 | 2.9% | 531,032 | 10.6% | 453,661 |
-| `refund` | 586,032 | 2.9% | 369,000 | 7.4% | 486,705 |
+| Create | 64 | under 0.1% | 32 | under 0.1% | 1,244,882 |
+| `setMaxPrice` | 0 | 0% | 0 | 0% | 388,541 |
+| Contribute, highest | 4,899,384 | 24.5% | 750,000 | 15% | 2,488,750 |
+| `close` | 2,625,256 | 13.1% | 581,000 | 11.6% | 1,197,770 |
+| `finalize` | 586,064 | 2.9% | 369,032 | 7.4% | 705,550 |
+| `launch` | 217,128 | 1.1% | 217,032 | 4.3% | 7,921,431 |
+| `claim`, won or lost | 5,445,224 | 27.2% | 2,559,064 | 51.2% | 1,062,368 |
+| Dividend claim, second | 3,362,160 | 16.8% | 2,559,064 | 51.2% | 1,113,540 |
+| `abortLaunch` | 586,064 | 2.9% | 531,032 | 10.6% | 454,561 |
+| `refund` | 586,032 | 2.9% | 369,000 | 7.4% | 487,731 |
 
 Zama's kit gives no price for checking an encrypted input, so `setMaxPrice` reads zero.
 
@@ -66,6 +66,4 @@ Zama's kit gives no price for checking an encrypted input, so `setMaxPrice` read
 
 ## Checks
 
-`test/unit/PriceLimit.t.sol` runs on a fork of BSC Testnet, and `test/fuzz/PriceLimit.t.sol` runs the same tests without a network, random raises compared with a plain-number auction, and the cost limits above. `scripts/seeded-bugs.py` plants ten bugs in this code and requires the random raises to catch each one.
-
-The fork run has not been done yet: it was written where the BSC Testnet RPC could not be reached.
+`test/unit/PriceLimit.t.sol` and `test/unit/PriceLimitCost.t.sol` run on a fork of BSC Testnet, against Flap's real Portal and Zama's deployed contracts. All 31 tests passed on 28 Dec 2026. `test/fuzz/PriceLimit.t.sol` repeats them without a network and compares random raises with a plain-number auction. `scripts/seeded-bugs.py` plants ten bugs in this code and requires the random raises to catch each one.
