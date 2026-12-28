@@ -42,6 +42,30 @@ jobs:
           path: apps/web/test-results
           retention-days: 7
 
+  # Puts the pictures on a branch of their own, so the pull request can show them and main never holds them.
+  publish:
+    name: Pictures for the pull request
+    needs: screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: price-limit-screens
+          path: shots
+      - run: |
+          mkdir out && find shots -name '*-desktop.png' -exec cp {} out/ \; && find shots -name '*-phone.png' -exec cp {} out/ \;
+          ls -l out && test "$(ls out | wc -l)" = 8
+          cd out && git init -q -b price-limit-screens && git add .
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm "Pictures of the hidden price limit screens, from $GITHUB_SHA"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            push -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" price-limit-screens
+        env:
+          TOKEN: ${{ github.token }}
+
   current-site:
     name: The site as it is today (${{ matrix.part }} of 4)
     runs-on: ubuntu-latest
