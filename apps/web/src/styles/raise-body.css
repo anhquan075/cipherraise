@@ -243,8 +243,8 @@
   transition: background-color var(--dur-short) var(--ease-out);
 }
 
-.price-ladder__steps > [data-lit="true"],
-.price-ladder__steps > [data-lit="true"] > span {
+.price-ladder__steps > span[data-lit="true"],
+.price-ladder__steps > label[data-lit="true"] > span {
   background: color-mix(in oklab, var(--color-accent) 46%, var(--color-paper-2));
 }
 

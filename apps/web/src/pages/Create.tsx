@@ -584,7 +584,7 @@ export function Create() {
                     </span>
                   ))}
                 </div>
-                <FactStrip label="Public information" items={[[Wallet, "Public: addresses and final total"]]} />
+                <FactStrip label="Public information" items={[[Wallet, priceFactory ? "Public: addresses and final price" : "Public: addresses and final total"]]} />
                 <ConnectPrompt primary>Deploy with a BSC Testnet wallet.</ConnectPrompt>
                 <HintButton type="submit" className="btn btn--primary" reason={busy ? "Wait for this raise to finish deploying." : walletHint(false, address)}>
                   <Rocket size={14} aria-hidden="true" />

@@ -106,6 +106,9 @@ jobs:
       - run: pnpm --filter @cipherraise/web build
       # Some tests read BSC Testnet through a public RPC. Retries absorb a slow answer; a real break still fails.
       - run: pnpm --filter @cipherraise/web test:e2e --fully-parallel --shard=${{ matrix.part }}/4 --retries=2 --trace=on-first-retry
+      # The hidden price limit screens, on a copy that turns them on. They read no network.
+      - run: pnpm --filter @cipherraise/web test:price
+        if: ${{ !cancelled() && matrix.part == 1 }}
       - uses: actions/upload-artifact@v6
         if: failure()
         with:

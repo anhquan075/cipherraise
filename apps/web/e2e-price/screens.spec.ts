@@ -76,6 +76,14 @@ test("each price is a target a thumb can hit on a small phone", async ({ page })
     expect(box.width).toBeGreaterThanOrEqual(24);
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
+  // Only the drawn step is filled, so the eight prices still rise from left to right once one is picked.
+  await columns.last().locator("input").check();
+  const drawn = await columns.evaluateAll((all) => all.map((el) => ({
+    column: getComputedStyle(el).backgroundColor,
+    height: el.querySelector("span")!.getBoundingClientRect().height,
+  })));
+  expect(drawn.map((d) => d.column)).toEqual(Array(8).fill("rgba(0, 0, 0, 0)"));
+  expect(drawn.every((d, i) => i === 0 || d.height > drawn[i - 1].height)).toBe(true);
 });
 
 test("an amount that would waste the one contribution cannot be sent", async ({ page }) => {

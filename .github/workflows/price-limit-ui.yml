@@ -51,38 +51,57 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: price-limit-screens
+          path: out
       - uses: actions/download-artifact@v6
         with:
           name: price-limit-screens
           path: shots
       - run: |
-          mkdir out && find shots -name '*-desktop.png' -exec cp {} out/ \; && find shots -name '*-phone.png' -exec cp {} out/ \;
+          find shots -name '*-desktop.png' -exec cp {} out/ \; && find shots -name '*-phone.png' -exec cp {} out/ \;
           ls -l out && test "$(ls out | wc -l)" = 8
-          cd out && git init -q -b price-limit-screens && git add .
+          cd out && git add .
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -qm "Pictures of the hidden price limit screens, from $GITHUB_SHA"
-          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
-            push -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" price-limit-screens
-        env:
-          TOKEN: ${{ github.token }}
+          git push -q origin price-limit-screens
 
-  current-site:
-    name: The site as it is today (${{ matrix.part }} of 4)
+  # A Wallet test that waits for a cTOKEN lookup fails here. This shows whether main fails the same way, and how long the
+  # lookup takes on this network.
+  wallet-lookup:
+    name: Wallet lookup on ${{ matrix.ref }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        ref: [main, price-limit-prototype]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.ref }}
       - uses: ./.github/actions/setup
+      - name: Time the lookup
+        working-directory: apps/web
+        run: |
+          cat > probe.mjs <<'EOF'
+          import { createServer } from "vite";
+          const s = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
+          const { checkCToken } = await s.ssrLoadModule("/src/lib/ctoken-provenance.ts");
+          const { BSC_TESTNET_RPC } = await s.ssrLoadModule("/src/lib/contracts.ts");
+          const run = (await s.ssrLoadModule("/src/data/flap-run-23.json")).default;
+          const { createPublicClient, http } = await s.ssrLoadModule("viem");
+          const { bscTestnet } = await s.ssrLoadModule("viem/chains");
+          const seen = {}; let calls = 0;
+          const real = globalThis.fetch;
+          globalThis.fetch = async (...a) => { calls++; const r = await real(...a); seen[r.status] = (seen[r.status] ?? 0) + 1; return r; };
+          const client = createPublicClient({ chain: bscTestnet, batch: { multicall: true }, transport: http(BSC_TESTNET_RPC) });
+          const t = Date.now(); const r = await checkCToken(client, run.shareToken);
+          console.log("LOOKUP", r.status, r.reason ?? "", Date.now() - t, "ms", calls, "requests", JSON.stringify(seen));
+          process.exit(0);
+          EOF
+          node probe.mjs; rm probe.mjs
       - run: pnpm --filter @cipherraise/web exec playwright install --only-shell chromium
       - run: pnpm --filter @cipherraise/web build
-      - run: pnpm --filter @cipherraise/web test:e2e --fully-parallel --shard=${{ matrix.part }}/4 --retries=2 --trace=on-first-retry
-      - uses: actions/upload-artifact@v6
-        if: failure()
-        with:
-          name: current-site-results-${{ matrix.part }}
-          path: apps/web/test-results
-          retention-days: 7
+      - run: pnpm --filter @cipherraise/web test:e2e navigation.spec.ts -g "Wallet expands"
