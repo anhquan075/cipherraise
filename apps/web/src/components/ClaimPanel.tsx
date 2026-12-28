@@ -6,9 +6,9 @@ import { AlertTriangle, Send, FileSignature } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, type Address, type Hex } from "viem";
 import { bscTestnet } from "wagmi/chains";
-import { BSC_TESTNET_CHAIN_ID, LAUNCHER_ABI, txUrl } from "../lib/contracts";
+import { BSC_TESTNET_CHAIN_ID, LAUNCHER_ABI, PRICE_LAUNCHER_ABI, txUrl } from "../lib/contracts";
 import { claimTypedData } from "../lib/claim-typed-data";
-import { LAUNCHER_BOUND_RELAYER_MAJOR, LEGACY_SIGNED_CLAIM_NOTE, majorVersion } from "../lib/contract-version";
+import { LEGACY_SIGNED_CLAIM_NOTE, hasSignedClaims } from "../lib/contract-version";
 import type { RaiseSnapshot } from "./RaiseStatus";
 import { describeError } from "../lib/friendly-error";
 import { waitForRaiseTx } from "../lib/raise-receipts";
@@ -41,12 +41,15 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
     });
     if (taken) {
       if (contributor.toLowerCase() === address?.toLowerCase()) setClaimed(true);
-      throw new Error("This wallet already claimed its share.");
+      throw new Error(raise.priced ? "This wallet already claimed." : "This wallet already claimed its share.");
     }
+    if (raise.priced && !await publicClient.readContract({
+      address: raise.address, abi: PRICE_LAUNCHER_ABI, functionName: "hasContributed", args: [contributor],
+    })) throw new Error("This wallet did not contribute to this raise.");
   }
 
   const canSignClaims =
-    raise.launcherKind === "openfour" || majorVersion(raise.launcherVersion) >= LAUNCHER_BOUND_RELAYER_MAJOR;
+    raise.launcherKind === "openfour" || hasSignedClaims(raise.launcherVersion);
   const isLaunched = raise.state === 4 && raise.shareToken !== "0x0000000000000000000000000000000000000000";
   const shareHint = !isLaunched ? "Wait for the token to launch before claiming shares."
     : !address ? "Select Connect testnet and choose the wallet you used to contribute."
@@ -74,7 +77,8 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
       });
       setLastHash(await waitForRaiseTx(publicClient, raise.address, address, "share", hash));
       setClaimed(true);
-      setStatus(`Encrypted c${raise.symbol} share transferred to ${dest}.`);
+      setStatus(raise.priced ? `Claim paid to ${dest}. Select Decrypt mine to see tokens and money back.`
+        : `Encrypted c${raise.symbol} share transferred to ${dest}.`);
       onClaimed();
     } catch (err) {
       setStatus(describeError(err, "Could not confirm the share claim"));
@@ -174,7 +178,15 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
               A full c{raise.symbol} unwrap, dividend or refund can reveal your contribution, even at a fresh address.
             </Hint>
           </p>
-          {raise.launcherKind === "flap" && raise.revealedTotal > raise.hardCap && (
+          {raise.priced && (
+            <p className="with-hint">
+              One claim pays tokens, money back, or both
+              <Hint label="About this claim">
+                If the final price is above your limit, all your c{raise.quoteSymbol} comes back. If not, you get tokens and your part of what did not fit in the pool. Both look the same on chain.
+              </Hint>
+            </p>
+          )}
+          {raise.launcherKind === "flap" && !raise.priced && raise.revealedTotal > raise.hardCap && (
             <p className="with-hint">
               Includes your part above the cap
               <Hint label="About the part above the cap">The raise took in more than its maximum. This claim also returns your part of the rest, as encrypted c{raise.quoteSymbol}.</Hint>
@@ -188,7 +200,7 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
           onClick={handleDirectClaimTo}
         >
           <Send size={14} aria-hidden="true" />
-          <span>{claimed ? "Share claimed" : recipient.trim() ? "Claim to recipient" : "Claim share"}</span>
+          <span>{claimed ? raise.priced ? "Claimed" : "Share claimed" : recipient.trim() ? "Claim to recipient" : raise.priced ? "Claim" : "Claim share"}</span>
         </HintButton>
       </div>
 
@@ -286,7 +298,8 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
         </div>
       </details>
 
-      <PayoutCheck raise={raise} kind="share" lastHash={lastHash} />
+      {/* The check expects a share for every contribution, which a wallet below the final price never gets. */}
+      {!raise.priced && <PayoutCheck raise={raise} kind="share" lastHash={lastHash} />}
       {status && (
         <div className="stack-xs">
           <p className="meta-txt" role="status">{status}</p>

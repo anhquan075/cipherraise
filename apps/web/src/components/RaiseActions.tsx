@@ -11,6 +11,7 @@ interface RaiseActionsProps {
   refunded: boolean;
   onStep: () => void;
   openFour: boolean;
+  priced: boolean;
   onEscapeHatch: (fn: "abortLaunch" | "abortStalledClose") => void;
 }
 
@@ -18,11 +19,11 @@ interface RaiseActionsProps {
  * The one thing this raise can do next, as buttons above the panels.
  * Renders nothing when no step is open, so the rail never carries an empty box.
  */
-export function RaiseActions({ state, stepInfo, busy, connected, onRefund, refunded, onStep, openFour, onEscapeHatch }: RaiseActionsProps) {
+export function RaiseActions({ state, stepInfo, busy, connected, onRefund, refunded, onStep, openFour, priced, onEscapeHatch }: RaiseActionsProps) {
   const refund = state === 2;
   const reason = walletHint(busy, connected);
   const step = stepInfo?.nextAction;
-  const label = step === "close" ? "Close raise" : step === "confirm-crowd" ? "Confirm crowd" : step === "finalize" ? "Finalize total" :
+  const label = step === "close" ? "Close raise" : step === "confirm-crowd" ? "Confirm crowd" : step === "finalize" ? priced ? "Open the final price" : "Finalize total" :
     step === "finalize-unwrap" ? "Complete unwrap" : step === "launch" && !openFour ? "Launch on Flap" : null;
   const waiting = stepInfo?.nextAction === "wait-deadline";
   const abortClose = stepInfo?.canAbortStalledClose === true;

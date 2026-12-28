@@ -8,6 +8,7 @@ import { formatUnits6 } from "../lib/zama";
 import type { RaiseSnapshot } from "./RaiseStatus";
 import { describeError } from "../lib/friendly-error";
 import { contributorUnits, launchPrice, pricePerMillion } from "../lib/launch-price";
+import { splitRaise } from "../lib/price-limit";
 import { Hint } from "./HintButton";
 
 interface ParsedDescription {
@@ -52,7 +53,7 @@ export function FlapLauncher({ raise }: { raise: RaiseSnapshot }) {
       : `${formatUnits6(raise.minRaise)} ${raise.quoteSymbol}`;
 
   const units = contributorUnits(raise.creatorBps);
-  const launched = launchPrice(raise);
+  const launched = launchPrice({ ...raise, pool: raise.priced ? splitRaise(raise).pool : undefined });
   const perMillion = (quote: bigint) => formatUnits6(pricePerMillion(quote, units));
   const price = launched ? perMillion(launched.poolQuote)
     : raise.minRaise === raise.hardCap ? perMillion(raise.hardCap)
@@ -87,7 +88,7 @@ export function FlapLauncher({ raise }: { raise: RaiseSnapshot }) {
           <div className="hair-row" data-testid="price-against-pool">
             <span className="label-txt with-hint">Against the pool
               <Hint label="About this price">
-                Everyone in the raise pays one price, set by the total. Half the tokens go to the pool with the money, and
+                {raise.priced ? "Everyone who gets tokens pays one price, set by the wallets’ hidden limits." : "Everyone in the raise pays one price, set by the total."} Half the tokens go to the pool with the money, and
                 contributors share the rest. A creator share comes out of their half, so it raises their price.
               </Hint>
             </span>

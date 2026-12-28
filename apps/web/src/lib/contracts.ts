@@ -118,6 +118,18 @@ export const LAUNCHER_ABI = parseAbi([
   "function refund()",
 ]);
 
+/** What a raise with hidden price limits adds to, or changes from, `LAUNCHER_ABI`. */
+export const PRICE_LAUNCHER_ABI = parseAbi([
+  "function clearingLevel() view returns (uint8)",
+  "function openedLevel() view returns (bytes32)",
+  "function openedDemand() view returns (bytes32)",
+  "function poolUnits() view returns (uint64)",
+  "function maxLevel(address) view returns (bytes32)",
+  "function hasContributed(address contributor) view returns (bool)",
+  "function setMaxPrice(bytes32 level, bytes inputProof)",
+  "function finalize(uint8 level, uint64 demandUnits, bytes decryptionProof)",
+]);
+
 /** OpenZeppelin VestingWallet, which holds the creator share. `release(address)` is the ERC-20 overload; `release()` pays out BNB. */
 export const VESTING_WALLET_ABI = parseAbi([
   "function owner() view returns (address)",

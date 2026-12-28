@@ -29,9 +29,9 @@ export function PrivacyMap({ data }: { data: RaiseSnapshot }) {
     {
       key: "total",
       access: sealed ? "locked" : "public",
-      label: "Total raised",
+      label: data.priced ? "Final demand" : "Total raised",
       value: revealed ? `${formatUnits6(data.revealedTotal)} ${data.quoteSymbol}` : "Not finalized",
-      why: data.totalSealed ? "Never opened. The raise failed." : data.state === 0 ? (data.sealsFailures ? "Opens only if the raise succeeds." : "Sealed until close.") : data.state === 5 ? "Sealed until minimum crowd is confirmed." : revealed ? (data.revealedTotal > data.hardCap ? "The pool takes the cap. The rest goes back." : undefined) : data.sealsFailures ? "The close opens the total, or a zero if the raise failed." : "Publicly decryptable after close.",
+      why: data.priced && !data.totalSealed ? "The total never opens." : data.totalSealed ? "Never opened. The raise failed." : data.state === 0 ? (data.sealsFailures ? "Opens only if the raise succeeds." : "Sealed until close.") : data.state === 5 ? "Sealed until minimum crowd is confirmed." : revealed ? (data.revealedTotal > data.hardCap ? "The pool takes the cap. The rest goes back." : undefined) : data.sealsFailures ? "The close opens the total, or a zero if the raise failed." : "Publicly decryptable after close.",
     },
     {
       key: "wallets",
@@ -49,6 +49,9 @@ export function PrivacyMap({ data }: { data: RaiseSnapshot }) {
       label: "Deposit",
       why: hasAuditor ? "Wallet and named auditor" : "Wallet only",
     },
+    ...(data.priced
+      ? ([{ key: "limit", access: "locked", label: "Highest price"}] satisfies Cell[])
+      : []),
     {
       key: "share",
       access: "locked",

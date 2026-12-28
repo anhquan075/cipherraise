@@ -3,6 +3,7 @@ import { OPENFOUR_FACTORY_ABI } from "./openfour.ts";
 import { DEPLOYMENTS, PORTAL_ABI, PORTAL_ADDRESS } from "./contracts.ts";
 import { hasSealedClose } from "./contract-version.ts";
 import type { LauncherKind } from "./launcher-kind.ts";
+import { PRICE_FACTORY_ADDRESS } from "./price-limit.ts";
 
 interface KnownAdapter {
   adapter: Address;
@@ -42,8 +43,14 @@ function flapFactory(d: FlapDeployment): KnownFactory {
   return { kind: "flap", factory: d.launcherFactory as Address, adapters };
 }
 
-/** The current Flap factory first, then the earlier ones whose raises can still be refunded or claimed. */
-export const FLAP_FACTORIES: KnownFactory[] = [cipherraise, ...Object.values(previousDeployments)].map(flapFactory);
+/**
+ * The current Flap factory first, then the earlier ones whose raises can still be refunded or claimed. The factory for
+ * hidden price limits joins them once it has an address, and takes the current quote tokens.
+ */
+export const FLAP_FACTORIES: KnownFactory[] = [
+  ...[cipherraise, ...Object.values(previousDeployments)].map(flapFactory),
+  ...(PRICE_FACTORY_ADDRESS ? [flapFactory({ ...cipherraise, launcherFactory: PRICE_FACTORY_ADDRESS })] : []),
+];
 
 interface OpenFourDeployment {
   version: string;

@@ -1,0 +1,64 @@
+name: Hidden price limit screens
+
+# Draws the hidden price limit screens at desktop and phone widths, and keeps the pictures.
+# The feature is not deployed: every chain answer comes from apps/web/e2e-price/chain.ts.
+on:
+  push:
+    branches: [price-limit-prototype]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: price-limit-ui
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @cipherraise/web typecheck
+      - run: pnpm --filter @cipherraise/web test:unit
+      - run: pnpm --filter @cipherraise/web build
+      - run: node --test scripts/*.test.ts
+
+  screens:
+    name: New screens and their pictures
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @cipherraise/web exec playwright install --only-shell chromium
+      - run: pnpm --filter @cipherraise/web test:price --trace=retain-on-failure
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: price-limit-screens
+          path: apps/web/test-results
+          retention-days: 7
+
+  current-site:
+    name: The site as it is today (${{ matrix.part }} of 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @cipherraise/web exec playwright install --only-shell chromium
+      - run: pnpm --filter @cipherraise/web build
+      - run: pnpm --filter @cipherraise/web test:e2e --fully-parallel --shard=${{ matrix.part }}/4 --retries=2 --trace=on-first-retry
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: current-site-results-${{ matrix.part }}
+          path: apps/web/test-results
+          retention-days: 7

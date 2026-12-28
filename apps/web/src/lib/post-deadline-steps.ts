@@ -1,8 +1,8 @@
 import type { Address, Hex, PublicClient, WalletClient } from "viem";
-import { ADAPTER_ABI, CQUOTE_ABI, ERC20_ABI, LAUNCHER_ABI } from "./contracts";
+import { ADAPTER_ABI, CQUOTE_ABI, ERC20_ABI, LAUNCHER_ABI, PRICE_LAUNCHER_ABI } from "./contracts";
 import type { LauncherKind } from "./launcher-kind";
 import { OPENFOUR_LAUNCHER_ABI, OPENFOUR_LAUNCH_GAS } from "./openfour";
-import { decryptPublicHandleWithRetry } from "./zama";
+import { decryptPublicHandleWithRetry, decryptPublicHandlesWithRetry } from "./zama";
 import { waitForRaiseTx } from "./raise-receipts";
 import { recoveryWindow, splitTotal } from "./recovery";
 
@@ -30,6 +30,8 @@ export async function inspectLauncherStep(
   publicClient: PublicClient,
   launcher: Address,
   target: LauncherKind = "flap",
+  /** A raise with hidden price limits, whose pool depends on the price that was opened. */
+  priced = false,
 ): Promise<PostDeadlineInspection> {
   const [st, deadline, closedAt, finalizedAt, closeTimeout, abortDelay, blk] = await Promise.all([
     publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "state" }),
@@ -92,16 +94,20 @@ export async function inspectLauncherStep(
   }
 
   if (state === 3) {
-    const [adapter, revealedTotal, hardCap] = await Promise.all([
+    const [adapter, pool] = await Promise.all([
       publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "quoteAdapter" }),
-      publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "revealedTotal" }),
-      publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "hardCap" }),
+      priced
+        ? publicClient.readContract({ address: launcher, abi: PRICE_LAUNCHER_ABI, functionName: "poolUnits" })
+        : Promise.all([
+          publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "revealedTotal" }),
+          publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "hardCap" }),
+        ]).then(([total, hardCap]) => splitTotal(total, hardCap).pool),
     ]);
     const [underlying, rate] = await Promise.all([
       publicClient.readContract({ address: adapter, abi: ADAPTER_ABI, functionName: "underlyingToken" }),
       publicClient.readContract({ address: adapter, abi: ADAPTER_ABI, functionName: "rate" }),
     ]);
-    const neededWei = splitTotal(revealedTotal, hardCap).pool * rate;
+    const neededWei = pool * rate;
     const underlyingBal = await publicClient.readContract({
       address: underlying,
       abi: ERC20_ABI,
@@ -167,13 +173,14 @@ export async function runPostDeadlineStep(params: {
   onStatus: (msg: string) => void;
   /** Which launcher this is. Flap by default; OpenFour changes only the launch step. */
   target?: LauncherKind;
+  priced?: boolean;
   openFour?: OpenFourLaunchInput;
 }) {
-  const { publicClient, walletClient, launcher, onStatus, target = "flap", openFour } = params;
+  const { publicClient, walletClient, launcher, onStatus, target = "flap", priced = false, openFour } = params;
   const acct = walletClient.account;
   if (!acct || await walletClient.getChainId() !== 97) throw new Error("Connect BSC Testnet wallet first");
   const checkStep = async () => {
-    const info = await inspectLauncherStep(publicClient, launcher, target);
+    const info = await inspectLauncherStep(publicClient, launcher, target, priced);
     if (info.nextAction !== params.expected) {
       throw new Error("The raise advanced. Refresh the step before signing.");
     }
@@ -189,6 +196,34 @@ export async function runPostDeadlineStep(params: {
     return waitForRaiseTx(publicClient, launcher, acct.address, action, hash);
   };
 
+  /** Opens the price level and the demand at it together. `finalize` checks one proof over both, in this order. */
+  const publishPrice = async () => {
+    const read = { address: launcher, abi: PRICE_LAUNCHER_ABI } as const;
+    const handles = await Promise.all([
+      publicClient.readContract({ ...read, functionName: "openedLevel" }),
+      publicClient.readContract({ ...read, functionName: "openedDemand" }),
+    ]);
+    const { clearValues: [level, demand], decryptionProof } = await decryptPublicHandlesWithRetry({
+      publicClient,
+      walletClient,
+      handles,
+      label: "final price",
+      onAttempt: (a, max, err) => onStatus(err
+        ? `Relayer decrypt final price retry ${a}/${max} (${err})...`
+        : `Requesting Zama KMS public decryption for the final price (${a}/${max})...`),
+    });
+    await checkStep();
+    onStatus("Review the public price in your wallet.");
+    return walletClient.writeContract({
+      ...read,
+      functionName: "finalize",
+      args: [Number(level), demand, decryptionProof],
+      account: acct,
+      chain: walletClient.chain,
+      gas: 2_200_000n,
+    });
+  };
+
   switch (action) {
     case "close": {
       onStatus("Review closing the raise in your wallet.");
@@ -198,7 +233,8 @@ export async function runPostDeadlineStep(params: {
         functionName: "close",
         account: acct,
         chain: walletClient.chain,
-        gas: 1_200_000n,
+        // Finding the price reads all eight levels, which took 1.2 million gas in the tests.
+        gas: priced ? 1_900_000n : 1_200_000n,
       });
       return confirm(hash);
     }
@@ -236,6 +272,7 @@ export async function runPostDeadlineStep(params: {
     }
 
     case "finalize": {
+      if (priced) return confirm(await publishPrice());
       const totalHandle = await publicClient.readContract({
         address: launcher,
         abi: LAUNCHER_ABI,

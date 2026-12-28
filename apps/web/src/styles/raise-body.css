@@ -199,6 +199,99 @@
   color: var(--color-accent);
 }
 
+/* ---------- The eight prices of a raise with hidden limits ---------- */
+[data-testid="pricing-choice"] .choice-grid {
+  grid-auto-flow: row;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: center;
+}
+
+.price-ladder {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.price-ladder__value {
+  margin: 0;
+  font-size: var(--text-display-s);
+  line-height: var(--lh-heading);
+}
+
+.price-ladder__value > span:first-child {
+  color: var(--color-muted);
+  font-size: var(--text-label);
+}
+
+.price-ladder__steps {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space-2xs);
+  block-size: 72px;
+}
+
+.price-ladder__steps > span,
+.price-ladder__steps label > span {
+  display: block;
+  background: var(--color-rule-2);
+  transition: background-color var(--dur-short) var(--ease-out);
+}
+
+.price-ladder__steps > [data-lit="true"],
+.price-ladder__steps > [data-lit="true"] > span {
+  background: color-mix(in oklab, var(--color-accent) 46%, var(--color-paper-2));
+}
+
+.price-ladder__steps > [data-final],
+.price-ladder__steps label:has(:checked) > span {
+  background: var(--color-accent);
+}
+
+/* The whole column is the target, so a short step is as easy to tap as a tall one. */
+.price-ladder__steps label {
+  position: relative;
+  display: grid;
+  align-items: end;
+  block-size: 100%;
+  background: none;
+  cursor: pointer;
+}
+
+.price-ladder__steps input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.price-ladder__steps label:has(:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .price-ladder:not(:disabled) label:hover > span {
+    background: var(--color-accent-hi);
+  }
+}
+
+.price-ladder:disabled label {
+  cursor: not-allowed;
+}
+
+.price-ladder__scale {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
 /* ---------- Lifecycle strip and two plain figures ---------- */
 .timeline-wrap {
   display: grid;

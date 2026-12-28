@@ -56,3 +56,11 @@ test("a raise with a creator tranche states the share, the schedule and who give
   await expect(row).toContainText("contributors share the rest");
   await expect(row).toContainText("public");
 });
+
+test("hidden price limits stay out of sight until a factory for them is deployed", async ({ page }) => {
+  await page.goto("/create?pricing=limits");
+  await expect(page.locator("#create-minRaise")).toBeVisible();
+  await expect(page.getByTestId("pricing-choice")).toHaveCount(0);
+  await expect(page.getByTestId("price-ladder")).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText(/hidden|highest price/i);
+});

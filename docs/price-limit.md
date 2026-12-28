@@ -1,6 +1,6 @@
 # Hidden price limits (prototype)
 
-- **Status:** 28 Dec 2026. Contracts and tests only. Nothing here is deployed, and no raise on the site uses it.
+- **Status:** 28 Dec 2026. Contracts, tests and screens. Nothing here is deployed, so the site hides the screens and no raise uses them.
 - **What it adds:** each wallet sends an encrypted amount and an encrypted maximum price. Everyone who gets tokens pays one price. A wallet whose maximum is below that price gets all of its money back.
 - **Code:** `ConfidentialPriceLauncher.sol`, its factory, and two libraries, `PriceLevels.sol` (the encrypted search for the price) and `PortalLaunch.sol` (the Flap launch call). `v3.3.0` and the raises that use it are unchanged.
 
@@ -63,6 +63,22 @@ Zama's kit gives no price for checking an encrypted input, so `setMaxPrice` read
 - **Without a minimum crowd, one winner's amount can be opened.** With `minContributors` at 0 a level may have a single winner, and its demand is that wallet's amount. The count is per level, so a minimum of three means three winners.
 - **Two transactions to join.** Zama ties an encrypted input to the wallet that sends it, so the maximum goes to the launcher directly and the money goes through the token.
 - **A deployment needs the two libraries first.** They are linked into the launcher.
+
+## Screens
+
+The site shows this feature only when it knows a factory address. `apps/web/src/data/price-limit.json` holds none, so today nothing changes for a visitor.
+
+- **Create** adds a second way to price a raise, "Hidden limits", and lists the eight prices.
+- **Contribute** has three steps: wrap, save a highest price, send the amount. The amount opens after the price is saved. Before sending, the page checks the wallet limit and asks the wallet to read its own balance, because a refused amount uses the only try.
+- **While a raise settles**, the page says that money from a price that was too low comes back with the claim after launch.
+- **After launch**, it shows the final price, the demand at that price and what goes back. One claim covers every wallet.
+
+`pnpm --filter @cipherraise/web test:price` builds a copy with a made-up factory address, answers every chain read from `e2e-price/chain.ts`, and saves pictures at desktop and phone widths.
+
+Before a deployment is shown on the site:
+
+1. Record the factory addresses in `price-limit.json`.
+2. Teach the keeper about these raises. Today it does not close, finalize or launch them, so someone has to press each step on the page.
 
 ## Checks
 

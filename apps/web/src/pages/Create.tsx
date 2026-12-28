@@ -35,6 +35,8 @@ import { waitForSuccess } from "../lib/wait-for-success";
 import { receiptKey, saveReceipt } from "../lib/raise-receipts";
 import { CreateOpenFour } from "../components/CreateOpenFour";
 import { launcherLabel } from "../lib/launcher-kind";
+import { PRICE_FACTORY_ADDRESS, PRICE_VAULT_FACTORY_ADDRESS, PRICE_VERSION } from "../lib/price-limit";
+import { PriceLadder } from "../components/PriceLadder";
 import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
 import { RaiseVisualPreview } from "../components/RaiseVisualPreview";
 import { FlapMark } from "../components/FlapMark";
@@ -92,6 +94,13 @@ const FIELD_HINTS: Record<string, string> = {
   auditor: "One address that can decrypt every wallet’s credit and refund, and infer shares and dividends. It cannot be changed later. Use the zero address for none.",
 };
 
+/** What changes in a raise where wallets also set a hidden highest price. */
+const PRICE_HINTS: Record<string, string> = {
+  hardCap: "The highest of the eight prices puts this much in the pool. The minimum to launch gives the lowest.",
+  minContributors: "Wallets that must each put in a real amount at the final price. If no price has enough of them, two zeros open and everyone can claim a refund.",
+  auditor: "One address that can decrypt every wallet’s amount, never its highest price. It cannot be changed later. Use the zero address for none.",
+};
+
 export function Create() {
   usePageMeta(
     "Create a confidential raise",
@@ -100,7 +109,11 @@ export function Create() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const target = searchParams.get("target") === "fourmeme" ? "fourmeme" : "flap";
-  const deployment = target === "fourmeme" ? DEPLOYMENTS.openfour : DEPLOYMENTS.cipherraise;
+  // Hidden price limits have a factory of their own. Until it has an address the page never mentions them.
+  const priceFactory = target === "flap" && searchParams.get("pricing") === "limits" ? PRICE_FACTORY_ADDRESS : null;
+  const flapFactory = priceFactory ?? LAUNCHER_FACTORY_ADDRESS;
+  const deployment = target === "fourmeme" ? DEPLOYMENTS.openfour
+    : priceFactory ? { version: PRICE_VERSION, launcherFactory: priceFactory } : DEPLOYMENTS.cipherraise;
   const { address } = useAccount();
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
@@ -110,6 +123,7 @@ export function Create() {
   const { state } = useLocation();
   const [form, setForm] = useState<Record<string, string>>(() => ({
     ...FLAP_DEFAULTS, salt: typeof state?.salt === "string" ? state.salt : "",
+    ...(priceFactory && { vaultFactory: PRICE_VAULT_FACTORY_ADDRESS ?? zeroAddress }),
   }));
 
   const [mining, setMining] = useState(false);
@@ -128,7 +142,7 @@ export function Create() {
         address: PORTAL_ADDRESS,
         abi: PORTAL_ABI,
         functionName: "launcherFactoryMultiplier",
-        args: [LAUNCHER_FACTORY_ADDRESS],
+        args: [flapFactory],
       })
       .then(([enabled, multiplierBps]) => {
         // A factory that is not enabled is treated as 1x by the Portal.
@@ -136,8 +150,14 @@ export function Create() {
       })
       .catch(() => {
         // Keep the full multiplier: the stricter check is the safe default.
+        setFloorMultiplierBps(10_000);
       });
-  }, [publicClient]);
+  }, [publicClient, flapFactory]);
+
+  const pickPricing = (limits: boolean) => {
+    setSearchParams(limits ? { pricing: "limits" } : {});
+    setForm((p) => ({ ...p, vaultFactory: limits ? PRICE_VAULT_FACTORY_ADDRESS ?? zeroAddress : FLAP_DEFAULTS.vaultFactory }));
+  };
 
   useEffect(() => {
     if (!publicClient) return;
@@ -180,7 +200,7 @@ export function Create() {
     worker.postMessage({ portal: PORTAL_ADDRESS, tokenImpl: TOKEN_IMPL_ADDRESS });
   };
 
-  const errors = validateRaiseForm(form);
+  const errors = validateRaiseForm(form, !!priceFactory);
   if (!errors.salt && !predictToken(form.salt.trim() as Hex).endsWith("7777")) {
     errors.salt = "This salt does not produce a Flap address ending in 7777. Mine a new salt.";
   }
@@ -214,7 +234,7 @@ export function Create() {
         abi: PORTAL_ABI,
         functionName: "SALT_LOCK_FEE",
       });
-      const request = flapRequest(form, address, saltLockFee);
+      const request = flapRequest(form, address, saltLockFee, flapFactory);
       const { result } = await publicClient.simulateContract(request);
       if (result === zeroAddress) throw new Error("Flap returned no launcher address.");
       setStatus(`Review in your wallet. Salt fee: ${formatEther(saltLockFee)} tBNB plus gas.`);
@@ -222,7 +242,7 @@ export function Create() {
       const receipt = await waitForSuccess(publicClient, hash);
       let created: string | undefined;
       for (const log of receipt.logs) {
-        if (log.address.toLowerCase() === LAUNCHER_FACTORY_ADDRESS.toLowerCase()) {
+        if (log.address.toLowerCase() === flapFactory.toLowerCase()) {
           try {
             const decoded = decodeEventLog({
               abi: LAUNCHER_FACTORY_ABI,
@@ -267,6 +287,8 @@ export function Create() {
   const duration = Number(form.saleDuration);
   const creatorShareBps = Number(form.creatorBps.trim() || "0");
   const vestingSeconds = Number(form.vestingDuration.trim() || "0");
+  const ladder = priceFactory && !errors.minRaise && !errors.hardCap && !errors.creatorBps
+    ? { minRaise: parseUnits6(form.minRaise.trim()), hardCap: parseUnits6(form.hardCap.trim()), creatorBps: creatorShareBps } : null;
   const fieldLabels: Record<string, string> = {
     minRaise: `Minimum to launch (${quoteSymbol})`,
     hardCap: `Maximum raise (${quoteSymbol})`,
@@ -296,7 +318,9 @@ export function Create() {
           <label htmlFor={`create-${field.name}`} className="label-txt">
             {fieldLabels[field.name] ?? (field.description || field.name)}
           </label>
-          {FIELD_HINTS[field.name] && <Hint label={`About ${field.name}`}>{FIELD_HINTS[field.name]}</Hint>}
+          {FIELD_HINTS[field.name] && <Hint label={`About ${field.name}`}>
+            {priceFactory && field.name in PRICE_HINTS ? PRICE_HINTS[field.name] : FIELD_HINTS[field.name]}
+          </Hint>}
         </div>
         <div className="row-wrap">
           <input
@@ -449,6 +473,18 @@ export function Create() {
                   </div>
                 )}
 
+                {group.key === "terms" && PRICE_FACTORY_ADDRESS && (
+                  <div className="stack-xs" data-testid="pricing-choice">
+                    <div className="choice-grid" role="group" aria-label="Pricing">
+                      <button type="button" className="quick-chip" aria-pressed={!priceFactory} onClick={() => pickPricing(false)}>One price</button>
+                      <button type="button" className="quick-chip" aria-pressed={!!priceFactory} onClick={() => pickPricing(true)}>Hidden limits</button>
+                      <Hint label="About hidden limits">
+                        Each wallet also sets a hidden highest price. Everyone who buys pays one price, and a wallet below it gets all its money back.
+                      </Hint>
+                    </div>
+                  </div>
+                )}
+
                 <div className="wb-fields">{fields.filter((f) => !ADVANCED_FIELDS.has(f.name) && groupOf(f.name) === group.key).map(renderField)}</div>
               </section>
             ))}
@@ -511,15 +547,24 @@ export function Create() {
                   walletCap={form.walletCap}
                   hasSalt={!errors.salt}
                 />
+                {ladder && (
+                  <div className="stack-xs">
+                    <span className="label-txt">Price per million</span>
+                    <PriceLadder terms={ladder} symbol={quoteSymbol} />
+                  </div>
+                )}
                 <dl className="wb-facts">
-                  <div className="wb-facts__row">
-                    <dt>Minimum to launch</dt>
-                    <dd className="num">{errors.minRaise ? "Needs a number" : `${form.minRaise.trim()} ${quoteSymbol}`}</dd>
-                  </div>
-                  <div className="wb-facts__row">
-                    <dt>Maximum raise</dt>
-                    <dd className="num">{errors.hardCap ? "Needs a number" : `${form.hardCap.trim()} ${quoteSymbol}`}</dd>
-                  </div>
+                  {/* The eight prices already say where the raise starts and stops. */}
+                  {!ladder && <>
+                    <div className="wb-facts__row">
+                      <dt>Minimum to launch</dt>
+                      <dd className="num">{errors.minRaise ? "Needs a number" : `${form.minRaise.trim()} ${quoteSymbol}`}</dd>
+                    </div>
+                    <div className="wb-facts__row">
+                      <dt>Maximum raise</dt>
+                      <dd className="num">{errors.hardCap ? "Needs a number" : `${form.hardCap.trim()} ${quoteSymbol}`}</dd>
+                    </div>
+                  </>}
                   <div className="wb-facts__row">
                     <dt>Per wallet, up to</dt>
                     <dd className="num">{errors.walletCap ? "Needs a number" : `${form.walletCap.trim()} ${quoteSymbol}`}</dd>
