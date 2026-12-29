@@ -64,6 +64,14 @@ Zama's kit gives no price for checking an encrypted input, so `setMaxPrice` read
 - **Two transactions to join.** Zama ties an encrypted input to the wallet that sends it, so the maximum goes to the launcher directly and the money goes through the token.
 - **A deployment needs the two libraries first.** They are linked into the launcher.
 
+## Deploy on BSC Testnet
+
+`contracts/script/DeployPriceLimit.s.sol` deploys the factory, its launcher and the two libraries, and reuses the live quote tokens, adapters, share token deployer and tax vault factory. A rehearsal on a fork of BSC Testnet used 11,324,249 gas. The deploying wallet gets no rights over the contracts.
+
+```sh
+forge script contracts/script/DeployPriceLimit.s.sol --root contracts --rpc-url https://bsc-testnet-rpc.publicnode.com --broadcast --slow
+```
+
 ## Screens
 
 The site shows this feature only when it knows a factory address. `apps/web/src/data/price-limit.json` holds none, so today nothing changes for a visitor.

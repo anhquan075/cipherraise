@@ -7,7 +7,7 @@ import {LaunchExtensionHelper} from "src/flap/LaunchExtensionHelper.sol";
 
 /// @title PortalLaunch
 /// @notice The Flap launch call of `ConfidentialPriceLauncher`, with the same tax terms as `ConfidentialCrowdLauncher`.
-///         PROTOTYPE, exercised by tests only.
+///         PROTOTYPE, for BSC Testnet only.
 /// @dev Deployed on its own and called with `delegatecall`, so Flap sees the launcher as the caller.
 library PortalLaunch {
     struct Order {

@@ -30,7 +30,7 @@ string constant PRICE_SUMMARY_EN =
     "Contribution amounts and each wallet's maximum price are encrypted on-chain via Zama FHE; wallet addresses are public. Everyone who gets tokens pays one price. Only the clearing price level and the demand at it are opened; wallets below it get all their money back.";
 
 /// @title ConfidentialPriceLauncher
-/// @notice PROTOTYPE, exercised by tests only and never deployed. A confidential raise in which every wallet also sets
+/// @notice PROTOTYPE, for BSC Testnet only. A confidential raise in which every wallet also sets
 ///         an encrypted maximum price. The price moves with the money that enters the pool, so the eight price levels are
 ///         eight public pool sizes from `minRaise` (level 0) to `hardCap` (level 7); see `poolUnitsAt`.
 ///

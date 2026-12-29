@@ -12,7 +12,7 @@ import {RaiseConfig} from "src/ConfidentialCrowdLauncher.sol";
 import {ConfidentialPriceLauncher} from "src/ConfidentialPriceLauncher.sol";
 
 /// @title ConfidentialPriceLauncherFactory
-/// @notice PROTOTYPE, exercised by tests only and never deployed. Flap `lf-v1` factory deploying deterministic ERC-1967 Beacon proxies of
+/// @notice PROTOTYPE, for BSC Testnet only. Flap `lf-v1` factory deploying deterministic ERC-1967 Beacon proxies of
 ///         `ConfidentialPriceLauncher`, enforcing quote adapter allowlisting and Guardian-only upgrades.
 contract ConfidentialPriceLauncherFactory is LauncherFactoryBase {
     address public immutable hub;

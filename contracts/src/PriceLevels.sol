@@ -5,7 +5,7 @@ import {FHE, ebool, euint8, euint32, euint64} from "@fhevm/solidity/lib/FHE.sol"
 
 /// @title PriceLevels
 /// @notice The encrypted order book of `ConfidentialPriceLauncher`: demand and number of counted wallets at each of eight
-///         price levels, and the search for the highest level that fills. PROTOTYPE, exercised by tests only.
+///         price levels, and the search for the highest level that fills. PROTOTYPE, for BSC Testnet only.
 /// @dev Deployed on its own and called with `delegatecall`, which keeps the launcher under the 24,576-byte limit. Storage,
 ///      `address(this)` and every ciphertext permission are the launcher's.
 library PriceLevels {
