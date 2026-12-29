@@ -946,5 +946,26 @@
         "preset": "0xc3e2a4c4c9e6db64be5380de3032167afaf6e9a07f6e45c45401fb75d3bd4c01"
       }
     }
+  },
+  "priceLimit": {
+    "version": "price-v0.1.0",
+    "deployedOn": "2026-12-29",
+    "sourceCommit": "0697a2acf7c14ef4788b75bb4a7b6b285af414de",
+    "launcherFactory": "0xe17AD2E8ddEEd9945841984BA3FE0D34c060EEBa",
+    "launcherImplementation": "0x8c58540379a8703de4b3CbB5dED7c2180965F4C2",
+    "launcherBeacon": "0x727C9a4576a5A2cA1dCbDe323e59663F2539499E",
+    "portalLaunchLibrary": "0xD81Eb48697D2a83Cc801A8f6F7C9Ce07D2310a66",
+    "priceLevelsLibrary": "0x3994F8bBfCe8AbbBe766c508166fEB7f0f72Ee09",
+    "crowdTaxVaultFactory": "0x6f60a8E869e278210B93fA43623DAa1F3a599936",
+    "shareTokenDeployer": "0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384",
+    "erc20QuoteAdapter": "0xd653343c8F3D4e4D8cC23efD0A2Da0bf8135c0f4",
+    "nativeQuoteAdapter": "0xd83F5A50904c2C1B216dff55725c5E17109b2815",
+    "blockNumber": 151262841,
+    "txHashes": {
+      "portalLaunchLibrary": "0xd85641b8b4940cfe44dd7670a3016b587eb0e568905c155888edd7e74e68e9ea",
+      "priceLevelsLibrary": "0x31b218f7c91e46d60abdb17999ba899c8e33fc1f3d0f933823f0298c9e267022",
+      "launcherFactory": "0x1dc38efb416afbdcf87c80d4330623f7b022b42a03c55256c980713701324258"
+    },
+    "note": "Not shown on the site yet: apps/web/src/data/price-limit.json holds no address. To show it, set launcherFactory and blockNumber there from this record, and vaultFactory to crowdTaxVaultFactory. The keeper does not handle these raises yet (docs/price-limit.md). Not submitted for source verification."
   }
 }
