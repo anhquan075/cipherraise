@@ -1,4 +1,4 @@
-import { zeroAddress, type AbiEvent, type Address, type PublicClient } from "viem";
+import { parseAbi, zeroAddress, type AbiEvent, type Address, type PublicClient } from "viem";
 import {
   CQUOTE_ABI,
   CUSD_ADDRESS,
@@ -6,11 +6,14 @@ import {
   DEPLOYMENTS,
   ERC20_ABI,
   LAUNCHER_ABI,
+  PORTAL_ABI,
+  PORTAL_ADDRESS,
   QUOTE_USD_ADDRESS,
   WBNB_ADDRESS,
 } from "./contracts.ts";
 import { LAUNCHER_CREATED_EVENT, OPENFOUR_LAUNCHER_CREATED_EVENT, scanFactoryLaunchers } from "./launcher-events.ts";
 import { launcherLabel } from "./launcher-kind.ts";
+import { PRICE_FACTORY_ADDRESS, PRICE_FACTORY_BLOCK, PRICE_VERSION } from "./price-limit.ts";
 
 /** A confidential token the app may approve and wrap into, with the ERC-20 it must wrap. */
 export interface TrustedCToken {
@@ -68,6 +71,9 @@ function factories(records: ReadonlyArray<{ version: string; launcherFactory: st
 export const DEPLOYED_PROVENANCE: ProvenanceSource = {
   factories: [
     ...factories([DEPLOYMENTS.cipherraise, flapV32, flapV3, flapV2], LAUNCHER_CREATED_EVENT),
+    ...(PRICE_FACTORY_ADDRESS && PRICE_FACTORY_BLOCK
+      ? factories([{ version: PRICE_VERSION, launcherFactory: PRICE_FACTORY_ADDRESS, blockNumber: PRICE_FACTORY_BLOCK }], LAUNCHER_CREATED_EVENT)
+      : []),
     // Existing shares remain redeemable even when the signer no longer supports new launches.
     ...factories([openfour, ...Object.values(openfour.previousFactories)], OPENFOUR_LAUNCHER_CREATED_EVENT),
   ],
@@ -118,6 +124,34 @@ async function launcherFromFactory(client: PublicClient, factory: LauncherFactor
   return (await next).shares.get(share.toLowerCase());
 }
 
+const VAULT_LAUNCHER_ABI = parseAbi(["function launcher() view returns (address)"]);
+
+/**
+ * Finds the launcher of `share` in a few reads, through the tax vault Flap's Portal records for the token it wraps.
+ * The share, its token and the vault only suggest a launcher. It counts when the Portal says one of our factories
+ * created it and the launcher itself names `share`. Returns undefined when that cannot be shown, so the caller reads
+ * the factories' history instead. Raises without a tax vault, and OpenFour raises, always take that way.
+ */
+async function launcherFromVault(
+  client: PublicClient,
+  source: ProvenanceSource,
+  share: Address,
+): Promise<{ launcher: Address; factory: string } | undefined> {
+  try {
+    const token = await client.readContract({ address: share, abi: CQUOTE_ABI, functionName: "underlying" });
+    const [vault] = await client.readContract({ address: PORTAL_ADDRESS, abi: PORTAL_ABI, functionName: "getLaunchVault", args: [token] });
+    const launcher = await client.readContract({ address: vault, abi: VAULT_LAUNCHER_ABI, functionName: "launcher" });
+    const [record, named] = await Promise.all([
+      client.readContract({ address: PORTAL_ADDRESS, abi: PORTAL_ABI, functionName: "getLauncher", args: [launcher] }),
+      client.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "shareToken" }),
+    ]);
+    const factory = source.factories.find((f) => same(f.address, record.launcherFactory));
+    return factory && same(named, share) ? { launcher, factory: factory.name } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Finds the launcher that deployed `share`, answering as soon as one factory has it: the full history of every factory
  * takes many seconds to read. Throws only if no factory has it and one could not be read.
@@ -161,7 +195,7 @@ export async function checkCToken(
   } else {
     let found: { launcher: Address; factory: string } | undefined;
     try {
-      found = await launcherForShare(client, source, candidate);
+      found = await launcherFromVault(client, source, candidate) ?? await launcherForShare(client, source, candidate);
     } catch {
       return { status: "untrusted", reason: "Could not read the launcher factories' raises from BSC Testnet. Try again shortly." };
     }

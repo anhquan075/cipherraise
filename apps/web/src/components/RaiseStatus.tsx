@@ -6,7 +6,8 @@ import { formatDuration } from "../lib/raise-form-validation";
 import { RaiseMeter } from "./RaiseMeter";
 import { FlapTokenLink } from "./FlapTokenLink";
 import { Hint } from "./HintButton";
-import { splitTotal } from "../lib/recovery";
+import { formatPrice, priceAtLevel, splitRaise } from "../lib/price-limit";
+import { PriceLadder } from "./PriceLadder";
 import { launcherLabel } from "../lib/launcher-kind";
 
 export interface RaiseSnapshot {
@@ -56,6 +57,10 @@ export interface RaiseSnapshot {
   vaultFactory: `0x${string}`;
   /** Which launcher this is: the Flap launcher or the OpenFour (Four.meme) variant, from `version()`. */
   launcherKind: "flap" | "openfour";
+  /** True when each wallet also set a hidden highest price. The page then opens a price, never the total raised. */
+  priced: boolean;
+  /** The step that set the price. Meaningful only when `priced` and `revealedTotal` is not zero. */
+  clearingLevel: number;
   /** The visitor who started this guest raise. Unset for every other raise. */
   guest?: `0x${string}`;
 }
@@ -69,8 +74,9 @@ const ZERO = "0x0000000000000000000000000000000000000000";
 export function RaiseStatus({ data, children }: { data: RaiseSnapshot; children: ReactNode }) {
   const stateLabel = RAISE_STATE_LABELS[data.state] ?? `State ${data.state}`;
   const revealed = data.totalFinalized;
-  const { excess } = splitTotal(data.revealedTotal, data.hardCap);
-  const [whole, fraction] = formatUnits6(data.revealedTotal).split(".");
+  const { pool, excess } = splitRaise(data);
+  const cleared = data.priced && revealed && data.revealedTotal > 0n;
+  const [whole, fraction] = (cleared ? formatPrice(priceAtLevel(data, data.clearingLevel)) : formatUnits6(data.revealedTotal)).split(".");
 
   return (
     <section className="raise-head" data-testid="raise-status">
@@ -100,19 +106,28 @@ export function RaiseStatus({ data, children }: { data: RaiseSnapshot; children:
 
       <div className="raise-head__body">
         <div className="raise-total">
-          <span className="label-txt">{revealed ? "Revealed total" : "Total raised"}</span>
+          <span className="label-txt">{data.priced ? revealed ? "Final price per million tokens" : "Price per million tokens" : revealed ? "Revealed total" : "Total raised"}</span>
           <p className="raise-total__num num">
             {revealed ? <>{whole}{fraction && <span className="raise-total__fraction">{`.${fraction}`}</span>}</> : data.state === 0 || data.state === 5 || data.totalSealed ? "Sealed" : "Not finalized"}
             {revealed && <span className="raise-total__unit">{data.quoteSymbol}</span>}
           </p>
-          {revealed && (
+          {data.priced && <PriceLadder terms={data} symbol={data.quoteSymbol} final={cleared ? data.clearingLevel : null} />}
+          {cleared && (
+            <p className="meta-txt with-hint" data-testid="price-demand">
+              {formatUnits6(data.revealedTotal)} {data.quoteSymbol} wanted this price, {formatUnits6(pool)} went in
+              <Hint label="About the demand">
+                This counts only the wallets that accept the final price. The money of every other wallet stays sealed and goes back to it.
+              </Hint>
+            </p>
+          )}
+          {revealed && !data.priced && (
             <RaiseMeter total={data.revealedTotal} minRaise={data.minRaise} hardCap={data.hardCap} symbol={data.quoteSymbol} />
           )}
           {revealed && excess > 0n && (
             <p className="meta-txt with-hint" data-testid="raise-excess">
               {formatUnits6(excess)} {data.quoteSymbol} goes back
               <Hint label="About the part above the cap">
-                The pool takes the hard cap at most. The rest is split by contribution and returned encrypted, {data.launcherKind === "openfour" ? "with the returned quote" : "in the same call as the token share"}.
+                The pool takes {data.priced ? "a fixed amount at each price" : "the hard cap at most"}. The rest is split by contribution and returned encrypted, {data.launcherKind === "openfour" ? "with the returned quote" : "in the same call as the token share"}.
               </Hint>
             </p>
           )}

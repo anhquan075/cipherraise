@@ -1,3 +1,5 @@
+import { hasPriceLimits } from "./price-limit.ts";
+
 /**
  * Raises created before the current contracts keep working on chain, but they speak an older interface. The page
  * decides what to offer from the version the contract reports, so a failed read is never mistaken for an old raise.
@@ -14,11 +16,17 @@ export function majorVersion(version: string): number {
  * raise that misses either opens a zero, never its total. The pool also stops at the hard cap and the rest goes back.
  */
 export function hasSealedClose(version: string): boolean {
+  if (hasPriceLimits(version)) return true;
   const match = /^(openfour-)?v(\d+)\.(\d+)\./i.exec(version.trim());
   if (!match) return false;
   const [major, minor] = [Number(match[2]), Number(match[3])];
   const [needMajor, needMinor] = match[1] ? [1, 5] : [3, 3];
   return major > needMajor || (major === needMajor && minor >= needMinor);
+}
+
+/** From v3 a launcher has the public creator share and lets a claim name its relayer. So does one with hidden price limits. */
+export function hasSignedClaims(version: string): boolean {
+  return hasPriceLimits(version) || majorVersion(version) >= LAUNCHER_BOUND_RELAYER_MAJOR;
 }
 
 /** The launcher added the public creator share and relayer-bound signed claims in v3. */

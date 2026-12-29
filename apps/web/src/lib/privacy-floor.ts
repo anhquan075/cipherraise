@@ -26,6 +26,8 @@ export interface FloorInput {
   sealsFailures?: boolean;
   /** The raise's minimum crowd, 0 when it set none. */
   minContributors?: number;
+  /** True for a raise with hidden price limits, which opens the demand at the final price and never the total. */
+  priced?: boolean;
 }
 
 export interface FloorReading {
@@ -58,10 +60,11 @@ export const FLOOR_ALWAYS_PUBLIC: readonly { title: string; text: string }[] = [
 
 const SEALED_TOTAL = "The raise failed, so the pool total stayed sealed. Wallet addresses are public.";
 
-export function readPrivacyFloor({ state, contributorCount, totalSealed = false, sealsFailures = false, minContributors = 0 }: FloorInput): FloorReading {
+export function readPrivacyFloor({ state, contributorCount, totalSealed = false, sealsFailures = false, minContributors = 0, priced = false }: FloorInput): FloorReading {
   const revealed = state >= 2 && state <= 4;
-  const total = revealed ? "the published pool total"
-    : `the pool total, which is published ${sealsFailures ? "if the raise succeeds" : "when the raise closes"},`;
+  const figure = priced ? "demand at the final price" : "pool total";
+  const total = revealed ? `the published ${figure}`
+    : `the ${figure}, which is published ${sealsFailures ? "if the raise succeeds" : "when the raise closes"},`;
   const n = Number(contributorCount);
 
   // The count is an upper bound, so a raise short of its minimum here would keep its total sealed if it closed now.
@@ -71,7 +74,7 @@ export function readPrivacyFloor({ state, contributorCount, totalSealed = false,
       filled: n === 0 ? 0 : 1,
       label: n === 0 ? "Not started" : "Thin",
       headline: n === 0 ? "No wallet has sent anything yet." : n === 1 ? "One wallet has tried." : `${n} wallets have tried.`,
-      inference: `If fewer than ${minContributors} wallets count at the deadline, the pool total stays sealed and every wallet can claim a refund.`,
+      inference: `If fewer than ${minContributors} wallets count at the deadline, the ${figure} stays sealed and every wallet can claim a refund.`,
     };
   }
 

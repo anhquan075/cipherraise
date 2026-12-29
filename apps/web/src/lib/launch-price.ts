@@ -10,11 +10,12 @@ export interface LaunchPrice {
   premiumBps: number;
 }
 
-export function launchPrice(raise: { revealedTotal: bigint; hardCap: bigint; reservedUnits: bigint }): LaunchPrice | null {
-  const { revealedTotal, hardCap, reservedUnits } = raise;
+/** `pool` is what went in when the maximum raise did not set it, as in a raise with hidden price limits. */
+export function launchPrice(raise: { revealedTotal: bigint; hardCap: bigint; reservedUnits: bigint; pool?: bigint }): LaunchPrice | null {
+  const { revealedTotal, hardCap, reservedUnits, pool } = raise;
   if (revealedTotal === 0n || reservedUnits === 0n) return null;
   return {
-    poolQuote: revealedTotal > hardCap ? hardCap : revealedTotal,
+    poolQuote: pool ?? (revealedTotal > hardCap ? hardCap : revealedTotal),
     samePrice: reservedUnits === POOL_UNITS,
     premiumBps: Number((POOL_UNITS * 10_000n) / reservedUnits - 10_000n),
   };

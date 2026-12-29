@@ -49,7 +49,8 @@ export const FLAP_RAISE_CONFIG = parseAbiParameters(
   "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration, uint16 minContributors)",
 );
 
-export function flapRequest(form: Record<string, string>, account: Address, fee: bigint) {
+/** Both Flap factories take the same terms. `factory` decides whether wallets also set a hidden highest price. */
+export function flapRequest(form: Record<string, string>, account: Address, fee: bigint, factory = LAUNCHER_FACTORY_ADDRESS) {
   const data = encodeAbiParameters(FLAP_RAISE_CONFIG, [{
     ...terms(form),
     meta: form.meta.trim(),
@@ -59,7 +60,7 @@ export function flapRequest(form: Record<string, string>, account: Address, fee:
   }]);
   return {
     account, address: PORTAL_ADDRESS, abi: PORTAL_ABI, functionName: "newLauncher",
-    args: [LAUNCHER_FACTORY_ADDRESS, data], value: fee, gas: 1_800_000n,
+    args: [factory, data], value: fee, gas: 1_800_000n,
   } as const;
 }
 

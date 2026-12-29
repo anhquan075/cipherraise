@@ -18,6 +18,13 @@ const tips: Record<Stage, string> = {
   Refund: "Use the original wallet to claim a refund.",
 };
 
+/** The two steps a raise with hidden price limits does differently, and what its claim pays. */
+const priceTips: Partial<Record<Stage, string>> = {
+  Fund: "Wrap tokens, set your highest price, then send your amount.",
+  Finalize: "Open the final price. If no price filled, refunds open.",
+  Claim: "Claim tokens, money back, or both with the contributing wallet.",
+};
+
 /** A large raise records a receipt per wallet, so the list starts with this many. */
 const FIRST_RECEIPTS = 9;
 
@@ -110,7 +117,8 @@ export function RaiseTimeline({ data, next, receipts, onRecheck }: {
           </p>
         )}
         {!mine.length && !past.length && <p className="meta-txt">
-          {path.indexOf(selected) < path.indexOf(current) ? "No receipt saved in this tab for this step." : tips[selected]}
+          {path.indexOf(selected) < path.indexOf(current) ? "No receipt saved in this tab for this step."
+            : data.priced && selected in priceTips ? priceTips[selected] : tips[selected]}
         </p>}
       </section>
     </div>

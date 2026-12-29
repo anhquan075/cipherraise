@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test:unit": "node --test tests/*.test.ts",
     "test:e2e": "playwright test",
+    "test:price": "playwright test -c playwright.price.config.ts",
     "test:live": "playwright test -c playwright.live.config.ts"
   },
   "dependencies": {

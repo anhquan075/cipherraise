@@ -28,7 +28,7 @@ jobs:
       # These need no network: they run on a saved copy of the partners' testnet contracts.
       - run: forge test --root contracts --match-path "test/fuzz/*"
 
-  # Plants 12 bugs one at a time and fails if the random tests miss any.
+  # Plants 22 bugs one at a time and fails if the random tests miss any.
   planted-bugs:
     name: Contracts (planted bugs, ${{ matrix.part }} of 3)
     runs-on: ubuntu-latest
@@ -106,6 +106,9 @@ jobs:
       - run: pnpm --filter @cipherraise/web build
       # Some tests read BSC Testnet through a public RPC. Retries absorb a slow answer; a real break still fails.
       - run: pnpm --filter @cipherraise/web test:e2e --fully-parallel --shard=${{ matrix.part }}/4 --retries=2 --trace=on-first-retry
+      # The hidden price limit screens, on a copy that turns them on. They read no network.
+      - run: pnpm --filter @cipherraise/web test:price
+        if: ${{ !cancelled() && matrix.part == 1 }}
       - uses: actions/upload-artifact@v6
         if: failure()
         with:

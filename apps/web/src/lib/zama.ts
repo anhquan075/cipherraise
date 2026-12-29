@@ -40,20 +40,31 @@ async function buildSdk(publicClient: PublicClient, walletClient?: WalletClient)
   return sdk;
 }
 
-export async function encryptUint64Value(params: {
+type EncryptCall = {
   publicClient: PublicClient;
   walletClient: WalletClient;
+  /** The contract that reads the input. Zama refuses it anywhere else, and from any other wallet. */
   contractAddress: Address;
   userAddress: Address;
-  valueUnits6: bigint;
   onProgress?: (stage: string) => void;
-}) {
-  const { publicClient, walletClient, contractAddress, userAddress, valueUnits6, onProgress } = params;
+};
+
+export const encryptUint64Value = ({ valueUnits6, ...call }: EncryptCall & { valueUnits6: bigint }) =>
+  encryptValue(call, { value: valueUnits6, type: "euint64" });
+
+/** A wallet's highest price level on a raise with hidden price limits. */
+export const encryptPriceLevel = ({ level, ...call }: EncryptCall & { level: number }) =>
+  encryptValue(call, { value: BigInt(level), type: "euint8" });
+
+async function encryptValue(
+  { publicClient, walletClient, contractAddress, userAddress, onProgress }: EncryptCall,
+  input: { value: bigint; type: "euint8" | "euint64" },
+) {
   onProgress?.("Preparing Zama FHE coprocessor keys in browser worker...");
   const sdk = await buildSdk(publicClient, walletClient);
-  onProgress?.("Generating zero-knowledge proof for encrypted uint64...");
+  onProgress?.("Generating zero-knowledge proof for the encrypted value...");
   const encrypted = await sdk.encrypt({
-    values: [{ value: valueUnits6, type: "euint64" }],
+    values: [input],
     contractAddress,
     userAddress,
   });
@@ -163,9 +174,22 @@ export async function decryptPublicHandleWithRetry(params: {
   label: string;
   onAttempt?: (attempt: number, max: number, detail?: string) => void;
 }): Promise<{ clearValue: bigint; decryptionProof: Hex }> {
-  const { publicClient, walletClient, handle, label, onAttempt } = params;
+  const { handle, ...rest } = params;
+  const { clearValues, decryptionProof } = await decryptPublicHandlesWithRetry({ ...rest, handles: [handle] });
+  return { clearValue: clearValues[0], decryptionProof };
+}
+
+/** Opens several public handles under one proof. The contract checks it against the same handles in the same order. */
+export async function decryptPublicHandlesWithRetry(params: {
+  publicClient: PublicClient;
+  walletClient: WalletClient;
+  handles: Hex[];
+  label: string;
+  onAttempt?: (attempt: number, max: number, detail?: string) => void;
+}): Promise<{ clearValues: bigint[]; decryptionProof: Hex }> {
+  const { publicClient, walletClient, handles, label, onAttempt } = params;
   const { isEncryptedValueZero } = await import("@zama-fhe/sdk");
-  if (isEncryptedValueZero(handle)) {
+  if (handles.some(isEncryptedValueZero)) {
     throw new Error(`${label} handle is uninitialized zero`);
   }
   const sdk = await buildSdk(publicClient, walletClient);
@@ -173,15 +197,13 @@ export async function decryptPublicHandleWithRetry(params: {
   for (let attempt = 1; attempt <= max; attempt++) {
     try {
       onAttempt?.(attempt, max);
-      const res = await sdk.decryption.decryptPublicValues([handle]);
-      const clearRaw = res.clearValues[handle];
-      if (clearRaw === undefined) {
-        throw new Error(`Missing decrypted value for handle ${handle}`);
-      }
-      return {
-        clearValue: BigInt(clearRaw),
-        decryptionProof: res.decryptionProof,
-      };
+      const res = await sdk.decryption.decryptPublicValues(handles);
+      const clearValues = handles.map((handle) => {
+        const clearRaw = res.clearValues[handle];
+        if (clearRaw === undefined) throw new Error(`Missing decrypted value for handle ${handle}`);
+        return BigInt(clearRaw);
+      });
+      return { clearValues, decryptionProof: res.decryptionProof };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       onAttempt?.(attempt, max, msg);

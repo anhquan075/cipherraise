@@ -10,8 +10,9 @@ export function splitTotal(total: bigint, hardCap: bigint) {
 }
 
 /** `sealed` is a launcher that never says which minimum was missed. `crowdFailed` is a v3.2.0 raise that did say so. */
-export function refundReason(finalizedAt: bigint, total: bigint, minimum: bigint, { sealed = false, crowdFailed = false } = {}) {
+export function refundReason(finalizedAt: bigint, total: bigint, minimum: bigint, { sealed = false, crowdFailed = false, priced = false } = {}) {
   if (crowdFailed) return "Minimum crowd not met";
   if (finalizedAt === 0n) return "Stalled close cancelled";
+  if (priced && total === 0n) return "No price was filled by enough wallets";
   return total < minimum ? (sealed ? "A minimum was not met" : "Minimum missed") : "Launch cancelled";
 }

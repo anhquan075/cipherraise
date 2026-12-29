@@ -7,7 +7,7 @@ import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, zeroAddress, type Address } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import { Hint, ActionBlock, HintButton } from "../components/HintButton";
-import { ADAPTER_ABI, ERC20_ABI, LAUNCHER_ABI, shortHex, txUrl } from "../lib/contracts";
+import { ADAPTER_ABI, ERC20_ABI, LAUNCHER_ABI, PRICE_LAUNCHER_ABI, shortHex, txUrl } from "../lib/contracts";
 import { inspectLauncherStep, runPostDeadlineStep, type OpenFourLaunchInput, type PostDeadlineInspection } from "../lib/post-deadline-steps";
 import { RaiseDetails, RaiseStatus, type RaiseSnapshot } from "../components/RaiseStatus";
 import { RaiseActions } from "../components/RaiseActions";
@@ -28,7 +28,8 @@ import { forkPoolOf } from "../lib/fork-pool";
 import { ForkTokenLinks } from "../components/ForkTokenLinks";
 import { OPENFOUR_LAUNCHER_ABI, launchPreset, templateIssue } from "../lib/openfour";
 import { classifyError, describeError } from "../lib/friendly-error";
-import { LAUNCHER_BOUND_RELAYER_MAJOR, hasSealedClose, majorVersion } from "../lib/contract-version";
+import { hasSealedClose, hasSignedClaims } from "../lib/contract-version";
+import { hasPriceLimits } from "../lib/price-limit";
 import { RaiseLoadError, RaiseLoadSkeleton, type RaiseLoadFailure } from "../components/RaiseLoadState";
 import { ConnectPrompt } from "../components/ConnectPrompt";
 import { GuestGuide } from "../components/GuestGuide";
@@ -72,7 +73,7 @@ function ClaimGuide({ raise }: { raise: RaiseSnapshot }) {
         <li aria-current={checked ? "step" : undefined}>
           <strong>{proceeds ? "Choose what to claim" : "Claim your share"}</strong>
           <div className="claim-guide__links">
-            <a className="accent-link" href="#claim-share">Token share <ArrowDown size={14} aria-hidden="true" /></a>
+            <a className="accent-link" href="#claim-share">{raise.priced ? "Tokens or money back" : "Token share"} <ArrowDown size={14} aria-hidden="true" /></a>
             {proceeds && <a className="accent-link" href="#claim-proceeds">{proceeds} <ArrowDown size={14} aria-hidden="true" /></a>}
           </div>
         </li>
@@ -167,12 +168,13 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
       setLoadStage(1);
       const kind = launcherKindFromVersion(launcherVersion);
       // Only older Flap launchers lack creator shares. A failed read must not imply zero.
-      const hasCreatorShare = kind === "openfour" || majorVersion(launcherVersion) >= LAUNCHER_BOUND_RELAYER_MAJOR;
+      const hasCreatorShare = kind === "openfour" || hasSignedClaims(launcherVersion);
+      const priced = hasPriceLimits(launcherVersion);
       // Launched raises have no remaining settlement actions. Otherwise overlap the check with quote reads.
-      const inspection = Number(state) === 4 ? null : inspectLauncherStep(publicClient, addr, kind).catch(() => null);
+      const inspection = Number(state) === 4 ? null : inspectLauncherStep(publicClient, addr, kind, priced).catch(() => null);
       const [
         underlyingToken, isNativeQuote, launchedPool, taxVault, vaultFactory,
-        creatorBps, vestingDuration, vestingWallet, openFourParamsHash, crowdFailed, minContributors, minCountedUnit,
+        creatorBps, vestingDuration, vestingWallet, openFourParamsHash, crowdFailed, minContributors, minCountedUnit, clearingLevel,
       ] = await Promise.all([
         publicClient.readContract({ address: quoteAdapter, abi: ADAPTER_ABI, functionName: "underlyingToken" }),
         publicClient.readContract({ address: quoteAdapter, abi: ADAPTER_ABI, functionName: "isNative" }),
@@ -196,6 +198,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
           ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "minContributors" }).catch(() => 0) : 0,
         Number(state) === 0
           ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "minCountedUnit" }).catch(() => 0n) : 0n,
+        priced ? publicClient.readContract({ address: addr, abi: PRICE_LAUNCHER_ABI, functionName: "clearingLevel" }) : 0,
       ]);
 
       // Every address the write panels send funds to comes from these reads, so only a known setup gets them.
@@ -258,6 +261,8 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         vestingWallet,
         vaultFactory,
         launcherKind: kind,
+        priced,
+        clearingLevel,
         guest,
       });
       setStepInfo(info?.state === Number(state) ? info : null);
@@ -331,6 +336,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         expected: stepInfo.nextAction,
         launcher: raise.address,
         target: raise.launcherKind,
+        priced: raise.priced,
         openFour,
         onStatus: setStatus,
       });
@@ -416,6 +422,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         connected={Boolean(walletClient) && !wrongNetwork}
         refunded={refunded}
         openFour={raise.launcherKind === "openfour"}
+        priced={raise.priced}
         onRefund={handleRefund}
         onStep={() => void handleStep()}
         onEscapeHatch={handleEscapeHatch}
@@ -552,7 +559,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                 <fieldset className="raise-deck" disabled={!!blocked}>
                   {raise.state === 0 && stepInfo?.nextAction === "wait-deadline" && (
                     <RaiseBlock id="contribute" title="Contribute" privacy="locked" wide>
-                      <AuditorNote auditor={raise.auditor} launcher={raise.address} fork={raise.launcherKind === "openfour"} />
+                      <AuditorNote auditor={raise.auditor} launcher={raise.address} fork={raise.launcherKind === "openfour"} priced={raise.priced} />
                       {raise.creatorBps > 0 && (
                         <TokenSplit bps={raise.creatorBps} seconds={raise.vestingDuration} />
                       )}
@@ -563,7 +570,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
 
                   {claimable && (
                     <>
-                      <RaiseBlock id="claim-share" title="Token share" privacy="locked">
+                      <RaiseBlock id="claim-share" title={raise.priced ? "Tokens or money back" : "Token share"} privacy="locked">
                         <ClaimPanel raise={raise} onClaimed={() => void loadRaise()} />
                       </RaiseBlock>
                       {raise.launcherKind === "openfour" && (
@@ -584,7 +591,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                 <PrivacyMap data={raise} />
                 <div className="raise-context">
                   <RaiseBlock title="What an observer can infer" plain>
-                    <PrivacyFloor state={raise.state} contributorCount={raise.contributorCount} totalSealed={raise.totalSealed} sealsFailures={raise.sealsFailures} minContributors={raise.minContributors} />
+                    <PrivacyFloor state={raise.state} contributorCount={raise.contributorCount} totalSealed={raise.totalSealed} sealsFailures={raise.sealsFailures} priced={raise.priced} minContributors={raise.minContributors} />
                   </RaiseBlock>
                   <RaiseDetails data={raise} />
                 </div>

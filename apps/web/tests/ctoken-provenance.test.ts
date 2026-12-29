@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Address, PublicClient } from "viem";
-import { CUSD_ADDRESS, DEPLOYMENTS, QUOTE_USD_ADDRESS, WBNB_ADDRESS } from "../src/lib/contracts.ts";
+import { CUSD_ADDRESS, DEPLOYMENTS, PORTAL_ADDRESS, QUOTE_USD_ADDRESS, WBNB_ADDRESS } from "../src/lib/contracts.ts";
 import { DEPLOYED_PROVENANCE, checkCToken, type ProvenanceSource } from "../src/lib/ctoken-provenance.ts";
 import { LAUNCHER_CREATED_EVENT, OPENFOUR_LAUNCHER_CREATED_EVENT, scanFactoryLaunchers } from "../src/lib/launcher-events.ts";
 
@@ -123,6 +123,38 @@ test("accepts the share token of a launcher the factory created", async () => {
     token: SHARE, name: "Confidential MOON", symbol: "cMOON", underlying: LAUNCHED_TOKEN, underlyingSymbol: "MOON",
     source: { kind: "share", launcher: LAUNCHER, factory: "CipherRaise" },
   });
+});
+
+const VAULT = addr(0x7a);
+const throughVault = (over: Record<string, Record<string, unknown>> = {}) => {
+  const fake = fakeClient();
+  Object.assign(fake.state, {
+    [PORTAL_ADDRESS]: { getLaunchVault: [VAULT, addr(0x7b)], getLauncher: { launcherFactory: FACTORY } },
+    [VAULT]: { launcher: LAUNCHER },
+    ...over,
+  });
+  return fake;
+};
+
+test("finds the raise of a share through its tax vault, without reading any history", async () => {
+  const { client, stats } = throughVault();
+  const check = await checkCToken(client, SHARE, source());
+  assert.deepEqual(check.status === "trusted" && check.token.source, { kind: "share", launcher: LAUNCHER, factory: "CipherRaise" });
+  assert.equal(stats.getLogs, 0);
+});
+
+test("a vault cannot vouch for a launcher another factory made, or for a share the launcher does not name", async () => {
+  const forged = { [FAKE]: { underlying: WBNB_ADDRESS, name: "Confidential MOON", symbol: "cMOON", shareToken: FAKE, launchedToken: WBNB_ADDRESS } };
+  for (const [candidate, over] of [
+    // The vault names a launcher that agrees with the fake share, but the Portal records a factory that is not ours.
+    [FAKE, { ...forged, [VAULT]: { launcher: FAKE }, [PORTAL_ADDRESS]: { getLaunchVault: [VAULT, addr(0x7b)], getLauncher: { launcherFactory: FAKE } } }],
+    // The vault names a real launcher of ours, which has a different share.
+    [FAKE, forged],
+  ] as const) {
+    const { client, stats } = throughVault(over);
+    assert.equal((await checkCToken(client, candidate, source())).status, "untrusted");
+    assert.ok(stats.getLogs > 0, "falls back to the factories' history");
+  }
 });
 
 const flapV2 = DEPLOYMENTS.previousDeployments.v2_0_0;

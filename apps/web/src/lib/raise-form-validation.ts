@@ -26,8 +26,11 @@ function toMicroUnits(text: string): bigint | null {
 /** Shown beside the minimum crowd when a creator turns it off. */
 export const NO_CROWD_NOTE = "Without a minimum crowd, a raise with one or two wallets gives their amounts away.";
 
-/** Returns a message for every field the launcher would reject, keyed by field name. Fields that are fine are absent. */
-export function validateRaiseForm(form: Record<string, string>): Record<string, string> {
+/**
+ * Returns a message for every field the launcher would reject, keyed by field name. Fields that are fine are absent.
+ * With `priceLimits` the maximum also has to leave room for eight different prices.
+ */
+export function validateRaiseForm(form: Record<string, string>, priceLimits = false): Record<string, string> {
   const errors: Record<string, string> = {};
   const get = (key: string) => (form[key] ?? "").trim();
 
@@ -55,6 +58,10 @@ export function validateRaiseForm(form: Record<string, string>): Record<string, 
     if (amount !== null && amount > maxUint64) errors[key] = "The contract supports up to 18446744073709.551615.";
   }
   if (!errors.minRaise && !errors.hardCap && max! < min!) errors.hardCap = "The maximum raise must be at least the minimum raise.";
+  // The contract accepts seven units of room. Prices that close look the same, so ask for a real gap.
+  if (priceLimits && !errors.minRaise && !errors.hardCap && (max! - min!) * 100n < min!) {
+    errors.hardCap = "Hidden limits need a maximum at least 1% above the minimum.";
+  }
   if (!errors.walletCap && !errors.hardCap && wallet! > max!) errors.walletCap = "The per-wallet limit cannot be above the maximum raise.";
 
   const duration = get("saleDuration");

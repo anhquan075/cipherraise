@@ -14,6 +14,7 @@ import { auditedRun, withRecordedWallets } from "../lib/audited-run";
 import { scanContributedWallets, type ContributedScan } from "../lib/launcher-events";
 import { checkLauncherInput } from "../lib/launcher-address";
 import { decryptUserHandles, formatUnits6 } from "../lib/zama";
+import { hasPriceLimits } from "../lib/price-limit";
 import { describeError } from "../lib/friendly-error";
 import { ConnectPrompt } from "../components/ConnectPrompt";
 
@@ -21,6 +22,7 @@ interface AuditedRaise {
   name: string;
   symbol: string;
   auditor: Address;
+  priced: boolean;
 }
 
 interface Row {
@@ -128,13 +130,14 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
     setLoadError("");
     (async () => {
       try {
-        const [name, symbol, auditor] = await Promise.all([
+        const [name, symbol, auditor, version] = await Promise.all([
           publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "name" }),
           publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "symbol" }),
           publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "auditor" }),
+          publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "version" }),
         ]);
         if (!live) return;
-        setRaise({ name, symbol, auditor });
+        setRaise({ name, symbol, auditor, priced: hasPriceLimits(version) });
         const found = await scanContributedWallets(publicClient, launcher);
         if (!live) return;
         setScan(found);
@@ -222,7 +225,9 @@ function AuditorForRaise({ launcher }: { launcher: Address }) {
           <h2>Auditor scope</h2>
           <FactStrip label="Named auditor access" items={[
             [Eye, "Reads credited contributions, not outside balances"],
-            [Calculator, "The auditor can infer shares and dividends from public totals"],
+            raise?.priced
+              ? [Calculator, "The auditor cannot read highest prices"]
+              : [Calculator, "The auditor can infer shares and dividends from public totals"],
             [Ban, "Cannot move funds"],
             [Signature, "Auditor signature required to decrypt"],
           ]} />

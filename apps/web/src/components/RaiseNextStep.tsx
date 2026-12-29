@@ -17,10 +17,10 @@ export function RaiseNextStep({ data, step, templateIssue, children }: {
   const available = step?.canAbortLaunch || step?.canAbortStalledClose;
   const abortDate = step?.abortAt ? new Date(Number(step.abortAt) * 1000) : null;
   const headline = data.state === 2 && step?.finalizedAt !== undefined
-    ? `${refundReason(step.finalizedAt, data.revealedTotal, data.minRaise, { sealed: data.sealsFailures, crowdFailed: data.crowdFailed })}. Refunds are open.` :
+    ? `${refundReason(step.finalizedAt, data.revealedTotal, data.minRaise, { sealed: data.sealsFailures, crowdFailed: data.crowdFailed, priced: data.priced })}. Refunds are open.` :
     step?.nextAction === "close" ? "Contributions closed. Start settlement." :
     step?.nextAction === "confirm-crowd" ? "Confirm minimum material contributors before revealing the pool total." :
-    step?.nextAction === "finalize" ? (data.sealsFailures ? "Publish the result. A failed raise opens a zero, not its total." : "Publish the pool total to determine whether the raise met its minimum.") :
+    step?.nextAction === "finalize" ? data.priced ? "Open the final price. If no price filled, two zeros open instead." : (data.sealsFailures ? "Publish the result. A failed raise opens a zero, not its total." : "Publish the pool total to determine whether the raise met its minimum.") :
     pending ? "Complete the unwrap to fund the launch." :
       templateIssue ? templateIssue :
       step?.nextAction === "launch" ? "Quote received. Ready to launch." :
@@ -49,6 +49,9 @@ export function RaiseNextStep({ data, step, templateIssue, children }: {
             </div>
           )}
           {!step && [0, 1, 3, 5].includes(data.state) && <p className="meta-txt">Step unavailable. Refresh before acting.</p>}
+          {data.priced && (data.state === 1 || data.state === 3) && (
+            <p className="meta-txt" data-testid="price-wait">If the final price is above yours, your money comes back with the claim after launch.</p>
+          )}
           {data.state === 2 && <p className="meta-txt">Claim once per wallet, then check Your balances.</p>}
         </MotionSwap>
         {children}

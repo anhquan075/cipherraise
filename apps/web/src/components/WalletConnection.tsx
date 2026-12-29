@@ -72,6 +72,7 @@ function WalletHandoff() {
   route.pathname = pathname;
   // Only forward public navigation state to an external wallet.
   if (pathname === "/create" && params.get("target") === "fourmeme") route.searchParams.set("target", "fourmeme");
+  if (pathname === "/create" && params.get("pricing") === "limits") route.searchParams.set("pricing", "limits");
   if (pathname === "/sandbox" && params.get("tour") === "1") route.searchParams.set("tour", "1");
   if (pathname === "/proof") {
     const run = params.get("run") ?? "";

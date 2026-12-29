@@ -10,7 +10,7 @@ import type { RaiseAction } from "./raise-receipts";
 import type { PostDeadlineActionKind } from "./post-deadline-steps";
 
 export const stages = {
-  Fund: ["create", "mint", "deposit", "approve", "wrap", "contribute"],
+  Fund: ["create", "mint", "deposit", "approve", "wrap", "max-price", "contribute"],
   Close: ["close", "confirm-crowd"], Finalize: ["finalize"], Unwrap: ["finalize-unwrap"], Launch: ["launch"],
   Claim: ["share", "relayShare", "sync", "dividend", "relayDividend", "leftover"],
   Refund: ["abortStalledClose", "abortLaunch", "refund"],

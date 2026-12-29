@@ -108,7 +108,7 @@ export function ShareAmount({ raise, owner }: { raise: RaiseSnapshot; owner: Add
             <div className="with-hint">
               <HintButton type="submit" className="btn btn--primary btn--sm" reason={problem || wait || (!status && "Checking this address.")}>Share</HintButton>
               <Hint label="About sharing">
-                They can read what you contributed here, and work out your token share and dividends from public figures. They
+                They can read what you contributed here{raise.priced && ", your highest price"}, and work out your token share and dividends from public figures. They
                 cannot move your funds. The share itself is public: anyone can see both addresses. You can stop it, but not take
                 back what they already read.
               </Hint>

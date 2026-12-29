@@ -23,7 +23,7 @@
 | **A plain transfer to the raise address is lost.** | The wrapped token's plain transfer does not notify the raise, so it is not credited and cannot be returned. | The app warns next to the form. See [limits](limits.md#a-plain-transfer-to-the-raise-address-is-lost). |
 | **The wallet count can be inflated.** | `contributorCount` counts every wallet that sent, including refused and zero-value attempts, so anyone can raise it cheaply. It cannot prove a wide crowd. | `ConfidentialCrowdLauncher.sol`; handled in the app by calling it "wallets that tried". |
 | **Little room to change the launcher.** | `ConfidentialCrowdLauncher` `v3.3.0` is 24,213 bytes against the 24,576-byte limit, so 363 are left. A further feature needs code moved out first. | `forge build --sizes`, 22 Dec 2026. |
-| **Tests are not an audit.** | Random whole raises on both launchers check that every unit is accounted for, and 12 bugs planted on purpose were all caught. That shows the tests can fail. It does not show that no bug is left. | [Random tests](../contracts/test/fuzz/), [`scripts/seeded-bugs.py`](../scripts/seeded-bugs.py) |
+| **Tests are not an audit.** | Random whole raises on both launchers check that every unit is accounted for, and 22 bugs planted on purpose were all caught. That shows the tests can fail. It does not show that no bug is left. | [Random tests](../contracts/test/fuzz/), [`scripts/seeded-bugs.py`](../scripts/seeded-bugs.py) |
 
 ## 3. What stays public, whatever else changes
 
