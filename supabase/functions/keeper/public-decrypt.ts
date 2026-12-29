@@ -9,13 +9,13 @@ interface Io {
   sleep: (ms: number) => Promise<unknown>;
 }
 
-/** `kmsContextId` comes from `KMSVerifier.getCurrentKmsContextId()`; version byte 01 precedes it in `extraData`. */
-export async function publicDecrypt(handle: Hex, kmsContextId: Hex, io: Io) {
+/** One proof covers all `handles`, in this order. `kmsContextId` comes from `KMSVerifier.getCurrentKmsContextId()`; version byte 01 precedes it in `extraData`. */
+export async function publicDecrypt(handles: Hex[], kmsContextId: Hex, io: Io) {
   const extraData: Hex = `0x01${kmsContextId.slice(2)}`;
   const post = await io.fetch(RELAYER, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ciphertextHandles: [handle], extraData }),
+    body: JSON.stringify({ ciphertextHandles: handles, extraData }),
   });
   const jobId = post.ok ? (await post.json())?.result?.jobId : undefined;
   if (typeof jobId !== "string") throw new Error(`relayer refused the decryption (HTTP ${post.status})`);
@@ -28,8 +28,13 @@ export async function publicDecrypt(handle: Hex, kmsContextId: Hex, io: Io) {
       if (!signatures.length) throw new Error("relayer returned no signatures");
       const bare = (hex: string) => hex.replace(/^0x/, "");
       const count = signatures.length.toString(16).padStart(2, "0");
+      // One 32-byte word per handle.
+      const words = bare(decryptedValue).match(/.{64}/g) ?? [];
+      if (words.length !== handles.length || bare(decryptedValue).length !== 64 * handles.length) {
+        throw new Error("relayer returned a different number of values");
+      }
       return {
-        clearValues: { [handle]: BigInt(`0x${bare(decryptedValue)}`) } as Record<Hex, bigint>,
+        clearValues: Object.fromEntries(handles.map((handle, i) => [handle, BigInt(`0x${words[i]}`)])) as Record<Hex, bigint>,
         decryptionProof: `0x${count}${signatures.map(bare).join("")}${extraData.slice(2)}` as Hex,
       };
     }

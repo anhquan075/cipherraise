@@ -92,7 +92,7 @@ The site shows this feature because `apps/web/src/data/price-limit.json` names a
 
 `pnpm --filter @cipherraise/web test:price` builds a copy with a made-up factory address, answers every chain read from `e2e-price/chain.ts`, and saves pictures at desktop and phone widths.
 
-The keeper does not close, finalize or launch these raises yet, so someone has to press each step on the page.
+The [keeper](keeper.md) closes, finalizes, unwraps and launches these raises as it does the others, and anyone can still press each step on the page. On 29 Dec 2026 its step code took one of them and one `v3.3.0` raise from the deadline to launch on a local copy of BSC Testnet with Zama's local test contracts. It has not done so on BSC Testnet yet.
 
 ## Checks
 

@@ -11,7 +11,7 @@ It holds no special rights. Every call it makes is permissionless, and the walle
 | Open, deadline not reached | Wait. |
 | Open, deadline passed | `close()`. |
 | CheckingCrowd (`v3.2.0` raises only) | Ask Zama for the public decryption of `nonzeroCount`, then `confirmCrowd(count, proof)`. Falls back to `abortStalledClose()` after 7 days (`CLOSE_TIMEOUT`). |
-| Closing | Ask Zama for the public decryption of the result (the pool total, or a zero when a minimum was missed), then `finalize(total, proof)`. If that has failed for 7 days (`CLOSE_TIMEOUT`) for any reason other than the RPC being unreachable, call `abortStalledClose()` so contributors can take refunds. |
+| Closing | Ask Zama for the public decryption of the result (the pool total, or a zero when a minimum was missed), then `finalize(total, proof)`. A price-limit raise (`price-v0.1.0`) opens two values with one proof, the price level and the demand at it: `finalize(level, demand, proof)`. If that has failed for 7 days (`CLOSE_TIMEOUT`) for any reason other than the RPC being unreachable, call `abortStalledClose()` so contributors can take refunds. |
 | Unwrapping | `finalizeUnwrap` on the quote token until the pooled quote arrives, then `launch()`. If the contract has been rejecting the launch (or unwrap remains stalled on a `CancellableConfidentialQuoteToken` v2 wrapper) for 24 hours after the reveal (`ABORT_LAUNCH_DELAY`), call `abortLaunch()`. A network failure never triggers the abort: the keeper backs off and tries again, because an abort is final. |
 | Launched | Every `KEEPER_VAULT_SYNC_MS`, simulate `syncRevenue()` on the tax vault and send it only if it would add revenue. |
 | Refunding | Nothing. Each contributor pulls their own refund. |
@@ -62,7 +62,7 @@ The image runs as a non-root user and contains no key. Its health check calls `/
 
 ## The hosted keeper (Supabase)
 
-A Supabase Edge Function, [`supabase/functions/keeper`](../supabase/functions/keeper/index.ts), runs the same step code as the container. The database calls it every minute. It watches the Flap launcher factory. OpenFour raises are not covered.
+A Supabase Edge Function, [`supabase/functions/keeper`](../supabase/functions/keeper/index.ts), runs the same step code as the container. The database calls it every minute. It watches the factories in `keeper.factories`: the Flap launcher factory and the [price-limit](price-limit.md) one. OpenFour raises are not covered.
 
 - **A pass is short.** It sends at most three transactions, starts nothing new after 45 seconds, and leaves the rest for the next minute. A lease in the database keeps two passes from overlapping.
 - **It asks Zama's relayer directly** instead of loading the full SDK, which does not fit the function's CPU limit. The contract checks the returned proof, so a wrong answer reverts and changes nothing.
@@ -89,6 +89,9 @@ Run these in the project's SQL editor.
 select address, paused, low_gas, last_pass_at, last_error from keeper.config;
 select * from keeper.raises order by next_attempt_at;
 
+-- Which factories it watches, and the next block it will read for each.
+select * from keeper.factories;
+
 -- Pause it before a recorded run or a timing test, or hold back one raise (lower-case address).
 update keeper.config set paused = true;
 insert into keeper.raises (launcher, ignored, note) values ('0x...', true, 'why')
@@ -110,7 +113,8 @@ A new project also needs this once, after the migrations. The gateway token is t
 ```sql
 select vault.create_secret('https://<project>.supabase.co/functions/v1/keeper', 'keeper_url');
 select vault.create_secret('<anon key>', 'keeper_gateway_token');
-insert into keeper.config (factory, from_block) values ('<launcher factory>', <recent block>);
+insert into keeper.config default values;
+insert into keeper.factories (factory, from_block) values ('<launcher factory>', <recent block>);
 select cron.schedule('keeper', '* * * * *', 'select keeper.tick()');
 select cron.schedule('keeper-rotate-secret', '41 4 1 * *', 'select keeper.rotate_secret()');
 select cron.schedule('keeper-tidy', '17 3 * * *', $$delete from cron.job_run_details where end_time < now() - interval '2 days'$$);
@@ -129,6 +133,7 @@ Wait for one pass, then send test BNB to `keeper.config.address`.
 
 Verified:
 
+- Price-limit raises only on a local copy of BSC Testnet, on 29 Dec 2026, with Zama's local test contracts: the step code took one, and a `v3.3.0` raise beside it, from the deadline to launch. The hosted keeper has not run one on BSC Testnet yet.
 - Run `node --test scripts/*keeper*.test.ts` on Node 22.23.5. The offline step tests exercise simulation, receipt handling and both abort calls with mocked clients. They need no key or network and do not prove hosted recovery.
 - `abortStalledClose` still behaves as the keeper expects: `forge test --root contracts --match-test abortStalledClose` passes.
 - A real pass against BSC Testnet with an unfunded throwaway key: it found the watched launcher, read it as Refunding, and left it alone. In `--watch` mode `/healthz` returned 200 with the launcher counted, any other path returned 404, and `SIGTERM` stopped it cleanly.
