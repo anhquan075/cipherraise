@@ -1,6 +1,6 @@
 # Hidden price limits (prototype)
 
-- **Status:** 28 Dec 2026. Contracts, tests and screens. Nothing here is deployed, so the site hides the screens and no raise uses them.
+- **Status:** the factory is live on BSC Testnet since 29 Dec 2026, and Create offers it as "Hidden limits". No raise has run on it yet.
 - **What it adds:** each wallet sends an encrypted amount and an encrypted maximum price. Everyone who gets tokens pays one price. A wallet whose maximum is below that price gets all of its money back.
 - **Code:** `ConfidentialPriceLauncher.sol`, its factory, and two libraries, `PriceLevels.sol` (the encrypted search for the price) and `PortalLaunch.sol` (the Flap launch call). `v3.3.0` and the raises that use it are unchanged.
 
@@ -68,13 +68,22 @@ Zama's kit gives no price for checking an encrypted input, so `setMaxPrice` read
 
 `contracts/script/DeployPriceLimit.s.sol` deploys the factory, its launcher and the two libraries, and reuses the live quote tokens, adapters, share token deployer and tax vault factory. A rehearsal on a fork of BSC Testnet used 11,324,249 gas. The deploying wallet gets no rights over the contracts.
 
+| Contract | Address |
+|---|---|
+| Factory | [`0xe17AD2E8ddEEd9945841984BA3FE0D34c060EEBa`](https://testnet.bscscan.com/address/0xe17AD2E8ddEEd9945841984BA3FE0D34c060EEBa) |
+| Launcher | `0x8c58540379a8703de4b3CbB5dED7c2180965F4C2` |
+| `PriceLevels` | `0x3994F8bBfCe8AbbBe766c508166fEB7f0f72Ee09` |
+| `PortalLaunch` | `0xD81Eb48697D2a83Cc801A8f6F7C9Ce07D2310a66` |
+
+Deployed at block 151262841 on 29 Dec 2026. The code on chain matches this repository except for the metadata hash at its end. It has not been verified on Sourcify.
+
 ```sh
 forge script contracts/script/DeployPriceLimit.s.sol --root contracts --rpc-url https://bsc-testnet-rpc.publicnode.com --broadcast --slow
 ```
 
 ## Screens
 
-The site shows this feature only when it knows a factory address. `apps/web/src/data/price-limit.json` holds none, so today nothing changes for a visitor.
+The site shows this feature because `apps/web/src/data/price-limit.json` names a factory. `v3.3.0` stays the default for a new raise.
 
 - **Create** adds a second way to price a raise, "Hidden limits", and lists the eight prices.
 - **Contribute** has three steps: wrap, save a highest price, send the amount. The amount opens after the price is saved. Before sending, the page checks the wallet limit and asks the wallet to read its own balance, because a refused amount uses the only try.
@@ -83,10 +92,7 @@ The site shows this feature only when it knows a factory address. `apps/web/src/
 
 `pnpm --filter @cipherraise/web test:price` builds a copy with a made-up factory address, answers every chain read from `e2e-price/chain.ts`, and saves pictures at desktop and phone widths.
 
-Before a deployment is shown on the site:
-
-1. Record the factory addresses and the block of the launcher factory in `price-limit.json`.
-2. Teach the keeper about these raises. Today it does not close, finalize or launch them, so someone has to press each step on the page.
+The keeper does not close, finalize or launch these raises yet, so someone has to press each step on the page.
 
 ## Checks
 

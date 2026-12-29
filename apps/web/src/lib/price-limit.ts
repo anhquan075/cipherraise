@@ -4,8 +4,8 @@ import { contributorUnits, pricePerMillion } from "./launch-price.ts";
 import { splitTotal } from "./recovery.ts";
 
 /**
- * Raises with hidden price limits (docs/price-limit.md). Nothing is deployed yet, so the record holds no address and the
- * site neither offers nor opens such a raise. A test build names a factory on a local chain with VITE_PRICE_FACTORY.
+ * Raises with hidden price limits (docs/price-limit.md). The site offers and opens them because the record names a
+ * factory on BSC Testnet. A test build names another one with VITE_PRICE_FACTORY.
  */
 const known = (value: string | null | undefined): Address | null => (value && isAddress(value) ? value : null);
 export const PRICE_FACTORY_ADDRESS = known(import.meta.env?.VITE_PRICE_FACTORY ?? record.launcherFactory);

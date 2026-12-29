@@ -966,6 +966,6 @@
       "priceLevelsLibrary": "0x31b218f7c91e46d60abdb17999ba899c8e33fc1f3d0f933823f0298c9e267022",
       "launcherFactory": "0x1dc38efb416afbdcf87c80d4330623f7b022b42a03c55256c980713701324258"
     },
-    "note": "Not shown on the site yet: apps/web/src/data/price-limit.json holds no address. To show it, set launcherFactory and blockNumber there from this record, and vaultFactory to crowdTaxVaultFactory. The keeper does not handle these raises yet (docs/price-limit.md). Not submitted for source verification."
+    "note": "Create offers it as Hidden limits: apps/web/src/data/price-limit.json repeats the version, launcherFactory, blockNumber and vault factory. The keeper does not handle these raises yet (docs/price-limit.md). Not submitted for source verification."
   }
 }

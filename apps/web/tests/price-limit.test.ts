@@ -6,21 +6,29 @@ import { FLAP_DEFAULTS, flapRequest } from "../src/lib/create-request.ts";
 import { launcherKindFromVersion, launcherLabel } from "../src/lib/launcher-kind.ts";
 import { launchPrice } from "../src/lib/launch-price.ts";
 import {
-  PRICE_FACTORY_ADDRESS, PRICE_LEVEL_LIST, PRICE_VERSION, contributionProblem, formatPrice, hasPriceLimits, levelOf, poolAtLevel, priceAtLevel,
+  PRICE_FACTORY_ADDRESS, PRICE_LEVEL_LIST, PRICE_VAULT_FACTORY_ADDRESS, PRICE_VERSION, contributionProblem, formatPrice, hasPriceLimits, levelOf, poolAtLevel, priceAtLevel,
   priceOutcome, splitRaise,
 } from "../src/lib/price-limit.ts";
 import { readPrivacyFloor } from "../src/lib/privacy-floor.ts";
 import { validateRaiseForm } from "../src/lib/raise-form-validation.ts";
 import { FLAP_FACTORIES } from "../src/lib/raise-provenance.ts";
+import { DEPLOYED_PROVENANCE } from "../src/lib/ctoken-provenance.ts";
+import record from "../src/data/price-limit.json" with { type: "json" };
 import { refundReason } from "../src/lib/recovery.ts";
 
 const usd = 1_000_000n;
 const caps = { minRaise: 2000n * usd, hardCap: 3000n * usd, creatorBps: 0 };
 const settled = { ...caps, priced: true, clearingLevel: 5, revealedTotal: 2900n * usd, reservedUnits: 500_000_000n * usd };
 
-test("nothing offers hidden price limits until a factory has an address", () => {
-  assert.equal(PRICE_FACTORY_ADDRESS, null);
-  assert.equal(FLAP_FACTORIES.length, 1 + Object.keys(DEPLOYMENTS.previousDeployments).length);
+test("the deployed factory is known, and new raises still use v3.3.0 unless asked", () => {
+  assert.equal(PRICE_FACTORY_ADDRESS, record.launcherFactory);
+  const { version, launcherFactory, blockNumber, crowdTaxVaultFactory: vaultFactory } = DEPLOYMENTS.priceLimit;
+  assert.deepEqual(record, { version, launcherFactory, blockNumber, vaultFactory });
+  assert.equal(PRICE_VAULT_FACTORY_ADDRESS, vaultFactory);
+  assert.equal(FLAP_FACTORIES.length, 2 + Object.keys(DEPLOYMENTS.previousDeployments).length);
+  assert.equal(FLAP_FACTORIES[0].factory, LAUNCHER_FACTORY_ADDRESS);
+  const known = DEPLOYED_PROVENANCE.factories.find((f) => f.address === PRICE_FACTORY_ADDRESS);
+  assert.deepEqual([known?.fromBlock, known?.toBlock, known?.name], [BigInt(record.blockNumber), undefined, "Flap price-v0.1.0"]);
 });
 
 test("the version text tells a raise with hidden limits from every other raise", () => {

@@ -1,6 +1,6 @@
 {
   "version": "price-v0.1.0",
-  "launcherFactory": null,
-  "blockNumber": null,
-  "vaultFactory": null
+  "launcherFactory": "0xe17AD2E8ddEEd9945841984BA3FE0D34c060EEBa",
+  "blockNumber": 151262841,
+  "vaultFactory": "0x6f60a8E869e278210B93fA43623DAa1F3a599936"
 }

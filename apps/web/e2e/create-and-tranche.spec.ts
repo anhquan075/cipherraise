@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import priceLimit from "../src/data/price-limit.json" with { type: "json" };
 
 // The raise made in the Phase 3 run with a 10% creator tranche that vests over 30 days.
 const TRANCHE_RAISE = "0xB0f59D04E32f921500407c7aFd3eA7f2c370ac63";
@@ -57,10 +58,13 @@ test("a raise with a creator tranche states the share, the schedule and who give
   await expect(row).toContainText("public");
 });
 
-test("hidden price limits stay out of sight until a factory for them is deployed", async ({ page }) => {
-  await page.goto("/create?pricing=limits");
-  await expect(page.locator("#create-minRaise")).toBeVisible();
-  await expect(page.getByTestId("pricing-choice")).toHaveCount(0);
+test("Create uses v3.3.0 until hidden price limits are switched on, then their own factory", async ({ page }) => {
+  await page.goto("/create");
+  const target = page.getByTestId("launch-target-switch");
+  await expect(target).toContainText("v3.3.0");
   await expect(page.getByTestId("price-ladder")).toHaveCount(0);
-  await expect(page.locator("main")).not.toContainText(/hidden|highest price/i);
+  await page.getByTestId("pricing-choice").getByRole("button", { name: "Hidden limits", exact: true }).click();
+  await expect(target).toContainText("price-v0.1.0");
+  await expect(target.locator(`a[href*="${priceLimit.launcherFactory}" i]`)).toBeVisible();
+  await expect(page.getByTestId("price-ladder")).toBeVisible();
 });
