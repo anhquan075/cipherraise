@@ -14,9 +14,9 @@ import {
 import { privateKeyToAccount } from "viem/accounts";
 import { errorText, LAUNCHER_CREATED_EVENT, log, sleep, stepLauncher, type Ctx } from "../supabase/functions/_shared/keeper-step.ts";
 
-const deployments = JSON.parse(
-  readFileSync(new URL("../apps/web/src/data/bsc-testnet.json", import.meta.url), "utf8"),
-) as { cipherraise: { launcherFactory: Address; blockNumber: number } };
+const readData = (name: string) => JSON.parse(readFileSync(new URL(`../apps/web/src/data/${name}`, import.meta.url), "utf8"));
+const deployments = readData("bsc-testnet.json") as { cipherraise: { launcherFactory: Address } };
+const priceLimit = readData("price-limit.json") as { launcherFactory: Address };
 
 const LOW_BALANCE_WEI = 20_000_000_000_000_000n; // 0.02 tBNB
 const MAX_BACKOFF_MS = 5 * 60_000;
@@ -40,7 +40,8 @@ Usage:
   LAUNCHER_ADDR=0x... PRIVATE_KEY=0x... ./node_modules/.bin/tsx scripts/keeper.ts [--watch]
 
 Modes:
-  default       Watch every launcher created by the factory in apps/web/src/data/bsc-testnet.json
+  default       Watch every launcher created by the Flap factory (apps/web/src/data/bsc-testnet.json) and the price-limit
+                factory (price-limit.json beside it)
   LAUNCHER_ADDR Watch that one launcher only
 
 Options:
@@ -50,7 +51,7 @@ Options:
 Environment:
   PRIVATE_KEY / PRIVATE_KEY_FILE  Funded testnet key. Prefer PRIVATE_KEY_FILE (a mounted secret); never commit either.
   BSC_TESTNET_RPC_URL             RPC endpoint (default: publicnode)
-  FACTORY_ADDR                    Override the launcher factory
+  FACTORY_ADDR                    Watch this launcher factory instead of the two above
   KEEPER_FROM_BLOCK               First block to scan for launchers (overrides everything below)
   KEEPER_STATE_FILE               Saves the scan cursor so a restart does not rescan (use a mounted volume)
   KEEPER_LOOKBACK_DAYS            First-run scan window when no cursor exists (default 7)
@@ -78,7 +79,7 @@ type PublicClient = ReturnType<typeof createPublicClient>;
 
 async function discoverLaunchers(
   publicClient: PublicClient,
-  factory: Address,
+  factories: Address[],
   fromBlock: bigint,
 ): Promise<{ launchers: Address[]; nextFromBlock: bigint; error?: string }> {
   const latest = await publicClient.getBlockNumber();
@@ -92,7 +93,7 @@ async function discoverLaunchers(
     for (let attempt = 1; attempt <= 4 && !logs; attempt++) {
       try {
         logs = await publicClient.getLogs({
-          address: factory,
+          address: factories,
           event: LAUNCHER_CREATED_EVENT,
           fromBlock: cursor,
           toBlock,
@@ -160,7 +161,9 @@ async function main() {
   const pollMs = Number(process.env.KEEPER_POLL_MS ?? 15_000);
   const vaultSyncMs = Number(process.env.KEEPER_VAULT_SYNC_MS ?? 600_000);
   const singleLauncher = process.env.LAUNCHER_ADDR as Address | undefined;
-  const factory = (process.env.FACTORY_ADDR ?? deployments.cipherraise.launcherFactory) as Address;
+  const factories = process.env.FACTORY_ADDR
+    ? [process.env.FACTORY_ADDR as Address]
+    : [deployments.cipherraise.launcherFactory, priceLimit.launcherFactory];
   const stateFile = process.env.KEEPER_STATE_FILE;
   const extraLaunchers = (process.env.KEEPER_EXTRA_LAUNCHERS ?? "")
     .split(",")
@@ -228,7 +231,7 @@ async function main() {
   process.on("SIGINT", stop);
 
   log(
-    `keeper address ${account.address}; ${singleLauncher ? `launcher ${singleLauncher}` : `factory ${factory}`}${ignoredLaunchers.size ? `; ignoring ${ignoredLaunchers.size}` : ""}`,
+    `keeper address ${account.address}; ${singleLauncher ? `launcher ${singleLauncher}` : `factories ${factories.join(", ")}`}${ignoredLaunchers.size ? `; ignoring ${ignoredLaunchers.size}` : ""}`,
   );
 
   try {
@@ -243,7 +246,7 @@ async function main() {
           if (!tracked.has(l)) tracked.set(l, { nextAttemptAt: 0, failures: 0, finished: false });
         }
         try {
-          const { launchers, nextFromBlock, error } = await discoverLaunchers(publicClient, factory, fromBlock);
+          const { launchers, nextFromBlock, error } = await discoverLaunchers(publicClient, factories, fromBlock);
           fromBlock = nextFromBlock;
           if (error) {
             health.lastError = error;

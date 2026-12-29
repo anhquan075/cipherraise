@@ -65,6 +65,7 @@ test("no new step starts once the time budget is used", async () => {
 });
 
 const handle = `0x${"47".repeat(32)}` as const;
+const other = `0x${"48".repeat(32)}` as const;
 const context = `0x07${"0".repeat(61)}1` as const;
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
@@ -75,7 +76,7 @@ test("public decryption posts the handle, polls the job and packs the proof the 
     reply(202, { status: "queued" }),
     reply(200, { status: "succeeded", result: { decryptedValue: "0".repeat(62) + "2a", signatures: ["aa".repeat(65), "bb".repeat(65)] } }),
   ];
-  const result = await publicDecrypt(handle, context, {
+  const result = await publicDecrypt([handle], context, {
     fetch: async (url, init) => { seen.push([String(url), init?.body as string | undefined]); return replies.shift()!; },
     sleep: async () => {},
   });
@@ -90,9 +91,33 @@ test("public decryption posts the handle, polls the job and packs the proof the 
 
 test("a refused, failed or endless decryption is an error, never a zero", async () => {
   const run = (replies: Response[]) =>
-    publicDecrypt(handle, context, { fetch: async () => replies.shift() ?? reply(202, { status: "queued" }), sleep: async () => {} });
+    publicDecrypt([handle], context, { fetch: async () => replies.shift() ?? reply(202, { status: "queued" }), sleep: async () => {} });
   await assert.rejects(run([reply(400, { status: "failed" })]), /relayer refused/);
   await assert.rejects(run([reply(202, { result: { jobId: "j" } }), reply(200, { status: "failed" })]), /decryption failed/);
   await assert.rejects(run([reply(202, { result: { jobId: "j" } })]), /not ready/);
   await assert.rejects(run([reply(202, { result: { jobId: "j" } }), reply(200, { status: "succeeded", result: { decryptedValue: "2a", signatures: [] } })]), /no signatures/);
+  const short = { decryptedValue: "0".repeat(62) + "2a", signatures: ["aa".repeat(65)] };
+  await assert.rejects(
+    publicDecrypt([handle, other], context, {
+      fetch: async (url) => (String(url).endsWith("/j") ? reply(200, { status: "succeeded", result: short }) : reply(202, { result: { jobId: "j" } })),
+      sleep: async () => {},
+    }),
+    /different number of values/,
+  );
+});
+
+test("two values opened together share one request and one proof, in order", async () => {
+  let asked = "";
+  const words = "0".repeat(63) + "5" + "0".repeat(62) + "2a";
+  const result = await publicDecrypt([handle, other], context, {
+    fetch: async (url, init) => {
+      if (init?.body) asked = String(init.body);
+      return String(url).endsWith("/j")
+        ? reply(200, { status: "succeeded", result: { decryptedValue: words, signatures: ["aa".repeat(65)] } })
+        : reply(202, { result: { jobId: "j" } });
+    },
+    sleep: async () => {},
+  });
+  assert.deepEqual(JSON.parse(asked).ciphertextHandles, [handle, other]);
+  assert.deepEqual(result.clearValues, { [handle]: 5n, [other]: 42n });
 });

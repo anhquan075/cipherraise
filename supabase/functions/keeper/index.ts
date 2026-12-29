@@ -60,28 +60,30 @@ async function discover(factory: Address, from: bigint) {
   for (const { args } of logs) {
     await sql`insert into keeper.raises (launcher) values (${args.launcher!.toLowerCase()}) on conflict do nothing`;
   }
-  await sql`update keeper.config set from_block = ${(to + 1n).toString()}`;
+  await sql`update keeper.factories set from_block = ${(to + 1n).toString()} where factory = ${factory}`;
 }
 
 async function pass() {
   // One pass at a time. The lease outlives the longest pass the platform allows.
   const [config] = await sql`
     update keeper.config set lease_until = now() + interval '160 seconds'
-    where not paused and lease_until < now() returning factory, from_block`;
+    where not paused and lease_until < now() returning only_row`;
   if (!config) return { skipped: true };
   try {
     const account = await gasWallet();
     const walletClient = createWalletClient({ account, chain: bscTestnet, transport });
     const errors: string[] = [];
-    await discover(config.factory, BigInt(config.from_block)).catch((err) => errors.push(`discovery: ${errorText(err)}`));
+    for (const { factory, from_block } of await sql`select factory, from_block from keeper.factories`) {
+      await discover(factory, BigInt(from_block)).catch((err) => errors.push(`discovery in ${factory}: ${errorText(err)}`));
+    }
 
-    const decryptPublicValues = async ([handle]: Hex[]) => {
+    const decryptPublicValues = async (handles: Hex[]) => {
       const context = await publicClient.readContract({
         address: KMS_VERIFIER,
         abi: [{ type: "function", name: "getCurrentKmsContextId", stateMutability: "view", inputs: [], outputs: [{ type: "bytes32" }] }],
         functionName: "getCurrentKmsContextId",
       });
-      return publicDecrypt(handle!, context, { fetch: (url, init) => fetch(url, init), sleep });
+      return publicDecrypt(handles, context, { fetch: (url, init) => fetch(url, init), sleep });
     };
     const ctx = { publicClient, walletClient, sdk: { decryption: { decryptPublicValues } }, immutables: new Map() } as unknown as Ctx;
     const raises = await sql`

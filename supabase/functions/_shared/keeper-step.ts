@@ -6,6 +6,7 @@ import {
   assertReceiptSucceeded,
   decideAction,
   gasPriceWithFloor,
+  isRevert,
   LAUNCH_GAS_LIMIT,
   poolUnits,
   runFinalizeStep,
@@ -37,6 +38,15 @@ const LAUNCHER_ABI = parseAbi([
   "function launch()",
   "function abortLaunch()",
   "function abortStalledClose()",
+]);
+
+/** What a price-limit raise (ConfidentialPriceLauncher) has in place of `totalRaised` and the one-number `finalize`. */
+const PRICE_ABI = parseAbi([
+  "function LEVELS() view returns (uint8)",
+  "function openedLevel() view returns (bytes32)",
+  "function openedDemand() view returns (bytes32)",
+  "function poolUnits() view returns (uint64)",
+  "function finalize(uint8 level, uint64 demandUnits, bytes decryptionProof)",
 ]);
 
 const VAULT_ABI = parseAbi(["function syncRevenue() returns (uint64 addedUnits)"]);
@@ -76,10 +86,11 @@ export function errorText(err: unknown): string {
   return String(err).slice(0, 300);
 }
 
-async function decryptWithRetry(sdk: Decryptor, handle: Hex, label: string) {
+/** One proof covers all the handles, in the order given. */
+async function decryptWithRetry(sdk: Decryptor, handles: Hex[], label: string) {
   for (let attempt = 1; attempt <= 12; attempt++) {
     try {
-      return await sdk.decryption.decryptPublicValues([handle]);
+      return await sdk.decryption.decryptPublicValues(handles);
     } catch (err) {
       log(`${label} relayer attempt ${attempt}/12 failed (${errorText(err)}); retrying in 5s...`);
       if (attempt === 12) throw err;
@@ -104,6 +115,8 @@ interface LauncherImmutables {
   saleDeadline: bigint;
   closeTimeout: bigint;
   abortLaunchDelay: bigint;
+  /** True for a price-limit raise. Read only once the raise has closed. */
+  priced?: boolean;
   taxVault?: Address;
 }
 
@@ -172,6 +185,66 @@ async function launcherImmutables(ctx: Ctx, launcher: Address): Promise<Launcher
   return values;
 }
 
+/**
+ * Whether this is a price-limit raise. Only those have `LEVELS`, so the contract itself rejecting the read is the "no".
+ * Any other failure is thrown: guessing wrong after a network error could end in an abort.
+ */
+async function isPriced(ctx: Ctx, launcher: Address): Promise<boolean> {
+  const known = await launcherImmutables(ctx, launcher);
+  if (known.priced === undefined) {
+    try {
+      await ctx.publicClient.readContract({ address: launcher, abi: PRICE_ABI, functionName: "LEVELS" });
+      known.priced = true;
+    } catch (err) {
+      if (!isRevert(err)) throw err;
+      known.priced = false;
+    }
+  }
+  return known.priced;
+}
+
+/** What the raise puts in the pool, in quote units. */
+async function readPoolUnits(ctx: Ctx, launcher: Address): Promise<bigint> {
+  if (await isPriced(ctx, launcher)) {
+    return ctx.publicClient.readContract({ address: launcher, abi: PRICE_ABI, functionName: "poolUnits" });
+  }
+  const [revealedTotal, hardCap] = await Promise.all([
+    readLauncher(ctx, launcher, "revealedTotal"),
+    readLauncher(ctx, launcher, "hardCap"),
+  ]);
+  return poolUnits(BigInt(revealedTotal), BigInt(hardCap));
+}
+
+/** Publishes what the close opened: a price level with the demand at it, or the total of an ordinary raise. */
+async function finalizeRaise(ctx: Ctx, launcher: Address) {
+  if (!(await isPriced(ctx, launcher))) {
+    const handle = (await readLauncher(ctx, launcher, "totalRaised")) as Hex;
+    const res = await decryptWithRetry(ctx.sdk, [handle], "totalRaised");
+    const plainTotal = clearBigInt(res.clearValues, handle, "totalRaised");
+    return send(ctx, `${launcher} finalized plainTotal=${plainTotal}`, {
+      address: launcher,
+      abi: LAUNCHER_ABI,
+      functionName: "finalize",
+      args: [plainTotal, res.decryptionProof],
+      gas: 2_000_000n,
+    } as never);
+  }
+  const [levelHandle, demandHandle] = await Promise.all([
+    ctx.publicClient.readContract({ address: launcher, abi: PRICE_ABI, functionName: "openedLevel" }),
+    ctx.publicClient.readContract({ address: launcher, abi: PRICE_ABI, functionName: "openedDemand" }),
+  ]);
+  const res = await decryptWithRetry(ctx.sdk, [levelHandle, demandHandle], "final price");
+  const level = clearBigInt(res.clearValues, levelHandle, "openedLevel");
+  const demand = clearBigInt(res.clearValues, demandHandle, "openedDemand");
+  return send(ctx, `${launcher} finalized level=${level} demand=${demand}`, {
+    address: launcher,
+    abi: PRICE_ABI,
+    functionName: "finalize",
+    args: [Number(level), demand, res.decryptionProof],
+    gas: 2_000_000n,
+  } as never);
+}
+
 async function readSnapshot(ctx: Ctx, launcher: Address): Promise<LauncherSnapshot> {
   const read = <T extends (typeof LAUNCHER_ABI)[number]["name"]>(functionName: T) =>
     readLauncher(ctx, launcher, functionName);
@@ -197,7 +270,7 @@ async function readSnapshot(ctx: Ctx, launcher: Address): Promise<LauncherSnapsh
 
   // Only the Unwrapping state needs the extra reads: has the unwrapped quote reached the launcher yet?
   if (snapshot.state === 3) {
-    const [adapter, revealedTotal, hardCap] = await Promise.all([read("quoteAdapter"), read("revealedTotal"), read("hardCap")]);
+    const [adapter, pool] = await Promise.all([read("quoteAdapter"), readPoolUnits(ctx, launcher)]);
     const [underlying, rate] = await Promise.all([
       ctx.publicClient.readContract({ address: adapter, abi: ADAPTER_ABI, functionName: "underlyingToken" }),
       ctx.publicClient.readContract({ address: adapter, abi: ADAPTER_ABI, functionName: "rate" }),
@@ -208,7 +281,7 @@ async function readSnapshot(ctx: Ctx, launcher: Address): Promise<LauncherSnapsh
       functionName: "balanceOf",
       args: [launcher],
     });
-    snapshot.unwrapArrived = balance >= poolUnits(BigInt(revealedTotal), BigInt(hardCap)) * rate;
+    snapshot.unwrapArrived = balance >= pool * rate;
   }
   return snapshot;
 }
@@ -227,7 +300,8 @@ export async function stepLauncher(ctx: Ctx, launcher: Address): Promise<StepRes
         address: launcher,
         abi: LAUNCHER_ABI,
         functionName: "close",
-        gas: 1_000_000n,
+        // An ordinary close takes well under a million. Finding a price among eight levels took 1.2 million in the tests.
+        gas: 1_900_000n,
       } as never);
       return { kind: "progressed" };
 
@@ -240,7 +314,7 @@ export async function stepLauncher(ctx: Ctx, launcher: Address): Promise<StepRes
               abi: LAUNCHER_ABI,
               functionName: "nonzeroCount",
             })) as Hex;
-            const res = await decryptWithRetry(ctx.sdk, handle, "nonzeroCount");
+            const res = await decryptWithRetry(ctx.sdk, [handle], "nonzeroCount");
             const plainCount = clearBigInt(res.clearValues, handle, "nonzeroCount");
             await send(ctx, `${launcher} confirmCrowd plainCount=${plainCount}`, {
               address: launcher,
@@ -268,22 +342,7 @@ export async function stepLauncher(ctx: Ctx, launcher: Address): Promise<StepRes
     case "finalize": {
       await runFinalizeStep(
         {
-          finalize: async () => {
-            const handle = (await ctx.publicClient.readContract({
-              address: launcher,
-              abi: LAUNCHER_ABI,
-              functionName: "totalRaised",
-            })) as Hex;
-            const res = await decryptWithRetry(ctx.sdk, handle, "totalRaised");
-            const plainTotal = clearBigInt(res.clearValues, handle, "totalRaised");
-            await send(ctx, `${launcher} finalized plainTotal=${plainTotal}`, {
-              address: launcher,
-              abi: LAUNCHER_ABI,
-              functionName: "finalize",
-              args: [plainTotal, res.decryptionProof],
-              gas: 2_000_000n,
-            } as never);
-          },
+          finalize: () => finalizeRaise(ctx, launcher),
           abortStalledClose: () =>
             send(ctx, `${launcher} aborted stalled close`, {
               address: launcher,
@@ -304,7 +363,7 @@ export async function stepLauncher(ctx: Ctx, launcher: Address): Promise<StepRes
         ctx.publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "cQuote" }),
         ctx.publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "unwrapRequestId" }),
       ]);
-      const dec = await decryptWithRetry(ctx.sdk, reqId as Hex, "unwrapRequestId");
+      const dec = await decryptWithRetry(ctx.sdk, [reqId as Hex], "unwrapRequestId");
       const plainUnwrap = clearBigInt(dec.clearValues, reqId as Hex, "unwrapRequestId");
       await send(ctx, `${launcher} finalized cQuote unwrap amount=${plainUnwrap}`, {
         address: cQuote,

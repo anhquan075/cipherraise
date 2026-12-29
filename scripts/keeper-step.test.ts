@@ -5,6 +5,7 @@ import { stepLauncher } from "../supabase/functions/_shared/keeper-step.ts";
 
 const launcher = "0x0000000000000000000000000000000000000001";
 const handle = `0x${"01".repeat(32)}`;
+const demandHandle = `0x${"02".repeat(32)}`;
 const finalizedAt = 10_000n;
 const launchWindow = finalizedAt + 86_400n;
 const closeWindow = 1_000n + 604_800n;
@@ -13,10 +14,13 @@ function fixture(now: bigint, state: number = RaiseState.Unwrapping, overrides: 
   const values: Record<string, unknown> = {
     state, saleDeadline: 900n, closedAt: 1_000n, CLOSE_TIMEOUT: 604_800n,
     finalizedAt, ABORT_LAUNCH_DELAY: 86_400n, quoteAdapter: "adapter", cQuote: "cquote", unwrapRequestId: handle,
+    LEVELS: Object.assign(new Error("no such function"), { name: "ContractFunctionRevertedError" }),
     underlyingToken: "token", revealedTotal: 2n, hardCap: 5n, rate: 100n, balanceOf: 200n, totalRaised: handle,
   };
   Object.assign(values, overrides);
   const calls: string[] = [];
+  const sent: { functionName: string; args?: unknown[]; gas: bigint }[] = [];
+  const opened: string[][] = [];
   const failures = { simulation: undefined as Error | undefined, revert: "" };
   const ctx = {
     immutables: new Map(),
@@ -24,6 +28,7 @@ function fixture(now: bigint, state: number = RaiseState.Unwrapping, overrides: 
       getBlock: async () => ({ timestamp: now }),
       readContract: async ({ functionName }: { functionName: string }) => {
         assert.ok(Object.hasOwn(values, functionName), functionName);
+        if (values[functionName] instanceof Error) throw values[functionName];
         return values[functionName];
       },
       getGasPrice: async () => 0n,
@@ -39,17 +44,21 @@ function fixture(now: bigint, state: number = RaiseState.Unwrapping, overrides: 
       },
     },
     walletClient: {
-      writeContract: async (request: { address: string; functionName: string; gasPrice: bigint; gas: bigint }) => {
+      writeContract: async (request: { address: string; functionName: string; args?: unknown[]; gasPrice: bigint; gas: bigint }) => {
         assert.equal(request.address, launcher);
         assert.equal(request.gasPrice, MIN_GAS_PRICE_WEI);
         if (request.functionName === "launch") assert.equal(request.gas, LAUNCH_GAS_LIMIT);
         calls.push(request.functionName);
+        sent.push(request);
         return request.functionName;
       },
     },
-    sdk: { decryption: { decryptPublicValues: async () => ({ clearValues: { [handle]: 2n }, decryptionProof: "0xab" }) } },
+    sdk: { decryption: { decryptPublicValues: async (handles: string[]) => {
+      opened.push(handles);
+      return { clearValues: { [handle]: 2n, [demandHandle]: 7n }, decryptionProof: "0xab" };
+    } } },
   };
-  return { calls, failures, run: () => stepLauncher(ctx as unknown as Parameters<typeof stepLauncher>[0], launcher) };
+  return { calls, sent, opened, failures, run: () => stepLauncher(ctx as unknown as Parameters<typeof stepLauncher>[0], launcher) };
 }
 
 test("launch still takes priority after the abort window opens", async () => {
@@ -99,4 +108,44 @@ test("an oversubscribed raise launches with the hard cap, not the whole total", 
   const { run, calls } = fixture(finalizedAt + 1n, RaiseState.Unwrapping, { revealedTotal: 9n, hardCap: 2n });
   assert.deepEqual(await run(), { kind: "progressed" });
   assert.deepEqual(calls, ["simulate launch", "launch", "receipt launch"]);
+});
+
+/** A price-limit raise answers `LEVELS` and has no `totalRaised`, so reading that fails the test. */
+const priced = { LEVELS: 8, openedLevel: handle, openedDemand: demandHandle, poolUnits: 2n, totalRaised: undefined };
+
+test("a price-limit raise opens its level and demand with one proof", async () => {
+  const { run, sent, opened } = fixture(2_000n, RaiseState.Closing, priced);
+  assert.deepEqual(await run(), { kind: "progressed" });
+  assert.deepEqual(opened, [[handle, demandHandle]]);
+  assert.deepEqual(sent.map((r) => [r.functionName, r.args]), [["finalize", [2, 7n, "0xab"]]]);
+});
+
+test("an ordinary raise still opens only its total", async () => {
+  const { run, sent, opened } = fixture(2_000n, RaiseState.Closing);
+  await run();
+  assert.deepEqual(opened, [[handle]]);
+  assert.deepEqual(sent.map((r) => [r.functionName, r.args]), [["finalize", [2n, "0xab"]]]);
+});
+
+test("a price-limit raise launches once its own pool amount has arrived, below the hard cap and the demand", async () => {
+  // 200 wei covers the pool of 2 units. The demand is 9 and the hard cap 5, and neither is what gets unwrapped.
+  const { run, calls } = fixture(finalizedAt + 1n, RaiseState.Unwrapping, { ...priced, revealedTotal: 9n });
+  await run();
+  assert.deepEqual(calls, ["simulate launch", "launch", "receipt launch"]);
+});
+
+test("the close leaves enough gas to find a price among eight levels", async () => {
+  const { run, sent } = fixture(1_000n, RaiseState.Open);
+  await run();
+  assert.equal(sent[0]!.functionName, "close");
+  assert.ok(sent[0]!.gas >= 1_800_000n);
+});
+
+test("a network failure while asking which kind of raise it is never aborts the raise", async () => {
+  const LEVELS = Object.assign(new Error("node unavailable"), { name: "HttpRequestError" });
+  for (const [now, state] of [[closeWindow, RaiseState.Closing], [launchWindow, RaiseState.Unwrapping]] as const) {
+    const { run, calls } = fixture(now, state, { LEVELS });
+    await assert.rejects(run, /node unavailable/);
+    assert.deepEqual(calls, []);
+  }
 });

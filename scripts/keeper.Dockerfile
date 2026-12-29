@@ -19,7 +19,7 @@ RUN pnpm install --frozen-lockfile --filter cipherraise
 
 COPY scripts/keeper.ts scripts/
 COPY supabase/functions/_shared supabase/functions/_shared
-COPY apps/web/src/data/bsc-testnet.json apps/web/src/data/bsc-testnet.json
+COPY apps/web/src/data/bsc-testnet.json apps/web/src/data/price-limit.json apps/web/src/data/
 
 RUN mkdir -p /data && chown node:node /data
 USER node
