@@ -1,0 +1,38 @@
+name: Try the hosted keeper (not for main)
+on:
+  push:
+    branches: [price-limit-deploy]
+permissions:
+  contents: read
+jobs:
+  keeper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      db:
+        image: postgres:17
+        env: { POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    env:
+      SUPABASE_DB_URL: postgres://postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - run: |
+          P="psql $SUPABASE_DB_URL -v ON_ERROR_STOP=1 -q"
+          $P -c 'create role anon' -c 'create role authenticated' -c 'create role service_role'
+          grep -v '^create role' scripts/tmp-stub.sql | $P
+          for f in supabase/migrations/*.sql; do sed 's/^\(create extension\|drop extension\).*pg_\(cron\|net\).*$/-- &/' "$f" > /tmp/m.sql
+            case $f in *price_limit*) $P -c "insert into keeper.config (factory, from_block) values ('0xb482E57d49991891b1fc01f4060D0474d13c1Ce0', $(( $(curl -s https://bsc-testnet-rpc.publicnode.com -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}' | jq -r .result) - 3000 )))" ;; esac
+            $P -1 -f /tmp/m.sql; done
+          $P -c "insert into keeper.raises (launcher) values ('0x2c728da2e0c5b0fc78f2419d1ede7cc505c3695d')"
+          psql $SUPABASE_DB_URL -c 'select * from keeper.factories'
+          (pnpm dlx deno@2.9.10 run -A --no-lock --config supabase/functions/keeper/deno.json supabase/functions/keeper/index.ts > /tmp/keeper.log 2>&1 &)
+          for i in $(seq 60); do curl -s -o /dev/null localhost:8000 && break; sleep 1; done
+          S=$(psql $SUPABASE_DB_URL -Atc "select decrypted_secret from vault.decrypted_secrets where name='keeper_cron' limit 1")
+          call() { T=$(date +%s); G=$(printf %s "$T" | openssl dgst -sha256 -hmac "$S" -hex | sed 's/.*= //'); curl -s -w ' HTTP %{http_code}\n' -X $1 localhost:8000 -H "x-keeper-time: $T" -H "x-keeper-signature: $G" | sed 's/"address":"[^"]*"/"address":"..."/'; }
+          curl -s -w ' HTTP %{http_code}\n' -X POST localhost:8000
+          call POST; call POST; call GET
+          psql $SUPABASE_DB_URL -c 'select * from keeper.factories' -c 'select launcher, failures, finished, last_error, next_attempt_at - now() as due_in from keeper.raises' -c 'select last_error, low_gas from keeper.config'
+          cat /tmp/keeper.log
