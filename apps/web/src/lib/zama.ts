@@ -1,7 +1,7 @@
 import type { ZamaSDK } from "@zama-fhe/sdk";
 import { parseAbi, type Address, type Hex, type PublicClient, type WalletClient } from "viem";
-import { BSC_TESTNET_RPC } from "./contracts";
-import { getRpcMode } from "./nym-transport";
+import { BSC_TESTNET_RPC } from "./contracts.ts";
+import { getRpcMode } from "./nym-transport.ts";
 
 let cachedKey = "";
 let cachedSdk: ZamaSDK | null = null;
@@ -38,6 +38,26 @@ async function buildSdk(publicClient: PublicClient, walletClient?: WalletClient)
   cachedSdk = sdk;
   cachedKey = nextKey;
   return sdk;
+}
+
+let preloadPromise: Promise<void> | null = null;
+
+/**
+ * Warms up Zama SDK browser chunks when idle.
+ * Strictly a no-op when Nym Mixnet mode is active so no background requests fire.
+ */
+export function preloadZamaSdk(): Promise<void> {
+  if (getRpcMode() === "nym") return Promise.resolve();
+  preloadPromise ??= Promise.all([
+    import("@zama-fhe/sdk"),
+    import("@zama-fhe/sdk/viem"),
+    import("@zama-fhe/sdk/web"),
+  ])
+    .then(() => undefined)
+    .catch(() => {
+      preloadPromise = null;
+    });
+  return preloadPromise;
 }
 
 type EncryptCall = {

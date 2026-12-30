@@ -1,6 +1,8 @@
 import { Component, useEffect, useState, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Layout } from "./components/Layout";
+import { getRpcMode } from "./lib/nym-transport";
+import { preloadZamaSdk } from "./lib/zama";
 import { pages } from "./pages";
 
 // Paint as soon as the module arrives, without Suspense's fallback delay.
@@ -55,6 +57,8 @@ function Pages() {
         <Route path="/wallet" element={<Page name="wallet" />} />
         <Route path="/visible" element={<Page name="visible" />} />
         <Route path="/proof" element={<Page name="proof" />} />
+        <Route path="/judges" element={<Page name="judges" />} />
+        <Route path="/openfour-preview" element={<Page name="openfour-preview" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </PageBoundary>
@@ -62,6 +66,24 @@ function Pages() {
 }
 
 export function App() {
+  useEffect(() => {
+    if (getRpcMode() === "nym") return;
+    const warm = () => {
+      if (getRpcMode() === "nym") return;
+      void preloadZamaSdk();
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(warm, { timeout: 3000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warm, 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
     <BrowserRouter>
       <Layout><Pages /></Layout>
