@@ -95,6 +95,10 @@ The site shows this feature because `apps/web/src/data/price-limit.json` names a
 
 The [keeper](keeper.md) closes, finalizes, unwraps and launches these raises as it does the others, and anyone can still press each step on the page. On 29 Dec 2026 its step code took one of them and one `v3.3.0` raise from the deadline to launch on a local copy of BSC Testnet with Zama's local test contracts. The same day the hosted keeper took [`0x8e029f64…3ad7`](https://testnet.bscscan.com/address/0x8e029f646f3d8a5fd405d48692bcdb156f8c3ad7) from the deadline to launch on BSC Testnet, 72 seconds after the sale.
 
+## Runs with our own wallets
+
+The unlinked page `/team` takes such a raise from creation to dividends without a script. The connected wallet confirms one payment for gas and Flap's fee. The page then makes its own wallets, draws their amounts and highest prices at random, contributes with each, waits for the hosted keeper, claims for each and sends the leftover test BNB back. One run has five wallets, one of them priced out. The other has three wallets that fill no price. The raise's name says the wallets are the team's.
+
 ## Checks
 
 `test/unit/PriceLimit.t.sol` and `test/unit/PriceLimitCost.t.sol` run on a fork of BSC Testnet, against Flap's real Portal and Zama's deployed contracts. All 31 tests passed on 28 Dec 2026. `test/fuzz/PriceLimit.t.sol` repeats them without a network and compares random raises with a plain-number auction. `scripts/seeded-bugs.py` plants ten bugs in this code and requires the random raises to catch each one.

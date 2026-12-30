@@ -10,10 +10,13 @@ import { GasFaucet } from "../components/GasFaucet";
 import { Hint, HintButton } from "../components/HintButton";
 import { PriceLadder } from "../components/PriceLadder";
 import { ConnectButton, useTemporaryWallet } from "../components/WalletConnection";
-import { CUSD_ADDRESS, PORTAL_ABI, PORTAL_ADDRESS, TOKEN_IMPL_ADDRESS, addressUrl, shortHex, txUrl } from "../lib/contracts";
+import { CUSD_ADDRESS, PORTAL_ABI, PORTAL_ADDRESS, addressUrl, shortHex, txUrl } from "../lib/contracts";
 import { sealAmount, sealLimit, sendAmount, sendLimit, type FlowContext } from "../lib/contribute-flow";
+import { findSalt } from "../lib/find-salt";
 import { describeError } from "../lib/friendly-error";
-import { GUEST_GAS, GUEST_RAISE_ABI, START_GAS, guestRaise, guestTerms, startOption, type StartLimit } from "../lib/guest-raise";
+import {
+  GUEST_RAISE_ABI, guestContracts, guestGas, guestTerms, readGuestContract, startGas, startOption, type GuestContract, type StartLimit,
+} from "../lib/guest-raise";
 import { receiptKey, saveReceipt } from "../lib/raise-receipts";
 import { crowdContribution } from "../lib/standard-wrap";
 import { usePageMeta } from "../lib/use-page-meta";
@@ -28,48 +31,40 @@ const LIMITS: Record<StartLimit, string> = {
   empty: "Our test BNB for guest raises has run out.",
 };
 
-const { priced } = guestRaise;
-const terms = guestTerms(priced);
 /** One of the higher prices, so that a visitor who changes nothing usually buys. */
 const FIRST_LEVEL = 5;
 const PARTS = ["Encrypt what you chose", "Create the raise", "Send it encrypted"];
 
-const contract = { address: guestRaise.address, abi: GUEST_RAISE_ABI } as const;
 const portal = { address: PORTAL_ADDRESS, abi: PORTAL_ABI } as const;
 
-async function readStart(client: PublicClient, wallet: Address) {
+async function readStart(client: PublicClient, { address, priced }: GuestContract, wallet: Address) {
+  const contract = { address, abi: GUEST_RAISE_ABI } as const;
   const day = BigInt(Math.floor(Date.now() / 86_400_000));
   const [paidForWallet, perWallet, paidToday, dailyLimit, funds, fee, walletBalance] = await Promise.all([
     client.readContract({ ...contract, functionName: "paidFor", args: [day, wallet] }),
     client.readContract({ ...contract, functionName: "PAID_PER_WALLET" }),
     client.readContract({ ...contract, functionName: "paidOn", args: [day] }),
     client.readContract({ ...contract, functionName: "dailyLimit" }),
-    client.getBalance({ address: guestRaise.address }),
+    client.getBalance({ address }),
     client.readContract({ ...portal, functionName: "SALT_LOCK_FEE" }),
     client.getBalance({ address: wallet }),
   ]);
-  return { fee, option: startOption({ paidForWallet, perWallet, paidToday, dailyLimit, funds, fee, walletBalance }) };
-}
-
-/** Flap launches need a token address ending in 7777, so the browser looks for a salt that leads to one. */
-function findSalt() {
-  return new Promise<Hex>((resolve, reject) => {
-    const worker = new Worker(new URL("../workers/salt.worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = ({ data }: MessageEvent<{ type: string; salt?: Hex }>) => {
-      if (data.type !== "found" || !data.salt) return;
-      worker.terminate();
-      resolve(data.salt);
-    };
-    worker.onerror = () => {
-      worker.terminate();
-      reject(new Error("The browser could not search for a token address."));
-    };
-    worker.postMessage({ portal: PORTAL_ADDRESS, tokenImpl: TOKEN_IMPL_ADDRESS });
-  });
+  return { fee, option: startOption({ paidForWallet, perWallet, paidToday, dailyLimit, funds, fee, walletBalance }, priced) };
 }
 
 export function Guest() {
   usePageMeta("Guest raise", "Take a private raise from your first contribution to the token launch, on your own, on BSC Testnet.");
+  const publicClient = usePublicClient({ chainId: bscTestnet.id });
+  const { data: guest, isError } = useQuery({ queryKey: ["guest-contract"], queryFn: () => readGuestContract(publicClient!), enabled: !!publicClient, staleTime: Infinity });
+  // Without an answer from the chain the page still opens, on the contract that has always been there.
+  const contract = guest ?? (isError ? guestContracts.at(-1)! : undefined);
+  return contract ? <GuestStart guest={contract} /> : <div className="page-loader" role="status">Loading page</div>;
+}
+
+function GuestStart({ guest }: { guest: GuestContract }) {
+  const { priced } = guest;
+  const terms = guestTerms(priced);
+  const contract = { address: guest.address, abi: GUEST_RAISE_ABI } as const;
   const { address, chainId, connector } = useAccount();
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
@@ -84,8 +79,8 @@ export function Guest() {
   const [status, setStatus] = useState("");
   const [hash, setHash] = useState<Hex>();
   const { data: start, isError, refetch } = useQuery({
-    queryKey: ["guest-raise", address],
-    queryFn: () => readStart(publicClient as PublicClient, address!),
+    queryKey: ["guest-raise", guest.address, address],
+    queryFn: () => readStart(publicClient as PublicClient, guest, address!),
     enabled: !!publicClient && !!address,
     refetchInterval: 30_000,
   });
@@ -100,7 +95,7 @@ export function Guest() {
   const blocked = busy ? "Your raise is starting." : problem
     || (!!address && ((chainId !== bscTestnet.id && "Switch your wallet to BSC Testnet (chain 97).")
       || (isError ? "Could not read BSC Testnet. Try again shortly." : option?.kind === "closed" && LIMITS[option.why])));
-  const ready = !!publicClient && !!walletClient && !!address && !!option && !!gas && gas.value >= GUEST_GAS && !blocked;
+  const ready = !!publicClient && !!walletClient && !!address && !!option && !!gas && gas.value >= guestGas(priced) && !blocked;
 
   useEffect(() => {
     if (!wanted || !ready) return;
@@ -119,7 +114,7 @@ export function Guest() {
       const salt = await findSalt();
       const request = {
         ...contract, functionName: "start", args: [salt], account: address, chain: bscTestnet,
-        value: pays ? start.fee : 0n, gas: START_GAS,
+        value: pays ? start.fee : 0n, gas: startGas(priced),
       } as const;
       // The salt fixes the raise's address, so both values can be encrypted before its clock starts.
       const { result: expected } = await publicClient.simulateContract(request);
@@ -171,7 +166,7 @@ export function Guest() {
           <FactStrip label="About a guest raise" items={[
             [Bot, <span className="with-hint">Two of the three wallets are ours
               <Hint label="About our two wallets">
-                They are contracts we wrote, {shortHex(guestRaise.fillers[0])} and {shortHex(guestRaise.fillers[1])}, not people. The chain
+                They are contracts we wrote, {shortHex(guest.fillers[0])} and {shortHex(guest.fillers[1])}, not people. The chain
                 draws each of their amounts{priced && " and price limits"} at random while encrypted.
               </Hint></span>],
             [Lock, <span className="with-hint">{priced ? "Your limit and amount stay encrypted" : "Your amount stays encrypted"}
@@ -204,7 +199,7 @@ export function Guest() {
           </li>
           <li className="stack-sm">
             <h2>Start</h2>
-            <GasFaucet auto={temporary} connect={false} need={GUEST_GAS} />
+            <GasFaucet auto={temporary} connect={false} need={guestGas(priced)} />
             {pays && <p className="meta-txt" role="status">{LIMITS[option.why]} You can still start one if you pay Flap's fee of {fee} test BNB.</p>}
             {option?.kind === "closed" && <p className="meta-txt" role="status">{LIMITS[option.why]}</p>}
             <div className="row-wrap">
@@ -225,7 +220,7 @@ export function Guest() {
               {PARTS.map((text, i) => <li key={text} data-state={i < part ? "completed" : i === part ? "active" : "inactive"}><Check size={14} aria-hidden="true" />{text}</li>)}
             </ol>}
             {status && <p className="meta-txt" role="status">
-              {wanted && gas && gas.value < GUEST_GAS ? "Waiting for test BNB..." : status} {hash && <a className="accent-link" href={txUrl(hash)} target="_blank" rel="noreferrer">View transaction</a>}
+              {wanted && gas && gas.value < guestGas(priced) ? "Waiting for test BNB..." : status} {hash && <a className="accent-link" href={txUrl(hash)} target="_blank" rel="noreferrer">View transaction</a>}
             </p>}
           </li>
           <li className="stack-xs">
@@ -234,7 +229,7 @@ export function Guest() {
           </li>
         </ol>
         <p className="meta-txt">
-          Guest raise contract: <a className="accent-link num" href={addressUrl(guestRaise.address)} target="_blank" rel="noreferrer">{shortHex(guestRaise.address)}</a>
+          Guest raise contract: <a className="accent-link num" href={addressUrl(guest.address)} target="_blank" rel="noreferrer">{shortHex(guest.address)}</a>
         </p>
       </div>
     </div>

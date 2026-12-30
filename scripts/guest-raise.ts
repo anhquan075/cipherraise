@@ -1,10 +1,9 @@
 // The guest raise: one visitor starts a raise with hidden price limits, two accounts of ours join it, and the visitor
 // finishes it alone (contracts/src/testnet/GuestPriceRaise.sol). BSC testnet only. The page is /guest.
 //
-//   PRIVATE_KEY=0x... tsx scripts/guest-raise.ts --deploy [0.1]     deploy it, move over what the old one holds, fund it
-//                                                                   with that much tBNB and write the record. Build first:
-//                                                                   forge build --root contracts
-//   PRIVATE_KEY=0x... tsx scripts/guest-raise.ts --fund 0.1         send it more tBNB. Each raise costs it Flap's fee, 0.005
+//   tsx scripts/guest-raise.ts --build                              after a change to the contract: writes the code the /team
+//                                                                   page deploys and the address it gets, which is the same
+//                                                                   whoever deploys it. Run forge build --root contracts first
 //   PRIVATE_KEY=0x... tsx scripts/guest-raise.ts --try              be the visitor: start, set a limit, contribute, wait for the
 //                                                                   hosted keeper to launch it, claim, trade once and claim the
 //                                                                   dividend. Prints no amounts.
@@ -13,17 +12,27 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createConfig } from "@zama-fhe/sdk/viem";
 import { bscTestnet as zamaBscTestnet, node } from "@zama-fhe/sdk/node";
 import { ZamaSDK } from "@zama-fhe/sdk";
-import { createPublicClient, createWalletClient, http, parseAbi, parseEther, parseEventLogs, type Address, type Hex } from "viem";
+import {
+  createPublicClient, createWalletClient, encodeDeployData, getContractAddress, http, parseAbi, parseEventLogs, zeroHash, type Address, type Hex,
+} from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { gasPriceWithFloor } from "../supabase/functions/_shared/keeper-decision.ts";
 import { searchTokenSalt } from "../apps/web/src/lib/flap-token.ts";
+import { CREATE2_FACTORY } from "../apps/web/src/lib/guest-raise.ts";
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const recordPath = new URL("../apps/web/src/data/guest-raise.json", import.meta.url);
 const { flap, cipherraise, zama } = read("../contracts/deployments/bsc-testnet.json");
 const factory = read("../apps/web/src/data/price-limit.json").launcherFactory as Address;
 const DAILY_LIMIT = 10n;
+/** Our deployer, which also owns the older guest contract. */
+const OWNER = "0xb892f92b1d9DC71Bcdca2F9C3342aabEd5e51A50";
+
+if (process.argv.includes("--build")) {
+  build();
+  process.exit();
+}
 
 const file = process.env.PRIVATE_KEY_FILE;
 const key = (file ? readFileSync(file, "utf8").trim() : process.env.PRIVATE_KEY) as Hex | undefined;
@@ -42,35 +51,30 @@ async function confirmed(hash: Hex, what: string) {
   return receipt;
 }
 
-const after = (flag: string) => process.argv[process.argv.indexOf(flag) + 1];
-if (process.argv.includes("--deploy")) {
-  const { priced, previous = [], ...old } = read(recordPath.href);
-  if (priced) throw new Error(`a guest raise contract with hidden limits is already recorded: ${old.address}`);
-  const { abi, bytecode } = read("../contracts/out/GuestPriceRaise.sol/GuestPriceRaise.json") as { abi: []; bytecode: { object: Hex } };
-  const fhe = { ACLAddress: zama.acl, CoprocessorAddress: zama.coprocessor, KMSVerifierAddress: zama.kmsVerifier };
-  const { contractAddress: address } = await confirmed(await wallet.deployContract({
-    abi, bytecode: bytecode.object, gasPrice,
-    args: [flap.portal, factory, cipherraise.erc20QuoteAdapter, cipherraise.crowdTaxVaultFactory, flap.v2Router, fhe, DAILY_LIMIT] as never,
-  }), "deployed");
-  const fillers = await Promise.all([0n, 1n].map((i) => client.readContract({
-    address: address!, abi: parseAbi(["function fillers(uint256) view returns (address)"]), functionName: "fillers", args: [i],
-  })));
-  // The page goes on naming our two accounts on raises the older contract made.
-  const record = { chainId: 97, address, fillers, dailyLimit: Number(DAILY_LIMIT), priced: true, previous: [{ address: old.address, fillers: old.fillers, priced: false }, ...previous] };
-  writeFileSync(recordPath, `${JSON.stringify(record, null, 2)}\n`);
-  console.log(`guest raise ${address}`);
-  // The page moves to the new contract, so the money in the old one moves with it.
-  const guest = parseAbi(["function owner() view returns (address)", "function withdraw(address to)"]);
-  if (await client.readContract({ address: old.address, abi: guest, functionName: "owner" }) === account.address) {
-    await confirmed(await wallet.writeContract({ address: old.address, abi: guest, functionName: "withdraw", args: [account.address], gasPrice }), "took back what the old contract held");
-  }
-  await confirmed(await wallet.sendTransaction({ to: address!, value: parseEther(after("--deploy") ?? "0.1"), gasPrice }), "funded");
-} else if (process.argv.includes("--fund")) {
-  await confirmed(await wallet.sendTransaction({ to: read(recordPath.href).address, value: parseEther(after("--fund")), gasPrice }), "funded");
-} else if (process.argv.includes("--try")) {
+if (process.argv.includes("--try")) {
   await visit(read(recordPath.href).address);
 } else {
-  throw new Error("use --deploy, --fund <tBNB> or --try");
+  throw new Error("use --build or --try");
+}
+
+/** The deployment, and the record of it. Nothing is sent. */
+function build() {
+  const { bytecode } = read("../contracts/out/GuestPriceRaise.sol/GuestPriceRaise.json") as { bytecode: { object: Hex } };
+  const { priced, previous, ...recorded } = read(recordPath.href);
+  // Deployed by hand on 24 December 2026, with the account that may take its test BNB back.
+  const older = priced ? previous : [{ address: recorded.address, fillers: recorded.fillers, priced: false }];
+  const initCode = encodeDeployData({
+    abi: parseAbi(["constructor(address owner, address portal, address factory, address quoteAdapter, address vaultFactory, address router, (address acl, address coprocessor, address kmsVerifier) fhe, uint256 dailyLimit)"]),
+    bytecode: bytecode.object,
+    args: [OWNER, flap.portal, factory, cipherraise.erc20QuoteAdapter, cipherraise.crowdTaxVaultFactory, flap.v2Router,
+      { acl: zama.acl, coprocessor: zama.coprocessor, kmsVerifier: zama.kmsVerifier }, DAILY_LIMIT],
+  });
+  const address = getContractAddress({ opcode: "CREATE2", from: CREATE2_FACTORY, salt: zeroHash, bytecode: initCode });
+  const fillers = [1n, 2n].map((nonce) => getContractAddress({ from: address, nonce }));
+  const save = (url: URL, value: object) => writeFileSync(url, `${JSON.stringify(value, null, 2)}\n`);
+  save(recordPath, { chainId: 97, address, fillers, dailyLimit: Number(DAILY_LIMIT), priced: true, previous: older });
+  save(new URL("../apps/web/src/data/guest-deploy.json", import.meta.url), { owner: OWNER, initCode });
+  console.log(`guest raise ${address}`);
 }
 
 async function visit(guests: Address) {

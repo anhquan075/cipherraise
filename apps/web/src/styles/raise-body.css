@@ -1339,6 +1339,21 @@
 }
 
 /* The parts of a contribution, or of a guest raise, that one press runs. */
+.run-choice {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.run-choice label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-xs);
+}
+
 .flow-parts {
   display: grid;
   gap: var(--space-xs);

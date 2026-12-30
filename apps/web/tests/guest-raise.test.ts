@@ -1,26 +1,26 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { START_GAS, guestContractOf, guestGuide, guestRaise, guestTerms, startOption } from "../src/lib/guest-raise.ts";
+import { guestContractOf, guestContracts, guestGuide, guestTerms, readGuestContract, startGas, startOption } from "../src/lib/guest-raise.ts";
 
 const FEE = 5_000_000_000_000_000n;
 const reads = { paidForWallet: 0n, perWallet: 2n, paidToday: 0n, dailyLimit: 10n, funds: 10n * FEE, fee: FEE, walletBalance: 2_000_000_000_000_000n };
 
 test("the contract pays Flap's fee while a visitor and the day are under their limits", () => {
-  assert.deepEqual(startOption(reads), { kind: "free" });
-  assert.deepEqual(startOption({ ...reads, paidForWallet: 1n, paidToday: 9n, funds: FEE }), { kind: "free" });
+  assert.deepEqual(startOption(reads, true), { kind: "free" });
+  assert.deepEqual(startOption({ ...reads, paidForWallet: 1n, paidToday: 9n, funds: FEE }, true), { kind: "free" });
 });
 
 test("a refused visitor learns which limit it was", () => {
-  assert.deepEqual(startOption({ ...reads, paidForWallet: 2n }), { kind: "closed", why: "wallet" });
-  assert.deepEqual(startOption({ ...reads, paidToday: 10n }), { kind: "closed", why: "daily" });
-  assert.deepEqual(startOption({ ...reads, funds: FEE - 1n }), { kind: "closed", why: "empty" });
+  assert.deepEqual(startOption({ ...reads, paidForWallet: 2n }, true), { kind: "closed", why: "wallet" });
+  assert.deepEqual(startOption({ ...reads, paidToday: 10n }, true), { kind: "closed", why: "daily" });
+  assert.deepEqual(startOption({ ...reads, funds: FEE - 1n }, true), { kind: "closed", why: "empty" });
 });
 
 test("a visitor who can pay the fee and the gas may go on", () => {
-  assert.deepEqual(startOption({ ...reads, paidToday: 10n, walletBalance: 2n * FEE + START_GAS }), { kind: "pay", why: "daily" });
+  assert.deepEqual(startOption({ ...reads, paidToday: 10n, walletBalance: 2n * FEE + startGas(true) }, true), { kind: "pay", why: "daily" });
   // Enough for the fee alone is not enough to send the transaction.
-  assert.deepEqual(startOption({ ...reads, paidToday: 10n, walletBalance: FEE }), { kind: "closed", why: "daily" });
+  assert.deepEqual(startOption({ ...reads, paidToday: 10n, walletBalance: FEE }, true), { kind: "closed", why: "daily" });
 });
 
 for (const [priced, file] of [[false, "GuestRaise"], [true, "GuestPriceRaise"]] as const) {
@@ -35,7 +35,8 @@ for (const [priced, file] of [[false, "GuestRaise"], [true, "GuestPriceRaise"]] 
   });
 }
 
-test("only raises made by the recorded contract are guest raises", () => {
+test("only raises made by the recorded contracts are guest raises", () => {
+  const [guestRaise] = guestContracts;
   assert.equal(guestContractOf(guestRaise.address)?.address, guestRaise.address);
   assert.equal(guestContractOf(guestRaise.address.toUpperCase().replace("0X", "0x") as `0x${string}`)?.address, guestRaise.address);
   assert.equal(guestContractOf(guestRaise.fillers[0]), undefined);

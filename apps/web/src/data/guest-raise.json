@@ -1,11 +1,20 @@
 {
   "chainId": 97,
-  "address": "0xe6befac478107c57900d30f19bb0db05b74bb79d",
+  "address": "0x1fD8f5E4dC4A81633d3CE73C0cF5018c041C8901",
   "fillers": [
-    "0x93580F2Cc8A9cfB6e2Bf372e6D0d9e565fFdA905",
-    "0x13523F9b435587c2a834aBD3F161DA237AeA528C"
+    "0x2c8fCE13c24b8ffeE6bCCd634e02346988c021cc",
+    "0xbE388ff22dfd4A756D9E92A04c002349c6f915d8"
   ],
   "dailyLimit": 10,
-  "priced": false,
-  "previous": []
+  "priced": true,
+  "previous": [
+    {
+      "address": "0xe6befac478107c57900d30f19bb0db05b74bb79d",
+      "fillers": [
+        "0x93580F2Cc8A9cfB6e2Bf372e6D0d9e565fFdA905",
+        "0x13523F9b435587c2a834aBD3F161DA237AeA528C"
+      ],
+      "priced": false
+    }
+  ]
 }

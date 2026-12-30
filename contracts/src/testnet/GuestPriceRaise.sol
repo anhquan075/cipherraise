@@ -83,7 +83,10 @@ contract GuestPriceRaise {
     error NotLaunched();
     error AlreadyTraded();
 
+    /// @param owner_ Who may take the test BNB back. Named here, because the deployment goes through a public factory that
+    ///        gives the same address whoever sends it.
     constructor(
+        address owner_,
         address portal_,
         address factory_,
         address quoteAdapter_,
@@ -93,7 +96,7 @@ contract GuestPriceRaise {
         uint256 dailyLimit_
     ) payable {
         if (block.chainid != 97) revert TestnetOnly();
-        owner = msg.sender;
+        owner = owner_;
         portal = IPortal(portal_);
         factory = factory_;
         quoteAdapter = quoteAdapter_;

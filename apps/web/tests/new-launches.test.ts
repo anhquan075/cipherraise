@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getContractAddress, type Address } from "viem";
 import { DEPLOYMENTS, LAUNCHER_FACTORY_ADDRESS, PORTAL_ADDRESS, VAULT_FACTORY_ADDRESS } from "../src/lib/contracts.ts";
-import { guestRaise } from "../src/lib/guest-raise.ts";
+import { guestContracts } from "../src/lib/guest-raise.ts";
 import { findNewLaunches, listRaises, type LaunchReader } from "../src/lib/new-launches.ts";
 import { PRICE_FACTORY_ADDRESS } from "../src/lib/price-limit.ts";
 import { openRaise } from "../src/lib/open-raise.ts";
@@ -30,7 +30,7 @@ function chain(nonce: number, launches: Launch[]): LaunchReader {
     set(raise, "minRaise", 1n);
     set(raise, "contributorCount", 3n);
     set(raise, "saleDeadline", 1_798_082_000n);
-    set(raise, "creator", l.guest ? guestRaise.address : addr(1));
+    set(raise, "creator", l.guest ? guestContracts[0].address : addr(1));
   }
   return {
     getTransactionCount: async () => nonce,

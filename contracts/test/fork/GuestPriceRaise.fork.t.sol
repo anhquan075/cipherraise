@@ -45,7 +45,7 @@ contract GuestPriceRaiseForkTest is TestFhevm {
         // The fork does not know what the live cUSD holds. Its supply does not matter here, so it starts at zero.
         forkUnknown(C_USD.confidentialTotalSupply(), 0);
         fee = IPortal(PORTAL).SALT_LOCK_FEE();
-        guests = new GuestPriceRaise{value: 1 ether}(PORTAL, FACTORY, ADAPTER, VAULT_FACTORY, ROUTER, config, DAILY);
+        guests = new GuestPriceRaise{value: 1 ether}(address(this), PORTAL, FACTORY, ADAPTER, VAULT_FACTORY, ROUTER, config, DAILY);
         acl.cleanTransientStorage();
     }
 
@@ -262,7 +262,7 @@ contract GuestPriceRaiseForkTest is TestFhevm {
     function test_refusesAnyChainButTheTestnet() public {
         vm.chainId(56);
         vm.expectRevert(GuestPriceRaise.TestnetOnly.selector);
-        new GuestPriceRaise(PORTAL, FACTORY, ADAPTER, VAULT_FACTORY, ROUTER, CoprocessorConfig(address(1), address(1), address(1)), 1);
+        new GuestPriceRaise(address(this), PORTAL, FACTORY, ADAPTER, VAULT_FACTORY, ROUTER, CoprocessorConfig(address(1), address(1), address(1)), 1);
     }
 }
 

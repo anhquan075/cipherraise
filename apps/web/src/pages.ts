@@ -20,6 +20,7 @@ export const pages = {
   sandbox: page(() => import("./pages/Sandbox").then(m => m.Sandbox)),
   create: page(() => import("./pages/Create").then(m => m.Create)),
   guest: page(() => import("./pages/Guest").then(m => m.Guest)),
+  team: page(() => import("./pages/Team").then(m => m.Team)),
   raise: page(() => import("./pages/Raise").then(m => m.Raise)),
   wallet: page(() => import("./pages/Wallet").then(m => m.Wallet)),
   visible: page(() => import("./pages/Visible").then(m => m.Visible)),

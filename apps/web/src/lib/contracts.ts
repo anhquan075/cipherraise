@@ -10,6 +10,7 @@ export const BSC_MAINNET_RPC = "https://bsc-rpc.publicnode.com";
 export const PORTAL_ADDRESS = deploymentsJson.flap.portal as Address;
 export const TOKEN_IMPL_ADDRESS = deploymentsJson.flap.tokenImpl as Address;
 export const QUOTE_USD_ADDRESS = deploymentsJson.flap.quoteUsd as Address;
+export const ROUTER_ADDRESS = deploymentsJson.flap.v2Router as Address;
 export const WBNB_ADDRESS = deploymentsJson.flap.wbnb as Address;
 export const CUSD_ADDRESS = deploymentsJson.cipherraise.confidentialQuoteToken as Address;
 export const CWBNB_ADDRESS = deploymentsJson.cipherraise.confidentialWbnbToken as Address;
