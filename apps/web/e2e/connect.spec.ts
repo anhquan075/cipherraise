@@ -83,7 +83,13 @@ async function mockRaise(page: Page, funding = false, untrusted = false) {
     ...OPENFOUR_FACTORY_ABI.filter(f => f.type === "function" && f.name === "isLauncher")];
   function read(data: Hex) {
     if (data.startsWith(toFunctionSelector("getEthBalance(address)"))) return encodeAbiParameters([{ type: "uint256" }], [chain.gas]);
-    const { functionName } = decodeFunctionData({ abi, data });
+    let functionName: string;
+    try {
+      ({ functionName } = decodeFunctionData({ abi, data }));
+    } catch {
+      // A read these tests do not depend on, such as the version of Zama's contract before an encryption.
+      return "0x";
+    }
     const values = {
       version: "v3.0.0", name: "Test raise", symbol: "USD", meta: "", state: chain.state,
       minRaise: 2000_000000n, hardCap: 3000_000000n, walletCap: funding ? 2_000000n : 1500_000000n,
@@ -296,10 +302,11 @@ test("without our faucet the page names the official one and what it asks for", 
 test("one press funds a contribution and skips the deposit the wallet does not need", async ({ page }) => {
   const { chain } = await mockRaise(page, true);
   chain.balance = parseEther("2");
+  await page.route((url) => url.hostname !== "127.0.0.1", (route) => route.request().method() === "POST" ? route.fallback() : route.abort());
   const evidence = page.getByRole("region", { name: "Fund evidence" });
   await page.getByRole("button", { name: "Encrypt and contribute", exact: true }).click();
   await expect(evidence.getByText("confirmed")).toHaveCount(2);
-  // No relayer answers here, so the run stops before the encrypted amount and says so.
+  // No relayer answers here, so the run goes no further than the wrap.
   await expect(page.getByRole("list", { name: "Progress" }).locator('[data-state="completed"]')).toHaveCount(1);
   const writes: string[] = await page.evaluate(() => JSON.parse(sessionStorage.getItem("writes")!));
   expect(writes.map(data => data.slice(0, 10))).toEqual([toFunctionSelector("approve(address,uint256)"), toFunctionSelector("wrap(address,uint256)")]);
