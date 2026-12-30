@@ -75,7 +75,7 @@ Zama's kit gives no price for checking an encrypted input, so `setMaxPrice` read
 | `PriceLevels` | `0x3994F8bBfCe8AbbBe766c508166fEB7f0f72Ee09` |
 | `PortalLaunch` | `0xD81Eb48697D2a83Cc801A8f6F7C9Ce07D2310a66` |
 
-Deployed at block 151262841 on 29 Dec 2026. The code on chain matches this repository except for the metadata hash at its end. It has not been verified on Sourcify.
+Deployed at block 151262841 on 29 Dec 2026. All four contracts (`ConfidentialPriceLauncherFactory`, `ConfidentialPriceLauncher`, `PriceLevels`, and `PortalLaunch`) are verified on Sourcify as `match` (runtime match, checked 30 Dec 2026; metadata hashes match `contracts/deployments/bsc-testnet.json`).
 
 ```sh
 forge script contracts/script/DeployPriceLimit.s.sol --root contracts --rpc-url https://bsc-testnet-rpc.publicnode.com --broadcast --slow

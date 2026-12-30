@@ -470,11 +470,11 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
   {
     title: "Source matches on Sourcify",
-    claim: "Sourcify matched all 12 contracts that new raises use, on v3.3.0 and openfour-v1.5.0.",
+    claim: "Sourcify matched all 16 contracts that new raises use, on v3.3.0, openfour-v1.5.0, and price-v0.1.0.",
     status: "testnet",
     evidence: {
       kind: "verification",
-      note: "22 Dec 2026 · Source matches are not audits. Neither beacon was verified. A standalone v3.2.0 launcher candidate (0x86D2…3c30, creation+runtime match) is staged for the legacy v3.0.0 beacon, and standalone OpenFour Slot-3/Slot-5 module implementations also matched.",
+      note: "30 Dec 2026 · Source matches are not audits. Beacons were not verified. All 12 v3.3.0/openfour-v1.5.0 active contracts matched on 22 Dec and all 4 price-v0.1.0 contracts matched on 30 Dec. A standalone v3.2.0 launcher candidate (0x86D2…3c30) is staged for the legacy v3.0.0 beacon.",
     },
   },
   {
@@ -739,7 +739,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
 ];
 
-export function verifiedSources({ cipherraise, openfour }: typeof import("../data/bsc-testnet.json")) {
+export function verifiedSources({ cipherraise, openfour, priceLimit }: typeof import("../data/bsc-testnet.json")) {
   return {
     contracts: {
       ...cipherraise.verification.contracts,
@@ -749,14 +749,16 @@ export function verifiedSources({ cipherraise, openfour }: typeof import("../dat
         address: openfour.wbnbQuoteAdapter,
         url: `https://repo.sourcify.dev/97/${openfour.wbnbQuoteAdapter}`,
       },
+      ...priceLimit.verification.contracts,
     },
   };
 }
 
-export function unmatchedSources({ cipherraise, openfour }: typeof import("../data/bsc-testnet.json")) {
+export function unmatchedSources({ cipherraise, openfour, priceLimit }: typeof import("../data/bsc-testnet.json")) {
   return [
     ["Flap launcher beacon", cipherraise.launcherBeacon],
     ["Flap vault beacon", cipherraise.vaultBeacon],
+    ["Flap price-limit beacon", priceLimit.launcherBeacon],
     ["OpenFour Core", openfour.core],
     ["OpenFour Registry", openfour.registry],
   ] as const;
