@@ -691,7 +691,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
-    claim: "The random tests catch bugs: 12 of 12 planted ones.",
+    claim: "The random tests catch bugs: 66 of 66 planted ones.",
     status: "tests",
     evidence: { kind: "file", path: "scripts/seeded-bugs.py", note: "Plants one bug at a time in a copy of the contracts and requires a test to fail." },
   },

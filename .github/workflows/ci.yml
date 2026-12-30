@@ -28,15 +28,15 @@ jobs:
       # These need no network: they run on a saved copy of the partners' testnet contracts.
       - run: forge test --root contracts --match-path "test/fuzz/*"
 
-  # Plants 22 bugs one at a time and fails if the random tests miss any.
+  # Plants 66 bugs one at a time and fails if the random tests miss any.
   planted-bugs:
-    name: Contracts (planted bugs, ${{ matrix.part }} of 3)
+    name: Contracts (planted bugs, ${{ matrix.part }} of 6)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -46,7 +46,7 @@ jobs:
         with:
           version: v1.11.0
           cache: false
-      - run: python3 scripts/seeded-bugs.py --shard ${{ matrix.part }}/3
+      - run: python3 scripts/seeded-bugs.py --shard ${{ matrix.part }}/6
 
   contracts-fork:
     name: Contracts (${{ matrix.suite }} suite on live BSC state)

@@ -116,29 +116,99 @@ The separate [scripted Run 1](../evidence/testnet-run-1/transactions.md) uses `e
 - **A contributor pays for their own contribution, and for their own claim unless they sign it for a named relayer to send, who then pays the gas and receives nothing from the contract.** Neither the creator nor the keeper pays per wallet.
 - **A refused contribution costs about as much as an accepted one** (1,223,871 against 1,237,380 on `v3.0.0`). This is by design: the contract does not branch on whether a contribution was over the wallet limit, so the cost does not reveal the outcome.
 
-## FHE cost by transaction (a count, not a measurement)
+## FHE cost by transaction (measured against `HCULimit v0.5.0`)
 
-Counted by hand on 22 Dec 2026 from the `v3.3.0` source, not measured. Zama's coprocessor refuses a transaction whose encrypted work exceeds 20,000,000 HCU (homomorphic complexity units) in total or 5,000,000 HCU along its longest chain of dependent operations ([HCU limits](https://docs.zama.org/protocol/solidity-guides/development-guide/hcu)). The same two figures were read on 20 Dec from the BSC testnet `HCULimit` contract (`0x7bDfa66E82659de3e47C6bc69E97B82f7142441E`, `HCULimit v0.5.0`) with `getMaxHCUPerTx()` and `getMaxHCUDepthPerTx()`. Prices come from Zama's [costs per operation](https://docs.zama.org/protocol/solidity-guides/fhe-computation-costs/costs) table. A "token move" is one ERC-7984 transfer, mint or burn in OpenZeppelin's confidential contracts 0.5.3: on `euint64`, one `ge`, two `add` or `sub`, two `select` and one encrypted zero, which comes to 586,032 HCU.
+Measured on **30 Dec 2026** by `contracts/test/unit/AllSystemsCost.t.sol` on a fork of BSC Testnet with Zama's own `HCULimit v0.5.0` (`0x7bDfa66E82659de3e47C6bc69E97B82f7142441E`) enforcing **20,000,000 HCU per transaction** and **5,000,000 HCU along the longest dependency chain (`maxHandle`)**. Re-run with:
 
-| Transaction | Encrypted operations counted | HCU | Share of 20,000,000 | Longest chain (share of 5,000,000) | Run live |
-|---|---|---|---|---|---|
-| Create a raise | 3 encrypted constants | 96 | under 0.1% | 32 | yes |
-| contribute (token transfer and our callback, one transaction) | 2 token moves; callback: `le`, `select`, `add` on the total, plus `sub` and `add` when the wallet has contributed before; with a minimum crowd `lt`, `ge`, `and`, a cast and `add` on the count; refund amount `select`; final `sub` | 2,176,096 (first from a wallet), 2,500,096 (later) | 10.9%, 12.5% | about 876,000 (18%) | yes |
-| `close` | 2 `ge`, 1 `and`, 1 `select` | 312,000 | 1.6% | 196,000 (4%) | yes |
-| `finalize` | launch path: 1 token move (the unwrap burn); refund path: none | 586,032 or 0 | 2.9% or 0% | about 369,000 (7%) | yes, both paths |
-| `finalizeUnwrap` | none | 0 | 0% | 0 | yes |
-| `launch` | wrap into the new share token: 1 `select`, 1 `add`, 4 encrypted constants | 217,128 | 1.1% | about 217,000 (4%) | yes |
-| `claim`, `claimTo`, `claimToWithSig` | 2 casts, `euint128` multiply by a plain number (696,000), `euint128` divide by a plain number (1,225,000); 1 token move | 2,507,128 | 12.5% | about 2,290,000 (46%) | `claimTo` and `claimToWithSig` yes; `claim` not in the records read (same internal code) |
-| The same claims on an oversubscribed Flap raise | everything above twice: once for the shares, once for the returned money | 5,014,256 | 25.1% | about 2,290,000 (46%), the two halves do not depend on each other | `claimTo` yes, Run 16 |
-| Vault `syncRevenue` | wrap: 1 token move and 1 encrypted constant; none when there is no new revenue | 586,064 or 0 | 2.9% | about 531,000 (11%) | yes |
-| Vault dividend `claim`, `claimTo`, `claimToWithSig` | the sync above; the same 128-bit multiply and divide; `gt`, `sub` (from the second claim), 2 `select`, 1 encrypted zero; 1 token move | up to 3,517,224 | 17.6% | about 2,507,000 (50%) | `claimTo` and the relayed claim (no tip) yes |
-| `refund` | 1 encrypted zero; 1 token move | 586,064 | 2.9% | about 369,000 (7%) | yes |
-| `abortLaunch` | wrap: 1 token move and 1 encrypted constant; cancelling the unwrap: 1 token move | up to 586,064 | 2.9% | about 531,000 (11%) | yes, 20 Dec and, cancelling, 24 Dec |
-| `abortStalledClose` | none | 0 | 0% | 0 | yes, 26 Dec (39,623 gas) |
+```sh
+forge test --root contracts --match-path test/unit/AllSystemsCost.t.sol -vv
+```
 
-- Figures are the most expensive case: balances already set, and a wallet's second contribution or second dividend claim. Each value the library finds unset and replaces with an encrypted zero adds 32 HCU.
-- Zama's table gives no price for checking an encrypted input (`fromExternal` in `contribute`), for access grants, for marking a value publicly decryptable or for checking a decryption signature. They are counted as zero.
-- The chain length follows Zama's rule: each result costs its operation plus its costliest input. Values read from storage are taken to start at zero.
-- The OpenFour launcher's `claimTo` and `claimLeftoverTo` each do the same work as `claim` (2,507,128 HCU). Both have run live.
-- Every live transaction in this document succeeded, so for those types the true cost was under both limits. For the types that have not run live, this count is the only figure.
-- Read this way, no transaction comes near either limit. The oversubscribed claim has the largest total, a quarter of the limit. The dividend claim has the longest chain, half of its limit.
+*(Note: Zama's kit does not price `fromExternal` input verification, ACL grants, `makePubliclyDecryptable`, or `checkSignatures`, so `setMaxPrice` reads 0 HCU. All other FHE ops match Zama's live `HCULimit v0.5.0` contract.)*
+
+### Flap `v3.3.0` (`ConfidentialCrowdLauncher`)
+
+| Step | Tx HCU | % of 20M | Max Depth HCU | % of 5M | Gas (`AllSystemsCost`) |
+|---|---:|---:|---:|---:|---:|
+| `create` (`newLauncher`) | 96 | <0.1% | 32 | <0.1% | 972,471 |
+| `contribute` (first) | 2,176,160 | 10.9% | 780,000 | 15.6% | 1,234,734 |
+| `contribute` (later) | 2,500,128 | 12.5% | 876,032 | 17.5% | 1,197,079 |
+| `contribute` (over-cap refused) | 2,500,128 | 12.5% | 876,032 | 17.5% | 1,197,079 |
+| `close` | 312,000 | 1.6% | 196,000 | 3.9% | 237,412 |
+| `finalize` (launch) | 586,064 | 2.9% | 369,032 | 7.4% | 718,505 |
+| `finalize` (refund) | 0 | 0% | 0 | 0% | 290,825 |
+| `finalizeUnwrap` | 0 | 0% | 0 | 0% | 283,404 |
+| `launch` | 217,128 | 1.1% | 217,032 | 4.3% | 7,909,231 |
+| `claimTo` (normal) | 2,507,128 | 12.5% | 2,290,064 | 45.8% | 551,782 |
+| `claimTo` (oversubscribed) | 5,014,224 | 25.1% | 2,290,064 | 45.8% | 976,732 |
+| `refund` | 586,032 | 2.9% | 369,000 | 7.4% | 487,913 |
+| `abortLaunch` | 586,064 | 2.9% | 531,032 | 10.6% | 437,007 |
+| `abortStalledClose` | 0 | 0% | 0 | 0% | 39,623 |
+
+*(Uniformity note: `contribute (later)` and `contribute (over-cap refused)` measured **identical** tx HCU, depth, and gas — `2,500,128` / `876,032` / `1,197,079`.)*
+
+### `CrowdTaxVault`
+
+| Step | Tx HCU | % of 20M | Max Depth HCU | % of 5M | Gas (`AllSystemsCost`) |
+|---|---:|---:|---:|---:|---:|
+| `syncRevenue` | 586,096 | 2.9% | 531,032 | 10.6% | 620,378 |
+| `claim` (first) | 2,507,096 | 12.5% | 2,290,064 | 45.8% | 716,716 |
+| `claim` (second) | 3,255,160 | 16.3% | 2,452,064 | 49.0% | 1,056,083 |
+| `claimToWithSig` (relayed) | 3,093,160 | 15.5% | 2,290,064 | 45.8% | 1,083,549 |
+
+### OpenFour `openfour-v1.5.0` (`OpenFourCrowdLauncher`)
+
+| Step | Tx HCU | % of 20M | Max Depth HCU | % of 5M | Gas (`AllSystemsCost`) |
+|---|---:|---:|---:|---:|---:|
+| `create` | 96 | <0.1% | 32 | <0.1% | 817,319 |
+| `contribute` (first) | 2,176,160 | 10.9% | 780,000 | 15.6% | 1,215,515 |
+| `contribute` (later) | 2,500,128 | 12.5% | 876,032 | 17.5% | 1,161,062 |
+| `close` | 312,000 | 1.6% | 196,000 | 3.9% | 230,317 |
+| `finalize` | 586,064 | 2.9% | 369,032 | 7.4% | 711,420 |
+| `finalizeUnwrap` | 0 | 0% | 0 | 0% | 283,392 |
+| `launch` | 803,192 | 4.0% | 531,032 | 10.6% | 8,983,198 |
+| `claimTo` | 2,507,128 | 12.5% | 2,290,064 | 45.8% | 539,658 |
+| `claimLeftoverTo` | 2,507,096 | 12.5% | 2,290,064 | 45.8% | 511,824 |
+| `abortLaunch` | 586,064 | 2.9% | 531,032 | 10.6% | 429,887 |
+| `refund` | 586,064 | 2.9% | 369,000 | 7.4% | 511,914 |
+
+### Hidden price limits `price-v0.1.0` (`ConfidentialPriceLauncher`)
+
+| Step | Tx HCU | % of 20M | Max Depth HCU | % of 5M | Gas (`AllSystemsCost`) |
+|---|---:|---:|---:|---:|---:|
+| `create` | 64 | <0.1% | 32 | <0.1% | 1,244,882 |
+| `setMaxPrice` | 0 | 0% | 0 | 0% | 388,553 |
+| `contribute` (first) | 4,899,384 | 24.5% | 750,000 | 15.0% | 2,488,750 |
+| `contribute` (later) | 4,899,352 | 24.5% | 750,000 | 15.0% | 2,475,958 |
+| `close` | 2,625,256 | 13.1% | 581,000 | 11.6% | 1,197,770 |
+| `finalize` | 586,064 | 2.9% | 369,032 | 7.4% | 705,562 |
+| `finalizeUnwrap` | 0 | 0% | 0 | 0% | 283,404 |
+| `launch` | 217,128 | 1.1% | 217,032 | 4.3% | 7,933,586 |
+| `claim` (winner) | 5,445,224 | 27.2% | 2,559,064 | 51.2% | 1,062,368 |
+| `claim` (loser) | 5,445,224 | 27.2% | 2,559,064 | 51.2% | 1,062,368 |
+| Dividend `claim` (second) | 3,362,160 | 16.8% | 2,559,064 | 51.2% | 1,113,540 |
+| `abortLaunch` | 586,064 | 2.9% | 531,032 | 10.6% | 437,461 |
+| `refund` | 586,032 | 2.9% | 369,000 | 7.4% | 487,731 |
+
+*(Uniformity assertion: `PriceLimitUniformityCostTest` explicitly asserts `winnerHcu.transaction == loserHcu.transaction`, `winnerHcu.maxHandle == loserHcu.maxHandle`, and matching log count, emitter, topic count, `topics[0]`, and `data.length` for winning vs losing `claim()` calls.)*
+
+### OpenFour hidden price limits `openfour-price-v0.1.0` (`OpenFourPriceLauncher`)
+
+| Step | Tx HCU | % of 20M | Max Depth HCU | % of 5M | Gas (`AllSystemsCost`) |
+|---|---:|---:|---:|---:|---:|
+| `create` | 64 | <0.1% | 32 | <0.1% | 1,113,373 |
+| `setMaxPrice` | 0 | 0% | 0 | 0% | 381,504 |
+| `contribute` (first) | 4,899,384 | 24.5% | 750,000 | 15.0% | 2,481,657 |
+| `contribute` (later) | 4,899,352 | 24.5% | 750,000 | 15.0% | 2,468,865 |
+| `close` | 2,625,256 | 13.1% | 581,000 | 11.6% | 1,190,699 |
+| `finalize` | 586,064 | 2.9% | 369,032 | 7.4% | 698,517 |
+| `finalizeUnwrap` | 0 | 0% | 0 | 0% | 283,404 |
+| `launch` | 803,192 | 4.0% | 531,032 | 10.6% | 8,984,554 |
+| `claim` (winner) | 5,445,224 | 27.2% | 2,559,064 | 51.2% | 1,054,083 |
+| `claim` (loser) | 5,445,224 | 27.2% | 2,559,064 | 51.2% | 1,054,083 |
+| `abortLaunch` | 586,064 | 2.9% | 531,032 | 10.6% | 430,393 |
+| `refund` | 586,032 | 2.9% | 369,000 | 7.4% | 480,663 |
+
+*(Uniformity assertion: `OpenFourPriceCostTest` explicitly asserts `winnerHcu.transaction == loserHcu.transaction`, `winnerHcu.maxHandle == loserHcu.maxHandle`, and matching log count, emitter, topic count, `topics[0]`, and `data.length` for winning vs losing `claim()` calls.)*
+
+Every single measured transaction across all five systems clears Zama's `HCULimit v0.5.0` caps with wide headroom (peak total HCU: **5,445,224** = **27.2%** of 20M; peak depth: **2,559,064** = **51.2%** of 5M).
