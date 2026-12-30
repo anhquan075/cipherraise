@@ -1,6 +1,6 @@
 # Hidden price limits (prototype)
 
-- **Status:** the factory is live on BSC Testnet since 29 Dec 2026, and Create offers it as "Hidden limits". No raise has run on it yet.
+- **Status:** the factory is live on BSC Testnet since 29 Dec 2026, and Create offers it as "Hidden limits". The first raise on it, [`0x8e029f64…3ad7`](https://testnet.bscscan.com/address/0x8e029f646f3d8a5fd405d48692bcdb156f8c3ad7), had one wallet, ours, and launched the same day.
 - **What it adds:** each wallet sends an encrypted amount and an encrypted maximum price. Everyone who gets tokens pays one price. A wallet whose maximum is below that price gets all of its money back.
 - **Code:** `ConfidentialPriceLauncher.sol`, its factory, and two libraries, `PriceLevels.sol` (the encrypted search for the price) and `PortalLaunch.sol` (the Flap launch call). `v3.3.0` and the raises that use it are unchanged.
 
@@ -86,13 +86,14 @@ forge script contracts/script/DeployPriceLimit.s.sol --root contracts --rpc-url 
 The site shows this feature because `apps/web/src/data/price-limit.json` names a factory. `v3.3.0` stays the default for a new raise.
 
 - **Create** adds a second way to price a raise, "Hidden limits", and lists the eight prices.
-- **Contribute** has three steps: wrap, save a highest price, send the amount. The amount opens after the price is saved. Before sending, the page checks the wallet limit and asks the wallet to read its own balance, because a refused amount uses the only try.
+- **Contribute** is one form with one button. After the press the page runs every transaction the wallet still needs: test USD, approval, wrap, highest price, amount. Before sending the amount it checks the wallet limit and asks the wallet to read its own balance, because a refused amount uses the only try.
 - **While a raise settles**, the page says that money from a price that was too low comes back with the claim after launch.
 - **After launch**, it shows the final price, the demand at that price and what goes back. One claim covers every wallet.
+- **"Finish it for me"** makes the page send the claim, the refund and the dividend when each is ready. It is on for a temporary wallet and for a wallet that contributed in the same tab. A wallet extension still asks to confirm each transaction.
 
 `pnpm --filter @cipherraise/web test:price` builds a copy with a made-up factory address, answers every chain read from `e2e-price/chain.ts`, and saves pictures at desktop and phone widths.
 
-The [keeper](keeper.md) closes, finalizes, unwraps and launches these raises as it does the others, and anyone can still press each step on the page. On 29 Dec 2026 its step code took one of them and one `v3.3.0` raise from the deadline to launch on a local copy of BSC Testnet with Zama's local test contracts. It has not done so on BSC Testnet yet.
+The [keeper](keeper.md) closes, finalizes, unwraps and launches these raises as it does the others, and anyone can still press each step on the page. On 29 Dec 2026 its step code took one of them and one `v3.3.0` raise from the deadline to launch on a local copy of BSC Testnet with Zama's local test contracts. The same day the hosted keeper took [`0x8e029f64…3ad7`](https://testnet.bscscan.com/address/0x8e029f646f3d8a5fd405d48692bcdb156f8c3ad7) from the deadline to launch on BSC Testnet, 72 seconds after the sale.
 
 ## Checks
 

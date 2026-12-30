@@ -44,25 +44,25 @@ async function picture(page: Page, name: string, path: (file: string) => string)
   }
 }
 
-test("an open raise shows its eight prices and asks for the highest one before the amount", async ({ page }, info) => {
+test("an open raise shows its eight prices and one button that waits for the highest one", async ({ page }, info) => {
   await visit(page, raise);
   await expect(page.getByTestId("raise-status")).toContainText("Price per million tokens", { timeout: 20_000 });
   await expect(page.getByTestId("raise-status")).toContainText("Sealed");
   await connect(page);
   const steps = page.getByTestId("contribute-steps");
-  await expect(steps).toContainText("Contribute in three steps");
+  await expect(steps).toContainText("Contribute with one button");
   const prices = steps.getByRole("radio");
   await expect(prices).toHaveCount(8);
   await expect(steps.getByRole("radio", { checked: true })).toHaveCount(0);
-  const save = steps.getByRole("button", { name: "Save price" });
-  await expect(save).toBeDisabled();
-  await expect(save).toHaveAccessibleDescription(/Pick the highest price/);
+  const send = steps.getByRole("button", { name: "Encrypt and contribute" });
+  await expect(send).toBeDisabled();
+  await expect(send).toHaveAccessibleDescription(/Pick the highest price/);
   await prices.nth(5).check();
   await expect(steps).toContainText("5.4286 USD per million tokens");
-  await expect(save).toBeEnabled();
+  await expect(send).toBeEnabled();
   await prices.nth(5).press("ArrowRight");
   await expect(steps).toContainText("5.7143 USD per million tokens");
-  await expect(steps.locator("#contrib-amt"), "the amount waits for a saved price").toHaveCount(0);
+  await expect(steps).toContainText("It confirms by itself");
   await fits(page);
   await picture(page, "open", (file) => info.outputPath(file));
 });
@@ -92,6 +92,8 @@ test("an amount that would waste the one contribution cannot be sent", async ({ 
   await connect(page);
   const steps = page.getByTestId("contribute-steps");
   const send = steps.getByRole("button", { name: "Encrypt and contribute" });
+  // A price saved earlier is enough.
+  await expect(steps.getByText("Price saved. Change it until you contribute.")).toBeVisible();
   await expect(send).toBeEnabled();
   await steps.locator("#contrib-amt").fill("1501");
   await expect(steps.getByText("Over the wallet limit of 1,500 USD. Lower the amount.").first()).toBeVisible();
@@ -106,8 +108,9 @@ test("a wallet that contributed is not offered a second try or a new price", asy
   await connect(page);
   const steps = page.getByTestId("contribute-steps");
   await expect(steps.getByRole("button", { name: "Contributed" })).toBeDisabled();
-  await expect(steps.getByRole("button", { name: "Replace price" })).toBeDisabled();
-  await expect(steps.getByText("Saved. It is final.")).toBeVisible();
+  await expect(steps.getByRole("radio").first()).toBeDisabled();
+  await expect(steps.getByText("Price saved. It is final.")).toBeVisible();
+  await expect(page.getByTestId("auto-finish")).toContainText("You are in. This page does the rest.");
 });
 
 test("while a raise settles, a wallet reads when its money would come back", async ({ page }, info) => {
@@ -131,6 +134,22 @@ test("a launched raise shows the final price, the demand at it and one claim for
   await expect(page.locator("main")).not.toContainText("Verify my share balance");
   await fits(page);
   await picture(page, "launched", (file) => info.outputPath(file));
+});
+
+test("after the launch the page starts the claim by itself, and stops when it is told to", async ({ page }, info) => {
+  await visit(page, raise, { state: 4, level: 5, demand: 2_900_000_000n, sent: true });
+  await expect(page.getByTestId("raise-status")).toBeVisible({ timeout: 20_000 });
+  await connect(page);
+  const finish = page.getByTestId("auto-finish");
+  await expect(finish).toHaveAttribute("data-step", "claim");
+  // Nothing is mined here, so the first try fails. It is not repeated until the visitor asks.
+  await expect(finish.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 30_000 });
+  await fits(page);
+  await picture(page, "finish", (file) => info.outputPath(file));
+  await finish.getByLabel("Finish it for me").uncheck();
+  await expect(finish).toContainText("This page can claim for you.");
+  await page.reload();
+  await expect(finish).toContainText("This page can claim for you.", { timeout: 20_000 });
 });
 
 test("a raise where no price filled keeps everything sealed and offers refunds", async ({ page }) => {
@@ -162,7 +181,7 @@ test("Create offers hidden limits as a second way to price a raise", async ({ pa
 test("a v3.3.0 raise looks as it did, without a word about price limits", async ({ page }) => {
   await visit(page, raise, { priced: false });
   const steps = page.getByTestId("contribute-steps");
-  await expect(steps).toContainText("Contribute in two steps", { timeout: 20_000 });
+  await expect(steps).toContainText("Contribute with one button", { timeout: 20_000 });
   await expect(page.getByTestId("price-ladder")).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText(/highest price/i);
 });

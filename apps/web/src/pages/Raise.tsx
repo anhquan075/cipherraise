@@ -33,7 +33,8 @@ import { hasPriceLimits } from "../lib/price-limit";
 import { RaiseLoadError, RaiseLoadSkeleton, type RaiseLoadFailure } from "../components/RaiseLoadState";
 import { ConnectPrompt } from "../components/ConnectPrompt";
 import { GuestGuide } from "../components/GuestGuide";
-import { GUEST_RAISE_ABI, guestRaise, isGuestRaise } from "../lib/guest-raise";
+import { GUEST_RAISE_ABI, guestContractOf } from "../lib/guest-raise";
+import { AutoFinish } from "../components/AutoFinish";
 import { RaiseBlock } from "../components/RaiseBlock";
 import { PrivacyFloor } from "../components/PrivacyFloor";
 import { AuditorNote } from "../components/AuditorNote";
@@ -109,7 +110,8 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
   const [loadError, setLoadError] = useState<RaiseLoadFailure | null>(null);
   const [loadStage, setLoadStage] = useState(0);
 
-  const loadRaise = useCallback(async () => {
+  /** `quiet` keeps the page as it is when a read in the background fails. */
+  const loadRaise = useCallback(async ({ quiet = false } = {}) => {
     const request = ++revision.current;
     if (!publicClient || !paramAddr || !isAddress(paramAddr)) {
       setLoadError({ kind: "invalid", message: "Invalid launcher address" });
@@ -208,13 +210,14 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         return;
       }
 
+      const guestContract = guestContractOf(creator);
       const [quoteSymbol, alreadyRefunded, guest] = await Promise.all([
         isNativeQuote ? "BNB" : publicClient.readContract({ address: underlyingToken, abi: ERC20_ABI, functionName: "symbol" }),
         Number(state) === 2 && userAddr
           ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "refunded", args: [userAddr] })
           : false,
-        isGuestRaise(creator)
-          ? publicClient.readContract({ address: guestRaise.address, abi: GUEST_RAISE_ABI, functionName: "guestOf", args: [addr] })
+        guestContract
+          ? publicClient.readContract({ address: guestContract.address, abi: GUEST_RAISE_ABI, functionName: "guestOf", args: [addr] })
           : undefined,
       ]);
 
@@ -264,10 +267,11 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         priced,
         clearingLevel,
         guest,
+        guestContract,
       });
       setStepInfo(info?.state === Number(state) ? info : null);
     } catch (err) {
-      if (request !== revision.current) return;
+      if (request !== revision.current || quiet) return;
       const kind = classifyError(err);
       setLoadError({
         kind: kind === "not-contract" || kind === "network" ? kind : "other",
@@ -296,11 +300,27 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
     }
   }, [key, recheck]);
 
+  // Once the sale is over our keeper settles the raise. The page follows it, so nobody has to refresh. A read taken while
+  // the raise changes state has no next step, and the page keeps following then too.
+  const following = !!raise && raise.state !== 2 && raise.state !== 4;
+  const untilDeadline = stepInfo?.nextAction === "wait-deadline" ? (stepInfo.secondsToDeadline + 1) * 1000 : 0;
+  const late = !!raise && Date.now() / 1000 - Number(raise.saleDeadline) > 900;
   useEffect(() => {
-    if (busy || stepInfo?.nextAction !== "wait-deadline") return;
-    const timer = window.setTimeout(loadRaise, Math.min(2_147_483_647, (stepInfo.secondsToDeadline + 1) * 1000));
-    return () => window.clearTimeout(timer);
-  }, [busy, stepInfo, loadRaise]);
+    if (!following || busy) return;
+    let timer = 0;
+    let stopped = false;
+    // Each read starts after the last one ends, because a new read discards one still under way.
+    const read = async () => {
+      if (!document.hidden) await loadRaise({ quiet: true });
+      if (!stopped) wait(late ? 30_000 : 5_000);
+    };
+    const wait = (ms: number) => { timer = window.setTimeout(() => void read(), Math.min(2_147_483_647, ms)); };
+    wait(untilDeadline || (late ? 30_000 : 5_000));
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [following, untilDeadline, late, busy, loadRaise]);
 
   if (loadError) {
     return <>
@@ -500,7 +520,8 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
           </button>
         </div>
 
-        {raise.guest && <GuestGuide raise={raise} reload={loadRaise} />}
+        {raise.guest && <GuestGuide raise={raise} />}
+        <AutoFinish key={`${raise.address}:${userAddr}`} raise={raise} receipts={receipts} blocked={wrongNetwork || pending || busy} reload={() => loadRaise({ quiet: true })} />
         {wrongNetwork && <p role="alert">Switch your wallet to BSC Testnet (chain 97) to continue.</p>}
         {status && (
           <div className="notice-band stack-xs">

@@ -7,7 +7,14 @@ import { describeError } from "../lib/friendly-error";
 import { TEMPORARY_WALLET } from "../lib/wagmi";
 import { Hint } from "./HintButton";
 
-const WalletContext = createContext<{ open: () => void; useTemporary: () => void } | null>(null);
+const WalletContext = createContext<{ open: () => void; useTemporary: () => Promise<boolean> } | null>(null);
+
+/** Connects the temporary wallet from a button of the page's own, and says whether it could. */
+export function useTemporaryWallet() {
+  const wallet = useContext(WalletContext);
+  if (!wallet) throw new Error("useTemporaryWallet needs a WalletConnection");
+  return wallet.useTemporary;
+}
 
 export function ConnectButton({ header = false, primary = false, compact = false }: { header?: boolean; primary?: boolean; compact?: boolean }) {
   const wallet = useContext(WalletContext);
@@ -32,7 +39,7 @@ export function TemporaryWalletButton() {
   if (!wallet) throw new Error("TemporaryWalletButton needs a WalletConnection");
   return (
     <div className="stack-xs temporary-wallet">
-      <button type="button" className="btn btn--secondary btn--sm" onClick={wallet.useTemporary}>
+      <button type="button" className="btn btn--secondary btn--sm" onClick={() => void wallet.useTemporary()}>
         <KeyRound size={14} aria-hidden="true" />
         <span>Use a temporary wallet</span>
       </button>
@@ -177,11 +184,13 @@ export function WalletConnection({ children, onOpen }: { children: ReactNode; on
     try {
       await connectAsync({ connector, chainId: bscTestnet.id });
       dialog.current?.close();
+      return true;
     } catch (err) {
       onOpen();
       setWallets([connector]);
       setError(describeError(err, "Could not make a temporary wallet"));
       if (!dialog.current?.open) dialog.current?.showModal();
+      return false;
     }
   }
 

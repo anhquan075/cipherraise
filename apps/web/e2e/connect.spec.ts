@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { decodeFunctionData, encodeAbiParameters, encodeFunctionResult, multicall3Abi, parseEther, toFunctionSelector, zeroAddress, zeroHash, type AbiParameter, type Hex } from "viem";
 import {
-  ADAPTER_ABI, DEPLOYMENTS, ERC20_ABI, ERC20_ADAPTER_ADDRESS, LAUNCHER_ABI, LAUNCHER_FACTORY_ADDRESS, NATIVE_ADAPTER_ADDRESS, PORTAL_ABI,
+  ADAPTER_ABI, CQUOTE_ABI, DEPLOYMENTS, ERC20_ABI, ERC20_ADAPTER_ADDRESS, LAUNCHER_ABI, LAUNCHER_FACTORY_ADDRESS, NATIVE_ADAPTER_ADDRESS, PORTAL_ABI,
   PORTAL_ADDRESS, VERIFIED_E2E_RUN1, WBNB_ADDRESS,
 } from "../src/lib/contracts";
 import { OPENFOUR_FACTORY_ABI, OPENFOUR_FACTORY_ADDRESS } from "../src/lib/openfour";
@@ -79,7 +79,7 @@ async function mockRaise(page: Page, funding = false, untrusted = false) {
   const original = { hash, from: sender, to: launcher, nonce: "0x0", input: toFunctionSelector("close()"), value: "0x0", type: "0x0" };
   const replacement = { ...original, hash: `0x${"7".repeat(64)}`, blockNumber: "0x4" };
   const chain = { state: 0, mined: funding, balance: 0n, allowance: 0n, dropped: false, gas: parseEther("0.1") };
-  const abi = [...LAUNCHER_ABI, ...ADAPTER_ABI, ...ERC20_ABI, ...PORTAL_ABI.filter(f => f.type === "function" && f.name === "getLauncher"),
+  const abi = [...LAUNCHER_ABI, ...ADAPTER_ABI, ...ERC20_ABI, ...CQUOTE_ABI.filter(f => f.type === "function" && f.name === "confidentialBalanceOf"), ...PORTAL_ABI.filter(f => f.type === "function" && f.name === "getLauncher"),
     ...OPENFOUR_FACTORY_ABI.filter(f => f.type === "function" && f.name === "isLauncher")];
   function read(data: Hex) {
     if (data.startsWith(toFunctionSelector("getEthBalance(address)"))) return encodeAbiParameters([{ type: "uint256" }], [chain.gas]);
@@ -93,7 +93,7 @@ async function mockRaise(page: Page, funding = false, untrusted = false) {
       quoteAdapter: funding ? NATIVE_ADAPTER_ADDRESS : ERC20_ADAPTER_ADDRESS,
       cQuote: funding ? DEPLOYMENTS.cipherraise.confidentialWbnbToken : DEPLOYMENTS.cipherraise.confidentialQuoteToken,
       // This wallet has not contributed.
-      contributions: zeroHash,
+      contributions: zeroHash, confidentialBalanceOf: zeroHash,
       underlyingToken: funding ? WBNB_ADDRESS : DEPLOYMENTS.flap.quoteUsd, balanceOf: chain.balance, allowance: chain.allowance,
     };
     const outputs: readonly AbiParameter[] = abi.find(f => f.name === functionName)!.outputs;
@@ -195,7 +195,6 @@ test("a contract no CipherRaise factory created shows no write controls", async 
   const { close } = await mockRaise(page, true, true);
   await expect(page.getByRole("heading", { name: "Not a CipherRaise raise" })).toBeVisible();
   await expect(page.getByRole("alert")).toContainText("No CipherRaise launcher factory created this contract.");
-  await expect(page.getByRole("button", { name: "Check my balance", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Encrypt and contribute", exact: true })).toHaveCount(0);
   await expect(close).toHaveCount(0);
 });
@@ -209,11 +208,11 @@ test("stale Close refreshes to Finalize without a wallet write", async ({ page }
   expect(await page.evaluate(() => sessionStorage.getItem("writes"))).toBeNull();
 });
 
-test("wrap and contribution reject ambiguous amounts before requesting a transaction", async ({ page }) => {
+test("ambiguous amounts block the button before any transaction", async ({ page }) => {
   await mockRaise(page, true);
-  for (const [id, name] of [["wrap-amt", "Check my balance"], ["contrib-amt", "Encrypt and contribute"]]) {
+  const button = page.getByRole("button", { name: "Encrypt and contribute", exact: true });
+  for (const id of ["wrap-amt", "contrib-amt"]) {
     const input = page.locator(`#${id}`);
-    const button = page.getByRole("button", { name, exact: true });
     await expect(button).toBeEnabled();
     for (const value of ["1,500", "0", "0,0000001"]) {
       await input.fill(value);
@@ -222,15 +221,11 @@ test("wrap and contribution reject ambiguous amounts before requesting a transac
     }
     await input.fill("0,02");
     await expect(button).toBeEnabled();
-    if (id === "wrap-amt") {
-      await button.click();
-      await expect(page.getByText(/Deposit 0\.02 BNB/)).toBeVisible();
-    }
   }
   expect(await page.evaluate(() => sessionStorage.getItem("writes"))).toBeNull();
 });
 
-test("the wrap step suggests one amount for the whole raise and says when yours stands out", async ({ page }) => {
+test("the public wrap suggests one amount for the whole raise and says when yours stands out", async ({ page }) => {
   await mockRaise(page, true);
   const steps = page.getByTestId("contribute-steps");
   const amount = page.locator("#wrap-amt");
@@ -298,25 +293,16 @@ test("without our faucet the page names the official one and what it asks for", 
   await expect(faucet.getByRole("button", { name: /^Get/ })).toHaveCount(0);
 });
 
-test("funding resumes from WBNB balance and allowance without repeating a deposit", async ({ page }) => {
-  await mockRaise(page, true);
-  const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const check = button("Check my balance");
+test("one press funds a contribution and skips the deposit the wallet does not need", async ({ page }) => {
+  const { chain } = await mockRaise(page, true);
+  chain.balance = parseEther("2");
   const evidence = page.getByRole("region", { name: "Fund evidence" });
-  await check.click();
-  await button("Deposit BNB").click();
-  await expect(evidence.getByText("confirmed")).toHaveCount(1);
-  await page.reload();
-  await check.click();
-  await button("Approve wrapper").click();
+  await page.getByRole("button", { name: "Encrypt and contribute", exact: true }).click();
   await expect(evidence.getByText("confirmed")).toHaveCount(2);
-  await button("Wrap to cWBNB").click();
-  await expect(evidence.getByText("confirmed")).toHaveCount(3);
-  await expect(button("Encrypt and contribute")).toBeEnabled();
+  // No relayer answers here, so the run stops before the encrypted amount and says so.
+  await expect(page.getByRole("list", { name: "Progress" }).locator('[data-state="completed"]')).toHaveCount(1);
   const writes: string[] = await page.evaluate(() => JSON.parse(sessionStorage.getItem("writes")!));
-  expect(writes.map(data => data.slice(0, 10))).toEqual([
-    toFunctionSelector("deposit()"), toFunctionSelector("approve(address,uint256)"), toFunctionSelector("wrap(address,uint256)"),
-  ]);
+  expect(writes.map(data => data.slice(0, 10))).toEqual([toFunctionSelector("approve(address,uint256)"), toFunctionSelector("wrap(address,uint256)")]);
 });
 
 for (const fork of [false, true]) {

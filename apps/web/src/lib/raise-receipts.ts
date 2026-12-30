@@ -8,7 +8,7 @@ export const actionLabels = {
   wrap: "Wrap quote", "max-price": "Set highest price", contribute: "Contribution", close: "Close raise", "confirm-crowd": "Confirm crowd", finalize: "Finalize total",
   "finalize-unwrap": "Complete unwrap", launch: "Launch token", share: "Claim share",
   relayShare: "Relay share", sync: "Sync revenue", dividend: "Claim dividends", relayDividend: "Relay dividends",
-  leftover: "Claim returned quote", abortLaunch: "Abort launch", abortStalledClose: "Abort close", refund: "Claim refund",
+  leftover: "Claim returned quote", trade: "Test trade", abortLaunch: "Abort launch", abortStalledClose: "Abort close", refund: "Claim refund",
 };
 export type RaiseAction = keyof typeof actionLabels;
 export type RaiseReceipt = {

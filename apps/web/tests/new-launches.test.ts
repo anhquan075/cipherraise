@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getContractAddress, zeroAddress, type Address } from "viem";
+import { getContractAddress, type Address } from "viem";
 import { DEPLOYMENTS, LAUNCHER_FACTORY_ADDRESS, PORTAL_ADDRESS, VAULT_FACTORY_ADDRESS } from "../src/lib/contracts.ts";
 import { guestRaise } from "../src/lib/guest-raise.ts";
 import { findNewLaunches, listRaises, type LaunchReader } from "../src/lib/new-launches.ts";
+import { PRICE_FACTORY_ADDRESS } from "../src/lib/price-limit.ts";
 import { openRaise } from "../src/lib/open-raise.ts";
 import { recordedRaises } from "../src/lib/recorded-raises.ts";
 
@@ -29,7 +30,7 @@ function chain(nonce: number, launches: Launch[]): LaunchReader {
     set(raise, "minRaise", 1n);
     set(raise, "contributorCount", 3n);
     set(raise, "saleDeadline", 1_798_082_000n);
-    set(guestRaise.address, "guestOf", l.guest ? addr(1) : zeroAddress, raise);
+    set(raise, "creator", l.guest ? guestRaise.address : addr(1));
   }
   return {
     getTransactionCount: async () => nonce,
@@ -77,4 +78,9 @@ test("the open raise leads, new launches follow, and nothing is listed twice", (
   const list = listRaises(open, [fresh, known]);
   assert.deepEqual(list.slice(0, 3).map(({ address }) => address), [open.address, fresh.address, recordedRaises[0]!.address]);
   assert.equal(list.length, recordedRaises.length + 2);
+});
+
+test("a raise with hidden price limits is listed like the others", async () => {
+  const found = await findNewLaunches(chain(6, [{ nonce: 5, factory: PRICE_FACTORY_ADDRESS! }]), 3);
+  assert.deepEqual(found.map(({ symbol }) => symbol), ["R5"]);
 });

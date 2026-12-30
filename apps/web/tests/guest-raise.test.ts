@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { GUEST_SALE_SECONDS, guestGuide, guestRaise, isGuestRaise, startOption } from "../src/lib/guest-raise.ts";
+import { START_GAS, guestContractOf, guestGuide, guestRaise, guestTerms, startOption } from "../src/lib/guest-raise.ts";
 
 const FEE = 5_000_000_000_000_000n;
 const reads = { paidForWallet: 0n, perWallet: 2n, paidToday: 0n, dailyLimit: 10n, funds: 10n * FEE, fee: FEE, walletBalance: 2_000_000_000_000_000n };
@@ -18,20 +18,27 @@ test("a refused visitor learns which limit it was", () => {
 });
 
 test("a visitor who can pay the fee and the gas may go on", () => {
-  assert.deepEqual(startOption({ ...reads, paidToday: 10n, walletBalance: 2n * FEE }), { kind: "pay", why: "daily" });
+  assert.deepEqual(startOption({ ...reads, paidToday: 10n, walletBalance: 2n * FEE + START_GAS }), { kind: "pay", why: "daily" });
   // Enough for the fee alone is not enough to send the transaction.
   assert.deepEqual(startOption({ ...reads, paidToday: 10n, walletBalance: FEE }), { kind: "closed", why: "daily" });
 });
 
-test("the site and the contract agree on the length of the sale", () => {
-  const source = readFileSync(new URL("../../../contracts/src/testnet/GuestRaise.sol", import.meta.url), "utf8");
-  assert.equal(GUEST_SALE_SECONDS, Number(/SALE_SECONDS = (\d+);/.exec(source)?.[1]));
-});
+for (const [priced, file] of [[false, "GuestRaise"], [true, "GuestPriceRaise"]] as const) {
+  test(`the site and ${file} agree on the terms`, () => {
+    const source = readFileSync(new URL(`../../../contracts/src/testnet/${file}.sol`, import.meta.url), "utf8");
+    const constant = (name: string) => BigInt(Number(new RegExp(`${name} = ([\\d_e]+);`).exec(source)![1]!.replaceAll("_", "")));
+    const terms = guestTerms(priced);
+    assert.equal(BigInt(terms.saleSeconds), constant("SALE_SECONDS"));
+    assert.equal(terms.minRaise, constant("MIN_RAISE"));
+    assert.equal(terms.hardCap, constant("HARD_CAP"));
+    assert.equal(terms.walletCap, constant("WALLET_CAP"));
+  });
+}
 
 test("only raises made by the recorded contract are guest raises", () => {
-  assert.equal(isGuestRaise(guestRaise.address), true);
-  assert.equal(isGuestRaise(guestRaise.address.toUpperCase().replace("0X", "0x") as `0x${string}`), true);
-  assert.equal(isGuestRaise(guestRaise.fillers[0]), false);
+  assert.equal(guestContractOf(guestRaise.address)?.address, guestRaise.address);
+  assert.equal(guestContractOf(guestRaise.address.toUpperCase().replace("0X", "0x") as `0x${string}`)?.address, guestRaise.address);
+  assert.equal(guestContractOf(guestRaise.fillers[0]), undefined);
 });
 
 test("the guide names the one thing to do now", () => {

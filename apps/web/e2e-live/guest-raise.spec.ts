@@ -1,4 +1,4 @@
-// One judge, alone, takes a guest raise from start to claim. The hosted keeper launches the token in between.
+// One judge, alone, presses Start once. The page and the hosted keeper take the raise to the claim and the dividend.
 //
 //   with a wallet extension, on 0.002 test BNB, which is what our faucet gives:
 //   PRIVATE_KEY=0x... playwright test -c playwright.live.config.ts guest-raise -g extension
@@ -10,44 +10,34 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatEther, type Address } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import guest from "../src/data/guest-raise.json" with { type: "json" };
 import { Capture, connect, decryptMine, fund, openWithWallet } from "./helpers";
 import { publicClient } from "./wallet";
 
 type Shot = (name: string) => Promise<unknown>;
 
 async function startToClaim(page: Page, visitor: Address, shot: Shot) {
-  await expect(page.getByText(/enough for the gas/)).toBeVisible({ timeout: 60_000 });
+  const suggested = Number(await page.locator("#guest-amount").inputValue());
   await shot("1-start");
   const began = Date.now();
   const at = (what: string) => console.log(`${String(Math.round((Date.now() - began) / 1000)).padStart(4)}s  ${what}`);
 
+  // The only press on the page. A wallet extension still asks to confirm each transaction.
   await page.getByRole("button", { name: "Start a guest raise" }).click();
-  await page.waitForURL(/\/raise\/0x[0-9a-fA-F]{40}/, { timeout: 120_000 });
-  at(`started ${page.url().split("/").at(-1)}`);
+  await page.waitForURL(/\/raise\/0x[0-9a-fA-F]{40}/, { timeout: 5 * 60_000 });
+  at(`started and contributed ${page.url().split("/").at(-1)}`);
 
   const guide = page.getByTestId("guest-guide");
-  await expect(guide).toHaveAttribute("data-step", "send", { timeout: 30_000 });
-  await expect(guide).toContainText("two of the three wallets are ours");
-  // The wrapped test USD is already there, so the form opens on the second step with an amount filled in.
-  const suggested = Number(await page.locator("#contrib-amt").inputValue());
-  await expect(page.getByText("Starting the raise already gave you 1,500 USD, wrapped.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Mint 2,000 test USD" })).toHaveCount(0);
-  await shot("2-send");
-  await page.getByRole("button", { name: "Encrypt and contribute" }).click();
-  await expect(guide).toHaveAttribute("data-step", "wait", { timeout: 180_000 });
-  at("contributed");
-  await shot("3-wait");
-
-  // From here the page is left alone until it offers the claim.
-  await expect(guide).toHaveAttribute("data-step", "launch", { timeout: 300_000 });
-  at("sale over");
-  await shot("4-launch");
-  await expect(guide).toHaveAttribute("data-step", "claim", { timeout: 300_000 });
-  at("launched");
-  await shot("5-claim");
-  await page.getByRole("button", { name: "Claim share" }).click();
-  await expect(guide).toHaveAttribute("data-step", "done", { timeout: 120_000 });
+  await expect(guide).toContainText("two of the three wallets are ours", { timeout: 30_000 });
+  await shot("2-in");
+  await expect(guide).toHaveAttribute("data-step", "done", { timeout: 10 * 60_000 });
   at("claimed");
+  await shot("3-claimed");
+  if (guest.priced) {
+    await expect(page.getByTestId("auto-finish")).toHaveAttribute("data-step", "done", { timeout: 5 * 60_000 });
+    at("dividend claimed");
+    await shot("4-done");
+  }
 
   const mine = (await decryptMine(page)).replaceAll(",", "");
   expect(mine.includes(String(suggested)), "the page reads back the amount this visitor sent").toBe(true);
@@ -69,8 +59,10 @@ test("one visitor with only the temporary wallet takes a raise from start to cla
   test.setTimeout(20 * 60_000);
   const capture = new Capture(page);
   await page.goto("/guest");
-  await page.getByRole("button", { name: "Use a temporary wallet" }).click();
-  await page.getByRole("button", { name: "Get 0.002 test BNB" }).click({ timeout: 30_000 });
+  // Made here, so the test knows the address. The page would make one on the same press.
+  await page.getByRole("button", { name: "Connect testnet", exact: true }).click();
+  await page.getByRole("dialog", { name: "Connect wallet" }).getByRole("button", { name: "Use a temporary wallet" }).click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("cipherraise.temporary-wallet"))).toBeTruthy();
   const key = await page.evaluate(() => localStorage.getItem("cipherraise.temporary-wallet")) as `0x${string}`;
   await startToClaim(page, privateKeyToAccount(key).address, (name) => page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true }));
   const seen = (await capture.text()).toLowerCase();

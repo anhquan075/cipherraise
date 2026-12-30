@@ -12,7 +12,7 @@ import type { PostDeadlineActionKind } from "./post-deadline-steps";
 export const stages = {
   Fund: ["create", "mint", "deposit", "approve", "wrap", "max-price", "contribute"],
   Close: ["close", "confirm-crowd"], Finalize: ["finalize"], Unwrap: ["finalize-unwrap"], Launch: ["launch"],
-  Claim: ["share", "relayShare", "sync", "dividend", "relayDividend", "leftover"],
+  Claim: ["share", "relayShare", "trade", "sync", "dividend", "relayDividend", "leftover"],
   Refund: ["abortStalledClose", "abortLaunch", "refund"],
 } satisfies Record<string, RaiseAction[]>;
 export type Stage = keyof typeof stages;

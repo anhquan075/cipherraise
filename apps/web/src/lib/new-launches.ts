@@ -1,8 +1,9 @@
-import { getContractAddress, zeroAddress, type Address, type PublicClient } from "viem";
+import { getContractAddress, type Address, type PublicClient } from "viem";
 import {
   CQUOTE_ABI, DEPLOYMENTS, LAUNCHER_ABI, LAUNCHER_FACTORY_ADDRESS, PORTAL_ABI, PORTAL_ADDRESS, VAULT_ABI, VAULT_FACTORY_ADDRESS,
 } from "./contracts.ts";
-import { GUEST_RAISE_ABI, guestRaise } from "./guest-raise.ts";
+import { guestContractOf } from "./guest-raise.ts";
+import { PRICE_FACTORY_ADDRESS } from "./price-limit.ts";
 import { recordedRaises } from "./recorded-raises.ts";
 
 export interface RaiseListItem {
@@ -44,19 +45,19 @@ export async function findNewLaunches(client: LaunchReader, limit: number): Prom
     .filter((raise) => raise !== undefined).slice(0, limit);
   return Promise.all(raises.map(async ({ address, flapToken }) => {
     const read = { address, abi: LAUNCHER_ABI } as const;
-    const [name, symbol, minRaise, contributorCount, deadline, guest] = await Promise.all([
+    const [name, symbol, minRaise, contributorCount, deadline, creator] = await Promise.all([
       client.readContract({ ...read, functionName: "name" }),
       client.readContract({ ...read, functionName: "symbol" }),
       client.readContract({ ...read, functionName: "minRaise" }),
       client.readContract({ ...read, functionName: "contributorCount" }),
       client.readContract({ ...read, functionName: "saleDeadline" }),
-      client.readContract({ address: guestRaise.address, abi: GUEST_RAISE_ABI, functionName: "guestOf", args: [address] }),
+      client.readContract({ ...read, functionName: "creator" }),
     ]);
     return {
       address, flapToken, minRaise, contributorCount, state: 4,
       // Anyone can create a raise, so its creator picks these words.
       name: clip(name, 40), symbol: clip(symbol, 12),
-      note: `${guest === zeroAddress ? "" : "At least two wallets are ours · "}Closed ${closed(deadline)}`,
+      note: `${guestContractOf(creator) ? "At least two wallets are ours · " : ""}Closed ${closed(deadline)}`,
     };
   }));
 }
@@ -72,7 +73,8 @@ async function raiseOf(client: LaunchReader, nonce: number): Promise<{ address: 
     client.readContract({ ...portal, functionName: "getLauncher", args: [address] }),
     client.readContract({ address, abi: LAUNCHER_ABI, functionName: "shareToken" }),
   ]);
-  return same(record.launcherFactory, LAUNCHER_FACTORY_ADDRESS) && same(itsShare, share) ? { address, flapToken } : undefined;
+  const ours = [LAUNCHER_FACTORY_ADDRESS, PRICE_FACTORY_ADDRESS].some((factory) => factory && same(record.launcherFactory, factory));
+  return ours && same(itsShare, share) ? { address, flapToken } : undefined;
 }
 
 /** The open raise, then new launches, then the recorded raises, each listed once. */

@@ -30,19 +30,12 @@ test("a visitor starts on an amount that counts toward the minimum crowd", async
   await expect(steps.locator("#wrap-amt")).toHaveValue("2000");
   const faucet = steps.getByRole("region", { name: "Get test BNB first" });
   await expect(faucet.getByRole("button", { name: "Connect testnet wallet" })).toBeVisible();
-  await steps.getByRole("button", { name: "Step 2: send your encrypted amount" }).click();
   await expect(steps.getByText(/At least 167 .* crowd of 3/)).toBeVisible();
   const first = Number(await steps.locator("#contrib-amt").inputValue());
   expect(first).toBeGreaterThanOrEqual(667);
   expect(first).toBeLessThan(2000);
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const place of ["center", "start"] as const) {
-    await steps.locator("#contrib-amt").evaluate((field, block) => field.scrollIntoView({ block }), place);
-    expect(await steps.evaluate((root) => {
-      const heading = root.querySelectorAll(".step__trigger")[1]!.getBoundingClientRect();
-      return [...root.querySelectorAll("#contrib-amt, #crowd-minimum")].every((item) => item.getBoundingClientRect().top >= heading.bottom);
-    }), "the step heading leaves the amount and its hint readable").toBe(true);
-  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await steps.locator("#contrib-amt").fill("50");
   await expect(steps.getByText(/will not count toward the minimum crowd/)).toBeVisible();
   await expect(page.getByTestId("raise-details")).toContainText("Minimum crowd3 wallets");

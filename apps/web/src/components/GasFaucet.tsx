@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fuel } from "lucide-react";
 import { formatEther, parseEther } from "viem";
@@ -26,8 +26,11 @@ async function readFaucet() {
   return { open: open === true, used: used === true };
 }
 
-/** The step before the first one: enough test BNB for gas. It shrinks to one line once the wallet has it. */
-export function GasFaucet() {
+/**
+ * The step before the first one: enough test BNB for gas. It shrinks to one line once the wallet has it. With `auto` it asks
+ * our faucet by itself, once, for a visitor who chose the temporary wallet, which can get test BNB nowhere else.
+ */
+export function GasFaucet({ auto = false, connect = true, need = GAS_FOR_STEPS }: { auto?: boolean; connect?: boolean; need?: bigint }) {
   const { address } = useAccount();
   const { data: gas, refetch } = useBalance({ address, chainId: bscTestnet.id, query: { refetchInterval: 10_000 } });
   const queries = useQueryClient();
@@ -53,8 +56,17 @@ export function GasFaucet() {
     }
   }
 
+  const asked = useRef(false);
+  const wanted = auto && !!address && !!gas && gas.value < need && open === true && !status;
+  useEffect(() => {
+    if (!wanted || asked.current) return;
+    asked.current = true;
+    void request();
+  });
+
   if (address && !gas) return null;
-  if (gas && gas.value >= GAS_FOR_STEPS) {
+  if (!address && !connect) return null;
+  if (gas && gas.value >= need) {
     const held = Math.floor(Number(formatEther(gas.value)) * 10_000) / 10_000;
     return <p className="meta-txt" role="status">This wallet has {held} test BNB, enough for the gas.</p>;
   }

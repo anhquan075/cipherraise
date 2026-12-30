@@ -20,20 +20,16 @@ test.beforeAll(() => {
   if (raise.toLowerCase() === openRaise.launcher.toLowerCase()) throw new Error("use a practice raise, not the open raise");
 });
 
-test("a visitor connects, takes test USD, wraps, contributes and reads back only their own amount", async ({ browser }) => {
+test("a visitor connects, contributes with one press and reads back only their own amount", async ({ browser }) => {
   const key = generatePrivateKey();
   await fund(privateKeyToAccount(key).address, "0.0015");
   const before = await count();
   const { page } = await openWithWallet(await browser.newContext(), key, `/raise/${raise}`);
   await connect(page);
-  await page.getByRole("button", { name: "Mint 2,000 test USD" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Minted 2,000 test USD" })).toBeVisible({ timeout: 90_000 });
-  await page.getByRole("button", { name: "Approve wrapper" }).click({ timeout: 60_000 });
-  await page.getByRole("button", { name: /^Wrap to c/ }).click({ timeout: 60_000 });
-  await expect(page.getByRole("status").filter({ hasText: "Wrap confirmed" })).toBeVisible({ timeout: 120_000 });
+  // The one button takes the test USD, approves, wraps and sends.
   const suggested = Number(await page.locator("#contrib-amt").inputValue());
   await page.getByRole("button", { name: "Encrypt and contribute" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Encrypted contribution mined" })).toBeVisible({ timeout: 300_000 });
+  await expect(page.getByRole("status").filter({ hasText: "Encrypted contribution mined" })).toBeVisible({ timeout: 480_000 });
   expect(await count()).toBe(before + 1n);
   const mine = (await decryptMine(page)).replaceAll(",", "");
   expect(mine.includes(String(suggested)), "the page reads back the amount this visitor sent").toBe(true);

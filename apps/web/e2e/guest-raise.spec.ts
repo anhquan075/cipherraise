@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { decodeFunctionData, decodeFunctionResult, encodeFunctionResult, multicall3Abi, toFunctionSelector, type Hex } from "viem";
 import open from "../src/data/open-raise.json" with { type: "json" };
-import guest from "../src/data/guest-raise.json" with { type: "json" };
+import record from "../src/data/guest-raise.json" with { type: "json" };
 
 /** A guest raise a scripted wallet of ours took from start to claim on 24 Dec 2026. */
 const LAUNCHED = "0x9DcE5AC82ffF6292c385564945944b82882B97d2";
+/** The contract of ours that made it, whether or not the page still uses it. */
+const guest = [record, ...(record.previous as typeof record[])].find(({ priced }) => !priced)!;
 
 for (const width of [320, 390, 1440]) {
   test(`the home page leads one visitor to a guest raise at ${width}px`, async ({ page }, testInfo) => {
@@ -17,18 +19,22 @@ for (const width of [320, 390, 1440]) {
     await expect(page.getByRole("heading", { name: "Guest raise", exact: true })).toBeVisible();
     // Said before anything can be started, not after.
     await expect(page.getByText("Two of the three wallets are ours")).toBeVisible();
-    await expect(page.locator(".guest-steps > li")).toHaveCount(4);
-    await expect(page.locator(".guest-steps").getByRole("button", { name: "Connect testnet wallet" })).toBeVisible();
+    await expect(page.locator(".guest-steps > li")).toHaveCount(3);
+    const steps = page.locator(".guest-steps");
+    await expect(steps.getByRole("button", { name: "Start a guest raise" })).toBeEnabled();
+    await expect(steps.getByRole("button", { name: "Connect testnet wallet" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({ path: testInfo.outputPath(`guest-${width}.png`), animations: "disabled", fullPage: true });
   });
 }
 
-test("a guest raise cannot start without a wallet, and the button says why", async ({ page }) => {
+test("a guest raise does not start with an amount over the limit, and the button says why", async ({ page }) => {
   await page.goto("/guest");
   const start = page.locator(".guest-steps").getByRole("button", { name: "Start a guest raise" });
+  await expect(start).toBeEnabled();
+  await page.locator("#guest-amount").fill("9000");
   await expect(start).toBeDisabled();
-  await expect(start).toHaveAccessibleDescription(/Connect your wallet/);
+  await expect(start).toHaveAccessibleDescription(/limit is/);
 });
 
 for (const width of [320, 1440]) {
@@ -84,8 +90,9 @@ test("a guest raise stuck behind Zama says so instead of promising two minutes",
     await route.fulfill({ response, json: received });
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/guest");
-  await page.getByRole("button", { name: "Use a temporary wallet" }).click();
+  await page.goto("/create");
+  await page.getByRole("button", { name: "Connect testnet", exact: true }).click();
+  await page.getByRole("dialog", { name: "Connect wallet" }).getByRole("button", { name: "Use a temporary wallet" }).click();
   await expect(page.getByRole("button", { name: /^Disconnect wallet 0x/ })).toBeVisible();
   await page.goto(`/raise/${LAUNCHED}`);
   const guide = page.getByTestId("guest-guide");

@@ -5,5 +5,7 @@
     "0x93580F2Cc8A9cfB6e2Bf372e6D0d9e565fFdA905",
     "0x13523F9b435587c2a834aBD3F161DA237AeA528C"
   ],
-  "dailyLimit": 10
+  "dailyLimit": 10,
+  "priced": false,
+  "previous": []
 }

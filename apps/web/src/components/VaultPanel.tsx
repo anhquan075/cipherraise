@@ -74,7 +74,8 @@ export function VaultPanel({ raise }: { raise: RaiseSnapshot }) {
 
   useEffect(() => {
     void refreshVault();
-  }, [refreshVault]);
+    // The page reloads the raise after each of its own claims.
+  }, [refreshVault, raise]);
 
   if (!hasVault) {
     return (

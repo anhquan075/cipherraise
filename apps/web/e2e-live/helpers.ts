@@ -89,31 +89,15 @@ export async function connect(page: Page) {
   await expect(page.getByRole("button", { name: "Connect testnet wallet" })).toHaveCount(0, { timeout: 20_000 });
 }
 
-export async function wrap(page: Page, amount: string) {
-  await page.locator("#wrap-amt").fill(amount);
-  // After a mint the page has already checked the balance and moved on to the next action.
-  const action = page.getByRole("button", { name: /^(Deposit BNB|Approve wrapper|Wrap to c)/ });
-  const check = page.getByRole("button", { name: "Check my balance" });
-  await expect(action.or(check)).toBeEnabled({ timeout: 120_000 });
-  if (await check.isVisible()) await check.click();
-  for (const label of ["Deposit BNB", "Approve wrapper"]) {
-    await expect(action).toBeEnabled({ timeout: 120_000 });
-    if (await action.innerText() === label) {
-      await action.click();
-      await expect(action).not.toHaveText(label, { timeout: 120_000 });
-    }
-  }
-  await page.getByRole("button", { name: /^Wrap to c/ }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Wrap confirmed" })).toBeVisible({ timeout: 240_000 });
-}
-
-export async function contribute(page: Page, amount: string) {
-  await page.getByRole("button", { name: "Mint 2,000 test USD" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Minted 2,000 test USD" })).toBeVisible({ timeout: 90_000 });
-  await wrap(page, "1500");
+/** Fills the form and presses its one button, which runs every transaction. The page's automatic claim is turned off, because these runs claim in their own ways. */
+export async function contribute(page: Page, amount: string, { wrap = "1500", finish = false } = {}) {
+  const field = page.locator("#wrap-amt");
+  if (!await field.isVisible()) await page.getByText("Public amount to wrap").click();
+  await field.fill(wrap);
   await page.locator("#contrib-amt").fill(amount);
   await page.getByRole("button", { name: "Encrypt and contribute" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Encrypted contribution mined" })).toBeVisible({ timeout: 300_000 });
+  await expect(page.getByRole("status").filter({ hasText: "Encrypted contribution mined" })).toBeVisible({ timeout: 480_000 });
+  if (!finish) await page.getByLabel("Finish it for me").uncheck();
 }
 
 /** The "cCIPHER share" row of the page's own-side panel, in 6-decimal units. The page shows it as 1,234.567890. */

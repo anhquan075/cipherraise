@@ -1,7 +1,7 @@
 import { Hint, HintButton, walletHint } from "./HintButton";
 import { PayoutCheck } from "./PayoutCheck";
 import { StealthRecipientControl } from "./StealthRecipientControl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, Send, FileSignature } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, type Address, type Hex } from "viem";
@@ -33,6 +33,15 @@ export function ClaimPanel({ raise, onClaimed }: { raise: RaiseSnapshot; onClaim
   const [lastHash, setLastHash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [claimed, setClaimed] = useState(false);
+
+  // The page can claim by itself, and a reload should not offer a claim that is done.
+  useEffect(() => {
+    if (!publicClient || !address || raise.state !== 4) return;
+    let live = true;
+    publicClient.readContract({ address: raise.address, abi: LAUNCHER_ABI, functionName: "claimed", args: [address] })
+      .then((taken) => { if (live) setClaimed(taken); }, () => { /* The claim checks this again. */ });
+    return () => { live = false; };
+  }, [publicClient, address, raise]);
 
   async function checkClaim(contributor: Address) {
     if (!publicClient) throw new Error("BSC Testnet unavailable.");

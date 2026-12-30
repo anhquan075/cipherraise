@@ -1337,3 +1337,63 @@
 .guest-guide__clock {
   font-size: var(--text-lg);
 }
+
+/* The parts of a contribution, or of a guest raise, that one press runs. */
+.flow-parts {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.flow-parts li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-ink-2);
+}
+
+.flow-parts svg {
+  flex: none;
+  opacity: 0.25;
+}
+
+.flow-parts [data-state="active"] {
+  color: var(--color-accent);
+}
+
+.flow-parts [data-state="completed"] svg {
+  color: var(--color-accent);
+  opacity: 1;
+}
+
+/* What the page does by itself for a wallet that contributed. */
+.auto-finish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.auto-finish > :first-child {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.auto-finish p {
+  margin: 0;
+}
+
+.auto-finish__switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-block-size: 44px;
+  cursor: pointer;
+}
+
+.auto-finish__switch input {
+  accent-color: var(--color-accent);
+}

@@ -12,7 +12,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { parseAbi, type Address, type Hex } from "viem";
-import { connect, fund, launcherAbi, loadState, openWithWallet, saveState, SALE_SECONDS, wrap } from "./helpers";
+import { connect, contribute, fund, launcherAbi, loadState, openWithWallet, saveState, SALE_SECONDS } from "./helpers";
 import { OPENFOUR_CORE_ADDRESS, OPENFOUR_FACTORY_ADDRESS, SEALED_PRESET_ID } from "../src/lib/openfour";
 import { publicClient } from "./wallet";
 
@@ -64,20 +64,17 @@ test("the Four.meme target: create, contribute, close, reveal, unwrap, signed la
   const deadline = await publicClient.readContract({ address: raise, abi: launcherAbi, functionName: "saleDeadline" });
 
   // ---- all three contribute: deposit BNB into WBNB, wrap into cWBNB, send the encrypted amount ----
-  const contribute = async (page: typeof A.page, amount: string) => {
+  const send = async (page: typeof A.page, amount: string) => {
     await expect(page.getByRole("button", { name: "Mint 2,000 test USD" })).toHaveCount(0); // WBNB has no mint
-    await wrap(page, "0.004");
-    await page.locator("#contrib-amt").fill(amount);
-    await page.getByRole("button", { name: "Encrypt and contribute" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Encrypted contribution mined" })).toBeVisible({ timeout: 300_000 });
+    await contribute(page, amount, { wrap: "0.004" });
   };
   console.log("[stage] contribute");
   const B = await openWithWallet(await browser.newContext(), state.keys.b, `/raise/${raise}`);
   const C = await openWithWallet(await browser.newContext(), state.keys.c, `/raise/${raise}`);
   await Promise.all([
-    contribute(A.page, state.amounts.a),
-    connect(B.page).then(() => contribute(B.page, state.amounts.b)),
-    connect(C.page).then(() => contribute(C.page, state.amounts.c!)),
+    send(A.page, state.amounts.a),
+    connect(B.page).then(() => send(B.page, state.amounts.b)),
+    connect(C.page).then(() => send(C.page, state.amounts.c!)),
   ]);
 
   // ---- after the deadline B runs the steps; the page stops at launch and asks for the signature ----

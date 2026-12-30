@@ -1,3 +1,4 @@
+import type { GuestContract } from "../lib/guest-raise";
 import { useEffect, useState, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { RAISE_STATE_LABELS, addressUrl, shortHex } from "../lib/contracts";
@@ -63,6 +64,8 @@ export interface RaiseSnapshot {
   clearingLevel: number;
   /** The visitor who started this guest raise. Unset for every other raise. */
   guest?: `0x${string}`;
+  /** The contract of ours that made this guest raise. */
+  guestContract?: GuestContract;
 }
 
 const ZERO = "0x0000000000000000000000000000000000000000";
