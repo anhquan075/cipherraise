@@ -5,6 +5,8 @@ import { getRpcMode } from "./lib/nym-transport";
 import { preloadZamaSdk } from "./lib/zama";
 import { pages } from "./pages";
 
+const ZAMA_PRELOAD_PAGES = new Set<keyof typeof pages>(["guest", "raise", "wallet", "auditor", "shared"]);
+
 // Paint as soon as the module arrives, without Suspense's fallback delay.
 function Page({ name }: { name: keyof typeof pages }) {
   const page = pages[name];
@@ -19,6 +21,29 @@ function Page({ name }: { name: keyof typeof pages }) {
     );
     return () => { active = false; };
   }, [page, Screen]);
+  useEffect(() => {
+    if (!Screen || !ZAMA_PRELOAD_PAGES.has(name) || getRpcMode() === "nym") return;
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let idleId: number | undefined;
+    const warm = () => {
+      if (getRpcMode() === "nym") return;
+      void preloadZamaSdk();
+    };
+    const timer = window.setTimeout(() => {
+      if (typeof w.requestIdleCallback === "function") {
+        idleId = w.requestIdleCallback(warm, { timeout: 3000 });
+      } else {
+        warm();
+      }
+    }, 1500);
+    return () => {
+      window.clearTimeout(timer);
+      if (idleId !== undefined) w.cancelIdleCallback?.(idleId);
+    };
+  }, [name, Screen]);
   if (failed) throw new Error("Could not load page");
   return Screen ? <Screen /> : <div className="page-loader" role="status">Loading page</div>;
 }
@@ -66,24 +91,6 @@ function Pages() {
 }
 
 export function App() {
-  useEffect(() => {
-    if (getRpcMode() === "nym") return;
-    const warm = () => {
-      if (getRpcMode() === "nym") return;
-      void preloadZamaSdk();
-    };
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === "function") {
-      const id = w.requestIdleCallback(warm, { timeout: 3000 });
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(warm, 1500);
-    return () => window.clearTimeout(timer);
-  }, []);
-
   return (
     <BrowserRouter>
       <Layout><Pages /></Layout>

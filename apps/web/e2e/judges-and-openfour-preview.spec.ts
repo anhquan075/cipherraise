@@ -12,7 +12,9 @@ for (const vp of [
     });
 
     await page.setViewportSize({ width: vp.width, height: vp.height });
-    await page.goto("/judges", { waitUntil: "domcontentloaded" });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.getByRole("link", { name: "90s Judge Portal" }).click();
+    await expect(page).toHaveURL(/\/judges$/);
     await expect(page.getByTestId("judges-page")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Judge Verification Portal" })).toBeVisible();
 
@@ -21,7 +23,8 @@ for (const vp of [
     const dl = await dlPromise;
     expect(dl.suggestedFilename()).toBe("cipherraise-judge-verification.json");
 
-    await page.goto("/openfour-preview", { waitUntil: "domcontentloaded" });
+    await page.getByRole("contentinfo").getByRole("link", { name: "OpenFour Preview" }).click();
+    await expect(page).toHaveURL(/\/openfour-preview$/);
     await expect(page.getByTestId("openfour-preview-page")).toBeVisible();
     await expect(page.getByText("CipherRaiseTradeModule")).toBeVisible();
     await expect(page.getByText("CipherRaiseCustomData")).toBeVisible();
