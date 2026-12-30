@@ -1,6 +1,6 @@
 // A recorded run on BSC Testnet (chain 97) with N funded wallets, for the evidence folder.
 //
-//   PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund|abort|crowd|crowd-miss|large-crowd|oversubscribed|dividends> <run-dir> [wallets=3] [saleSeconds=300]
+//   PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund|abort|crowd|crowd-miss|large-crowd|oversubscribed|dividends|price|price-miss> <run-dir> [wallets=3] [saleSeconds=300]
 //
 //   launch : N wallets contribute different amounts (total between the minimum and the hard cap), then close, finalize,
 //            finalizeUnwrap, launch, and each wallet claims its share to its own address.
@@ -20,6 +20,14 @@
 //            went up by exactly its part (dividends-checked.txt), and that it holds its part of the token (shares-checked.txt).
 //   large-crowd : like crowd, with 30 or more wallets against a minimum crowd of 30, a few at a time. The raise is named
 //            "CipherRaise N test wallets", so nobody takes the wallets for N people. Allow 900 seconds for 50 wallets.
+//   price  : a raise with hidden price limits, with exactly 5 wallets. Each stores an encrypted highest price, then contributes.
+//            One of the five set its price too low and gets all of its money back with the same claim as the four buyers.
+//            Then the trades and dividends of the dividends mode. The record never says which wallet lost
+//            (prices-sealed.txt, claims-checked.txt, dividends-checked.txt).
+//   price-miss : 3 wallets with hidden limits whose money fills no price. The raise opens two zeros and refunds
+//            (prices-sealed.txt, balances-restored.txt).
+//            In both, the hosted keeper sends close, finalize, finalizeUnwrap and launch. Allow 600 seconds for the sale. At 0.2
+//            gwei the creator needs about 0.02 tBNB for price and 0.012 for price-miss.
 //
 // Every transaction hash is written to <run-dir>/transactions.json the moment it is sent, and the run resumes where it
 // stopped when started again with the same <run-dir>: a step already recorded as done is skipped, one recorded as sent
@@ -30,8 +38,8 @@
 //   accounts.private.json  run salt and addresses. Resume with the same deployer. Never commit.
 //   amounts.private.json   the plain contribution, wrap and (after the claims) share amounts of each wallet. git-ignored: read by check-no-amount-leak.ts
 // Amounts are never printed or written to a committed file (the wraps are public on chain but are kept out too). Every wallet wraps the same amount, the wallet limit, so a public wrap says nothing about
-// the contribution. Do not run a keeper on the factory during a recorded run: two senders for one step make
-// one of them revert.
+// the contribution. Outside the two price modes, do not run a keeper on the factory during a recorded run: two senders
+// for one step make one of them revert.
 import { randomInt } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -48,6 +56,7 @@ import {
   http,
   keccak256,
   parseAbi,
+  parseAbiItem,
   parseEther,
   zeroHash,
   toHex,
@@ -62,7 +71,8 @@ import { claimTypedData } from "../apps/web/src/lib/claim-typed-data.ts";
 import { payoutMatches } from "../apps/web/src/lib/payout-check.ts";
 import { classifyDecrypt } from "./amount-leak.ts";
 import { abortBudget, prepareAbort } from "./evidence-abort.ts";
-import { forEachLimit, raiseTerms, type Mode } from "./evidence-terms.ts";
+import { clearingOf, drawPriceRun, forEachLimit, isPriceMode, raiseTerms, type Mode } from "./evidence-terms.ts";
+import { PRICE_FACTORY_ADDRESS, PRICE_LEVEL_LIST, priceOutcome } from "../apps/web/src/lib/price-limit.ts";
 import { FLAP_RAISE_CONFIG } from "../apps/web/src/lib/create-request.ts";
 import { MAX_SALE_SECONDS, MIN_SALE_SECONDS } from "../apps/web/src/lib/raise-form-validation.ts";
 
@@ -74,7 +84,6 @@ const quoteUsd = deployments.flap.quoteUsd as Address;
 const cUsd = deployments.cipherraise.confidentialQuoteToken as Address;
 const quoteAdapter = deployments.cipherraise.erc20QuoteAdapter as Address;
 const vaultFactory = deployments.cipherraise.crowdTaxVaultFactory as Address;
-const factory = deployments.cipherraise.launcherFactory as Address;
 const acl = deployments.zama.acl as Address;
 const v2Router = deployments.flap.v2Router as Address;
 
@@ -110,6 +119,23 @@ const LAUNCHER_ABI = parseAbi([
   "function excessUnits() view returns (uint64)",
   "function reservedUnits() view returns (uint64)",
 ]);
+/** What a raise with hidden limits has in place of the one total. */
+const PRICE_ABI = parseAbi([
+  "function setMaxPrice(bytes32 level, bytes inputProof)",
+  "function openedLevel() view returns (bytes32)",
+  "function openedDemand() view returns (bytes32)",
+  "function clearingLevel() view returns (uint8)",
+  "function maxLevel(address) view returns (bytes32)",
+  "function levelHandles(uint8 k) view returns (bytes32 demand, bytes32 crowd)",
+]);
+const SETTLE_EVENTS = parseAbi([
+  "event RaiseClosed(bytes32 indexed levelHandle, bytes32 indexed demandHandle)",
+  "event RaiseFinalized(uint8 level, uint64 demandUnits, uint8 indexed nextState)",
+  "event TokenLaunched(address indexed token, address indexed pool, address indexed shareToken, address taxVault, uint256 poolQuoteWei)",
+]);
+const UNWRAP_EVENT = parseAbiItem(
+  "event UnwrapFinalized(address indexed receiver, bytes32 indexed unwrapRequestId, bytes32 encryptedAmount, uint64 cleartextAmount)",
+);
 const VAULT_ABI = parseAbi([
   "function syncRevenue() returns (uint64)",
   "function totalRevenueSynced() view returns (uint256)",
@@ -246,10 +272,10 @@ async function waitUntil(ts: bigint, label: string) {
   }
 }
 
-async function decryptPublic(sdk: ZamaSDK, handle: Hex, label: string) {
+async function decryptPublic(sdk: ZamaSDK, handles: Hex[], label: string) {
   for (let attempt = 1; attempt <= 16; attempt++) {
     try {
-      return await sdk.decryption.decryptPublicValues([handle]);
+      return await sdk.decryption.decryptPublicValues(handles);
     } catch (err) {
       console.log(`[relayer] ${label} attempt ${attempt}/16 failed; retrying in 5s`);
       if (attempt === 16) throw err;
@@ -319,6 +345,65 @@ async function checkTotalSealed(run: Run, launcher: Address, sdk: ZamaSDK, seale
   if (revealed !== 0n || totalOpen || countOpen || total !== "refused" || wallets !== "refused") process.exitCode = 1;
 }
 
+/**
+ * Waits for the hosted keeper to take a raise with hidden limits from its deadline to launch or refunds, and records the
+ * transactions it sent. Anyone may send them, so a raise the keeper misses can also be settled on its page.
+ */
+async function settledByKeeper(run: Run, launcher: Address, createdAt: bigint) {
+  const state = () => publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "state" });
+  const giveUp = Date.now() + 15 * 60_000;
+  for (let now = await state(), last = -1; now !== State.Launched && now !== State.Refunding; now = await state()) {
+    if (now !== last) console.log(`[keeper] the raise is ${Object.entries(State).find(([, value]) => value === now)?.[0]}`);
+    last = now;
+    if (Date.now() > giveUp) throw new Error("the keeper has not settled the raise in 15 minutes: settle it on its page, then run this again");
+    await sleep(3000);
+  }
+  if (run.steps.some((s) => s.step === "finalize")) return;
+  const toBlock = await publicClient.getBlockNumber();
+  const id = await publicClient.readContract({ address: launcher, abi: LAUNCHER_ABI, functionName: "unwrapRequestId" });
+  const [settled, unwrapped] = await Promise.all([
+    publicClient.getLogs({ address: launcher, events: SETTLE_EVENTS, fromBlock: createdAt, toBlock }),
+    id === zeroHash ? [] : publicClient.getLogs({ address: cUsd, event: UNWRAP_EVENT, args: { unwrapRequestId: id }, fromBlock: createdAt, toBlock }),
+  ]);
+  const step = { RaiseClosed: "close", RaiseFinalized: "finalize", UnwrapFinalized: "finalizeUnwrap", TokenLaunched: "launch" } as const;
+  for (const log of [...settled, ...unwrapped].sort((a, b) => Number(a.blockNumber - b.blockNumber))) {
+    const { timestamp } = await publicClient.getBlock({ blockNumber: log.blockNumber });
+    run.steps.push({ step: step[log.eventName], wallet: "keeper", hash: log.transactionHash, status: "ok", at: new Date(Number(timestamp) * 1000).toISOString() });
+    console.log(`[keeper] ${step[log.eventName]}: ${log.transactionHash}`);
+  }
+  run.save();
+}
+
+/** After a raise with hidden limits: what it opened, and that Zama keeps every level and every wallet's highest price closed. */
+async function checkPricesSealed(run: Run, launcher: Address, wallets: Address[], sdk: ZamaSDK, failed: boolean) {
+  const read = { address: launcher, abi: PRICE_ABI } as const;
+  const [level, demand] = await Promise.all((["openedLevel", "openedDemand"] as const).map((functionName) => publicClient.readContract({ ...read, functionName })));
+  const opened = (await decryptPublic(sdk, [level, demand], "opened values")).clearValues;
+  const books = await Promise.all(PRICE_LEVEL_LIST.map((k) => publicClient.readContract({ ...read, functionName: "levelHandles", args: [k] })));
+  const limits = await Promise.all(wallets.map((wallet) => publicClient.readContract({ ...read, functionName: "maxLevel", args: [wallet] })));
+  const levelOpen = (await Promise.all(books.flat().map(isPublic))).includes(true);
+  const limitOpen = (await Promise.all(limits.map(isPublic))).includes(true);
+  const readers = await Promise.all(limits.map((handle) => Promise.all(wallets.map((wallet) =>
+    publicClient.readContract({ address: acl, abi: ACL_ABI, functionName: "persistAllowed", args: [handle, wallet] })))));
+  const ownOnly = readers.every((row, i) => row.every((yes, j) => yes === (i === j)));
+  const [lowest, crowd, limit] = [await tryToOpen(sdk, books[0][0]), await tryToOpen(sdk, books[0][1]), await tryToOpen(sdk, limits[0])];
+  const zeros = BigInt(opened[level] as bigint) === 0n && BigInt(opened[demand] as bigint) === 0n;
+  const lines = [
+    ...(failed ? [`the two values the contract opened are zeros: ${zeros ? "yes" : "NO"}`] : []),
+    `Zama's access list keeps the demand and the number of wallets closed at all eight levels: ${levelOpen ? "NO" : "yes"}`,
+    `public decryption of the demand at the lowest level, which is the total of all wallets: ${lowest}`,
+    `public decryption of the number of counted wallets there: ${crowd}`,
+    `Zama's access list keeps every wallet's highest price closed to the public: ${limitOpen ? "NO" : "yes"}`,
+    `each highest price can be read by its own wallet and none of the others: ${ownOnly ? "yes" : "NO"}`,
+    `public decryption of a wallet's highest price: ${limit}`,
+  ];
+  writeFileSync(run.file("prices-sealed.txt"), `${lines.join("\n")}\n`);
+  console.log(lines.join("\n"));
+  if ((failed && !zeros) || levelOpen || limitOpen || !ownOnly || [lowest, crowd, limit].some((outcome) => outcome !== "refused")) {
+    throw new Error("a price check failed; see prices-sealed.txt");
+  }
+}
+
 /** A contract write, as the function `Run.tx` calls with the gas price it chose. */
 const call = (wallet: Wallet, params: Record<string, unknown>) => (gasPrice: bigint) =>
   wallet.writeContract({ ...params, gasPrice } as never);
@@ -326,11 +411,12 @@ const call = (wallet: Wallet, params: Record<string, unknown>) => (gasPrice: big
 /**
  * Wallet 4 trades on the token's own pool, anyone moves the trading tax into the vault, and every wallet claims its part.
  * Each wallet then opens its own cUSD balance from the block before its claim and from the claim's block. The increase must be
- * exactly what the vault's public index says for that wallet's contribution. Only yes or no is printed.
+ * exactly what the vault's public index says for the money that bought tokens. `bought` leaves out a wallet whose highest
+ * price was too low: its claim looks the same and pays an encrypted zero. Only yes or no is printed.
  */
 async function payDividends(
   run: Run, wallets: Wallet[], names: string[], token: Address, vault: Address,
-  contributions: Record<string, string>, dividends: Record<string, string>, save: () => void,
+  bought: Record<string, string>, dividends: Record<string, string>, save: () => void,
   withSdk: <T>(i: number, use: (sdk: ZamaSDK) => Promise<T>) => Promise<T>,
 ) {
   const address = (i: number) => wallets[i].account!.address;
@@ -387,13 +473,15 @@ async function payDividends(
         { encryptedValue: paidAfter, contractAddress: vault },
       ]));
       const [start, end, entitled] = [before, after, paidAfter].map((handle) => BigInt(clear[handle] as bigint));
-      if (!payoutMatches(BigInt(contributions[names[i]]), start, end, { kind: "dividend", accumulator, paidBefore: 0n, paidAfter: entitled })) {
-        throw new Error(`${names[i]}: the dividend is not the expected part`);
-      }
-      dividends[names[i]] = (end - start).toString();
+      const right = bought[names[i]]
+        ? payoutMatches(BigInt(bought[names[i]]), start, end, { kind: "dividend", accumulator, paidBefore: 0n, paidAfter: entitled })
+        : end === start && entitled === 0n;
+      if (!right) throw new Error(`${names[i]}: the dividend is not the expected part`);
+      // The leak check looks for amounts, and a zero is not one.
+      if (end > start) dividends[names[i]] = (end - start).toString();
       save();
     }
-    lines.push(`${names[i]} (${relayed ? "relayed by wallet1" : "direct"}): its cUSD went up by exactly its dividend: yes`);
+    lines.push(`${names[i]} (${relayed ? "relayed by wallet1" : "direct"}): its cUSD went up by exactly ${Object.keys(bought).length === names.length ? "its dividend" : "the dividend it is owed"}: yes`);
   }
 
   // Who may open each wallet's dividend record: its owner, none of the other four, and not the public.
@@ -432,7 +520,9 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
   }
   run.writeJson("run.json", meta);
 
-  const fails = mode === "refund" || mode === "crowd-miss";
+  const priced = isPriceMode(mode);
+  const factory = (priced ? PRICE_FACTORY_ADDRESS : deployments.cipherraise.launcherFactory) as Address;
+  const fails = mode === "refund" || mode === "crowd-miss" || mode === "price-miss";
   const { hardCap, walletCap, minContributors, ...drawn } = raiseTerms(mode, n);
   let { minRaise, low, high } = drawn;
   if (mode === "abort") {
@@ -451,23 +541,24 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
   const caller = mode === "abort" ? wallets.pop() : undefined;
   // Every wallet has its own nonce, so a large crowd can act a few wallets at a time. The small runs keep one at a time.
   const atOnce = mode === "large-crowd" ? 5 : 1;
-  const gasMoney = parseEther(mode === "large-crowd" ? "0.0012" : "0.006");
+  const gasMoney = parseEther(mode === "large-crowd" ? "0.0012" : priced ? "0.0025" : "0.006");
   const names = wallets.map((_, i) => `wallet${i + 1}`);
 
-  type Amounts = { contributions: Record<string, string>; wraps: Record<string, string>; shares?: Record<string, string>; dividends?: Record<string, string>; totals?: Record<string, string> };
+  type Amounts = { contributions: Record<string, string>; wraps: Record<string, string>; shares?: Record<string, string>; dividends?: Record<string, string>; totals?: Record<string, string>; levels?: Record<string, number> };
   let amounts = run.readJson<Amounts>("amounts.private.json", { contributions: {}, wraps: {} });
   if (Object.keys(amounts.contributions).length !== n) {
     if (run.steps.length) throw new Error("cannot replace amounts after starting a run");
-    const picks = randomAmounts(n, low, high);
-    amounts = { contributions: {}, wraps: {} };
+    const drawn = priced ? drawPriceRun(mode as "price" | "price-miss", n, (max) => randomInt(max)) : undefined;
+    const picks = drawn?.map((w) => w.amount) ?? randomAmounts(n, low, high);
+    amounts = { contributions: {}, wraps: {}, ...(drawn && { levels: Object.fromEntries(drawn.map((w, i) => [names[i], w.level])) }) };
     names.forEach((name, i) => {
       amounts.contributions[name] = picks[i].toString();
       // Every wallet wraps the same amount, the wallet limit. A wrap is public, so a wrap tied to the contribution would
       // narrow it down. The limit is above every contribution, so a wrap never equals one.
       amounts.wraps[name] = walletCap.toString();
     });
-    // A failed raise keeps the total sealed, so the leak check looks for the total too.
-    if (mode === "crowd-miss" || mode === "refund") amounts.totals = { raise: picks.reduce((sum, v) => sum + v, 0n).toString() };
+    // A failed raise, or one with hidden limits, keeps the total sealed, so the leak check looks for the total too.
+    if (fails || priced) amounts.totals = { raise: picks.reduce((sum, v) => sum + v, 0n).toString() };
     run.writeJson("amounts.private.json", amounts);
   }
 
@@ -481,8 +572,8 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
       FLAP_RAISE_CONFIG,
       [
         {
-          name: mode === "large-crowd" ? `CipherRaise ${n} test wallets` : mode === "dividends" ? "CipherRaise Dividends" : `CipherRaise ${mode}`,
-          symbol: { launch: "EVLCH", refund: "EVRFD", abort: "EVABT", crowd: "EVCRD", "crowd-miss": "EVMIS", "large-crowd": "EVBIG", oversubscribed: "EVOVR", dividends: "CRDIV" }[mode],
+          name: mode === "large-crowd" ? `CipherRaise ${n} test wallets` : { dividends: "CipherRaise Dividends", price: "CipherRaise Hidden Limits", "price-miss": "CipherRaise Limits Miss" }[mode as string] ?? `CipherRaise ${mode}`,
+          symbol: { launch: "EVLCH", refund: "EVRFD", abort: "EVABT", crowd: "EVCRD", "crowd-miss": "EVMIS", "large-crowd": "EVBIG", oversubscribed: "EVOVR", dividends: "CRDIV", price: "CRHID", "price-miss": "CRHMS" }[mode],
           meta: "ipfs://cipherraise-evidence-run",
           salt: mineTaxTokenSalt(),
           minRaise,
@@ -551,6 +642,11 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
     await run.tx(`${name}.wrap`, name, call(w, { address: cUsd, abi: WRAPPER_ABI, functionName: "wrap", args: [addr, wrapAmount * RATE], gas: 1_500_000n }));
     // A contribution after the deadline reverts with SaleClosed, and so would every restart. Stop with a clear message.
     // The encryption happens inside the send function, so a resumed run that already sent this step does not redo it.
+    if (priced) await run.tx(`${name}.setMaxPrice`, name, async (gasPrice) => {
+      if (await pastDeadline()) throw new Error(`the sale deadline passed before ${name} set its highest price: start a new folder`);
+      const enc = await withSdk(i, (sdk) => sdk.encrypt({ values: [{ value: BigInt(amounts.levels![name]), type: "euint8" }], contractAddress: L, userAddress: addr }));
+      return call(w, { address: L, abi: PRICE_ABI, functionName: "setMaxPrice", args: [enc.encryptedValues[0], enc.inputProof], gas: 700_000n })(gasPrice);
+    });
     await run.tx(`${name}.contribute`, name, async (gasPrice) => {
       if (await pastDeadline()) throw new Error(`the sale deadline passed before ${name} contributed: start a new folder`);
       const enc = await withSdk(i, (sdk) => sdk.encrypt({ values: [{ value: BigInt(amounts.contributions[name]), type: "euint64" }], contractAddress: cUsd, userAddress: addr }));
@@ -559,40 +655,46 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
         abi: WRAPPER_ABI,
         functionName: "confidentialTransferAndCall",
         args: [L, enc.encryptedValues[0], enc.inputProof, "0x"],
-        gas: 3_500_000n,
+        gas: priced ? 4_000_000n : 3_500_000n,
       })(gasPrice);
     });
   });
 
   // 3. Close, finalize with the public total, and then either unwrap and launch or refund.
   await waitUntil(await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "saleDeadline" }), "sale deadline");
-  if (!addrs.sealedTotalHandle) {
-    // The running total. close() replaces it with a new value, zero after a failed raise, and opens only that one.
-    addrs = { ...addrs, sealedTotalHandle: await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "totalRaised" }) };
-    run.writeJson("addresses.json", addrs);
+  if (priced) {
+    const created = await publicClient.getTransactionReceipt({ hash: run.steps.find((s) => s.step === "create")!.hash });
+    await settledByKeeper(run, L, created.blockNumber);
+    await checkPricesSealed(run, L, wallets.map((w) => w.account!.address), creatorSdk, fails);
+  } else {
+    if (!addrs.sealedTotalHandle) {
+      // The running total. close() replaces it with a new value, zero after a failed raise, and opens only that one.
+      addrs = { ...addrs, sealedTotalHandle: await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "totalRaised" }) };
+      run.writeJson("addresses.json", addrs);
+    }
+    await run.tx("close", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "close", gas: 1_500_000n }));
+    await run.tx("finalize", "creator", async (gasPrice) => {
+      const totalHandle = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "totalRaised" });
+      const dec = await decryptPublic(creatorSdk, [totalHandle], "total");
+      const plainTotal = clearOf(dec, totalHandle, "total");
+      const expectedTotal = fails ? 0n : Object.values(amounts.contributions).reduce((acc, v) => acc + BigInt(v), 0n);
+      if (plainTotal !== expectedTotal) throw new Error(`the opened value is not ${fails ? "zero" : "the sum of the contributions"}`);
+      return call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "finalize", args: [plainTotal, dec.decryptionProof], gas: 2_000_000n })(gasPrice);
+    });
   }
-  await run.tx("close", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "close", gas: 1_500_000n }));
-  await run.tx("finalize", "creator", async (gasPrice) => {
-    const totalHandle = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "totalRaised" });
-    const dec = await decryptPublic(creatorSdk, totalHandle, "total");
-    const plainTotal = clearOf(dec, totalHandle, "total");
-    const expectedTotal = fails ? 0n : Object.values(amounts.contributions).reduce((acc, v) => acc + BigInt(v), 0n);
-    if (plainTotal !== expectedTotal) throw new Error(`the opened value is not ${fails ? "zero" : "the sum of the contributions"}`);
-    return call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "finalize", args: [plainTotal, dec.decryptionProof], gas: 2_000_000n })(gasPrice);
-  });
 
   const writeAddresses = (extra: Record<string, unknown>) => {
     addrs = { ...addrs, ...extra };
     run.writeJson("addresses.json", addrs);
   };
 
-  if (!fails) {
+  if (!fails && !priced) {
     const state = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "state" });
     const expected = mode === "abort" ? State.Refunding : State.Launched;
     if (state !== State.Unwrapping && state !== expected) throw new Error(`unexpected state ${state} for ${mode}`);
     await run.tx("finalizeUnwrap", "creator", async (gasPrice) => {
       const reqId = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "unwrapRequestId" });
-      const dec2 = await decryptPublic(creatorSdk, reqId, "unwrap");
+      const dec2 = await decryptPublic(creatorSdk, [reqId], "unwrap");
       return call(creator, {
         address: cUsd,
         abi: WRAPPER_ABI,
@@ -657,11 +759,11 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
     writeFileSync(run.file("balances-restored.txt"), `${lines.join("\n")}\n`);
     console.log(lines.join("\n"));
     writeAddresses({});
-    if (fails) await checkTotalSealed(run, L, creatorSdk, addrs.sealedTotalHandle as Hex);
+    if (fails && !priced) await checkTotalSealed(run, L, creatorSdk, addrs.sealedTotalHandle as Hex);
     if (process.exitCode) throw new Error("a refund check failed; see the .txt files in the run folder");
     console.log("[proven] the raise ended in Refunding and every wallet's balance was restored");
   } else {
-    await run.tx("launch", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "launch", gas: LAUNCH_GAS_LIMIT }));
+    if (!priced) await run.tx("launch", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "launch", gas: LAUNCH_GAS_LIMIT }));
     const [token, shareToken, taxVault] = await Promise.all([
       publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "launchedToken" }),
       publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "shareToken" }),
@@ -687,11 +789,12 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
         args: [wallets[i].account!.address],
       })) as Hex;
       const clear = await withSdk(i, (sdk) => sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress: shareToken as Address }]));
-      shares[names[i]] = BigInt(clear[handle] as bigint).toString();
+      const share = BigInt(clear[handle] as bigint);
+      if (share || !priced) shares[names[i]] = share.toString(); // the leak check looks for amounts, and a zero is not one
     });
     amounts.shares = shares;
     run.writeJson("amounts.private.json", amounts);
-    if (minContributors > 0) {
+    if (minContributors > 0 && !priced) {
       const count = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "nonzeroCount" });
       const [open, outcome] = [await isPublic(count), await tryToOpen(creatorSdk, count)];
       const lines = [
@@ -727,6 +830,37 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
       if (process.exitCode) throw new Error("the excess was not returned as expected");
     }
     console.log(`[proven] launched ${token}; ${n} wallets claimed their shares`);
+    if (mode === "price") {
+      const [demand, reservedUnits, clearingLevel] = await Promise.all([
+        publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "revealedTotal" }),
+        publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "reservedUnits" }),
+        publicClient.readContract({ address: L, abi: PRICE_ABI, functionName: "clearingLevel" }),
+      ]);
+      const plain = names.map((name) => ({ amount: BigInt(amounts.contributions[name]), level: amounts.levels![name] }));
+      const end = clearingOf({ ...drawn, minRaise, hardCap, walletCap, minContributors }, plain);
+      if (end?.level !== clearingLevel || end.demand !== demand) throw new Error("the raise did not settle at the price the wallets' own numbers give");
+      const raise = { minRaise, hardCap, revealedTotal: demand, priced, clearingLevel, reservedUnits, creatorBps: 0 };
+      const lines = [`the price and the demand are what the wallets' own numbers give: yes`];
+      const bought: Record<string, string> = {};
+      for (let i = 0; i < n; i++) {
+        // The balance right after the claim, so that a dividend taken since does not change the answer.
+        const { blockNumber } = await publicClient.getTransactionReceipt({ hash: run.steps.find((s) => s.step === `${names[i]}.claimTo`)!.hash });
+        const handle = await publicClient.readContract({ address: cUsd, abi: WRAPPER_ABI, functionName: "confidentialBalanceOf", args: [wallets[i].account!.address], blockNumber });
+        const clear = await withSdk(i, (sdk) => sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress: cUsd }]));
+        const mine = priceOutcome(raise, plain[i]);
+        const right = BigInt(shares[names[i]] ?? 0) === mine.tokens
+          && BigInt(clear[handle] as bigint) === BigInt(amounts.wraps[names[i]]) - plain[i].amount + mine.back;
+        if (mine.bought) bought[names[i]] = amounts.contributions[names[i]];
+        lines.push(`${names[i]}: one claim gave it exactly the tokens and the money back that its hidden limit entitles it to: ${right ? "yes" : "NO"}`);
+      }
+      lines.push(`${Object.keys(bought).length} of ${n} wallets bought. ${n - Object.keys(bought).length} had set a lower price, got no tokens and got all of its money back.`);
+      writeFileSync(run.file("claims-checked.txt"), `${lines.join("\n")}\n`);
+      console.log(lines.join("\n"));
+      if (lines.some((line) => line.endsWith("NO"))) throw new Error("a claim is not the expected part; see claims-checked.txt");
+      amounts.dividends ??= {};
+      const save = () => run.writeJson("amounts.private.json", amounts);
+      await payDividends(run, wallets, names, token as Address, taxVault as Address, bought, amounts.dividends, save, withSdk);
+    }
     if (mode === "dividends") {
       const [reserved, total] = await Promise.all((["reservedUnits", "revealedTotal"] as const)
         .map((functionName) => publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName })));
@@ -744,7 +878,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
   console.log(`record written to ${run.dir}. Next: tsx scripts/check-no-amount-leak.ts ${run.dir}`);
 }
 
-const MODES: Mode[] = ["launch", "refund", "abort", "crowd", "crowd-miss", "large-crowd", "oversubscribed", "dividends"];
+const MODES: Mode[] = ["launch", "refund", "abort", "crowd", "crowd-miss", "large-crowd", "oversubscribed", "dividends", "price", "price-miss"];
 const [mode, dir, wallets = "3", seconds = "300"] = process.argv.slice(2);
 const key = process.env.PRIVATE_KEY as Hex | undefined;
 if (!key || !dir || !MODES.includes(mode as Mode)) {

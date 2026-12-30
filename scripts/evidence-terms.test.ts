@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { crowdContribution } from "../apps/web/src/lib/standard-wrap.ts";
 import { MAX_SALE_SECONDS } from "../apps/web/src/lib/raise-form-validation.ts";
-import { forEachLimit, openRaiseTerms, raiseTerms } from "./evidence-terms.ts";
+import { randomInt } from "node:crypto";
+import { poolAtLevel } from "../apps/web/src/lib/price-limit.ts";
+import { clearingOf, drawPriceRun, forEachLimit, openRaiseTerms, raiseTerms } from "./evidence-terms.ts";
 
 const TOKEN = 1_000_000n;
 
@@ -103,4 +105,45 @@ test("a dividends run uses the crowd terms and has all five wallets its recordin
   assert.deepEqual(raiseTerms("dividends", 5), raiseTerms("crowd", 5));
   assert.throws(() => raiseTerms("dividends", 4), /exactly 5 wallets/);
   assert.throws(() => raiseTerms("dividends", 6), /exactly 5 wallets/);
+});
+
+test("the contract accepts the terms of both hidden-limit modes, and each needs its own number of wallets", () => {
+  for (const [mode, wallets] of [["price", 5], ["price-miss", 3]] as const) {
+    const t = raiseTerms(mode, wallets);
+    assert.ok(accepted(t), mode);
+    assert.ok(BigInt(Math.ceil(t.high / wallets)) * TOKEN <= t.walletCap, `${mode}: no wallet passes its limit`);
+    assert.ok(BigInt(Math.floor(t.low / wallets)) * TOKEN >= t.minRaise / BigInt(t.minContributors * 4), `${mode}: every wallet counts`);
+    assert.throws(() => raiseTerms(mode, 4), /exactly/);
+  }
+});
+
+test("a price run always has four buyers, one wallet below the price, and money above the pool", () => {
+  const t = raiseTerms("price", 5);
+  const losers = new Set<number>();
+  for (let i = 0; i < 200; i++) {
+    const drawn = drawPriceRun("price", 5, (max) => randomInt(max));
+    const end = clearingOf(t, drawn)!;
+    assert.ok(end.level > 0 && end.demand > poolAtLevel(t, end.level));
+    assert.equal(drawn.filter((w) => w.level < end.level).length, 1);
+    losers.add(drawn.findIndex((w) => w.level < end.level));
+  }
+  assert.equal(losers.size, 5, "any wallet can be the one that loses");
+});
+
+test("a price-miss run fills no level, although every wallet counts", () => {
+  const t = raiseTerms("price-miss", 3);
+  for (let i = 0; i < 200; i++) {
+    const drawn = drawPriceRun("price-miss", 3, (max) => randomInt(max));
+    assert.equal(clearingOf(t, drawn), null);
+    assert.ok(drawn.reduce((sum, w) => sum + w.amount, 0n) < t.minRaise, "the money is what is missing");
+  }
+});
+
+test("the clearing level is the highest one that fills from enough wallets", () => {
+  const t = raiseTerms("price", 5);
+  const all = (...pairs: [number, number][]) => pairs.map(([amount, level]) => ({ amount: BigInt(amount) * TOKEN, level }));
+  // 4,000 at level 3 or higher fills its pool of 3,500. The next pool, 4,000, is filled by 3,000 only.
+  assert.deepEqual(clearingOf(t, all([1000, 3], [1000, 7], [1000, 7], [1000, 7])), { level: 3, demand: 4_000n * TOKEN });
+  // Two wallets have the money for level 7 but are too few.
+  assert.equal(clearingOf({ ...t, walletCap: t.hardCap }, all([5500, 7], [5500, 7])), null);
 });
