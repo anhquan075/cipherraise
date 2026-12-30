@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { LAUNCHER, answer, open, type Chain } from "./chain";
+import { LAUNCHER, answer, open, refuses, type Chain } from "./chain";
 
 const WIDTHS = [320, 390, 768, 1440];
 
@@ -14,7 +14,10 @@ async function visit(page: Page, path: string, chain: Partial<Chain> = {}) {
     let body: unknown;
     try { body = request.postDataJSON(); } catch { return route.abort(); }
     const calls = [body].flat() as { id: number; method: string; params: never }[];
-    const replies = calls.map((call) => ({ jsonrpc: "2.0", id: call.id, result: answer(state, call) ?? null }));
+    const replies = calls.map((call) => ({
+      jsonrpc: "2.0", id: call.id,
+      ...(refuses(call) ? { error: { code: 3, message: "execution reverted" } } : { result: answer(state, call) ?? null }),
+    }));
     return route.fulfill({ json: Array.isArray(body) ? replies : replies[0] });
   });
   await page.goto(path);
@@ -142,7 +145,7 @@ test("after the launch the page starts the claim by itself, and stops when it is
   await connect(page);
   const finish = page.getByTestId("auto-finish");
   await expect(finish).toHaveAttribute("data-step", "claim");
-  // Nothing is mined here, so the first try fails. It is not repeated until the visitor asks.
+  // The chain here turns the claim down. It is not repeated until the visitor asks.
   await expect(finish.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 30_000 });
   await fits(page);
   await picture(page, "finish", (file) => info.outputPath(file));

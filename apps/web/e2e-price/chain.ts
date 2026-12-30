@@ -66,6 +66,17 @@ function read(chain: Chain, data: Hex): Hex {
   return encodeAbiParameters(outputs, [values[functionName] ?? empty]);
 }
 
+/** Whether a call tries out a write. Nothing is mined in these tests, so the chain turns every one down. */
+export function refuses({ method, params }: { method: string; params: [{ data?: Hex }] }): boolean {
+  if (method !== "eth_call") return false;
+  try {
+    const { functionName } = decodeFunctionData({ abi, data: params[0].data ?? "0x" });
+    return (abi.find((f) => f.name === functionName) as { stateMutability: string }).stateMutability === "nonpayable";
+  } catch {
+    return false;
+  }
+}
+
 /** The reply to one JSON-RPC call, or undefined for a call these tests never make. */
 export function answer(chain: Chain, { method, params }: { method: string; params: [{ to?: string; data?: Hex }] }): unknown {
   if (method === "eth_call") {
