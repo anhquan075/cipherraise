@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { OPENFOUR_MODULES } from "../src/lib/openfour";
 
 test("Sandbox starts either testnet target without carrying simulated amounts", async ({ page }) => {
   await page.goto("/sandbox");
@@ -80,6 +81,10 @@ test("a creator can pick our two OpenFour modules, and the form says what they d
   await expect(form).toContainText("Preset 20261222");
   await expect(form).not.toContainText("Preset 1778027615722");
   await expect(form).toContainText("Set from the raise’s own address");
+  for (const [name, address] of OPENFOUR_MODULES) {
+    await expect(form).toContainText(name);
+    await expect(form.locator(`a[href$="${address}"]`)).toBeVisible();
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 
   await page.getByRole("button", { name: "About token settings" }).click();

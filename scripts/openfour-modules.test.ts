@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { decodeAbiParameters, getContractAddress, keccak256, parseAbiParameters, toHex, type Address } from "viem";
-import { blobsHash, MODULES, SEALED_TERMS, sealedBlobs, sealedPreset } from "./openfour-modules.ts";
+import { blobsHash, MODULES, presetChange, SEALED_TERMS, sealedBlobs, sealedPreset } from "./openfour-modules.ts";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const of = JSON.parse(read("../contracts/deployments/bsc-testnet.json")).openfour;
@@ -35,15 +35,30 @@ test("the factory's addresses follow its nonce, so a launcher's address is known
   assert.equal(getContractAddress({ from: of.launcherFactory, nonce: 1n }), of.launcherImplementation);
 });
 
-test("the sealed preset changes only its identity and the two module slots", () => {
-  const base = { id: 1n, name: "Bonding V1", description: "d", version: "1.0.0", active: true, createEnabled: true, validator: launcher,
-    tokenModuleId: "0x01", vaultModuleId: "0x02", curveModuleId: "0x03", tradeModuleId: "0x04", migrateModuleId: "0x05",
-    tokenImplId: "0x06", customDataId: "0x00", author: launcher } as const;
-  const p = sealedPreset(base);
+const ours = "0x1111111111111111111111111111111111111111" as Address;
+const base = { id: 1n, name: "Bonding V1", description: "d", version: "1.0.0", active: true, createEnabled: true, validator: launcher,
+  tokenModuleId: "0x01", vaultModuleId: "0x02", curveModuleId: "0x03", tradeModuleId: "0x04", migrateModuleId: "0x05",
+  tokenImplId: "0x06", customDataId: "0x00", author: launcher } as const;
+
+test("the sealed preset changes only its identity, the two module slots and the validator", () => {
+  const p = sealedPreset(base, ours);
   const changed = Object.keys(base).filter((k) => p[k as keyof typeof base] !== base[k as keyof typeof base]).sort();
-  assert.deepEqual(changed, ["customDataId", "description", "id", "name", "tradeModuleId"]);
+  assert.deepEqual(changed, ["customDataId", "description", "id", "name", "tradeModuleId", "validator"]);
   assert.equal(p.tradeModuleId, MODULES.trade.key);
   assert.equal(p.customDataId, MODULES.customData.key);
+  assert.equal(p.validator, ours);
+});
+
+test("a registered preset may only move from the Bonding V1 validator to ours", () => {
+  const wanted = sealedPreset(base, ours);
+  const before = sealedPreset(base, base.validator);
+  assert.equal(presetChange(wanted, wanted, base.validator), "none");
+  assert.equal(presetChange(before, wanted, base.validator), "validator");
+  assert.equal(presetChange({ ...before, validator: before.validator.toLowerCase() as Address }, wanted, base.validator), "validator");
+  // Anything else in that slot is not ours to overwrite.
+  assert.equal(presetChange({ ...before, validator: "0x2222222222222222222222222222222222222222" }, wanted, base.validator), "taken");
+  assert.equal(presetChange({ ...before, tradeModuleId: "0x04" }, wanted, base.validator), "taken");
+  assert.equal(presetChange({ ...wanted, active: false }, wanted, base.validator), "taken");
 });
 
 test("the sealed terms obey the minimum-crowd rule", () => {

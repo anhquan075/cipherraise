@@ -926,12 +926,15 @@
       "customDataImpl": "0xab45ccDf38B890EFD154616Be7Ce57Aeff7dc3c4",
       "txHashes": {
         "tradeModuleImpl": "0x64244a08f16184cc677a7325963b2f564d8e2e8e684b399f69ebe7808eed8976",
-        "customDataImpl": "0xba0212a5d0fa836ada495204ad63f45b9b9ec57044ca7765e8cc2670c7d58e5d"
-      }
+        "customDataImpl": "0xba0212a5d0fa836ada495204ad63f45b9b9ec57044ca7765e8cc2670c7d58e5d",
+        "presetValidator": "0x4f8a2c952018ebf7d052ee4cca8a48a908f2accf72999ac04f48e4fc0097c647"
+      },
+      "presetValidator": "0xDC9A70c9E379780349C9652aD4207FC394Ff756A"
     },
     "sealedPreset": {
       "presetId": "20261222",
       "basedOn": "1778027615722",
+      "validator": "0xDC9A70c9E379780349C9652aD4207FC394Ff756A",
       "tradeModule": {
         "tag": "module.trade.cipherraise_sealed_v1",
         "key": "0x334d01af26612b40be1f833080863d84f37cbb6530a2fe9e8c599ab3278ba60f"
@@ -943,7 +946,8 @@
       "txHashes": {
         "tradeModule": "0xccad2d280afc0f79d1a25b5855e9440b0895c03b60afd724b7f657fade375998",
         "customDataModule": "0x5eed240d98ec6127201afafcd0532922963d7d030847dd18a29665464189885b",
-        "preset": "0xc3e2a4c4c9e6db64be5380de3032167afaf6e9a07f6e45c45401fb75d3bd4c01"
+        "preset": "0xc3e2a4c4c9e6db64be5380de3032167afaf6e9a07f6e45c45401fb75d3bd4c01",
+        "presetValidator": "0x6097266c4d8fcdcdc40b815e9dd825fdbda893d3f9b9dd8c2d3fa2e8c08a72ed"
       }
     }
   },

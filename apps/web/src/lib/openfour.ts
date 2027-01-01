@@ -31,10 +31,11 @@ export const OPENFOUR_TEMPLATE = {
 /** Bonding V1 with our trade and custom-data modules in it, registered on our fork. */
 export const SEALED_PRESET_ID = BigInt(of.sealedPreset.presetId);
 
-/** The two module contracts that preset uses. */
+/** The two modules that preset uses, and the validator that checks they name the same raise. */
 export const OPENFOUR_MODULES = [
   ["Buy rule module", of.nativeModules.tradeModuleImpl as Address],
   ["Record module", of.nativeModules.customDataImpl as Address],
+  ["Launch check", of.sealedPreset.validator as Address],
 ] as const;
 
 export interface Blobs {

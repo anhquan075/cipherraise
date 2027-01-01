@@ -33,15 +33,23 @@ export interface Preset {
   author: Address;
 }
 
-/** Bonding V1 with our two modules in it. The original preset is left as it is. */
-export const sealedPreset = (bondingV1: Preset): Preset => ({
+/** Bonding V1 with our two modules and our validator in it. The original preset is left as it is. */
+export const sealedPreset = (bondingV1: Preset, validator: Address): Preset => ({
   ...bondingV1,
   id: SEALED_PRESET_ID,
   name: "CipherRaise sealed raise",
   description: "Bonding V1 with the CipherRaise trade and custom-data modules",
+  validator,
   tradeModuleId: MODULES.trade.key,
   customDataId: MODULES.customData.key,
 });
+
+/** What the registered preset needs. "taken" means it is not the one we registered, so it must not be overwritten. */
+export function presetChange(current: Preset, wanted: Preset, baseValidator: Address): "none" | "validator" | "taken" {
+  const plain = (p: Preset) => JSON.stringify(Object.keys(wanted).map((k) => String(p[k as keyof Preset]).toLowerCase()));
+  if (plain(current) === plain(wanted)) return "none";
+  return plain(current) === plain({ ...wanted, validator: baseValidator }) ? "validator" : "taken";
+}
 
 /** Terms of the recorded run, in 6-decimal units: three wallets, all three needed. */
 export const SEALED_TERMS = {

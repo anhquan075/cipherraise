@@ -1,8 +1,10 @@
 // Puts CipherRaise's two OpenFour modules, and a preset that uses them, in the Registry of OUR fork on BSC Testnet.
 //   PRIVATE_KEY=0x... tsx scripts/openfour-register-modules.ts
-// PRIVATE_KEY must be the Registry owner. The modules are the ones recorded in contracts/deployments/bsc-testnet.json.
-// It only adds: new module keys and a new preset id. If a key or the id already holds something else it stops, because
-// writing to an existing key would swap the code behind tokens that use it. Run again, it skips what is already there.
+// PRIVATE_KEY must be the Registry owner. The modules and the validator are the ones recorded in
+// contracts/deployments/bsc-testnet.json. It adds new module keys and a new preset id. The one thing it changes is our
+// own preset's validator, from Bonding V1's to ours. That affects tokens created later, not existing ones. If a key or
+// the id holds anything else it stops, because writing to an existing key would swap the code behind tokens that use
+// it. Run again, it skips what is already there.
 // The result is written to both copies of the deployment record.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -11,7 +13,7 @@ import { createPublicClient, createWalletClient, getAddress, http, parseAbi, zer
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { gasPriceWithFloor } from "../supabase/functions/_shared/keeper-decision.ts";
-import { MODULES, MODULE_VERSION, SEALED_PRESET_ID, sealedPreset, type Preset } from "./openfour-modules.ts";
+import { MODULES, MODULE_VERSION, SEALED_PRESET_ID, presetChange, sealedPreset, type Preset } from "./openfour-modules.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const FILES = ["../contracts/deployments/bsc-testnet.json", "../apps/web/src/data/bsc-testnet.json"].map((f) => resolve(here, f));
@@ -24,6 +26,8 @@ const REGISTRY_ABI = parseAbi([
   "function upsertModule(bytes32 moduleKey, address implementation, uint8 kind, (bytes32 moduleId, string version, string name, string description, address author, uint16 feeShareBps) metadata, bool active)",
   `function upsertPreset(${PRESET} preset)`,
 ]);
+
+const VALIDATOR_ABI = parseAbi(["function factory() view returns (address)", "function baseValidator() view returns (address)"]);
 
 async function main(key: Hex) {
   const deployments = JSON.parse(readFileSync(FILES[0], "utf8"));
@@ -64,11 +68,19 @@ async function main(key: Hex) {
     await send(`${name}Module`, "upsertModule", [m.key, wanted[name], m.kind, metadata, true]);
   }
 
-  const preset = sealedPreset(await read<Preset>("getPreset", [bondingV1]));
-  const plain = (p: Preset) => JSON.stringify(Object.keys(preset).map((k) => String(p[k as keyof Preset])));
+  const base = await read<Preset>("getPreset", [bondingV1]);
+  const validator = getAddress(of.nativeModules.presetValidator);
+  const [validFactory, validBase] = await Promise.all((["factory", "baseValidator"] as const).map((functionName) =>
+    client.readContract({ address: validator, abi: VALIDATOR_ABI, functionName })));
+  if (getAddress(validFactory!) !== getAddress(of.launcherFactory)) throw new Error("the validator is for another launcher factory");
+  if (getAddress(validBase!) !== getAddress(base.validator)) throw new Error("the validator does not wrap Bonding V1's validator");
+  const preset = sealedPreset(base, validator);
+  const registered = async () => presetChange(await read<Preset>("getPreset", [SEALED_PRESET_ID]), preset, base.validator);
   if ((await read<bigint[]>("getPresetIds")).includes(SEALED_PRESET_ID)) {
-    if (plain(await read<Preset>("getPreset", [SEALED_PRESET_ID])) !== plain(preset)) throw new Error("the preset id is taken by another preset");
-    console.log("[skip] the preset is already registered");
+    const change = await registered();
+    if (change === "taken") throw new Error("the preset id is taken by another preset");
+    if (change === "none") console.log("[skip] the preset is already registered");
+    else await send("presetValidator", "upsertPreset", [preset]);
   } else {
     await send("preset", "upsertPreset", [preset]);
   }
@@ -77,11 +89,12 @@ async function main(key: Hex) {
   for (const name of ["trade", "customData"] as const) {
     if (getAddress(await read<Address>("getModuleImplementation", [MODULES[name].key])) !== wanted[name]) throw new Error(`${name} did not register`);
   }
-  if (plain(await read<Preset>("getPreset", [SEALED_PRESET_ID])) !== plain(preset)) throw new Error("the preset does not read back as written");
+  if ((await registered()) !== "none") throw new Error("the preset does not read back as written");
   if (process.env.DRY_RUN) return console.log("dry run: the deployment record was not changed");
   of.sealedPreset = {
     presetId: SEALED_PRESET_ID.toString(),
     basedOn: bondingV1.toString(),
+    validator,
     tradeModule: { tag: MODULES.trade.tag, key: MODULES.trade.key },
     customDataModule: { tag: MODULES.customData.tag, key: MODULES.customData.key },
     txHashes: record.txHashes,

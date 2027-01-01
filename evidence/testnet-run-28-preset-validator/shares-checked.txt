@@ -1,0 +1,3 @@
+wallet1: share equals floor(contribution x reserved units / total) and is above zero: yes
+wallet2: share equals floor(contribution x reserved units / total) and is above zero: yes
+wallet3: share equals floor(contribution x reserved units / total) and is above zero: yes

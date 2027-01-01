@@ -7,7 +7,8 @@
 // "sealed" uses the preset with CipherRaise's own two modules (scripts/openfour-register-modules.ts, run first) and a
 // minimum crowd of three. After the launch it reads what Core made the modules do (modules-checked.txt). It then creates a
 // second, empty token on the same preset, linked to the same launcher, and sends a buy from an outside wallet, which Core
-// must refuse. The second token is needed because launch() creates and sells out the raise's own token in one transaction,
+// must refuse. It also sends a token whose two modules name different raises, which our preset validator must refuse.
+// The second token is needed because launch() creates and sells out the raise's own token in one transaction,
 // so by the time anyone else could buy it there is nothing left on its curve.
 //
 // "refund" stays under the minimum: the contract opens a zero, the total stays sealed and everyone is refunded.
@@ -67,6 +68,9 @@ const CORE_ABI = parseAbi([
   "function tokens(address) view returns (uint32 version, address creator, uint256 presetId, address token, string name, string symbol, uint256 maxSupply, uint256 saleAmount, uint256 raiseAmount, address quoteAsset, address vault, address curveModule, address tradeModule, address migrateModule, address tokenModule, address customData, uint256 createBlock, bool exists, bool paused, bool antiSniperEnabled)",
   "event TokenCreated(uint256 requestId, uint256 indexed presetId, address indexed creator, address indexed token, string name, string symbol, uint256 maxSupply, uint256 saleAmount, uint256 raiseAmount, uint256 initialPrice, address quoteAsset, address vault, address curveModule, address tradeModule, address migrateModule, address customData, address tokenModule, string tokenMetaUri, uint256 flags, bytes encodedTags)",
 ]);
+const REGISTRY_ABI = parseAbi([
+  "function getPreset(uint256) view returns ((uint256 id, string name, string description, string version, bool active, bool createEnabled, address validator, bytes32 tokenModuleId, bytes32 vaultModuleId, bytes32 curveModuleId, bytes32 tradeModuleId, bytes32 migrateModuleId, bytes32 tokenImplId, bytes32 customDataId, address author))",
+]);
 const TRADE_MODULE_ABI = parseAbi([
   "error OnlyLinkedLauncher(address trader, address expected)",
   "function linkedLauncher() view returns (address)",
@@ -84,6 +88,12 @@ const DATA_MODULE_ABI = parseAbi([
   "function migrationRemainingForSale() view returns (uint256)",
   "function descriptor() view returns (bytes8 tagId, string tag, string version)",
 ]);
+const VALIDATOR_ABI = parseAbi([
+  "error DifferentRaises(address tradeLauncher, address dataLauncher)",
+  "function factory() view returns (address)",
+]);
+/** Another raise of the same factory (Run 25), so that only the mismatch can be what the validator refuses. */
+const OTHER_RAISE = "0x98118371cFDdF796f30F9571d123E8a9b4B9d393" as Address;
 /** What this fork's Core answers when a trade module refuses a buy. It does not pass on the module's own reason. */
 const TRADE_REJECTED = toFunctionSelector("CoreErrTradeRejected()");
 const LAUNCHER_ABI = parseAbi([
@@ -330,6 +340,24 @@ async function checkModules(
     }
   }
   if (!openToken) throw new Error("TokenCreated event not found");
+
+  // The same token, except that its custom-data module names another real raise.
+  const registry = deployments.openfour.registry as Address;
+  const preset = await publicClient.readContract({ address: registry, abi: REGISTRY_ABI, functionName: "getPreset", args: [SEALED_PRESET_ID] });
+  check("the preset uses our validator, which trusts only our factory", same(preset.validator, deployments.openfour.nativeModules.presetValidator) &&
+    same(await publicClient.readContract({ address: preset.validator, abi: VALIDATOR_ABI, functionName: "factory" }), of.launcherFactory));
+  check("the other raise is a real one from our factory",
+    await publicClient.readContract({ address: of.launcherFactory, abi: parseAbi(["function isLauncher(address) view returns (bool)"]), functionName: "isLauncher", args: [OTHER_RAISE] }));
+  const mismatch = { ...openArgs, requestId: openArgs.requestId + 1n, initParams: { ...openArgs.initParams, customDataParams: sealedBlobs(OTHER_RAISE, of.launcherFactory).customDataParams } };
+  const badCreate = { address: of.core, abi: CORE_ABI, functionName: "createToken", args: await signed(mismatch, creatorAddr) } as const;
+  const refusedWith = await publicClient.call({ account: creatorAddr, to: of.core, data: encodeFunctionData(badCreate) }).then(() => null, (err) => {
+    const data = (err as { walk?: (f: (e: unknown) => boolean) => { data?: Hex } | null }).walk?.((e) => typeof (e as { data?: unknown }).data === "string")?.data;
+    return data ? decodeErrorResult({ abi: VALIDATOR_ABI, data }) : null;
+  });
+  check("the validator gives the reason: DifferentRaises(this raise, the other raise) (simulated)",
+    refusedWith?.errorName === "DifferentRaises" && same(refusedWith.args[0], L) && same(refusedWith.args[1], OTHER_RAISE));
+  const badReceipt = await run.refused("mismatched.createToken", "creator", call(creator, { ...badCreate, gas: 12_000_000n }));
+  check("the token with mismatched modules was sent and refused on chain", badReceipt.status === "reverted");
 
   const who = outsider.account!.address;
   await run.tx("outsider.fund", "creator", (gasPrice) => creator.sendTransaction({ to: who, value: parseEther("0.003"), gasPrice } as never));
