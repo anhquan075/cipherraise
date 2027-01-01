@@ -42,3 +42,46 @@ test("the text does not promise anonymity or claim a review by Flap", () => {
   assert.doesNotMatch(text, /anonym|untraceable|approved|audited|verified by|endorsed/i);
   assert.match(text, /addresses are public/i);
 });
+
+const readPanel = (name: string) => readFileSync(new URL(`../flap-ui/cipherraise-dividends/${name}`, import.meta.url), "utf8");
+
+test("the dividend panel is bound to our vault factory and to a token we launched", () => {
+  const { artifactId, match, i18n } = JSON.parse(readPanel("manifest.json"));
+  assert.match(artifactId, /^vaultui_cipherraise-dividends_[0-9A-HJKMNP-TV-Z]{26}$/);
+  assert.equal(match.bindings.length, 1);
+  const [binding] = match.bindings;
+  assert.equal(binding.chainId, 97);
+  assert.equal(binding.factoryAddress, DEPLOYMENTS.cipherraise.crowdTaxVaultFactory);
+  assert.deepEqual(binding.tokenAddresses, ["0x7eedc7d0Ff112Fe2D076FF1D00d59cE127F67777"]);
+  assert.deepEqual(i18n, ["en", "zh"]);
+});
+
+test("the dividend panel calls only functions our vault has, and claim is the only one that sends anything", () => {
+  const vault = readFileSync(new URL("../contracts/src/vault/CrowdTaxVault.sol", import.meta.url), "utf8");
+  const signatures = [...readPanel("VaultABI.ts").matchAll(/"function (\w+)\([^"]*"/g)];
+  assert.ok(signatures.length > 0);
+  for (const [line, name] of signatures) {
+    assert.match(vault, new RegExp(`function ${name}\\(|public (constant )?${name};`), name);
+    assert.equal(!/ view /.test(line), name === "claim", name);
+  }
+  const source = readPanel("Component.tsx");
+  const sent = [...source.matchAll(/simulateContract\(\{[^}]*?functionName: "(\w+)"/g)].map(match => match[1]);
+  assert.deepEqual(sent, ["claim"]);
+});
+
+test("the dividend panel has every message in both languages and uses each one", () => {
+  const messages = JSON.parse(readPanel("i18n.json")) as Record<string, Record<string, string>>;
+  assert.deepEqual(Object.keys(messages).sort(), ["en", "zh"]);
+  const keys = Object.keys(messages.en).sort();
+  assert.deepEqual(Object.keys(messages.zh).sort(), keys);
+  const source = readPanel("Component.tsx");
+  for (const key of keys) assert.ok(source.includes(`"${key}"`), key);
+});
+
+test("the dividend panel says who has a share, what stays public, and nothing it cannot prove", () => {
+  const text = Object.values(JSON.parse(readPanel("i18n.json")).en).join("\n");
+  assert.doesNotMatch(text, /anonym|untraceable|approved|audited|endorsed|token holders? (earn|receive|get)/i);
+  assert.match(text, /only wallets that joined the raise/i);
+  assert.match(text, /encrypted zero/i);
+  assert.match(text, /addresses are public/i);
+});
