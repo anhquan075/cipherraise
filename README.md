@@ -44,6 +44,7 @@ CipherRaise is entered for the Flap, Four.meme and Zama tracks. Every private am
 | :--- | :--- | :--- |
 | Flap | Pool Launch combined with privacy technology | [Launch](https://testnet.bscscan.com/tx/0x889e5a5911ef8fb29c6c85046129d3ed54a43f2ab76816220b577bee2502bbe9) from encrypted contributions · [launcher contract](contracts/src/ConfidentialCrowdLauncher.sol) |
 | Flap | A working prototype | [Run 15](evidence/testnet-run-15-auditor/): create, contribute, launch and claim on the live site · [guest raise](https://cipherraise.vercel.app/guest) to try yourself |
+| Flap | Pages made for Flap's own site | [A raise page and a dividend panel](flap-ui/) that lets a contributor claim inside Flap. Both pass Flap's package checks, and the claim worked in Flap's preview on a local copy of BSC Testnet. Flap has not received or reviewed them yet |
 | Four.meme | Privacy and threat model, 30% | [Threat model](docs/threat-model.md), with misuse risks · [known limits](docs/limits.md) · [who can see what](#what-stays-encrypted-and-who-can-decrypt-it) |
 | Four.meme | Ecosystem fit, 25% | [Our two OpenFour modules](evidence/testnet-run-22-openfour-modules/) running in a launch. Creators can [pick them on the Create page](https://cipherraise.vercel.app/create?target=fourmeme) ([Run 24](evidence/testnet-run-24-create-page/)). These runs are on our fork. In local tests the same launch and modules also work with [Four.meme's official contracts](contracts/test/fork/OpenFourOfficialCore.fork.t.sol), testnet and mainnet. [Next steps with OpenFour](#who-it-is-for-and-what-comes-next) |
 | Four.meme | Innovation, 20% | A failed raise publishes a zero, never its total: [too little money](evidence/testnet-run-17-sealed-refund/transactions.md) and [too few wallets](evidence/testnet-run-18-sealed-crowd-miss/transactions.md) both ended this way |
@@ -67,12 +68,14 @@ All recorded runs used our own scripted wallets. No outside contributor and no r
 | Flap's Pool Launch, with its [interfaces and base contracts](contracts/src/flap/) | The [encrypted raise](contracts/src/ConfidentialCrowdLauncher.sol) with its sealed ending, refunds and pro-rata return above the cap, and the [encrypted dividend vault](contracts/src/vault/CrowdTaxVault.sol) |
 | Four.meme's OpenFour, run from its [fork toolkit](scripts/openfour-fork-deploy.md) | The [OpenFour version of the raise](contracts/src/adapters/OpenFourCrowdLauncher.sol) and [two OpenFour modules with a preset validator](contracts/src/adapters/openfour-modules/) |
 | Zama's FHE library, OpenZeppelin's confidential token contracts and Solady | A [wrapped token](contracts/src/quote/CancellableConfidentialQuoteToken.sol) that can cancel a stalled unwrap, the [keeper](docs/keeper.md) and the [web app](apps/web/src/) |
+| Flap's [template for custom pages](https://github.com/flap-sh/flap-vault-component-template) | Our [raise page and dividend panel](flap-ui/) for Flap's site |
 
 **Next steps:**
 
 1. **OpenFour:** we sent the Four.meme builder form. Next we want to go through the two modules with the OpenFour team, then submit them for its security review. Four.meme has not reviewed or registered them yet.
-2. **People:** test with contributors outside the team and with real wallet extensions.
-3. **Mainnet:** this needs an independent audit, Flap's approval of the launcher factory and Zama's mainnet service. See the [full checklist](docs/mainnet-readiness.md).
+2. **Flap:** send our [raise page and dividend panel](flap-ui/) to Flap for review, so contributors can claim dividends on the token's page there.
+3. **People:** test with contributors outside the team and with real wallet extensions.
+4. **Mainnet:** this needs an independent audit, Flap's approval of the launcher factory and Zama's mainnet service. See the [full checklist](docs/mainnet-readiness.md).
 
 ## Evidence
 
