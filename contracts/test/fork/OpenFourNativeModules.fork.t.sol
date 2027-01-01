@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {LibClone} from "solady/utils/LibClone.sol";
 import {CipherRaiseTradeModule, OpenFourModuleTypes} from "src/adapters/openfour-modules/CipherRaiseTradeModule.sol";
 import {CipherRaiseCustomData} from "src/adapters/openfour-modules/CipherRaiseCustomData.sol";
+import {CipherRaisePresetValidator} from "src/adapters/openfour-modules/CipherRaisePresetValidator.sol";
 import {euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {IERC20} from "@openzeppelin/contracts/interfaces/IERC20.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
@@ -164,6 +165,7 @@ contract OpenFourModulesInCoreForkTest is OpenFourForkTest {
         p.name = "CipherRaise sealed raise";
         p.tradeModuleId = tradeKey;
         p.customDataId = dataKey;
+        p.validator = address(new CipherRaisePresetValidator(address(ofFactory), p.validator));
         vm.startPrank(owner);
         reg.upsertModule(tradeKey, trade, 3, RegistryModuleMetadata(tradeKey, "1.0.0", "Trade", "", owner, 0), true);
         reg.upsertModule(dataKey, data, 5, RegistryModuleMetadata(dataKey, "1.0.0", "Data", "", owner, 0), true);
@@ -291,5 +293,31 @@ contract OpenFourModulesInCoreForkTest is OpenFourForkTest {
         ICoreTrade(core).buy(token, 1e24, 0.001 ether, 0, "");
         vm.stopPrank();
         assertGt(IERC20(token).balanceOf(address(launcher)), 0);
+    }
+
+    /// @dev Registration alone would accept these tokens: each module checks only its own settings.
+    function test_coreRefusesATokenWhoseModulesDisagreeAboutTheRaise() public {
+        _registerModules();
+        (OpenFourCrowdLauncher launcher,) = _sealedRaise();
+        address other = address(_newLauncher(_template(), 1000, 10_000, 5000));
+
+        OpenFourCreateArgs memory t = _args(address(launcher));
+        t.initParams.customDataParams = abi.encode(other, address(ofFactory));
+        _expectCreationRefused(
+            t, abi.encodeWithSelector(CipherRaisePresetValidator.DifferentRaises.selector, address(launcher), other)
+        );
+        _expectCreationRefused(
+            _args(bob), abi.encodeWithSelector(CipherRaisePresetValidator.UnknownRaise.selector, bob)
+        );
+    }
+
+    function _expectCreationRefused(OpenFourCreateArgs memory t, bytes memory reason) internal {
+        t.requestId = 78;
+        t.validTimestamp = block.timestamp + 1 hours;
+        bytes memory enc = abi.encode(t);
+        bytes memory sig = _sign(enc, creator);
+        vm.prank(creator);
+        vm.expectRevert(reason);
+        ICoreTrade(core).createToken(enc, sig);
     }
 }
