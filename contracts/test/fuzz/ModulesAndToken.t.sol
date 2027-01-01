@@ -43,7 +43,7 @@ contract ModulesAndTokenFuzzTest is SnapshotBase {
     }
 
     function testFuzz_tradeModuleAndCustomDataEnforceBinding(address caller, uint256 amt, bool isBuy) public {
-        vm.assume(caller != address(0) && caller != LAUNCHER && caller != CORE);
+        vm.assume(caller != address(0) && caller != LAUNCHER && caller != CORE && caller != TOKEN);
         OpenFourModuleTypes.TradeContext memory ctx = OpenFourModuleTypes.TradeContext({
             token: TOKEN,
             trader: caller,
