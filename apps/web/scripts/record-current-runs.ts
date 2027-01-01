@@ -3,7 +3,7 @@
 //   pnpm exec tsx apps/web/scripts/record-current-runs.ts
 //
 // Writes src/data/current-runs.json (Runs 16 to 21), src/data/openfour-run-22.json, src/data/openfour-run-25.json,
-// src/data/flap-run-23.json and src/data/flap-run-27.json. Only hashes, addresses and values the contracts already publish go in. The amounts files in the evidence folders are never read.
+// src/data/openfour-run-28.json, src/data/flap-run-23.json and src/data/flap-run-27.json. Only hashes, addresses and values the contracts already publish go in. The amounts files in the evidence folders are never read.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createPublicClient, http, parseAbi, parseEventLogs, type Address, type Hex } from "viem";
@@ -22,8 +22,11 @@ const RUNS = {
   run23: "testnet-run-23-dividends",
   run25: "testnet-run-25-mainnet-supply",
   run27: "testnet-run-27-hidden-limits",
+  run28: "testnet-run-28-preset-validator",
 } as const;
-const KEPT = /^(create|close|finalize|finalizeUnwrap|launch|openCurve\.createToken|outsider\.buy|swap\.(buy|sell)|vault\.syncRevenue|wallet\d+\.(setMaxPrice|contribute|claimTo|claimLeftoverTo|refund|dividend))$/;
+const KEPT = /^(create|close|finalize|finalizeUnwrap|launch|openCurve\.createToken|mismatched\.createToken|outsider\.buy|swap\.(buy|sell)|vault\.syncRevenue|wallet\d+\.(setMaxPrice|contribute|claimTo|claimLeftoverTo|refund|dividend))$/;
+/** Sent so that Core would refuse them. */
+const REFUSED = ["outsider.buy", "mismatched.createToken"];
 const abi = parseAbi([
   "function version() view returns (string)", "function name() view returns (string)", "function symbol() view returns (string)",
   "function state() view returns (uint8)", "function minRaise() view returns (uint64)", "function hardCap() view returns (uint64)",
@@ -60,7 +63,7 @@ for (const [id, dir] of Object.entries(RUNS)) {
     read("version"), read("name"), read("symbol"), read("state"), read("minRaise"), read("hardCap"), read("minContributors"), read("revealedTotal"),
   ]);
   const txHashes = Object.fromEntries(transactions
-    .filter(({ step, status }) => KEPT.test(step) && status === (step === "outsider.buy" ? "refused" : "ok"))
+    .filter(({ step, status }) => KEPT.test(step) && status === (REFUSED.includes(step) ? "refused" : "ok"))
     .map(({ step, hash }) => [step, hash]));
   assert.ok(state === 4 || state === 2, `${id} is not finished: state ${state}`);
   assert.equal(state === 2 ? revealedTotal : 0n, 0n, `${id} failed and still published a total`);
@@ -70,11 +73,11 @@ for (const [id, dir] of Object.entries(RUNS)) {
     wallets: addresses.wallets, minContributors: Number(minContributors), minRaise: String(minRaise), hardCap: String(hardCap),
     outcome: state === 4 ? "Launched" : "Refunded", state, revealedTotal: String(revealedTotal),
   };
-  if (id === "run22" || id === "run25") {
+  if (id === "run22" || id === "run25" || id === "run28") {
     write(`openfour-run-${common.number}.json`, {
       chainId: 97, ...common, core: addresses.core, token: addresses.token, shareToken: addresses.shareToken, openCurveToken: addresses.openCurveToken,
       paramsHash: await read("paramsHash"), total: String(revealedTotal), leftoverWei: String(await read("leftoverWei")),
-      ...(id === "run25" ? await supply(address, addresses.token) : {}), txHashes,
+      ...(id !== "run22" ? await supply(address, addresses.token) : {}), txHashes,
     });
   } else if (id === "run23") {
     // The wallets' own checks: one line for each dividend, then one for who may open the dividend records.

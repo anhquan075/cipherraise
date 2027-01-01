@@ -174,8 +174,9 @@ export function CreateOpenFour() {
             <span className="label-txt with-hint">Token settings
               <Hint label="About token settings">
                 Our two modules add a rule and a record. While the token is on its curve, only this raise can buy it. The token also
-                stores which raise and factory made it. A launch here buys the whole sale at once, so the buy rule matters only
-                when a curve stays open. Four.meme has not reviewed them.
+                stores which raise and factory made it. Before a token is created, our validator checks that both modules name the
+                same raise. A launch here buys the whole sale at once, so the buy rule matters only when a curve stays open. Four.meme
+                has not reviewed them.
               </Hint>
             </span>
             <div className="choice-grid" role="group" aria-label="Token settings">

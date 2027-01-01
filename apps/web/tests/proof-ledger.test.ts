@@ -282,6 +282,19 @@ test("the supply row cites Run 25, which sold 800 million of 1 billion tokens on
   assert.match(row.note!, /Our fork, not Four\.meme production/);
 });
 
+test("the validator row cites Run 28, where Core refused a token whose modules named two raises", () => {
+  const dir = "testnet-run-28-preset-validator";
+  const row = buildProofRows(realHashes).find((r) => r.id === "preset-validator");
+  assert.equal(row?.status, "testnet");
+  const all: { step: string; status: string; hash: string }[] = evidence(dir, "transactions.json");
+  const hash = (step: string, status = "ok") => all.find((t) => t.step === step && t.status === status)?.hash;
+  assert.deepEqual(row.receipts.map((r) => r.hash), [record.openfour.sealedPreset.txHashes.presetValidator, hash("launch"), hash("mismatched.createToken", "refused")]);
+  const checks = readFileSync(new URL(`../../../evidence/${dir}/modules-checked.txt`, import.meta.url), "utf8");
+  assert.match(checks, /DifferentRaises\(this raise, the other raise\) \(simulated\): yes/);
+  assert.match(row.note!, /Our fork, not Four\.meme production/);
+  assert.match(row.note!, /failed on BscScan/);
+});
+
 test("the test on Four.meme's own contracts is not shown as a testnet run or an approval", () => {
   const row = buildProofRows(realHashes).find((r) => r.path?.endsWith("OpenFourOfficialCore.fork.t.sol"));
   assert.equal(row?.status, "tests");

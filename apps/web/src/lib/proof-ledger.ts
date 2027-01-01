@@ -15,6 +15,7 @@ import sharedView from "../data/shared-view.json" with { type: "json" };
 import modules from "../data/openfour-run-13.json" with { type: "json" };
 import twentyTwo from "../data/openfour-run-22.json" with { type: "json" };
 import twentyFive from "../data/openfour-run-25.json" with { type: "json" };
+import twentyEight from "../data/openfour-run-28.json" with { type: "json" };
 import { currentRuns, hiddenLimits } from "./current-runs.ts";
 import eight from "../data/openfour-run-8.json" with { type: "json" };
 import { demoHolders, flapRuns, holdersOf, type FlapRun } from "./flap-demo.ts";
@@ -211,6 +212,7 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
   for (const [step, hash] of Object.entries(modules.txHashes)) hashes[`run13.${step}`] = hash;
   for (const [step, hash] of Object.entries(twentyTwo.txHashes)) hashes[`run22.${step}`] = hash;
   for (const [step, hash] of Object.entries(twentyFive.txHashes)) hashes[`run25.${step}`] = hash;
+  for (const [step, hash] of Object.entries(twentyEight.txHashes)) hashes[`run28.${step}`] = hash;
   for (const [run, { txHashes }] of Object.entries(currentRuns)) {
     for (const [step, hash] of Object.entries(txHashes)) hashes[`${run}.${step}`] = hash;
   }
@@ -218,6 +220,7 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
   for (const [step, hash] of Object.entries(large.txHashes)) hashes[`run14.${step}`] = hash;
   for (const [step, hash] of Object.entries(audited.txHashes)) hashes[`run15.${step}`] = hash;
   for (const [step, hash] of Object.entries(sharedView.txHashes)) hashes[`share.${step}`] = hash;
+  hashes["sealedPreset.presetValidator"] = record.openfour.sealedPreset.txHashes.presetValidator;
   hashes["visitor.create"] = visitor.createTx;
   hashes["visitor.contribute"] = visitor.contributeTx;
   for (const run of ["run11", "run12"] as const) {
@@ -397,6 +400,17 @@ export const PROOF_SPECS: ProofSpec[] = [
       kind: "tx",
       receipts: [["Open-curve token", "run22.openCurve.createToken"], ["Refused buy", "run22.outsider.buy"]],
       note: "Run 22 · Our fork. The refused transaction shows as failed on BscScan. It used a second token with the same modules, because a raise's own token sells out in the transaction that creates it.",
+    },
+  },
+  {
+    id: "preset-validator",
+    title: "Mismatched token refused",
+    claim: "Our validator checks each token before the Core creates it. It let a raise launch, then refused a token whose two modules named different raises.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Validator in our preset", "sealedPreset.presetValidator"], ["Launch and pool", "run28.launch"], ["Refused token", "run28.mismatched.createToken"]],
+      note: "Run 28 · openfour-v1.5.0 · Our fork, not Four.meme production. One operator, three scripted wallets. The refused transaction shows as failed on BscScan.",
     },
   },
   {
