@@ -24,8 +24,6 @@ export function PayoutFlow({ run }: { run: FlapRun }) {
         );
       })}
       <circle cx={center} cy={center} r="72" fill="var(--color-paper-2)" stroke="var(--accent-border)" />
-      <circle cx={center} cy={center} r="66" stroke="currentColor" strokeWidth="4" fill="none"
-        pathLength="100" strokeDasharray="0.5 1.5" />
       <text x={center} y="87" textAnchor="middle" fill="currentColor" fontSize="38">{holders.filter(holder => holder.matched).length}/{holders.length}</text>
       <text x={center} y="109" textAnchor="middle" fill="var(--color-ink-2)" fontSize="13">Local checks</text>
     </svg>

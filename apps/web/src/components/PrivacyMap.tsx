@@ -79,7 +79,7 @@ export function PrivacyMap({ data }: { data: RaiseSnapshot }) {
             </span>
             <span className="privacy-cell__label">{cell.label}</span>
             {cell.access === "locked" ? (
-              <span className="privacy-cell__value privacy-cell__value--mask num">
+              <span className="privacy-cell__value num">
                 <span className="cipher-mask" aria-hidden="true" />
                 <span className="visually-hidden">hidden</span>
               </span>

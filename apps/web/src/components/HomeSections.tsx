@@ -36,7 +36,7 @@ export function HomeHowItWorks() {
   const [index, setIndex] = useState(0);
   const outcome = OUTCOMES[index];
   return (
-    <section id="how-it-works" className="section-pad" data-reveal>
+    <section id="how-it-works" className="section-pad">
       <div className="container stack-lg">
         <div className="row-between">
           <h2>How a raise works</h2>
@@ -68,14 +68,9 @@ export function HomeHowItWorks() {
 }
 
 export function HomeProof() {
-  const figures = [
-    { value: flapDemo.wallets.length, label: "Test wallets" },
-    { value: flapDemo.results.filter(r => r.claim === "direct").length, label: "Direct claims" },
-    { value: flapDemo.results.filter(r => r.claim === "relayed").length, label: "Relayed claims" },
-    { value: `${matchedDividends}/5`, label: "Local balance checks passed" },
-  ];
+  const count = (route: string) => flapDemo.results.filter(({ claim }) => claim === route).length;
   return (
-    <section className="band-2" data-reveal>
+    <section className="band-2">
       <div className="container stack-lg">
         <div className="stack-sm">
           <h2>{flapDemo.symbol} on BSC Testnet</h2>
@@ -85,16 +80,9 @@ export function HomeProof() {
             </Hint></span>],
           ]} />
         </div>
-        <dl className="home-figures">
-          {figures.map((f) => (
-            <div key={f.label} className="home-figure">
-              <dt className="meta-txt">{f.label}</dt>
-              <dd className="fig fig--stat num">
-                {f.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <p className="home-result">
+          {count("direct")} wallets claimed directly and {count("relayed")} through a relayer. {matchedDividends} of {flapDemo.results.length} local balance checks passed.
+        </p>
         <div className="row-wrap">
           <Link to={dividendDemo} className="btn btn--primary btn--sm">Inspect dividends</Link>
           <a href={flapTokenUrl(flapDemo.token)} target="_blank" rel="noreferrer" className="btn btn--secondary btn--sm">
@@ -121,7 +109,7 @@ export function HomeProof() {
 
 export function HomeVisibility() {
   return (
-    <section className="section-pad" data-reveal>
+    <section className="section-pad">
       <div className="container stack-lg">
         <div className="home-lens-row">
           <div className="stack-sm">

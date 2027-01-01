@@ -430,12 +430,9 @@ export function Create() {
         ) : (
         <form className="wb-layout" onSubmit={handleSubmit} data-testid="create-raise-form">
           <div className="wb-main">
-            {GROUPS.map((group, i) => (
+            {GROUPS.map((group) => (
               <section key={group.key} className="wb-section" aria-labelledby={`create-sec-${group.key}`}>
                 <header className="wb-section__head">
-                  <span className="wb-section__num num" aria-hidden="true">
-                    {i + 1}
-                  </span>
                   <div>
                     <h2 id={`create-sec-${group.key}`} className="wb-section__title">
                       {group.title}

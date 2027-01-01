@@ -284,7 +284,6 @@ export function Wallet() {
           <div className="wb-main">
             <section className="wb-section" aria-labelledby="wallet-sec-asset">
               <header className="wb-section__head">
-                <span className="wb-section__num num" aria-hidden="true">1</span>
                 <div>
                   <h2 id="wallet-sec-asset" className="wb-section__title">Choose an asset</h2>
                 </div>
@@ -358,7 +357,6 @@ export function Wallet() {
 
             <section className="wb-section" aria-labelledby="wallet-sec-balance">
               <header className="wb-section__head">
-                <span className="wb-section__num num" aria-hidden="true">2</span>
                 <div>
                   <h2 id="wallet-sec-balance" className="wb-section__title">Amount and balance</h2>
                 </div>
@@ -418,7 +416,6 @@ export function Wallet() {
 
             <section className="wb-section" aria-labelledby="wallet-sec-actions">
               <header className="wb-section__head">
-                <span className="wb-section__num num" aria-hidden="true">3</span>
                 <div>
                   <h2 id="wallet-sec-actions" className="wb-section__title">Wallet actions</h2>
                   <p className="meta-txt" id="wallet-action-hint" aria-live="polite">

@@ -3,7 +3,6 @@ import { ArrowUp } from "lucide-react";
 import { BrandMark, Wordmark } from "./BrandMark";
 import { FlapMark } from "./FlapMark";
 import { FourMemeMark } from "./FourMemeMark";
-import { FooterWordmark } from "./FooterWordmark";
 import { addressUrl, DEPLOYMENTS, shortHex } from "../lib/contracts";
 import { PAGES } from "../lib/navigation";
 
@@ -122,10 +121,6 @@ export function SiteFooter() {
             <span>Back to top</span>
           </button>
         </div>
-      </div>
-
-      <div className="footer-signature">
-        <FooterWordmark text="CipherRaise" />
       </div>
     </footer>
   );

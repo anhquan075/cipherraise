@@ -41,7 +41,7 @@
 .lens__bar {
   height: var(--space-md);
   border-radius: var(--space-3xs);
-  background: repeating-linear-gradient(90deg, var(--color-rule-2) 0 6px, transparent 6px 9px);
+  background: var(--color-rule-2);
 }
 
 .lens__val {

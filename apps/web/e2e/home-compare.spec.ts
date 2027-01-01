@@ -1,43 +1,17 @@
 import { expect, test } from "@playwright/test";
 
-test("recorded launch figures fit their columns without scrolling", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+test("Home says what the recorded launch proved, in one sentence", async ({ page }) => {
   await page.goto("/");
-  const figures = page.locator(".home-figure dd");
-  await expect(figures).toHaveText(["5", "4", "1", "5/5"]);
-  await page.evaluate(() => document.fonts.ready);
-  for (const width of [320, 390, 768, 833, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 844 });
-    await expect.poll(() => figures.evaluateAll((items) =>
-      items.filter((item) => item.getBoundingClientRect().right > item.parentElement!.getBoundingClientRect().right + 1 ||
-        item.scrollWidth > item.clientWidth + 1).map((item) => item.textContent)
-    )).toEqual([]);
-  }
+  await expect(page.locator(".home-result")).toHaveText(
+    "4 wallets claimed directly and 1 through a relayer. 5 of 5 local balance checks passed.",
+  );
 });
 
-test.describe("landing page: scroll-tilt comparator", () => {
-  test("the panel lies back below the fold and is flat once scrolled to", async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/");
-    const card = page.locator(".scroll-stage__card");
-    await expect(card).toHaveCount(1);
-
-    // Below the fold the panel is tilted: its transform carries a 3D rotation.
-    const tilted = await card.evaluate((el) => getComputedStyle(el).transform);
-    expect(tilted).not.toBe("none");
-
-    await page.getByTestId("leak-comparator").scrollIntoViewIfNeeded();
-    await page.mouse.wheel(0, 400);
-    await expect
-      .poll(async () => card.evaluate((el) => getComputedStyle(el).transform), { timeout: 5_000 })
-      .toMatch(/^matrix\(1, 0, 0, 1, 0, 0\)$|^none$/);
-  });
-
-  test("reduced motion leaves the panel flat", async ({ page }) => {
+test.describe("landing page: comparator", () => {
+  test("reduced motion leaves the page still", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
-    const transform = await page.locator(".scroll-stage__card").evaluate((el) => getComputedStyle(el).transform);
-    expect(transform).toBe("none");
+    await expect(page.getByTestId("leak-comparator")).toBeVisible();
     await expect(page.locator(".hero-motion canvas")).toHaveCount(0);
     await expect(page.locator(".hero-motion-toggle")).toHaveCount(0);
   });

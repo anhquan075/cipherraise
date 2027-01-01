@@ -1,15 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useInView } from "motion/react";
-import { ArrowRight, Lock, Play, Receipt } from "lucide-react";
+import { Lock, Play } from "lucide-react";
 import { useMediaQuery } from "../lib/use-media-query";
 import { openRaise, openRaiseClosing } from "../lib/open-raise";
 import { findNewLaunches, listRaises, type RaiseListItem } from "../lib/new-launches";
-import { HeroGrid } from "../components/HeroGrid";
 import { SignalCore } from "../components/SignalCore";
 import { HeroReadout } from "../components/HeroReadout";
 import { PortalTelemetry } from "../components/PortalTelemetry";
-import { ContainerScroll } from "../components/ContainerScroll";
 import { LeakComparator } from "../components/LeakComparator";
 import {
   LAUNCHER_ABI,
@@ -52,7 +50,6 @@ const OPEN_RAISE: RaiseListItem = { ...openRaise, note: openRaiseNote };
 
 export function Home() {
   const [raises, setRaises] = useState<RaiseListItem[]>(() => listRaises(OPEN_RAISE, []));
-  const pageRef = useRef<HTMLDivElement | null>(null);
   const raisesRef = useRef<HTMLElement>(null);
   const portalRef = useRef<HTMLElement>(null);
   const showRaises = useInView(raisesRef, { once: true, margin: "480px" });
@@ -77,36 +74,15 @@ export function Home() {
     discoverRaises().catch(() => undefined);
   }, [showRaises]);
 
-  useEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced || !pageRef.current) return;
-
-    const observer = new IntersectionObserver((entries) => {
-      for (const { target, isIntersecting } of entries) {
-        if (!isIntersecting) continue;
-        target.classList.add("settle");
-        observer.unobserve(target);
-      }
-    });
-    pageRef.current.querySelectorAll("[data-reveal]").forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
-
-  function scrollToBody() {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById("how-it-works")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
-  }
-
   return (
-    <div ref={pageRef}>
+    <div>
       <section className="hero-stage">
         <HeroMotion />
-        <HeroGrid />
         <div className="container hero-console">
           <div className="hero-copy settle">
             <h1>
               <span>
-                Raise in <span className="hero-private">private.</span>
+                Raise in private.
               </span>{" "}
               <span className="hero-launch">Launch on BSC Testnet</span>{" "}
               <span className="hero-partners">
@@ -131,30 +107,24 @@ export function Home() {
                 <Lock size={14} aria-hidden="true" />
                 <span>Start a guest raise</span>
               </Link>
-              <Link to="/proof?run=23" className="btn btn--secondary">
-                <Receipt size={16} aria-hidden="true" />
+              <Link to="/proof?run=23" className="accent-link hero-more">
                 <span>View proof</span>
               </Link>
-              <Link to="/create" className="btn btn--secondary">
+              <Link to="/create" className="accent-link hero-more">
                 <span>Create a raise</span>
-                <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </div>
           </div>
           <SignalCore />
         </div>
         <HeroReadout />
-        <button type="button" className="scroll-cue" onClick={scrollToBody} aria-label="Scroll to how it works">
-          <span className="scroll-cue__label">Scroll</span>
-          <span className="scroll-cue__line" aria-hidden="true" />
-        </button>
       </section>
 
       <HomeHowItWorks />
       <HomeProof />
       <HomeVisibility />
 
-      <section className="band-2" ref={raisesRef} data-reveal>
+      <section className="band-2" ref={raisesRef}>
         <div className="container stack-lg">
           <h2>Raises on BSC Testnet</h2>
           <div className="stack-xs">
@@ -183,13 +153,11 @@ export function Home() {
       <section className="section-pad">
         <div className="container stack-lg">
           <h2>Compare public and encrypted transfers</h2>
-          <ContainerScroll>
-            <LeakComparator />
-          </ContainerScroll>
+          <LeakComparator />
         </div>
       </section>
 
-      <section className="band-2" ref={portalRef} data-reveal>
+      <section className="band-2" ref={portalRef}>
         <div className="container stack-lg">
           <div className="chain-head">
             <h2 className="chain-head__title">Flap Portal status</h2>

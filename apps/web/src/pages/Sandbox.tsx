@@ -171,7 +171,7 @@ export function Sandbox() {
                   goStep(idx);
                 }}
               >
-                <span className="num">0{idx + 1}</span>
+                <span className="num">{idx + 1}</span>
                 <span>{s.short}</span>
               </button>
             ))}

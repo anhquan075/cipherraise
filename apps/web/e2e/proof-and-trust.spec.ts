@@ -11,7 +11,7 @@ test("the wallet-free tour distinguishes the simulation, live fork and visibilit
   await expect(page.getByText("350 cUSD · Returned in full")).toBeVisible();
   await page.getByRole("link", { name: "Trace the Flap launch on testnet" }).click();
   await page.getByRole("button", { name: "Four.meme fork" }).click();
-  await page.getByRole("button", { name: /06\s*Returns/ }).click();
+  await page.getByRole("button", { name: "Returns", exact: true }).click();
   await expect(page).toHaveURL("/proof?run=22&step=returns");
   await page.getByRole("button", { name: "Check Run 22 on chain" }).click();
   await expect(page.getByText(/11 receipts matched · v1.5 settings confirmed/)).toBeVisible({ timeout: 20_000 });
@@ -307,7 +307,7 @@ for (const width of [360, 1440]) {
     await trail.getByRole("button", { name: "Next: Launch" }).press("Enter");
     await expect(trail.getByRole("button", { name: "Next: Shares" })).toBeFocused();
     for (const [name, count] of [["Raise", 3], ["Launch", 4], ["Shares", 2], ["Trade", 2], ["Vault", 1], ["Dividends", 2]] as const) {
-      const stage = map.getByRole("button", { name: new RegExp(`^0\\d\\s*${name}$`) });
+      const stage = map.getByRole("button", { name, exact: true });
       await stage.click();
       await expect(stage).toHaveAttribute("aria-pressed", "true");
       await expect(map.getByRole("button", { pressed: true })).toHaveCount(1);
@@ -425,7 +425,7 @@ test("the payout diagram leads to receipts and evidence tabs work by keyboard", 
     await expect(check).toBeInViewport({ ratio: 1 });
     await expect(payout).toBeInViewport({ ratio: 1 });
     await payout.press("Enter");
-    await expect(page.getByRole("button", { name: "06 Dividends" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Dividends", exact: true })).toBeFocused();
     await expect(page.getByRole("link", { name: /B · relayed/ })).toBeInViewport();
     await expect(page.getByText("Local pass")).toHaveCount(5);
     await page.getByRole("button", { name: "Back to raise" }).click();

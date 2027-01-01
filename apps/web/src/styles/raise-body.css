@@ -39,16 +39,15 @@
 .raise-head {
   display: grid;
   gap: var(--space-lg);
-  padding: var(--space-lg) var(--space-xl) var(--space-xl);
+  padding: var(--space-lg) var(--space-xl);
   border: var(--rule-hair) solid var(--color-rule-2);
   border-radius: var(--radius-card);
   background: var(--surface-panel);
-  box-shadow: var(--shadow-card);
 }
 
 .raise-head__body {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-xl);
   align-items: start;
 }
@@ -354,9 +353,8 @@
 .step-receipts {
   display: grid;
   gap: var(--space-xs);
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--color-rule-2);
-  border-radius: var(--radius-card);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-rule-2);
   font-size: var(--text-sm);
 }
 
@@ -466,6 +464,10 @@
   margin: 0;
   padding-inline-start: var(--space-lg);
   border-inline-start: var(--rule-hair) solid var(--color-rule);
+}
+
+.raise-facts :is(dt, dd) {
+  white-space: nowrap;
 }
 
 .raise-facts dd {
@@ -678,19 +680,7 @@
   padding: var(--space-lg);
   border: var(--rule-hair) solid var(--color-rule);
   border-radius: var(--radius-card);
-  background: linear-gradient(180deg, var(--color-paper-2), var(--color-paper));
-}
-
-/* A machined top-left indicator rail marks the card's active header edge. */
-.raise-card::before {
-  content: "";
-  position: absolute;
-  inset-inline: var(--space-lg) auto;
-  width: 72px;
-  top: -1px;
-  height: 2px;
-  background: var(--color-accent);
-  opacity: 0.72;
+  background: var(--surface-panel);
 }
 
 .raise-card[data-wide] {
@@ -702,10 +692,6 @@
   border-width: var(--rule-hair) 0 0;
   border-radius: 0;
   background: none;
-}
-
-.raise-card[data-plain]::before {
-  content: none;
 }
 
 .raise-card__title {
@@ -738,11 +724,6 @@
 
 #contribute .notice-band + .well {
   padding-top: var(--space-md);
-}
-
-.raise-card .well::after,
-.raise-card .well--raised::after {
-  content: none;
 }
 
 /* ---------- Figures inside cards ---------- */
@@ -1079,9 +1060,8 @@
   display: grid;
   gap: var(--space-sm);
   justify-items: start;
-  padding: var(--space-md);
-  border: var(--rule-hair) solid var(--color-accent);
-  border-radius: var(--radius-card);
+  padding-block: var(--space-md);
+  border-block: var(--rule-hair) solid var(--color-accent);
 }
 
 .gas-step .row-wrap {
@@ -1185,36 +1165,11 @@
   gap: var(--space-2xs);
 }
 
+/* One row per figure: what it is, then its value, or a bar where the value is locked. */
 .privacy-cells {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: var(--space-sm);
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-/* Four cells read as two rows of two; six as two rows of three. */
-@media (min-width: 40rem) {
-  .privacy-cells[data-count="4"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* Phones: two cells per row, so the map reads at a glance instead of running six screens down. */
-@media (max-width: 39.99rem) {
-  .privacy-cells {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-xs);
-  }
-
-  .privacy-cell {
-    padding: var(--space-sm);
-  }
-
-  .privacy-cell__value {
-    font-size: var(--text-title);
-  }
 }
 
 .raise-tabs {
@@ -1226,23 +1181,11 @@
 
 .privacy-cell {
   display: grid;
-  align-content: start;
-  gap: var(--space-2xs);
-  min-width: 0;
-  padding: var(--space-md);
-  border-radius: var(--radius-card);
-}
-
-/* Locked: a dashed, sunken cell with a gold lock and a mask where the number would be. */
-.privacy-cell[data-access="locked"] {
-  border: var(--rule-hair) dashed var(--color-accent);
-  background: color-mix(in oklab, var(--color-accent) 7%, var(--color-paper));
-}
-
-/* Public: a plain cell that shows the real value. */
-.privacy-cell[data-access="public"] {
-  border: var(--rule-hair) solid var(--color-rule-2);
-  background: var(--color-paper-2);
+  grid-template-columns: 5rem minmax(0, 1fr) auto;
+  gap: var(--space-3xs) var(--space-md);
+  align-items: center;
+  padding-block: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--color-rule);
 }
 
 .privacy-cell__badge,
@@ -1270,18 +1213,19 @@
 }
 
 .privacy-cell__value {
-  font-size: var(--text-display-s);
-  font-weight: 300;
+  min-width: 5rem;
+  font-size: var(--text-title);
   line-height: 1.15;
+  text-align: end;
   overflow-wrap: anywhere;
 }
 
-.privacy-cell__value--mask {
-  color: var(--color-accent);
-  letter-spacing: 0.12em;
+.privacy-cell .cipher-mask {
+  width: 100%;
 }
 
 .privacy-cell__why {
+  grid-column: 2 / -1;
   color: var(--color-muted);
   font-size: var(--text-caption);
   line-height: 1.35;

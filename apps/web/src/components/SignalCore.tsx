@@ -28,18 +28,9 @@ export function SignalCore() {
           <stop offset=".48" stopColor="#ffb11a" stopOpacity=".36" />
           <stop offset="1" stopColor="#d08712" stopOpacity="0" />
         </radialGradient>
-        <pattern id={`${id}-grid`} width="36" height="20" patternUnits="userSpaceOnUse">
-          <path d="M0 10 18 0 36 10 18 20Z" fill="none" stroke="currentColor" opacity=".1" />
-          <circle cx="18" r="1" fill="currentColor" opacity=".32" />
-        </pattern>
       </defs>
-      <rect x="-270" y="-155" width="540" height="310" fill={`url(#${id}-grid)`} />
       <g stroke="currentColor" fill="none" transform="translate(0 34) scale(1 .55)">
-        <circle r="138" strokeDasharray=".5 3" strokeWidth="9" />
         <circle r="148" opacity=".6" />
-        <circle r="156" strokeDasharray="40 12 1 12" strokeWidth="2" />
-        <circle r="196" strokeDasharray="1 5" opacity=".7" />
-        <circle r="201" opacity=".36" />
       </g>
       {LANES.map(i => {
         const y = i * 12;
@@ -58,11 +49,10 @@ export function SignalCore() {
         <g key={y} transform={`translate(0 ${y})`}>
           <ellipse rx="156" ry="79" fill={`url(#${id}-light)`} />
           <path d={PLATE} transform="translate(0 12)" fill="#191308" stroke={`url(#${id}-gold)`} />
-          <path d={PLATE} transform="translate(0 9)" fill={`url(#${id}-face)`} stroke="currentColor" strokeDasharray="1 3" strokeWidth="5" />
+          <path d={PLATE} transform="translate(0 9)" fill={`url(#${id}-face)`} />
           <path d={PLATE} transform="translate(0 5)" fill={`url(#${id}-gold)`} />
           <path d={PLATE} stroke={`url(#${id}-gold)`} strokeWidth="2" fill={`url(#${id}-face)`} />
           <path d={PLATE} transform="scale(.88)" fill="none" stroke="currentColor" opacity=".5" />
-          <path d={PLATE} transform="scale(.82)" fill="none" stroke="currentColor" strokeDasharray="1 3" opacity=".55" />
           {i === 2 && (
             <g transform="matrix(.91 .49 -.91 .49 0 0) translate(-28 -28)">
               <BrandMark size={56} mono />

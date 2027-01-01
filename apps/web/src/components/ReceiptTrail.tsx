@@ -170,12 +170,12 @@ export function ReceiptTrail() {
       </div>
       <div className="trail-overview">
         <div className="stack-sm">
-          <p className="trail-kicker num">BSC Testnet · Run {number}{!fork && ` · ${launcherLabel(five ? flapRuns[five].version : "v3.0.0")}`} · {total} receipts</p>
           <h2>{five ? (
             <a href={flapTokenUrl(flapRuns[five].token)} target="_blank" rel="noreferrer">
               {flapRuns[five].symbol} on Flap <ExternalLink size={20} aria-hidden="true" />
             </a>
           ) : fork ? "From raise to returned quote" : "From raise to dividend"}</h2>
+          <p className="meta-txt">BSC Testnet · Run {number}{!fork && ` · ${launcherLabel(five ? flapRuns[five].version : "v3.0.0")}`} · {total} receipts</p>
           {five ? <FactStrip label="Scope of verification" items={[
             [Users, "1 operator · 5 scripted wallets"],
             [Receipt, "Public claim receipts"],
@@ -196,22 +196,13 @@ export function ReceiptTrail() {
         </button>}
         <RecordedCheck key={run.launcher} run={number} primary />
       </div>
-      <div className="trail-heading row-between">
-        <h3>Launch timeline</h3>
-        <div className="receipt-distribution" aria-hidden="true">
-          {trail.map(({ title, receipts }, i) => (
-            <span key={title} data-selected={i === index} style={{ flex: receipts.length }}>
-              {receipts.map(([, key]) => <i key={key} />)}
-            </span>
-          ))}
-        </div>
-      </div>
+      <h3 className="trail-heading">Launch timeline</h3>
       <div className="receipt-map" ref={timeline} role="group" aria-label="Recorded milestones">
         {trail.map(({ title }, i) => (
           <button key={title} type="button" aria-pressed={i === index} aria-controls="milestone-receipts"
             data-traced={i < index} onClick={() => select(fork, title)}>
             <Milestone title={title} />
-            <span><span className="num">0{i + 1}</span> {title}</span>
+            <span>{title}</span>
             {i === index && <motion.span className="phase-marker" aria-hidden="true"
               layoutId={reduced ? undefined : "active-receipt-phase"}
               transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} />}

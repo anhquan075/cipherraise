@@ -34,14 +34,10 @@
   border: 1px solid var(--color-rule-2);
   border-radius: var(--radius-card);
   background: var(--surface-panel);
-  box-shadow: var(--shadow-card);
 }
 
 .trail-overview:has(.payout-score) {
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  background:
-    radial-gradient(ellipse at 68% 50%, color-mix(in oklab, var(--color-accent) 8%, transparent), transparent 45%),
-    var(--surface-panel);
 }
 
 .trail-overview .recorded-results { display: contents; }
@@ -66,12 +62,6 @@
 .permission-sample [data-allowed="false"] { color: var(--color-ink-2); }
 .permission-sample .access-sample { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
 .permission-sample .access-sample > div { padding: var(--space-xs) var(--space-sm); }
-.trail-kicker, .receipt-source {
-  color: var(--color-accent);
-  font-family: var(--font-flap);
-  font-size: var(--text-xs);
-  letter-spacing: 0.04em;
-}
 .trail-overview h2 { font-size: var(--text-display); }
 .trail-overview h2 a { display: inline-flex; gap: var(--space-sm); align-items: center; text-decoration: none; }
 .trail-overview h2 svg, .trail-overview h2 a:hover { color: var(--color-accent); }
@@ -82,7 +72,7 @@
   width: min(100%, 28rem);
   border: 0;
   padding: 0;
-  background: radial-gradient(var(--color-rule-2) 0.6px, transparent 1px) center / 12px 12px;
+  background: none;
   color: var(--color-accent);
   cursor: pointer;
 }
@@ -106,10 +96,6 @@
 }
 
 .trail-heading { margin-top: var(--space-sm); }
-.receipt-distribution, .receipt-distribution span { display: flex; gap: 2px; }
-.receipt-distribution { width: min(100%, 15rem); gap: 5px; }
-.receipt-distribution i { flex: 1; height: 12px; background: var(--color-rule-2); }
-.receipt-distribution [data-selected="true"] i { background: var(--color-accent); }
 .receipt-map button[aria-pressed="true"] { font-weight: 600; }
 .phase-marker {
   position: absolute;
@@ -164,8 +150,6 @@
 }
 .evidence-detail .label-txt { display: block; margin-bottom: var(--space-xs); }
 .evidence-scope {
-  padding-inline-start: var(--space-sm);
-  border-inline-start: 2px solid var(--accent-border);
   color: var(--color-ink-2);
   font-size: var(--text-sm);
 }

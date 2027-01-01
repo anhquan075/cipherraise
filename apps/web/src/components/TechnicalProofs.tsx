@@ -123,9 +123,6 @@ export function TechnicalProofs() {
                 className="proofs__tab"
                 onClick={() => select(index)}
               >
-                <span className="proofs__num num" aria-hidden="true">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
                 <span className="proofs__tab-text">
                   <span className="proofs__tab-title">
                     {proof.icon}

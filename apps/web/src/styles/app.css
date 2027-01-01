@@ -232,7 +232,6 @@
   color: var(--color-ink);
   border: var(--rule-hair) solid var(--accent-border);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
   overscroll-behavior: contain;
 }
 
@@ -514,10 +513,6 @@ p.meta-txt {
   letter-spacing: -0.05em;
 }
 
-.hero-private {
-  color: var(--color-accent);
-}
-
 .hero-launch {
   display: flex;
   align-items: center;
@@ -527,36 +522,6 @@ p.meta-txt {
   font-weight: 350;
   line-height: var(--lh-heading);
   letter-spacing: -0.02em;
-}
-
-/* PODIE Blueprint Ink Reveal: draw the registration lines, not the text. */
-.hero-launch::after,
-.hero-launch::before {
-  content: "";
-  flex: 1;
-  height: var(--rule-hair);
-  background: var(--accent-border);
-  transform-origin: left;
-}
-
-.hero-launch::before {
-  transform-origin: right;
-}
-
-@media (width > 57rem) {
-  .hero-launch::before { display: none; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .hero-launch::before,
-  .hero-launch::after {
-    animation: launch-rule var(--dur-long) var(--ease-out) var(--dur-micro) both;
-  }
-}
-
-@keyframes launch-rule {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
 }
 
 .hero-partners {
@@ -626,31 +591,6 @@ p.meta-txt {
   vertical-align: -0.15em;
 }
 
-/* ---------- Hero grid: hairlines, quiet behind the copy, gathering toward the edges ---------- */
-.hero-grid {
-  --grid-cell: var(--space-2xl);
-  position: absolute;
-  inset: 0;
-  z-index: -3;
-  pointer-events: none;
-}
-
-.hero-grid::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-size: var(--grid-cell) var(--grid-cell);
-  background-position: center top;
-}
-
-.hero-grid::before {
-  background-image:
-    linear-gradient(to right, var(--color-rule) var(--rule-hair), transparent var(--rule-hair)),
-    linear-gradient(to bottom, var(--color-rule) var(--rule-hair), transparent var(--rule-hair));
-  -webkit-mask-image: radial-gradient(ellipse 52% 46% at 50% 44%, transparent 26%, var(--color-ink) 82%);
-  mask-image: radial-gradient(ellipse 52% 46% at 50% 44%, transparent 26%, var(--color-ink) 82%);
-}
-
 /* ---------- Hero readout: the live block height, bottom-left, level with the Pause motion button ---------- */
 .hero-readout {
   position: absolute;
@@ -673,39 +613,6 @@ p.meta-txt {
   color: var(--color-ink);
   font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
-}
-
-/* Registration ticks in the four corners of the frame */
-.hero-grid__tick {
-  position: absolute;
-  width: var(--space-md);
-  height: var(--space-md);
-  border: 0 solid var(--color-accent);
-  opacity: 0.55;
-}
-
-.hero-grid__tick[data-pos="top-start"] {
-  top: calc(var(--nav-h) + var(--space-xs));
-  left: var(--gutter);
-  border-width: var(--rule-hair) 0 0 var(--rule-hair);
-}
-
-.hero-grid__tick[data-pos="top-end"] {
-  top: calc(var(--nav-h) + var(--space-xs));
-  right: var(--gutter);
-  border-width: var(--rule-hair) var(--rule-hair) 0 0;
-}
-
-.hero-grid__tick[data-pos="bottom-start"] {
-  bottom: calc(var(--space-2xl) + var(--space-lg));
-  left: var(--gutter);
-  border-width: 0 0 var(--rule-hair) var(--rule-hair);
-}
-
-.hero-grid__tick[data-pos="bottom-end"] {
-  bottom: calc(var(--space-2xl) + var(--space-lg));
-  right: var(--gutter);
-  border-width: 0 var(--rule-hair) var(--rule-hair) 0;
 }
 
 .hero-copy .lead {
@@ -736,7 +643,7 @@ p.meta-txt {
   z-index: var(--z-raised);
 }
 
-/* ---------- Surfaces: hairline frames with corner ticks ---------- */
+/* ---------- Surfaces ---------- */
 .well,
 .well--raised {
   position: relative;
@@ -744,32 +651,13 @@ p.meta-txt {
   border-radius: var(--radius-card);
 }
 
-.well::after,
-.well--raised::after {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  pointer-events: none;
-  background:
-    linear-gradient(var(--color-field-edge), var(--color-field-edge)) left top / var(--tick) 1px no-repeat,
-    linear-gradient(var(--color-field-edge), var(--color-field-edge)) left top / 1px var(--tick) no-repeat,
-    linear-gradient(var(--color-field-edge), var(--color-field-edge)) right top / var(--tick) 1px no-repeat,
-    linear-gradient(var(--color-field-edge), var(--color-field-edge)) right top / 1px var(--tick) no-repeat,
-    linear-gradient(var(--color-field-edge), var(--color-field-edge)) left bottom / var(--tick) 1px no-repeat,
-    linear-gradient(var(--color-field-edge), var(--color-field-edge)) left bottom / 1px var(--tick) no-repeat,
-    linear-gradient(var(--color-field-edge), var(--color-field-edge)) right bottom / var(--tick) 1px no-repeat,
-    linear-gradient(var(--color-field-edge), var(--color-field-edge)) right bottom / 1px var(--tick) no-repeat;
-}
-
 .well {
   background: var(--surface-panel);
-  box-shadow: var(--shadow-card);
   padding: var(--space-lg);
 }
 
 .well--raised {
-  background: linear-gradient(180deg, var(--color-paper-3), var(--color-paper-2));
-  box-shadow: var(--shadow-card);
+  background: var(--color-paper-3);
   padding: var(--space-lg);
 }
 
@@ -985,12 +873,9 @@ p.meta-txt {
 }
 
 .btn--secondary {
-  background: var(--surface-glass);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: var(--color-paper-2);
   border-color: var(--color-field-edge);
   color: var(--color-ink);
-  box-shadow: inset 0 1px 0 var(--edge-specular);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1053,6 +938,7 @@ p.meta-txt {
   border: var(--rule-hair) solid var(--color-rule-2);
   border-radius: var(--radius-pill);
   background: var(--color-paper);
+  place-self: start;
 }
 
 .seg-btn {
@@ -1603,104 +1489,6 @@ textarea.input {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
-}
-
-/* The wordmark spans the footer edge to edge: its size is solved in script from the measured width, then it is cropped
-   through the descenders. A second, gold copy shows only around the pointer on devices that hover. */
-.footer-signature {
-  margin-top: var(--space-xl);
-  padding-inline: var(--gutter);
-}
-
-.footer-wordmark {
-  --wx: 50%;
-  --wy: 0px;
-  position: relative;
-  height: calc(var(--wordmark-size, 14vw) * 0.74);
-  overflow: hidden;
-  user-select: none;
-}
-
-.footer-wordmark__measure {
-  position: absolute;
-  top: 0;
-  left: 0;
-  visibility: hidden;
-  font-family: var(--font-display);
-  font-weight: var(--display-weight);
-  font-size: 100px;
-  letter-spacing: var(--tracking-display);
-  white-space: nowrap;
-}
-
-.footer-wordmark__rise {
-  position: relative;
-  font-size: var(--wordmark-size, 14vw);
-  transition:
-    transform var(--dur-long) var(--ease-out),
-    opacity var(--dur-long) var(--ease-out);
-}
-
-/* Hidden only once the script has armed it, so the wordmark is visible if scripting never runs. */
-.js .footer-wordmark__rise[data-reveal="pending"] {
-  opacity: 0;
-  transform: translateY(18%);
-}
-
-.footer-wordmark__letters {
-  display: block;
-  font-family: var(--font-display);
-  font-weight: var(--display-weight);
-  letter-spacing: var(--tracking-display);
-  line-height: 0.95;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.footer-wordmark__ink {
-  color: var(--color-muted);
-}
-
-.footer-wordmark__lit {
-  position: absolute;
-  inset: 0;
-  display: none;
-  opacity: 0;
-  color: var(--color-accent);
-  -webkit-mask-image: radial-gradient(15rem circle at var(--wx) var(--wy), var(--color-ink), transparent 70%);
-  mask-image: radial-gradient(15rem circle at var(--wx) var(--wy), var(--color-ink), transparent 70%);
-  transition: opacity var(--dur-long) var(--ease-out);
-}
-
-/* A paper-coloured veil fades both copies out toward the bottom edge. */
-.footer-wordmark::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to bottom, transparent 15%, var(--color-paper) 92%);
-  pointer-events: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .footer-wordmark__lit {
-    display: block;
-  }
-  .footer-wordmark:hover .footer-wordmark__lit {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .js .footer-wordmark__rise[data-reveal="pending"] {
-    opacity: 1;
-    transform: none;
-  }
-  .footer-wordmark__rise {
-    transition: none;
-  }
-  .footer-wordmark__lit {
-    display: none;
-  }
 }
 
 /* ---------- Page transition ---------- */
@@ -2275,17 +2063,15 @@ textarea.input {
 
 .flow-board {
   --u: calc(100cqw / var(--board-w, 1030));
-  --text-caption: calc(var(--u) * 12.5);
-  --text-label: calc(var(--u) * 14);
+  /* Small boards keep their text readable rather than scaling it down with the boxes. */
+  --text-caption: max(11px, calc(var(--u) * 12.5));
+  --text-label: max(11px, calc(var(--u) * 14));
   --space-2xs: calc(var(--u) * 4);
   --space-xs: calc(var(--u) * 7);
   --space-sm: calc(var(--u) * 11);
   --space-md: calc(var(--u) * 16);
   position: relative;
   width: 100%;
-  /* A dotted canvas, so the boxes and connectors read as laid out on a grid. */
-  background-image: radial-gradient(var(--color-rule) 1px, transparent 1.25px);
-  background-size: 20px 20px;
 }
 
 .flow-board .flow-node svg {
@@ -2465,14 +2251,9 @@ textarea.input {
   color: var(--color-accent);
 }
 
-/* Flap contracts: square corners and a bar along the top edge. */
+/* Flap contracts: square corners. */
 .flow-node[data-kind="flap"] {
   border-radius: 0;
-  border-top: 4px solid var(--color-ink-2);
-}
-
-.flow-node[data-kind="flap"][data-active="true"] {
-  border-top-color: var(--color-accent);
 }
 
 .flow-node[data-kind="flap"] .flow-node__disc {
@@ -2490,29 +2271,13 @@ textarea.input {
   border-radius: 0;
 }
 
-/* The launcher: a tall card with a frame of corner brackets, the one box the eye should find first. */
+/* The launcher: a tall card with a heavier frame, the one box the eye should find first. */
 .flow-node[data-kind="hub"] {
   gap: var(--space-xs);
   padding: var(--space-sm) var(--space-md);
   background: var(--color-paper-2);
   border: 2px solid var(--color-ink-2);
   border-radius: var(--radius-card);
-}
-
-.flow-node[data-kind="hub"]::before {
-  content: "";
-  position: absolute;
-  inset: 5px;
-  pointer-events: none;
-  background:
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) top left / 16px 2px no-repeat,
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) top left / 2px 16px no-repeat,
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) top right / 16px 2px no-repeat,
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) top right / 2px 16px no-repeat,
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) bottom left / 16px 2px no-repeat,
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) bottom left / 2px 16px no-repeat,
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) bottom right / 16px 2px no-repeat,
-    linear-gradient(var(--color-ink-2), var(--color-ink-2)) bottom right / 2px 16px no-repeat;
 }
 
 .flow-node[data-kind="hub"][data-active="true"] {
@@ -3145,7 +2910,6 @@ button.status-row {
 .status-row[data-state="now"] {
   background: var(--color-paper-3);
   color: var(--color-ink);
-  box-shadow: inset 3px 0 0 var(--color-accent);
 }
 
 .status-row[data-state="next"] {

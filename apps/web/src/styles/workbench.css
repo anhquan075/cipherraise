@@ -37,15 +37,14 @@
   }
 }
 
-/* ---------- Section: a numbered title and one line of what it is for ---------- */
+/* ---------- Section: a title and its fields ---------- */
 .wb-section {
   display: grid;
   gap: var(--space-lg);
-  padding: var(--space-lg) var(--space-xl) var(--space-xl);
+  padding: var(--space-lg) var(--space-xl);
   border: var(--rule-hair) solid var(--color-rule-2);
   border-radius: var(--radius-card);
   background: var(--surface-panel);
-  box-shadow: var(--shadow-card);
   color: var(--color-ink);
   min-width: 0;
 }
@@ -54,20 +53,6 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-md);
-}
-
-.wb-section__num {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2rem;
-  height: 2rem;
-  border: var(--rule-hair) solid var(--accent-border);
-  border-radius: var(--radius-card);
-  background: var(--accent-tint);
-  color: var(--color-accent);
-  font-size: var(--text-label);
-  font-weight: 500;
 }
 
 .wb-section__title {
@@ -347,7 +332,7 @@
 .pool-split__bar span { background: var(--color-ink-2); }
 .pool-split__bar span:first-child { background: var(--color-accent); }
 .pool-split__bar span:last-child:nth-child(n+3) {
-  background: repeating-linear-gradient(120deg, var(--color-ink-2) 0 3px, transparent 3px 6px);
+  background: var(--color-muted);
 }
 .pool-split .row-between > :first-child { color: var(--color-accent); }
 .asset-contracts summary {
@@ -514,15 +499,7 @@
 .token-preview {
   display: grid;
   gap: var(--space-sm);
-  padding: var(--space-md);
-  border-radius: var(--radius-card);
-  border: var(--rule-hair) solid var(--color-rule-2);
-  background: linear-gradient(155deg, color-mix(in oklab, var(--color-accent) 9%, var(--color-paper-2)), var(--color-paper));
   color: var(--color-ink);
-}
-
-.token-preview[data-target="fourmeme"] {
-  background: linear-gradient(155deg, color-mix(in oklab, var(--color-four) 10%, var(--color-paper-2)), var(--color-paper));
 }
 
 .token-preview__head {
@@ -612,13 +589,13 @@
   width: 100%;
   height: 100%;
   border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, color-mix(in oklab, var(--color-accent) 70%, var(--color-paper)), var(--color-accent));
+  background: var(--color-accent);
   transform-origin: left center;
   transition: transform var(--dur-med) var(--ease-out);
 }
 
 .token-preview[data-target="fourmeme"] .cap-gauge__min {
-  background: linear-gradient(90deg, color-mix(in oklab, var(--color-four) 65%, var(--color-paper)), var(--color-four));
+  background: var(--color-four);
 }
 
 .cap-gauge__marker {
@@ -679,10 +656,6 @@
 .vault-readout {
   display: grid;
   gap: var(--space-2xs);
-  padding: var(--space-md);
-  border-radius: var(--radius-card);
-  border: var(--rule-hair) solid color-mix(in oklab, var(--color-accent) 35%, var(--color-rule));
-  background: linear-gradient(160deg, color-mix(in oklab, var(--color-accent) 8%, var(--color-paper-2)), var(--color-paper));
   color: var(--color-ink);
 }
 
