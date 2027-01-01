@@ -171,6 +171,7 @@ test("an open raise says how long is left and gives the address to contribute at
   const address = flap(page).getByRole("textbox", { name: "Contribute on our site" });
   await expect(address).toHaveValue(`cipherraise.vercel.app/raise/${LAUNCHER}`, { timeout: 20_000 });
   await expect(address).toHaveAccessibleDescription(/Your browser encrypts the amount/);
+  expect(await address.evaluate(el => el.scrollWidth <= el.clientWidth), "the whole address fits on a desktop").toBe(true);
   await address.click();
   expect(await address.evaluate((el: HTMLInputElement) => el.selectionEnd! - el.selectionStart!)).toBe(`cipherraise.vercel.app/raise/${LAUNCHER}`.length);
   await expect(flap(page)).toContainText(/UTC \((1 day|2[34] hours) left\)/);

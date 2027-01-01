@@ -255,7 +255,7 @@ function SiteAddress({ label, hint, launcher }: { label: string; hint?: string; 
   return (
     <Field label={label} hint={hint}>
       {({ id, describedBy }) => (
-        <input id={id} readOnly value={`cipherraise.vercel.app/raise/${launcher}`} aria-describedby={describedBy} style={{ ...control, maxWidth: 580 }}
+        <input id={id} readOnly value={`cipherraise.vercel.app/raise/${launcher}`} aria-describedby={describedBy} style={{ ...control, maxWidth: 680 }}
           onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()} />
       )}
     </Field>
