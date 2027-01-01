@@ -14,6 +14,11 @@ Dividends go to the wallets that joined the raise, not to everyone who holds the
 
 `launcher` also runs on our own site at [cipherraise.vercel.app/flap](https://cipherraise.vercel.app/flap), which lends it a wallet the way Flap's page would ([`flap-host.ts`](../apps/web/src/lib/flap-host.ts)). There, on a local copy of BSC Testnet with the real contracts, we created a raise, closed it, opened refunds after the 7-day limit and took the refund. We also claimed on the launched raise below, after clearing one wallet's "already claimed" mark on that copy. We have not pressed "Launch the token" or the button that opens refunds after a stalled launch. The package has not run in Flap's own preview: a package that sends transactions needs Flap's newer Workbench.
 
+`cipherraise-dividends` runs at [cipherraise.vercel.app/flap/dividends](https://cipherraise.vercel.app/flap/dividends) in Flap's own toolkit, [`@flapsdk/vault-runtime`](https://www.npmjs.com/package/@flapsdk/vault-runtime) `0.1.58`. We rebuilt that package from Flap's public source at `e78b177` and its code is the same. Two things differ from Flap's site:
+
+- The toolkit looks tokens up in Flap's standard Portal, which does not list tokens from a pool launch. Our page asks the Pool Launch Portal for the vault instead. No Flap contract gives a risk status for it, so the panel says the status is missing.
+- The link to the raise page opens directly, because the visitor is already on our site.
+
 `cipherraise-dividends` and `vault-detail` are for the same page, so Flap can use only one of them.
 
 ## Build the ZIPs

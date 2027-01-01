@@ -21,6 +21,8 @@ const REFRESH_MS = 20_000;
 /** A node can answer from just before the claim, so look again before saying nothing was recorded. */
 const RECORD_READS = 5;
 const RECORD_WAIT_MS = 2_000;
+/** One past claim used slightly more gas than the node estimates, so ask for a fixed limit. Unused gas is not charged. */
+const CLAIM_GAS = 3_000_000n;
 
 const isZero = (value: string) => BigInt(value) === 0n;
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(() => resolve(), ms));
@@ -125,6 +127,7 @@ export default function CipherRaiseDividends(_props: VaultComponentProps) {
         abi: dividendVaultAbi,
         functionName: "claim",
         args: [],
+        gas: CLAIM_GAS,
       });
       setTxState("writing");
       const hash = await sdk.writeContract(simulation.request);

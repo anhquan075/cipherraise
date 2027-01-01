@@ -22,5 +22,30 @@
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "viem": "^2.58.13"
+  },
+  "pnpm": {
+    "packageExtensions": {
+      "@flapsdk/vault-runtime@0.1.58": {
+        "dependencies": {
+          "@radix-ui/react-slot": "1.2.4",
+          "class-variance-authority": "0.7.1",
+          "clsx": "2.1.1",
+          "decimal.js": "10.6.0",
+          "lucide-react": "^0.511.0",
+          "tailwind-merge": "2.6.1"
+        },
+        "peerDependenciesMeta": {
+          "@rainbow-me/rainbowkit": {
+            "optional": true
+          }
+        }
+      }
+    },
+    "peerDependencyRules": {
+      "allowedVersions": {
+        "@flapsdk/vault-runtime>react": "19",
+        "@flapsdk/vault-runtime>react-dom": "19"
+      }
+    }
   }
 }

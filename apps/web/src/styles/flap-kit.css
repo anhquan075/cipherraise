@@ -1,0 +1,53 @@
+/* The look of Flap's components, from https://github.com/flap-sh/flap-vault-component-template (MIT, Copyright 2026 Flap).
+   Everything here stays inside .flap-kit, so the rest of the site keeps its own look. */
+.flap-kit {
+  --background: 0 0% 0%;
+  --foreground: 0 0% 98%;
+  --card: 0 0% 100% / 0.04;
+  --card-foreground: 0 0% 98%;
+  --muted: 0 0% 100% / 0.06;
+  --muted-foreground: 240 5% 65%;
+  --border: 0 0% 100% / 0.1;
+  --input: 0 0% 100% / 0.12;
+  --ring: 220 100% 64%;
+  --primary: 220 100% 64%;
+  --primary-foreground: 210 20% 98%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 98%;
+  color: hsl(var(--foreground));
+}
+
+/* The parts of Tailwind's reset that Flap's components rely on. */
+.flap-kit *,
+.flap-kit ::before,
+.flap-kit ::after {
+  box-sizing: border-box;
+  border: 0 solid hsl(var(--border));
+}
+
+.flap-kit :where(h1, h2, h3, h4, p, dl, dd, pre) { margin: 0; }
+.flap-kit :where(h1, h2, h3, h4) { font-size: inherit; font-weight: inherit; }
+.flap-kit :where(a) { color: inherit; }
+.flap-kit :where(svg, img, video) { display: block; vertical-align: middle; }
+.flap-kit :where(button) { padding: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+
+@tailwind utilities;
+
+.flap-kit .ui20-connect-chamfer {
+  --ui20-chamfer-path: polygon(10px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 4px 100%, 0 calc(100% - 4px), 0 10px);
+  position: relative;
+  border: none !important;
+  background: var(--ui20-chamfer-border, #d0ff00) !important;
+  clip-path: var(--ui20-chamfer-path);
+}
+
+.flap-kit .ui20-connect-chamfer::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  background: var(--ui20-chamfer-bg, #000);
+  clip-path: var(--ui20-chamfer-path);
+  pointer-events: none;
+}
+
+.flap-kit .ui20-connect-chamfer > * { position: relative; z-index: 1; }

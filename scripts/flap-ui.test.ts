@@ -129,6 +129,18 @@ test("the dividend panel calls only functions our vault has, and claim is the on
   assert.deepEqual(sent, ["claim"]);
 });
 
+test("the dividend claim asks for more gas than any past claim used, because the node's own estimate can fall short", () => {
+  const limit = readPanel("Component.tsx").match(/const CLAIM_GAS = ([\d_]+)n;/)?.[1];
+  assert.ok(limit, "no fixed limit");
+  assert.ok(Number(limit.replaceAll("_", "")) >= 2_000_000);
+  assert.match(readPanel("Component.tsx"), /functionName: "claim",\s*args: \[\],\s*gas: CLAIM_GAS,/);
+});
+
+test("our site shows the dividend panel with the exact Flap toolkit version we compared with Flap's source", () => {
+  const { dependencies } = JSON.parse(readFileSync(new URL("../apps/web/package.json", import.meta.url), "utf8"));
+  assert.equal(dependencies["@flapsdk/vault-runtime"], "0.1.58");
+});
+
 test("the dividend panel has every message in both languages and uses each one", () => {
   const messages = JSON.parse(readPanel("i18n.json")) as Record<string, Record<string, string>>;
   assert.deepEqual(Object.keys(messages).sort(), ["en", "zh"]);
