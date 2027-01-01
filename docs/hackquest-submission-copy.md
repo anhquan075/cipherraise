@@ -29,7 +29,7 @@ Public presales leak who is bidding and how much, invite copy-trading and snipin
 ### 2. Flap Track (Pool Launch + Format-6 Vault UI)
 - **Live on BSC Testnet (97):** `ConfidentialCrowdLauncher` (`v3.3.0`), `CrowdTaxVault`, and all 4 `price-v0.1.0` contracts are deployed and **16/16 verified (`match`) on Sourcify**.
 - **Real Flap pool + encrypted dividends:** Run 23 launched CRDIV (`0x7eedc7d0Ff112Fe2D076FF1D00d59cE127F67777`) on Flap's testnet Portal, traded through the real Flap pool, synced trading tax via `syncRevenue()`, and distributed encrypted dividends (direct and EIP-712 relayed `claimToWithSig`).
-- **Official Format-6 `vault-detail` UI package:** Built with `flap-sh/flap-vault-component-template` (`1665d136`), passing `vault:check` (`0/0/0`), `vault:e2e` (`blocking: 0, warning: 0`, PC/iPad/H5 across all phases), `vault:package` (`packageFormatVersion: 6`, `artifactId: vaultui_cipherraise-crowd-tax-vault_01MB2TJNHJ3BVXT5ZHH9P1VCZX`), and `vault:verify-package`. ZIP committed at `flap-ui/vault-detail/dist/cipherraise-crowd-tax-vault.zip` (SHA-256 `39410c9bce6fa1172f203b9bf563bdbaa4dd8c4ea045ccc9b5b2c09b70630c59`).
+- **Official Format-6 `vault-detail` UI package:** Built with `flap-sh/flap-vault-component-template` (`e78b177`), passing `vault:check` (`0/0/0`), `vault:e2e` (`blocking: 0, warning: 0`, PC/iPad/H5 across all phases), `vault:package` (`packageFormatVersion: 6`, `artifactId: vaultui_cipherraise-crowd-tax-vault_01MB2TJNHJ3BVXT5ZHH9P1VCZX`), and `vault:verify-package`. ZIP committed at `flap-ui/vault-detail/dist/cipherraise-crowd-tax-vault.zip` (SHA-256 `7a5e5e1361700af690849684f247d8689914fab8a463755165581f9dcdb7c7af`).
 
 ### 3. Four.meme / OpenFour Track (Native Modules + Uniform Clearing Auction)
 - **Two OpenFour launchers:** `OpenFourCrowdLauncher` (`openfour-v1.5.0`, live on our Chain 97 OpenFour fork) and **`OpenFourPriceLauncher`** (`openfour-price-v0.1.0`, runtime `21,510 B`, 8-level encrypted clearing auction linked to `PriceLevels`).
@@ -73,6 +73,6 @@ Public presales leak who is bidding and how much, invite copy-trading and snipin
    - `pnpm exec tsx scripts/openfour-price-run.ts --send`
 3. **Run one real injected browser wallet flow (Run 29)** using MetaMask or Rabby on `https://cipherraise.vercel.app` and record the 2:45 demo video following the shot list above.
 4. **Send Flap UI packages** to Flap's developer group / Artifact Workbench:
-   - `flap-ui/vault-detail/dist/cipherraise-crowd-tax-vault.zip` (Format 6, SHA-256 `39410c9bce6fa1172f203b9bf563bdbaa4dd8c4ea045ccc9b5b2c09b70630c59`)
+   - `flap-ui/vault-detail/dist/cipherraise-crowd-tax-vault.zip` (Format 6, SHA-256 `7a5e5e1361700af690849684f247d8689914fab8a463755165581f9dcdb7c7af`)
    - `cipherraise-launcher-launcher.zip` (built from `flap-ui/launcher/`)
 5. **Submit / update HackQuest form** before **15 Jan 2027 23:59 UTC**, fixing the title typo **`CiperRaise` → `CipherRaise`**, pasting the copy above, and linking the new demo video + live `/judges` URL.

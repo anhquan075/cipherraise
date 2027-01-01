@@ -201,3 +201,9 @@ test("vault-detail Format-6 ZIP exists and matches SHA-256 recorded in README", 
   const readme = readVault("README.md");
   assert.match(readme, new RegExp(actual));
 });
+
+test("the sync panel is written for people who trade the token, without contract function names", () => {
+  const { en } = JSON.parse(readVault("i18n.json"));
+  const text = Object.values(en).join("\n");
+  assert.doesNotMatch(text, /\(\)|cQUOTE|accRevenue|1e9|EIP-712|permissionless|telemetry|RPC|fixture|6 dec|Simulation/i);
+});

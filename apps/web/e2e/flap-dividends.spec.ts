@@ -32,10 +32,12 @@ async function holdTransactions(page: Page) {
 test("the dividend panel shows the token's real public total with Flap's own components", async ({ page }) => {
   await page.goto("/flap/dividends");
   const flap = panel(page);
-  await expect(flap.getByRole("button", { name: "Claim dividends" })).toBeVisible({ timeout: 45_000 });
+  await expect(flap.getByRole("button", { name: "Connect wallet" })).toBeEnabled({ timeout: 45_000 });
   await expect(flap).toContainText(/Tax shared so far\s*[\d,.]+ test USD/i);
   await expect(flap).toContainText("Only wallets that joined the raise have a share");
-  await expect(flap.getByRole("button", { name: "Claim dividends" })).toBeDisabled();
+  // A button that cannot work yet is not shown. The one that is there leads to it.
+  await expect(flap.getByRole("button", { name: "Claim dividends" })).toHaveCount(0);
+  await expect(flap).toContainText("Connect the wallet you used in the raise");
   // Flap's own button: lime, with its cut corners.
   const button = flap.locator("[data-flap-ui=button]");
   await expect(button).toHaveCSS("text-transform", "uppercase");
@@ -47,7 +49,7 @@ test("the dividend panel shows the token's real public total with Flap's own com
 test("a claim from the panel sends the vault's own claim with a safe gas limit", async ({ page }) => {
   const sent = await holdTransactions(page);
   await page.goto("/flap/dividends");
-  await page.getByRole("button", { name: "Connect testnet" }).click();
+  await panel(page).getByRole("button", { name: "Connect wallet" }).click({ timeout: 45_000 });
   await page.getByRole("dialog", { name: "Connect wallet" }).getByRole("button", { name: "Use a temporary wallet" }).click();
   const claim = panel(page).getByRole("button", { name: "Claim dividends" });
   await expect(claim).toBeEnabled({ timeout: 45_000 });
@@ -60,6 +62,19 @@ test("a claim from the panel sends the vault's own claim with a safe gas limit",
   expect(decodeFunctionData({ abi: parseAbi(["function claim()"]), data: data! }).functionName).toBe("claim");
 });
 
+test("the launched raise leads to its dividends, and the dividends back to the raise", async ({ page }) => {
+  await page.goto(`/flap/${flapDemo.launcher}`);
+  await page.getByRole("link", { name: "See its dividends" }).click({ timeout: 45_000 });
+  await expect(page).toHaveURL(/\/flap\/dividends$/);
+  await expect(page.getByRole("link", { name: "See this raise" })).toHaveAttribute("href", `/raise/${flapDemo.launcher}`);
+});
+
+test("on a phone the page starts within the first screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/flap/${flapDemo.launcher}`);
+  await expect(panel(page).getByRole("heading", { name: "Launched" })).toBeInViewport({ ratio: 1, timeout: 45_000 });
+});
+
 test("the link to the amount stays on our site, without Flap's warning about leaving Flap", async ({ page }) => {
   await page.goto("/flap/dividends");
   await panel(page).getByRole("link", { name: "See your amount on CipherRaise" }).click({ timeout: 45_000 });
@@ -69,10 +84,10 @@ test("the link to the amount stays on our site, without Flap's warning about lea
 test("the panel speaks the languages it has and fits every width", async ({ page }, info) => {
   await page.goto("/flap/dividends");
   await expect(panel(page)).toContainText("Encrypted dividends", { timeout: 45_000 });
-  const languages = page.getByRole("group", { name: "Language" });
-  await expect(languages.getByRole("button")).toHaveText(["English", "中文"]);
-  for (const [language, title] of [["中文", "加密分红"], ["English", "Encrypted dividends"]] as const) {
-    await languages.getByRole("button", { name: language }).click();
+  const languages = page.getByRole("combobox", { name: "Language" });
+  await expect(languages.getByRole("option")).toHaveText(["English", "中文"]);
+  for (const [language, title] of [["zh", "加密分红"], ["en", "Encrypted dividends"]] as const) {
+    await languages.selectOption(language);
     await expect(panel(page)).toContainText(title);
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });

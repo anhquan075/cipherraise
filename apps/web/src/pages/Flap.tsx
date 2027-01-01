@@ -27,10 +27,12 @@ const FAILED_RAISE = "0xdb87B5CF961862c393E5a863410034Ff36234055";
 const VIEWS = [
   { label: "Create a raise", to: "/flap" },
   { label: "Open raise", to: `/flap/${open.launcher}` },
-  { label: "Launched raise", to: `/flap/${flapDemo.launcher}` },
-  { label: "Failed raise", to: `/flap/${FAILED_RAISE}` },
+  { label: "Launched", to: `/flap/${flapDemo.launcher}` },
+  { label: "Failed", to: `/flap/${FAILED_RAISE}` },
   { label: "Dividends", to: `/flap/${DIVIDENDS}` },
 ];
+
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** Runs the package we send to Flap, with this site lending it the wallet that Flap's page would. */
 export function Flap() {
@@ -73,6 +75,9 @@ export function Flap() {
       ? createFlapHost({ client, wallet, account, launcher, findSalt, onSent: setPendingHash })
       : { findSalt, encode: () => "", submit: async () => { throw new Error("connectWallet"); } }),
   };
+  // Flap allows no links out of a package, so the ways on to our own pages sit below it.
+  const onOurSite = dividends ? flapDemo.launcher : launcher;
+  const joinable = !!launcher && snapshot?.state === "0" && Number(snapshot.deadline) * 1000 > Date.now();
   const shownLanguage = dividends && !DIVIDEND_LANGUAGES.includes(language) ? "en" : language;
   const context = { identity: IDENTITY, locale: language };
 
@@ -91,14 +96,14 @@ export function Flap() {
       <div className="row-between flap-pages__bar">
         <nav className="row-wrap" aria-label="Pages">
           {VIEWS.map(({ label, to }) => (
-            <Link key={to} to={to} className="btn btn--secondary btn--sm" aria-current={to.toLowerCase() === `/flap${path ? `/${path}` : ""}`.toLowerCase() ? "page" : undefined}>{label}</Link>
+            <Link key={to} to={to} className="btn btn--secondary btn--sm" aria-current={same(to, `/flap${path ? `/${path}` : ""}`) ? "page" : undefined}>{label}</Link>
           ))}
         </nav>
-        <div className="row-wrap" role="group" aria-label="Language">
+        <select className="input flap-pages__language" aria-label="Language" value={shownLanguage} onChange={(event) => setLanguage(event.target.value as Language)}>
           {(dividends ? DIVIDEND_LANGUAGES : Object.keys(LANGUAGES) as Language[]).map((key) => (
-            <button key={key} type="button" lang={key} className="btn btn--ghost btn--sm" aria-pressed={key === shownLanguage} onClick={() => setLanguage(key)}>{LANGUAGES[key]}</button>
+            <option key={key} value={key} lang={key}>{LANGUAGES[key]}</option>
           ))}
-        </div>
+        </select>
       </div>
       <div data-testid="flap-page" lang={shownLanguage} key={path ?? "create"}>
         {dividends ? <Suspense fallback={<div className="page-loader" role="status">Loading the panel</div>}><FlapDividends locale={shownLanguage} /></Suspense>
@@ -106,6 +111,12 @@ export function Flap() {
           : isPending ? <div className="page-loader" role="status">Reading the raise</div>
           : <Launcher context={{ ...context, launcherAddress: launcher, snapshot }} messages={messages[language]} host={host} />}
       </div>
+      {onOurSite && (
+        <p className="row-wrap">
+          <Link to={`/raise/${onOurSite}`} className={`btn ${joinable ? "btn--primary" : "btn--secondary"}`}>{joinable ? "Contribute to this raise" : "See this raise"}</Link>
+          {launcher && same(launcher, flapDemo.launcher) && <Link to={`/flap/${DIVIDENDS}`} className="btn btn--secondary">See its dividends</Link>}
+        </p>
+      )}
     </div>
   );
 }

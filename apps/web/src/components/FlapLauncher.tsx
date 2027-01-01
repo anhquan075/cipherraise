@@ -36,10 +36,10 @@ export function FlapLauncher({ raise }: { raise: RaiseSnapshot }) {
         try {
           setDesc(JSON.parse(raw) as ParsedDescription);
         } catch {
-          setRawError("Unable to parse launcher.description() JSON");
+          setRawError("The raise's text for Flap could not be read.");
         }
       })
-      .catch((err) => setRawError(describeError(err, "Failed to load Flap launcher card")));
+      .catch((err) => setRawError(describeError(err, "The raise's text for Flap could not be loaded.")));
   }, [publicClient, raise.address]);
 
   const ratioPct =
@@ -63,21 +63,21 @@ export function FlapLauncher({ raise }: { raise: RaiseSnapshot }) {
   return (
     <div className="well--raised stack-md" data-testid="flap-launcher-card">
       <div className="row-between">
-        <h3>Flap Pool Launch card: {desc?.titleEn ?? `${raise.name} (${raise.symbol})`}</h3>
+        <h3>On Flap: {desc?.titleEn ?? `${raise.name} (${raise.symbol})`}</h3>
         <span className="seg-btn" aria-pressed="true">
           {RAISE_STATE_LABELS[raise.state] ?? "Active"}
         </span>
       </div>
 
-      <p className="lead">{desc?.summaryEn ?? "Individual contribution amounts stay encrypted via Zama FHE."}</p>
+      <p className="lead">{desc?.summaryEn ?? "Each contribution stays encrypted."}</p>
 
       <div className="stack-xs">
         <div className="hair-row">
-          <span className="label-txt">Minimum target raise</span>
+          <span className="label-txt">Minimum raise</span>
           <span className="num">{targetFormatted}</span>
         </div>
         <div className="hair-row">
-          <span className="label-txt">Seeded DEX pool ratio</span>
+          <span className="label-txt">Tokens set aside for trading</span>
           <span className="num">{ratioPct}</span>
         </div>
         {raise.state !== 2 && <>
@@ -96,15 +96,15 @@ export function FlapLauncher({ raise }: { raise: RaiseSnapshot }) {
           </div>
         </>}
         <div className="hair-row">
-          <span className="label-txt">Quote adapter / asset</span>
+          <span className="label-txt">Paid in</span>
           <span className="num">
-            {raise.quoteSymbol} ({raise.isNativeQuote ? "native BNB via WBNB" : "ERC-20"})
+            {raise.quoteSymbol}
           </span>
         </div>
         <div className="hair-row">
-          <span className="label-txt">Tax vault provenance</span>
+          <span className="label-txt">Dividend vault made by</span>
           <a href={addressUrl(raise.vaultFactory)} target="_blank" rel="noreferrer" className="accent-link num row-wrap">
-            <span>Factory {shortHex(raise.vaultFactory)}</span>
+            <span>Contract {shortHex(raise.vaultFactory)}</span>
             <ExternalLink size={12} aria-hidden="true" />
           </a>
         </div>

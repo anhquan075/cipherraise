@@ -26,7 +26,7 @@
     "links.seeAmount": "See your amount on CipherRaise",
     "links.vault": "Dividend vault",
     "risk.missing": "Risk status missing",
-    "risk.missingNotice": "Flap has not provided a contract risk status for this vault.",
+    "risk.missingNotice": "Flap has not provided a contract risk status for this vault. Check the vault address before you claim.",
     "risk.unverified": "Unverified",
     "risk.low": "Low risk",
     "risk.lowMedium": "Low-medium risk",
@@ -37,7 +37,8 @@
     "errors.wrongNetwork": "Your wallet is on another network. Switch to BSC Testnet to claim.",
     "errors.insufficientFunds": "This wallet needs more test BNB to pay for gas.",
     "errors.refused": "The vault refused this claim. Nothing was paid out.",
-    "errors.unknown": "The claim did not finish. Check your wallet's recent transactions before you try again."
+    "errors.unknown": "The claim did not finish. Check your wallet's recent transactions before you try again.",
+    "actions.connect": "Connect wallet"
   },
   "zh": {
     "title": "加密分红",
@@ -66,7 +67,7 @@
     "links.seeAmount": "在 CipherRaise 查看你的金额",
     "links.vault": "分红金库",
     "risk.missing": "缺少风险状态",
-    "risk.missingNotice": "Flap 尚未提供此金库的合约风险状态。",
+    "risk.missingNotice": "Flap 尚未提供此金库的合约风险状态。领取前请核对金库地址。",
     "risk.unverified": "未验证",
     "risk.low": "低风险",
     "risk.lowMedium": "中低风险",
@@ -77,6 +78,7 @@
     "errors.wrongNetwork": "你的钱包在其他网络上。请切换到 BSC 测试网再领取。",
     "errors.insufficientFunds": "此钱包需要更多测试 BNB 来支付 Gas。",
     "errors.refused": "金库拒绝了这次领取，没有支付任何款项。",
-    "errors.unknown": "领取未完成。再次尝试前，请先查看钱包的近期交易。"
+    "errors.unknown": "领取未完成。再次尝试前，请先查看钱包的近期交易。",
+    "actions.connect": "连接钱包"
   }
 }

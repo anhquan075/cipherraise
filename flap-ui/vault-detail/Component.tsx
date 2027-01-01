@@ -35,7 +35,6 @@ interface VaultTelemetry {
   cQuote: Address;
   revealedTotal: bigint;
   totalRevenueSynced: bigint;
-  accRevenuePerUnit: bigint;
   vaultVersion: string;
   pendingUnderlying: bigint | null;
   quoteDecimals: number;
@@ -77,7 +76,7 @@ export default function CipherraiseCrowdTaxVault(_props: VaultComponentProps) {
             : riskLevel === 0
               ? t("states.riskUnverified")
               : t("states.riskMissing");
-  const riskTone = riskLevel === null || riskLevel === 0 || riskLevel >= 4 ? "danger" : riskLevel >= 3 ? "warning" : "success";
+  const riskTone = riskLevel !== null && riskLevel >= 4 ? "danger" : riskLevel === null || riskLevel === 0 || riskLevel === 3 ? "warning" : "success";
 
   const txErrorMessages = useMemo(
     () => ({
@@ -98,7 +97,6 @@ export default function CipherraiseCrowdTaxVault(_props: VaultComponentProps) {
       cQuote: context.tokenAddress,
       revealedTotal: 2_500_000_000n,
       totalRevenueSynced: 48_250_000n,
-      accRevenuePerUnit: 19_300_000n,
       vaultVersion: "v2.1.1",
       pendingUnderlying: null,
       quoteDecimals: 18,
@@ -115,7 +113,7 @@ export default function CipherraiseCrowdTaxVault(_props: VaultComponentProps) {
     }
     setLoading(true);
     try {
-      const [launcher, quoteToken, cQuote, revealedTotal, totalRevenueSynced, accRevenuePerUnit, vaultVersion] =
+      const [launcher, quoteToken, cQuote, revealedTotal, totalRevenueSynced, vaultVersion] =
         await Promise.all([
           sdk.readContract<Address>({
             contract: "vault",
@@ -146,12 +144,6 @@ export default function CipherraiseCrowdTaxVault(_props: VaultComponentProps) {
             address: context.vaultAddress,
             abi: crowdTaxVaultAbi,
             functionName: "totalRevenueSynced",
-          }),
-          sdk.readContract<bigint>({
-            contract: "vault",
-            address: context.vaultAddress,
-            abi: crowdTaxVaultAbi,
-            functionName: "accRevenuePerUnit",
           }),
           sdk.readContract<string>({
             contract: "vault",
@@ -189,7 +181,6 @@ export default function CipherraiseCrowdTaxVault(_props: VaultComponentProps) {
         cQuote,
         revealedTotal,
         totalRevenueSynced,
-        accRevenuePerUnit,
         vaultVersion,
         pendingUnderlying,
         quoteDecimals,
@@ -278,7 +269,6 @@ export default function CipherraiseCrowdTaxVault(_props: VaultComponentProps) {
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <StatusBadge tone={riskTone}>{riskLabel}</StatusBadge>
-              <StatusBadge tone="neutral">{marketPhaseLabel}</StatusBadge>
             </div>
           </div>
         </CardHeader>
@@ -292,12 +282,12 @@ export default function CipherraiseCrowdTaxVault(_props: VaultComponentProps) {
               hint={t("labels.hostRisk")}
               tone={riskTone === "success" ? "success" : "warning"}
             />
-            <Metric label={t("labels.chain")} value={String(context.chainId)} hint={t("labels.runtimeChain")} tone="primary" />
-            <Metric label={t("labels.marketPhase")} value={marketPhaseLabel} hint={host.renderSurface} />
+            <Metric label={t("labels.chain")} value={sdk.wallet.requiredChainLabel} hint={t("labels.runtimeChain")} tone="primary" />
+            <Metric label={t("labels.marketPhase")} value={marketPhaseLabel} hint={t("labels.marketPhaseHint")} />
           </div>
 
           {riskLevel === null ? (
-            <Alert tone="danger">
+            <Alert tone="warning">
               <div className="flex items-start gap-2">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{t("notices.riskMissing")}</span>
@@ -315,27 +305,27 @@ export default function CipherraiseCrowdTaxVault(_props: VaultComponentProps) {
             <div className="mt-3 flex items-stretch gap-1.5 sm:gap-2">
               <div className="min-w-0 flex-1 rounded-[10px] border border-white/10 bg-white/[0.03] px-2 py-2 text-center">
                 <div className="truncate text-xs font-semibold text-[#eaf1f8]">{t("flow.taxes")}</div>
-                <div className="mt-0.5 truncate text-[10px] text-[#7c8899]">{t("flow.taxesDetail")}</div>
+                <div className="mt-0.5 break-words text-[11px] leading-4 text-[#7c8899]">{t("flow.taxesDetail")}</div>
               </div>
               <div className="grid place-items-center text-[#4c8dff]">
                 <ArrowRight className="h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1 rounded-[10px] border border-white/10 bg-white/[0.03] px-2 py-2 text-center">
                 <div className="truncate text-xs font-semibold text-[#eaf1f8]">{t("flow.wrap")}</div>
-                <div className="mt-0.5 truncate text-[10px] text-[#7c8899]">{t("flow.wrapDetail")}</div>
+                <div className="mt-0.5 break-words text-[11px] leading-4 text-[#7c8899]">{t("flow.wrapDetail")}</div>
               </div>
               <div className="grid place-items-center text-[#4c8dff]">
                 <ArrowRight className="h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1 rounded-[10px] border border-white/10 bg-white/[0.03] px-2 py-2 text-center">
                 <div className="truncate text-xs font-semibold text-[#eaf1f8]">{t("flow.claim")}</div>
-                <div className="mt-0.5 truncate text-[10px] text-[#7c8899]">{t("flow.claimDetail")}</div>
+                <div className="mt-0.5 break-words text-[11px] leading-4 text-[#7c8899]">{t("flow.claimDetail")}</div>
               </div>
             </div>
             <p className="mt-3 text-xs leading-5 text-[#7c8899] sm:text-sm">{t("flow.description")}</p>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-3">
             <DetailTile
               icon={<Activity className="h-4 w-4" />}
               label={t("labels.totalSynced")}
@@ -348,13 +338,6 @@ export default function CipherraiseCrowdTaxVault(_props: VaultComponentProps) {
               label={t("labels.pendingTax")}
               value={loading && !telemetry ? t("states.loading") : pendingFormatted}
               detail={t("labels.pendingTaxHint")}
-              tone="muted"
-            />
-            <DetailTile
-              icon={<Activity className="h-4 w-4" />}
-              label={t("labels.accPerUnit")}
-              value={telemetry ? telemetry.accRevenuePerUnit.toString() : t("states.unavailable")}
-              detail={t("labels.accPerUnitHint")}
               tone="muted"
             />
             <DetailTile
@@ -415,7 +398,11 @@ export default function CipherraiseCrowdTaxVault(_props: VaultComponentProps) {
                   <RefreshCcw className="h-4 w-4" />
                   {t("actions.refresh")}
                 </Button>
-                {sdk.wallet.isWrongNetwork && context.userAddress ? (
+                {!context.userAddress && !previewFixture ? (
+                  <Button type="button" onClick={() => sdk.wallet.connect()} className="h-10 rounded-xl">
+                    {t("actions.connect")}
+                  </Button>
+                ) : sdk.wallet.isWrongNetwork && context.userAddress ? (
                   <Button type="button" onClick={() => void sdk.wallet.switchChain()} className="h-10 rounded-xl">
                     {t("actions.switchNetwork")}
                   </Button>

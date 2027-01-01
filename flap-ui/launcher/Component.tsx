@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 type Messages = Record<string, string>;
 type AbiParameter = { name: string; type: string; components?: readonly AbiParameter[] };
@@ -113,8 +113,11 @@ const text: CSSProperties = { margin: 0, maxWidth: "60ch" };
 const quiet: CSSProperties = { ...text, color: "#B9B4A9", fontSize: 14 };
 const wrong: CSSProperties = { ...text, color: "#FF9C8F", fontSize: 14 };
 const columns: CSSProperties = { display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))" };
+/** Room for a label, and for a header that stays on screen, when the page moves to a field or a title. */
+const landing: CSSProperties = { scrollMarginTop: 96 };
+const heading: CSSProperties = { ...landing, margin: 0, outline: "none" };
 const control: CSSProperties = {
-  boxSizing: "border-box", width: "100%", minWidth: 0, minHeight: 44, padding: "8px 12px", border: "1px solid #7C786F",
+  ...landing, boxSizing: "border-box", width: "100%", minWidth: 0, minHeight: 44, padding: "8px 12px", border: "1px solid #7C786F",
   borderRadius: 6, background: "#1C1A17", color: "inherit", font: "inherit", fontSize: 16,
 };
 
@@ -127,6 +130,22 @@ function amount(units: string, unit: string) {
   const whole = digits.slice(0, -6).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const fraction = digits.slice(-6).replace(/0+$/, "");
   return `${whole}${fraction ? `.${fraction}` : ""}${unit ? ` ${unit}` : ""}`;
+}
+
+/** A total for reading. It is cut, never rounded up, so it cannot say more than was raised. */
+function shortAmount(units: string, unit: string) {
+  const dropped = unit === "tBNB" ? 2 : 4;
+  return amount(units.length > dropped ? units.slice(0, -dropped) + "0".repeat(dropped) : units, unit);
+}
+
+/** "3 days", in the reader's language. */
+function duration(count: number, unit: "minute" | "hour" | "day", locale: string) {
+  return Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(count);
+}
+function timeLeft(seconds: number, locale: string) {
+  if (seconds >= 2 * 86_400) return duration(Math.floor(seconds / 86_400), "day", locale);
+  if (seconds >= 2 * 3_600) return duration(Math.floor(seconds / 3_600), "hour", locale);
+  return duration(Math.max(1, Math.floor(seconds / 60)), "minute", locale);
 }
 
 /** "3.5" becomes 3500000n. Null when it is not an amount above zero that the contract can hold. */
@@ -231,8 +250,21 @@ function Outcome({ receipt, messages, busy, onCheck }: { receipt: Receipt | null
   );
 }
 
+/** Flap allows no outside links in a package, so the address is there to copy: one click selects all of it. */
+function SiteAddress({ label, hint, launcher }: { label: string; hint?: string; launcher: string }) {
+  return (
+    <Field label={label} hint={hint}>
+      {({ id, describedBy }) => (
+        <input id={id} readOnly value={`cipherraise.vercel.app/raise/${launcher}`} aria-describedby={describedBy} style={{ ...control, maxWidth: 580 }}
+          onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()} />
+      )}
+    </Field>
+  );
+}
+
 type Unit = "minutes" | "hours" | "days";
 const SECONDS: Record<Unit, number> = { minutes: 60, hours: 3_600, days: 86_400 };
+const UNITS = { minutes: "minute", hours: "hour", days: "day" } as const;
 const blank = {
   name: "", symbol: "", currency: "USD" as keyof typeof CURRENCIES, length: "24", unit: "hours" as Unit,
   minRaise: CURRENCIES.USD.minRaise, hardCap: CURRENCIES.USD.hardCap, walletCap: CURRENCIES.USD.walletCap,
@@ -245,8 +277,10 @@ function readForm(form: Form, messages: Messages) {
   const problems: Partial<Record<keyof Form, string>> = {};
   const name = form.name.trim();
   const symbol = form.symbol.trim();
-  if (!name || byteLength(name) > MAX_NAME_LENGTH) problems.name = messages.nameRule;
-  if (!symbol || byteLength(symbol) > MAX_SYMBOL_LENGTH) problems.symbol = messages.symbolRule;
+  if (!name) problems.name = messages.nameMissing;
+  else if (byteLength(name) > MAX_NAME_LENGTH) problems.name = messages.nameRule;
+  if (!symbol) problems.symbol = messages.symbolMissing;
+  else if (byteLength(symbol) > MAX_SYMBOL_LENGTH) problems.symbol = messages.symbolRule;
 
   const minRaise = units(form.minRaise);
   const hardCap = units(form.hardCap);
@@ -288,6 +322,16 @@ export function LauncherConfig({ context, messages, host }: ConfigProps) {
   const [prepared, setPrepared] = useState<{ configuration: string; valueWei: string } | null>(null);
   const [sent, setSent] = useState<{ account: string; receipt: Receipt } | null>(null);
   const { busy, error, setError, run } = useTask(messages);
+  const box = useRef<HTMLElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  /** Goes up by one at each press of Review or Edit, so the page moves to what changed even if the same thing is wrong again. */
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (!step) return;
+    const fields = Array.from(box.current?.querySelectorAll<HTMLElement>('[aria-invalid="true"]') ?? []);
+    for (const field of fields) field.closest("details")?.setAttribute("open", "");
+    (fields[0] ?? title.current)?.focus();
+  }, [step]);
 
   const { problems, values } = readForm(form, messages);
   const shown = tried ? problems : {};
@@ -322,6 +366,7 @@ export function LauncherConfig({ context, messages, host }: ConfigProps) {
 
   function review() {
     setTried(true);
+    setStep(current => current + 1);
     if (!values) { setError(messages.fixFields); return; }
     setError(null);
     setReviewing(true);
@@ -349,7 +394,7 @@ export function LauncherConfig({ context, messages, host }: ConfigProps) {
     }, messages.noReceipt);
   }
 
-  const field = (key: "name" | "symbol" | "minRaise" | "hardCap" | "walletCap" | "length" | "minWallets" | "auditor" | "share" | "vestingDays",
+  const field = (key: "name" | "symbol" | "minRaise" | "hardCap" | "walletCap" | "minWallets" | "auditor" | "share" | "vestingDays",
     label: string, hint?: string, numeric = true) => (
     <Field label={label} hint={hint} problem={shown[key]}>
       {({ id, describedBy, invalid }) => (
@@ -360,10 +405,10 @@ export function LauncherConfig({ context, messages, host }: ConfigProps) {
   );
 
   return (
-    <section style={shell} aria-label={messages.createTitle}>
+    <section ref={box} style={shell} aria-label={messages.createTitle}>
       <div style={{ display: "grid", gap: 8 }}>
-        <h2 style={{ margin: 0 }}>{messages.createTitle}</h2>
-        <p style={text}>{messages.summary}</p>
+        <h2 ref={title} tabIndex={-1} style={heading}>{created ? messages.createdTitle : reviewing ? messages.reviewTitle : messages.createTitle}</h2>
+        <p style={text}>{created ? messages.createdNote : reviewing ? messages.reviewNote : messages.summary}</p>
       </div>
 
       {!reviewing && (
@@ -391,16 +436,19 @@ export function LauncherConfig({ context, messages, host }: ConfigProps) {
           </div>
           <div style={columns}>
             {field("minWallets", messages.wallets, form.minWallets.trim() === "0" ? messages.noCrowd : messages.crowdHint)}
-            {field("length", messages.length)}
-            <Field label={messages.unit}>
-              {({ id }) => (
-                <select id={id} value={form.unit} style={control} onChange={event => edit({ unit: event.target.value as Unit })}>
-                  {(["minutes", "hours", "days"] as const).map(unit => <option key={unit} value={unit}>{unitNames[unit]}</option>)}
-                </select>
+            <Field label={messages.length} problem={shown.length}>
+              {({ id, describedBy, invalid }) => (
+                <div style={{ display: "grid", gap: 8, gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.4fr)" }}>
+                  <input id={id} value={form.length} autoComplete="off" inputMode="numeric" aria-describedby={describedBy} aria-invalid={invalid}
+                    style={control} onChange={event => edit({ length: event.target.value })} />
+                  <select aria-label={messages.unit} value={form.unit} style={control} onChange={event => edit({ unit: event.target.value as Unit })}>
+                    {(["minutes", "hours", "days"] as const).map(unit => <option key={unit} value={unit}>{unitNames[unit]}</option>)}
+                  </select>
+                </div>
               )}
             </Field>
           </div>
-          <details open={!!(shown.auditor || shown.share || shown.vestingDays) || undefined} style={{ borderTop: line, paddingTop: 12 }}>
+          <details style={{ borderTop: line, paddingTop: 12 }}>
             <summary style={{ cursor: "pointer", fontWeight: 600, minHeight: 32 }}>{messages.optional}</summary>
             <div style={{ ...columns, marginTop: 12 }}>
               {field("auditor", messages.auditor, messages.auditorHint, false)}
@@ -418,9 +466,10 @@ export function LauncherConfig({ context, messages, host }: ConfigProps) {
           <Row name={messages.maximum}>{amount(values.hardCap.toString(), form.currency)}</Row>
           <Row name={messages.perWallet}>{amount(values.walletCap.toString(), form.currency)}</Row>
           <Row name={messages.wallets}>{values.minContributors || messages.none}</Row>
-          <Row name={messages.length}>{Number(form.length)} {unitNames[form.unit]}</Row>
+          <Row name={messages.length}>{duration(Number(form.length), UNITS[form.unit], context.locale)}</Row>
           <Row name={messages.auditor}>{values.auditor === ZERO_ADDRESS ? messages.none : <code>{values.auditor}</code>}</Row>
-          <Row name={messages.share}>{values.creatorBps ? `${values.creatorBps / 100}% · ${values.vestingDuration / 86_400} ${messages.days}` : messages.none}</Row>
+          <Row name={messages.creatorShare}>{!values.creatorBps ? messages.none : messages.shareOver
+            .replace("{share}", `${values.creatorBps / 100}%`).replace("{time}", duration(values.vestingDuration / 86_400, "day", context.locale))}</Row>
           {prepared && <Row name={messages.fee}>{amount((BigInt(prepared.valueWei) / 1_000_000_000_000n).toString(), "tBNB")}</Row>}
         </dl>
       )}
@@ -438,7 +487,7 @@ export function LauncherConfig({ context, messages, host }: ConfigProps) {
               : prepared ? <Button main disabled={busy} onClick={create}>{busy ? messages.confirmInWallet : messages.create}</Button>
                 : <Button main disabled={busy} onClick={prepare}>{busy ? messages.preparing : messages.prepare}</Button>
         )}
-        {!waiting && !created && reviewing && <Button disabled={busy} onClick={() => { setReviewing(false); setPrepared(null); setError(null); }}>{messages.edit}</Button>}
+        {!waiting && !created && reviewing && <Button disabled={busy} onClick={() => { setReviewing(false); setPrepared(null); setError(null); setStep(current => current + 1); }}>{messages.edit}</Button>}
       </div>
       <p style={quiet}>{messages.publicNote}</p>
     </section>
@@ -465,15 +514,22 @@ export function Launcher({ context, messages, host }: LauncherProps) {
     : state === "4" ? messages.launched
     : state === "2" ? messages.refunding
     : messages.unknown;
+  const next = state === "0" ? (ended ? messages.nextEnded : messages.nextOpen)
+    : state === "1" || state === "5" ? messages.nextClosing
+    : state === "3" ? messages.nextLaunching
+    : state === "4" ? messages.nextLaunched
+    : state === "2" ? messages.nextRefunding
+    : null;
   // The launcher writes the total only after both minimums are met. A failed raise leaves zero here.
   const opened = (state === "3" || state === "4" || state === "2") && typeof total === "string" && total !== "0";
-  const totalText = opened ? show(total)
+  const totalText = opened ? shortAmount(total, unit)
     : state === "2" ? messages.neverOpened
     : typeof state === "string" ? messages.encrypted
     : messages.unknown;
   const deadline = typeof snapshot?.deadline === "string"
     ? Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(Number(snapshot.deadline) * 1000)
     : null;
+  const left = state === "0" && !ended && deadline ? timeLeft(Number(snapshot?.deadline) - now, locale) : null;
   const token = isAddress(snapshot?.token) ? snapshot.token : null;
 
   const wallet = host?.wallet;
@@ -505,7 +561,9 @@ export function Launcher({ context, messages, host }: LauncherProps) {
   const offered = ACTIONS.filter(action => possible[action] && action !== justDone);
   const chosen = asked && offered.includes(asked) ? asked : null;
   const settled = state === "2" || state === "4";
-  const own = !account || !settled || !snapshot ? null
+  const own = !snapshot ? null
+    : !account ? (settled && canSend ? messages.connectJoined : null)
+    : !settled ? (joined ? messages.hasJoined : null)
     : snapshot.joined === false ? messages.notJoined
     : state === "4" && snapshot.claimed ? messages.hasClaimed
     : state === "2" && snapshot.refunded ? messages.hasRefund
@@ -546,16 +604,45 @@ export function Launcher({ context, messages, host }: LauncherProps) {
     );
   }
 
+  const mayConnect = canSend && (settled || offered.length > 0);
+  const contributing = state === "0" && !ended;
+  const actionNeeded = mayConnect && (!account || wrongChain || (!waiting && offered.length > 0));
+
   return (
     <section style={shell} aria-label={messages.title}>
       <div style={{ display: "grid", gap: 8 }}>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: "4px 16px" }}>
-          <h2 style={{ margin: 0 }}>{messages.title}</h2>
-          <strong style={{ color: gold }}>{stage}</strong>
-        </div>
-        <p style={text}>{messages.summary}</p>
+        <p style={quiet}>{messages.title} <span title={launcherAddress}>{launcherAddress.slice(0, 6)}…{launcherAddress.slice(-4)}</span></p>
+        <h2 style={{ ...heading, color: gold }}>{stage}</h2>
+        {next && <p style={text}>{next}</p>}
       </div>
       {!snapshot && <p role="status" style={text}>{messages.readFailed}</p>}
+
+      {own && <p role="status" style={text}>{own}</p>}
+      {chosen && <p style={text}>{effects[chosen]}</p>}
+      {error && <p role="alert" style={wrong}>{error}</p>}
+      <Outcome receipt={receipt} messages={messages} busy={busy} onCheck={host?.checkReceipt ? check : undefined} />
+
+      {(actionNeeded || (token && host?.redirect)) && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+          {mayConnect && !account && <Button main onClick={() => wallet.connect()}>{messages.connect}</Button>}
+          {mayConnect && account && wrongChain && (
+            <Button main disabled={busy} onClick={() => void run(() => wallet.switchChain(), messages.walletUnavailable)}>{messages.switchNetwork}</Button>
+          )}
+          {canSend && account && !wrongChain && !waiting && (chosen ? (
+            <>
+              <Button main disabled={busy} onClick={confirm}>{busy ? messages.confirmInWallet : messages.confirm}</Button>
+              <Button disabled={busy} onClick={() => setAsked(null)}>{messages.back}</Button>
+            </>
+          ) : offered.map((action, index) => (
+            <Button key={action} main={index === 0} onClick={() => { setError(null); setAsked(action); }}>{labels[action]}</Button>
+          )))}
+          {token && host?.redirect && (
+            <Button main={!actionNeeded && !waiting} onClick={() => { if (!host?.redirect?.(`/bnb-testnet/${token.toLowerCase()}`)) setError(messages.noTokenPage); }}>{messages.openToken}</Button>
+          )}
+        </div>
+      )}
+
+      {contributing && <SiteAddress label={messages.contribute} hint={messages.join} launcher={launcherAddress} />}
 
       <dl style={{ margin: 0 }}>
         <Row name={messages.total}>{totalText}</Row>
@@ -563,36 +650,12 @@ export function Launcher({ context, messages, host }: LauncherProps) {
         <Row name={messages.maximum}>{show(snapshot?.hardCap)}</Row>
         <Row name={messages.perWallet}>{show(snapshot?.walletCap)}</Row>
         <Row name={messages.wallets}>{snapshot?.minWallets === "0" ? messages.none : snapshot?.minWallets ?? messages.unknown}</Row>
-        <Row name={messages.deadline}>{deadline ? `${deadline} UTC` : messages.unknown}</Row>
+        <Row name={messages.deadline}>{deadline ? `${deadline} UTC${left ? ` (${messages.left.replace("{time}", left)})` : ""}` : messages.unknown}</Row>
         {token && <Row name={messages.token}><code>{token}</code></Row>}
       </dl>
 
-      {own && <p role="status" style={text}>{own}</p>}
-      {chosen && <p style={text}>{effects[chosen]}</p>}
-      {error && <p role="alert" style={wrong}>{error}</p>}
-      <Outcome receipt={receipt} messages={messages} busy={busy} onCheck={host?.checkReceipt ? check : undefined} />
-
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-        {canSend && !account && (settled || offered.length > 0) && <Button main onClick={() => wallet.connect()}>{messages.connect}</Button>}
-        {canSend && account && wrongChain && (settled || offered.length > 0) && (
-          <Button main disabled={busy} onClick={() => void run(() => wallet.switchChain(), messages.walletUnavailable)}>{messages.switchNetwork}</Button>
-        )}
-        {canSend && account && !wrongChain && !waiting && (chosen ? (
-          <>
-            <Button main disabled={busy} onClick={confirm}>{busy ? messages.confirmInWallet : messages.confirm}</Button>
-            <Button disabled={busy} onClick={() => setAsked(null)}>{messages.back}</Button>
-          </>
-        ) : offered.map((action, index) => (
-          <Button key={action} main={index === 0} onClick={() => { setError(null); setAsked(action); }}>{labels[action]}</Button>
-        )))}
-        {token && host?.redirect && <Button onClick={() => { if (!host?.redirect?.(`/bnb-testnet/${token.toLowerCase()}`)) setError(messages.noTokenPage); }}>{messages.openToken}</Button>}
-        {host?.refresh && <Button onClick={() => host?.refresh?.()}>{messages.refresh}</Button>}
-      </div>
-
-      <p style={text}>
-        {state === "0" && !ended ? messages.join : settled ? messages.manage : messages.follow}{" "}
-        <code style={{ overflowWrap: "anywhere" }}>cipherraise.vercel.app/raise/{launcherAddress}</code>
-      </p>
+      {!contributing && <SiteAddress label={settled ? messages.manage : messages.follow} hint={messages.copyHint} launcher={launcherAddress} />}
+      {host?.refresh && <div><Button onClick={() => host?.refresh?.()}>{messages.refresh}</Button></div>}
       <p style={quiet}>{messages.publicNote}</p>
     </section>
   );

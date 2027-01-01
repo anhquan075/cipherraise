@@ -54,7 +54,8 @@ export default function CipherRaiseDividends(_props: VaultComponentProps) {
             : riskLevel === null
               ? t("risk.missing")
               : t("risk.high");
-  const riskTone = riskLevel === null || riskLevel === 0 || riskLevel >= 4 ? "danger" : riskLevel >= 3 ? "warning" : "success";
+  // A missing or unverified status calls for care. Red is for a contract that Flap has marked as high risk.
+  const riskTone = riskLevel !== null && riskLevel >= 4 ? "danger" : riskLevel === null || riskLevel === 0 || riskLevel === 3 ? "warning" : "success";
 
   const errorMessages = useMemo(
     () => ({
@@ -178,7 +179,7 @@ export default function CipherRaiseDividends(_props: VaultComponentProps) {
       </CardHeader>
 
       <CardContent className="space-y-4 p-4 pt-0 sm:p-5 sm:pt-0">
-        {riskLevel === null ? <Alert tone="danger">{t("risk.missingNotice")}</Alert> : null}
+        {riskLevel === null ? <Alert tone="warning">{t("risk.missingNotice")}</Alert> : null}
         {readFailed ? <Alert tone="warning">{t("errors.readFailed")}</Alert> : null}
 
         <div className="grid gap-2 sm:grid-cols-2">
@@ -198,7 +199,14 @@ export default function CipherRaiseDividends(_props: VaultComponentProps) {
         <div className="space-y-3">
           <p className="max-w-[62ch] text-sm leading-6 text-[#d4d8dc]">{claimedBefore ? t("notices.claimedBefore") : t("notices.whoHasShare")}</p>
           {facts?.shared === 0n ? <p className="max-w-[62ch] text-sm leading-6 text-[#F5BD48]">{t("notices.noTaxYet")}</p> : null}
-          {wrongNetwork ? (
+          {!wallet ? (
+            <>
+              <p className="text-sm text-[#d4d8dc]">{t("states.connectWallet")}</p>
+              <Button className="w-full sm:w-auto" data-connect-wallet="" onClick={() => sdk.wallet.connect()}>
+                {t("actions.connect")}
+              </Button>
+            </>
+          ) : wrongNetwork ? (
             <Button
               className="w-full sm:w-auto"
               loading={sdk.wallet.isSwitchingChain}
@@ -212,12 +220,11 @@ export default function CipherRaiseDividends(_props: VaultComponentProps) {
               state={txState}
               idleLabel={claimLabel}
               onClick={() => void claim()}
-              disabled={!wallet || !actionsAvailable || !facts || busy}
+              disabled={!actionsAvailable || !facts || busy}
             >
               {busy ? busyLabel : claimLabel}
             </TxButton>
           )}
-          {!wallet ? <p className="text-sm text-[#a9b0b8]">{t("states.connectWallet")}</p> : null}
           {wrongNetwork ? <p className="text-sm text-[#a9b0b8]">{t("errors.wrongNetwork")}</p> : null}
           <div aria-live="polite" className="space-y-3">
             {error ? <Alert tone="danger">{error}</Alert> : null}

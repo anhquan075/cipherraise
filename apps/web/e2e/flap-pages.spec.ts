@@ -83,15 +83,17 @@ test("a raise created on the Flap form reaches Flap's Portal with every setting 
   await form.getByLabel("Auditor wallet").fill(`0x${"d".repeat(40)}`);
   await form.getByLabel("Creator share (%)").fill("12.5");
   await form.getByRole("button", { name: "Review" }).click();
+  await expect(form.getByRole("heading", { name: "Check your raise" })).toBeFocused();
   await expect(form).toContainText("Quiet Crowd (QUIET)");
   await expect(form).toContainText("3,000.5 USD");
-  await expect(form).toContainText("12.5% · 365 days");
+  await expect(form).toContainText("12.5%, released over 365 days");
   await connect(page);
   await form.getByRole("button", { name: "Prepare token address" }).click();
   await expect(form).toContainText("0.005 tBNB", { timeout: 30_000 });
   expect(sent).toEqual([]);
   await form.getByRole("button", { name: "Create raise" }).click();
   await expect(form.getByRole("status")).toContainText("Done");
+  await expect(form.getByRole("heading", { name: "Your raise is open" })).toBeVisible();
 
   expect(sent).toHaveLength(1);
   const { to, value, data } = parseTransaction(sent[0]);
@@ -120,13 +122,72 @@ test("the form names each field the contract would refuse and sends nothing", as
   await form.getByLabel("Minimum wallets").fill("1");
   await form.getByLabel("Open for").fill("0");
   await form.getByRole("button", { name: "Review" }).click();
-  for (const [label, problem] of [["Token name", /up to 64/], ["Token symbol", /up to 32/], ["Minimum raise", /at least 1,950 USD/],
+  for (const [label, problem] of [["Token name", "Enter a name."], ["Token symbol", /up to 32/], ["Minimum raise", /at least 1,950 USD/],
     ["Maximum per wallet", /cannot be above/], ["Minimum wallets", /2 or more/], ["Open for", /1 minute and 30 days/]] as const) {
     await expect(form.getByLabel(label)).toHaveAttribute("aria-invalid", "true");
     await expect(form.getByLabel(label)).toHaveAccessibleDescription(problem);
   }
   await expect(form.getByRole("button", { name: "Review" })).toBeVisible();
+  await expect(form.getByLabel("Token name")).toBeFocused();
   expect(sent).toEqual([]);
+});
+
+test("a wrong field in the closed optional part is opened and focused", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, "/flap");
+  const form = flap(page);
+  await form.getByLabel("Token name").fill("Quiet Crowd");
+  await form.getByLabel("Token symbol").fill("QUIET");
+  await form.getByText("Auditor and creator share").click();
+  await form.getByLabel("Auditor wallet").fill("0x12");
+  await form.getByText("Auditor and creator share").click();
+  await expect(form.getByLabel("Auditor wallet")).toBeHidden();
+  await form.getByRole("button", { name: "Review" }).click();
+  await expect(form.getByLabel("Auditor wallet")).toBeFocused();
+  await expect(form.getByLabel("Auditor wallet")).toBeInViewport({ ratio: 1 });
+  // Going back from the review keeps what was typed and starts at the top of the form.
+  await form.getByLabel("Auditor wallet").fill("");
+  await form.getByRole("button", { name: "Review" }).click();
+  await expect(form.getByRole("heading", { name: "Check your raise" })).toBeInViewport({ ratio: 1 });
+  await form.getByRole("button", { name: "Edit" }).click();
+  await expect(form.getByRole("heading", { name: "Create a raise" })).toBeFocused();
+  await expect(form.getByLabel("Token name")).toHaveValue("Quiet Crowd");
+});
+
+test("the title says the stage and the next line says what a visitor can do", async ({ page }) => {
+  for (const [state, title, next] of [
+    [0, "Open", /can join until the deadline/], [1, "Checking the minimums", /total never opens/], [3, "Minimums met, launching", /Anyone can launch/],
+    [4, "Launched", /claim their tokens/], [2, "Refunds open", /take their money back/],
+  ] as const) {
+    await visit(page, `/flap/${LAUNCHER}`, { state, demand: state === 4 ? 2500_000000n : 0n });
+    await expect(flap(page).getByRole("heading", { name: title, exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(flap(page)).toContainText(next);
+    await expect(flap(page)).toContainText("0x3333…3333");
+  }
+});
+
+test("an open raise says how long is left and gives the address to contribute at, ready to copy", async ({ page }) => {
+  await visit(page, `/flap/${LAUNCHER}`);
+  const address = flap(page).getByRole("textbox", { name: "Contribute on our site" });
+  await expect(address).toHaveValue(`cipherraise.vercel.app/raise/${LAUNCHER}`, { timeout: 20_000 });
+  await expect(address).toHaveAccessibleDescription(/Your browser encrypts the amount/);
+  await address.click();
+  expect(await address.evaluate((el: HTMLInputElement) => el.selectionEnd! - el.selectionStart!)).toBe(`cipherraise.vercel.app/raise/${LAUNCHER}`.length);
+  await expect(flap(page)).toContainText(/UTC \((1 day|2[34] hours) left\)/);
+  await expect(page.getByRole("link", { name: "Contribute to this raise" })).toHaveAttribute("href", `/raise/${LAUNCHER}`);
+});
+
+test("a wallet that joined an open raise sees that it is in", async ({ page }) => {
+  await visit(page, `/flap/${LAUNCHER}`, { sent: true });
+  await expect(flap(page).getByRole("heading", { name: "Open", exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Connect testnet" }).click();
+  await page.getByRole("dialog", { name: "Connect wallet" }).getByRole("button", { name: "Use a temporary wallet" }).click();
+  await expect(flap(page)).toContainText("This wallet has joined");
+});
+
+test("the total is cut to cents and never rounded up", async ({ page }) => {
+  await visit(page, `/flap/${LAUNCHER}`, { state: 4, demand: 2571_459957n });
+  await expect(flap(page)).toContainText("2,571.45 USD", { timeout: 20_000 });
 });
 
 test("a wallet that joined claims its tokens, and the button does not come back", async ({ page }) => {
@@ -164,8 +225,8 @@ test("both pages fit every width in each language, and say Flap has not publishe
   for (const [name, path] of [["create", "/flap"], ["raise", `/flap/${LAUNCHER}`]] as const) {
     await visit(page, path);
     await expect(page.locator("main")).toContainText("not on Flap yet");
-    for (const [language, title] of [["中文", /创建募资|最低募资额/], ["한국어", /모금 만들기|최소 모금액/], ["English", /Create a raise|Minimum raise/]] as const) {
-      await page.getByRole("group", { name: "Language" }).getByRole("button", { name: language }).click();
+    for (const [language, title] of [["zh", /创建募资|最低募资额/], ["ko", /모금 만들기|최소 모금액/], ["en", /Create a raise|Minimum raise/]] as const) {
+      await page.getByRole("combobox", { name: "Language" }).selectOption(language);
       await expect(flap(page)).toContainText(title, { timeout: 20_000 });
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });

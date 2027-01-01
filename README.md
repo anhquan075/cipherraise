@@ -45,7 +45,7 @@ CipherRaise is entered for the Flap, Four.meme and Zama tracks. Every private am
 
 | Track | What it asks | Where to check |
 | :--- | :--- | :--- |
-| Flap | Pool Launch combined with privacy technology | [Launch](https://testnet.bscscan.com/tx/0x889e5a5911ef8fb29c6c85046129d3ed54a43f2ab76816220b577bee2502bbe9) from encrypted contributions · [launcher contract](contracts/src/ConfidentialCrowdLauncher.sol) · [Format-6 `vault-detail` UI package](flap-ui/vault-detail/) (SHA-256 `39410c9b…30c59`) |
+| Flap | Pool Launch combined with privacy technology | [Launch](https://testnet.bscscan.com/tx/0x889e5a5911ef8fb29c6c85046129d3ed54a43f2ab76816220b577bee2502bbe9) from encrypted contributions · [launcher contract](contracts/src/ConfidentialCrowdLauncher.sol) · [Format-6 `vault-detail` UI package](flap-ui/vault-detail/) (SHA-256 `7a5e5e13…b7c7af`) |
 | Flap | A working prototype | [Run 15](evidence/testnet-run-15-auditor/): create, contribute, launch and claim on the live site · [Judge checks](https://cipherraise.vercel.app/judges) · [guest raise](https://cipherraise.vercel.app/guest) |
 | Flap | Pages made for Flap's own site | [Packages](flap-ui/) to create a raise, claim tokens, take a refund and claim dividends inside Flap. They already [run on our site](https://cipherraise.vercel.app/flap), the dividend panel with Flap's own components. All pass Flap's package checks, and each action worked on a local copy of BSC Testnet. Flap has not received or reviewed them yet |
 | Four.meme | Privacy and threat model, 30% | [Threat model](docs/threat-model.md) · [known limits](docs/limits.md) · [BSC Mainnet empirical benchmark](docs/empirical-benchmark.md) (805 live launches: 231 Four.meme + 574 Flap BCP) |
@@ -199,7 +199,7 @@ The contract tests use our partners' own contracts wherever they exist, not stan
 
 For the browser tests, build the web app, run `pnpm --filter @cipherraise/web exec playwright install chromium` once, then `pnpm --filter @cipherraise/web test:e2e`. They read BSC Testnet but send no transactions, and CI runs them on every push to `main` and every pull request. The separate `test:live` suite sends transactions and is not part of this walkthrough.
 
-Additional read-only / packaging deliverables: [`flap-ui/vault-detail/`](flap-ui/vault-detail/) (official Format-6 Flap `CrowdTaxVault` UI package, SHA-256 `39410c9bce6fa1172f203b9bf563bdbaa4dd8c4ea045ccc9b5b2c09b70630c59`), [`docs/empirical-benchmark.md`](docs/empirical-benchmark.md) (4,000-block BSC Mainnet scan of 231 Four.meme `TokenManager2` + 574 Flap BCP launches), [`docs/openfour-submission.md`](docs/openfour-submission.md), and [`docs/hackquest-submission-copy.md`](docs/hackquest-submission-copy.md).
+Additional read-only / packaging deliverables: [`flap-ui/vault-detail/`](flap-ui/vault-detail/) (official Format-6 Flap `CrowdTaxVault` UI package, SHA-256 `7a5e5e1361700af690849684f247d8689914fab8a463755165581f9dcdb7c7af`), [`docs/empirical-benchmark.md`](docs/empirical-benchmark.md) (4,000-block BSC Mainnet scan of 231 Four.meme `TokenManager2` + 574 Flap BCP launches), [`docs/openfour-submission.md`](docs/openfour-submission.md), and [`docs/hackquest-submission-copy.md`](docs/hackquest-submission-copy.md).
 
 ## Source and licensing
 

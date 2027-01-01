@@ -7,11 +7,11 @@ Verified Flap **Format-6** (`flap-vault-ui-source-package`) custom panel for `Cr
 | Field | Value |
 | :--- | :--- |
 | Artifact ID | `vaultui_cipherraise-crowd-tax-vault_01MB2TJNHJ3BVXT5ZHH9P1VCZX` |
-| Package file | `dist/cipherraise-crowd-tax-vault.zip` (`18,598` bytes) |
-| Package SHA-256 | `39410c9bce6fa1172f203b9bf563bdbaa4dd8c4ea045ccc9b5b2c09b70630c59` |
+| Package file | `dist/cipherraise-crowd-tax-vault.zip` (`18,414` bytes) |
+| Package SHA-256 | `7a5e5e1361700af690849684f247d8689914fab8a463755165581f9dcdb7c7af` |
 | Package format version | `6` (`flap-vault-package.json`) |
-| Template | `flap-vault-ui-template` `0.1.56` (`flap-sh/flap-vault-component-template` @ `1665d136efe89c63c761bf6f531c8da693db17f6`) |
-| Runtime | `@flapsdk/vault-runtime` `0.1.56` (contract version `1`) |
+| Template | `flap-vault-ui-template` `0.1.58` (`flap-sh/flap-vault-component-template` @ `e78b177d7a080330588b385d32c7a9d14a300851`) |
+| Runtime | `@flapsdk/vault-runtime` `0.1.58` (contract version `1`) |
 | Chain | BSC Testnet (`97`) |
 | Factory address | `0x6f60a8E869e278210B93fA43623DAa1F3a599936` (`CrowdTaxVaultFactory`) |
 | Bound token (Run 23) | `0x7eedc7d0Ff112Fe2D076FF1D00d59cE127F67777` |
@@ -19,15 +19,15 @@ Verified Flap **Format-6** (`flap-vault-ui-source-package`) custom panel for `Cr
 
 ## What the panel shows & does
 
-- Displays **public aggregate vault telemetry** (`totalRevenueSynced`, pending tax balance, `accRevenuePerUnit`, `revealedTotal`, linked `launcher`, `cQuote`, `version`) with host risk status surfaced in the first row.
-- Exposes permissionless **`syncRevenue()`** (gated on connected wallet, matching chain `97`, and valid market phase) to wrap newly received trading tax into `cQUOTE`.
-- **Does not decrypt private balances** on Flap's host page — honestly discloses that wallet addresses are public on chain and directs holders to `cipherraise.vercel.app/raise/{launcher}` to claim, relay via EIP-712, or decrypt encrypted dividends via Zama FHE.
+- Shows the public totals: tax shared so far, tax waiting in the vault, and the amount raised. Flap's risk status is in the first row.
+- Lets anyone add the waiting tax to the shares (`syncRevenue()`). Without a wallet, the button offers to connect one.
+- Never shows what one wallet earns. It says that wallet addresses are public, and sends wallets to `cipherraise.vercel.app/raise/{launcher}` to claim and see their amounts.
 
 ## Verification status
 
 **Status:** Passed all official Flap template checks locally. **Not yet sent to Flap's developer group, not reviewed, and not live.**
 
-Commands passed on `2026-12-30` inside `flap-vault-component-template` (`1665d136`):
+Commands passed on `2027-01-01` inside `flap-vault-component-template` (`e78b177`):
 
 - `yarn vault:check cipherraise-crowd-tax-vault` — `blocking: 0, warning: 0, info: 0, verdict: "package-ready"`
 - `yarn vault:e2e cipherraise-crowd-tax-vault` — `ok: true, blocking: 0, warning: 0, info: 12` (PC/iPad/H5 across default, internal-market, dex-listed, wrong-network)
@@ -42,7 +42,7 @@ node --test scripts/flap-ui.test.ts
 
 ## Rebuild from source
 
-From a checkout of `flap-sh/flap-vault-component-template` at `1665d136efe89c63c761bf6f531c8da693db17f6` with `yarn install --frozen-lockfile`:
+From a checkout of `flap-sh/flap-vault-component-template` at `e78b177d7a080330588b385d32c7a9d14a300851` with `yarn install --frozen-lockfile`:
 
 ```sh
 mkdir -p src/vaults/cipherraise-crowd-tax-vault

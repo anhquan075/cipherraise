@@ -1006,6 +1006,7 @@ p.meta-txt {
   border-color: var(--color-ink-2);
   color: var(--color-ink);
 }
+.flap-pages__bar .flap-pages__language { width: auto; flex: none; }
 
 .detail-rows {
   margin: 0;
