@@ -34,7 +34,7 @@ const VIEWS = [
 
 /** Runs the package we send to Flap, with this site lending it the wallet that Flap's page would. */
 export function Flap() {
-  usePageMeta("Our pages for Flap", "Create a raise, claim tokens, take a refund and claim dividends on the pages we made for Flap. They run here on BSC Testnet.");
+  usePageMeta("Pages for Flap", "Create a raise, claim tokens, take a refund and claim dividends on the pages we made for Flap. They run here on BSC Testnet.");
   const { address: path } = useParams();
   const launcher = path && isAddress(path, { strict: false }) ? path as Address : undefined;
   const [language, setLanguage] = useState<Language>("en");
@@ -79,7 +79,7 @@ export function Flap() {
   return (
     <div className="container section-pad-tight stack-lg">
       <section className="stack-sm">
-        <h1>Our pages for Flap</h1>
+        <h1>Pages for Flap</h1>
         <p className="lead with-hint">
           They are not on Flap yet, so try them here.
           <Hint label="About these pages">

@@ -53,7 +53,7 @@ async function readStart(client: PublicClient, { address, priced }: GuestContrac
 }
 
 export function Guest() {
-  usePageMeta("Guest raise", "Take a private raise from your first contribution to the token launch, on your own, on BSC Testnet.");
+  usePageMeta("Try a raise", "Take a private raise from your first contribution to the token launch, on your own, on BSC Testnet.");
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: guest, isError } = useQuery({ queryKey: ["guest-contract"], queryFn: () => readGuestContract(publicClient!), enabled: !!publicClient, staleTime: Infinity });
   // Without an answer from the chain the page still opens, on the contract that has always been there.
@@ -161,7 +161,7 @@ function GuestStart({ guest }: { guest: GuestContract }) {
     <div className="section-pad-tight">
       <div className="container guest-page stack-lg">
         <header className="stack-sm">
-          <h1>Guest raise</h1>
+          <h1>Try a raise</h1>
           <p className="lead">Run a whole private raise with one button. The page does every step.</p>
           <FactStrip label="About a guest raise" items={[
             [Bot, <span className="with-hint">Two of the three wallets are ours

@@ -9,6 +9,9 @@ test("the raise list leads with the open raise", async ({ page }) => {
   const list = page.locator("section", { has: page.getByRole("heading", { name: "Raises on BSC Testnet" }) });
   await list.scrollIntoViewIfNeeded();
   await expect(list.locator(".hair-row").first()).toContainText(open.name);
+  // Home shows the start of the list. The whole list has its own page.
+  await expect(list.locator(".hair-row")).toHaveCount(4);
+  await expect(list.getByRole("link", { name: "See all raises" })).toHaveAttribute("href", "/raises");
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     const overlaps = await list.locator(".hair-row").evaluateAll((rows) => rows.filter((row) => {

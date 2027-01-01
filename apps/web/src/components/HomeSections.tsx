@@ -4,7 +4,6 @@ import { ArrowRight, ExternalLink, Eye, Lock, Rocket, Wallet, Undo2, Scale, User
 import { FactStrip } from "./FactStrip";
 import { MotionSwap } from "./MotionSwap";
 import { HomeLens } from "./HomeLens";
-import { txUrl } from "../lib/contracts";
 import { oversubscribedRaise, refundedRaise } from "../lib/recorded-raises";
 import { dividendDemo, flapDemo, flapTokenUrl, matchedDividends } from "../lib/flap-demo";
 import { Hint } from "./HintButton";
@@ -85,27 +84,10 @@ export function HomeProof() {
         </p>
         <div className="row-wrap">
           <Link to={dividendDemo} className="btn btn--primary btn--sm">Inspect dividends</Link>
-          <Link to="/judges" className="btn btn--secondary btn--sm">90s Judge Portal</Link>
           <a href={flapTokenUrl(flapDemo.token)} target="_blank" rel="noreferrer" className="btn btn--secondary btn--sm">
             {flapDemo.symbol} on Flap <ExternalLink size={14} aria-hidden="true" />
           </a>
-          <Link to="/openfour-preview" className="accent-link row-wrap">
-            <span>OpenFour preview</span>
-            <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-          <Link to={`/raise/${flapDemo.launcher}`} className="accent-link row-wrap">
-            <span>View raise</span>
-            <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-          <a
-            href={txUrl(flapDemo.txHashes.launch)}
-            target="_blank"
-            rel="noreferrer"
-            className="accent-link row-wrap"
-          >
-            <span>Launch transaction</span>
-            <ExternalLink size={12} aria-hidden="true" />
-          </a>
+          <Link to="/judges" className="accent-link row-wrap">Run our live checks <ArrowRight size={14} aria-hidden="true" /></Link>
         </div>
       </div>
     </section>

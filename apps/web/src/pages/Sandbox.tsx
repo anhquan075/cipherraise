@@ -104,7 +104,7 @@ function CallNavigation({ stepIdx, callIdx, onPrev, onNext }: CallNavigationProp
 }
 
 export function Sandbox() {
-  usePageMeta("Sandbox", "Follow two simulated deposits from funding through dividends. No wallet required.");
+  usePageMeta("How it works", "Follow two simulated deposits from funding through dividends. No wallet required.");
   const [params] = useSearchParams();
   const tour = params.get("tour") === "1";
   const [stepIdx, setStepIdx] = useState(0);

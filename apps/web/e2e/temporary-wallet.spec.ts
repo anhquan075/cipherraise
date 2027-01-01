@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const connected = (page: Page) => page.getByRole("button", { name: /^Disconnect wallet 0x/ });
+const connected = (page: Page) => page.getByRole("button", { name: /^Wallet 0x/ });
 
 /** From the wallet dialog, which every page has. */
 async function useTemporary(page: Page) {
@@ -33,6 +33,7 @@ test("the temporary wallet survives a reload, and disconnecting keeps its addres
   await page.reload();
   await expect(connected(page)).toHaveAttribute("aria-label", name!);
   await connected(page).click();
+  await page.getByRole("button", { name: "Disconnect" }).click();
   await expect(page.getByRole("button", { name: "Connect testnet", exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "Connect testnet", exact: true })).toBeVisible();

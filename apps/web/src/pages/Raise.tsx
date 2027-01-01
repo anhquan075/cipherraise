@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowDown, Eye, Lock, Puzzle, Signature, Wallet } from "lucide-react";
+import { ArrowDown, ArrowLeft, Eye, Lock, Puzzle, Signature, Wallet } from "lucide-react";
 import { FactStrip } from "../components/FactStrip";
 import { dividendDemo, flapDemo, flapTokenUrl } from "../lib/flap-demo";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
@@ -462,6 +462,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
   return (
     <div className="section-pad-tight">
       <div className="container stack-lg">
+        <nav aria-label="Breadcrumb"><Link to="/raises" className="accent-link back-link"><ArrowLeft size={14} aria-hidden="true" /> All raises</Link></nav>
         {claimable && raise.launcherKind === "flap" && raise.launchedToken !== zeroAddress && (
           <div className="row-between notice-band">
             <div className="stack-xs">

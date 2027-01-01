@@ -12,11 +12,11 @@ for (const width of [320, 390, 1440]) {
   test(`the home page leads one visitor to a guest raise at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
-    const start = page.locator(".hero-actions").getByRole("link", { name: "Start a guest raise" });
+    const start = page.locator(".hero-actions").getByRole("link", { name: "Try a raise" });
     await expect(start).toBeInViewport({ ratio: 1 });
     await start.click();
     await expect(page).toHaveURL("/guest");
-    await expect(page.getByRole("heading", { name: "Guest raise", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Try a raise", exact: true })).toBeVisible();
     // Said before anything can be started, not after.
     await expect(page.getByText("Two of the three wallets are ours")).toBeVisible();
     await expect(page.locator(".guest-steps > li")).toHaveCount(3);
@@ -93,7 +93,7 @@ test("a guest raise stuck behind Zama says so instead of promising two minutes",
   await page.goto("/create");
   await page.getByRole("button", { name: "Connect testnet", exact: true }).click();
   await page.getByRole("dialog", { name: "Connect wallet" }).getByRole("button", { name: "Use a temporary wallet" }).click();
-  await expect(page.getByRole("button", { name: /^Disconnect wallet 0x/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Wallet 0x/ })).toBeVisible();
   await page.goto(`/raise/${LAUNCHED}`);
   const guide = page.getByTestId("guest-guide");
   await expect(guide).toHaveAttribute("data-step", "slow", { timeout: 20_000 });

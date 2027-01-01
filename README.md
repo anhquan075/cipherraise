@@ -3,8 +3,9 @@
   <h1>CipherRaise</h1>
   <p><strong>Pool funds for a token launch without publishing each wallet's contribution.</strong></p>
   <p>
-    <a href="https://cipherraise.vercel.app/judges"><strong>90s Judge Portal</strong></a> &nbsp;·&nbsp;
-    <a href="https://cipherraise.vercel.app/sandbox">Try the Sandbox</a> &nbsp;·&nbsp;
+    <a href="https://cipherraise.vercel.app/judges"><strong>Judge checks</strong></a> &nbsp;·&nbsp;
+    <a href="https://cipherraise.vercel.app/raises">All raises</a> &nbsp;·&nbsp;
+    <a href="https://cipherraise.vercel.app/sandbox">How it works</a> &nbsp;·&nbsp;
     <a href="https://cipherraise.vercel.app/proof">Inspect receipts</a> &nbsp;·&nbsp;
     <a href="#for-judges">For judges</a> &nbsp;·&nbsp;
     <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
@@ -25,8 +26,8 @@ A public presale shows everyone how much each wallet put in, and a raise that fa
 
 The wallets in these runs were ours and ran by script. To look around yourself:
 
-1. Open the [**90-second Judge Verification Portal** (`/judges`)](https://cipherraise.vercel.app/judges) without a wallet to re-run live Chain 97 checks against Zama's ACL (Runs 15 & 26), failed sealed raises (Runs 17 & 18), and OpenFour's sniper-blocking module (Run 22), and download a JSON receipt.
-2. Open the [Sandbox tour](https://cipherraise.vercel.app/sandbox?tour=1) without a wallet. Two transfers succeed, but only one counts, because the other went over the wallet limit. Switch from **Public view** to **Holder view** to see which. These are simulated balances.
+1. Open the [**Judge checks**](https://cipherraise.vercel.app/judges) without a wallet to re-run live Chain 97 checks against Zama's ACL (Runs 15 & 26), failed sealed raises (Runs 17 & 18), and OpenFour's sniper-blocking module (Run 22), and download a JSON receipt.
+2. Open the [guided tour](https://cipherraise.vercel.app/sandbox?tour=1) without a wallet. Two transfers succeed, but only one counts, because the other went over the wallet limit. Switch from **Public view** to **Holder view** to see which. These are simulated balances.
 3. Open [Proof](https://cipherraise.vercel.app/proof?run=23) to follow a five-wallet launch from contribution to dividend. View [CRDIV on Flap](https://testnet.flap.sh/bnb-testnet/0x7eedc7d0ff112fe2d076ff1d00d59ce127f67777) or check the public receipts against BSC Testnet.
 4. Start a [guest raise](https://cipherraise.vercel.app/guest) and take it from your hidden price limit and amount to your tokens by yourself, in a few minutes. You press Start once and the page does the rest. You need no wallet extension: the page makes a temporary testnet wallet in your browser. Two of its three wallets are ours, and the page says so. The page can send a new wallet 0.002 test BNB for gas, once.
 5. Join the [open raise](https://cipherraise.vercel.app/raise/0x4a0287F32976A5E4c7f31FA041cCCfF8df9631DA) with a testnet wallet, until 21 January 2027, 16:08 UTC. It runs on `v3.3.0`. The page mints the test USD. The raise needs three wallets that each put in at least 167 test USD, and 2,000 in total. If it misses either, the total stays sealed and everyone can claim a refund.
@@ -45,13 +46,13 @@ CipherRaise is entered for the Flap, Four.meme and Zama tracks. Every private am
 | Track | What it asks | Where to check |
 | :--- | :--- | :--- |
 | Flap | Pool Launch combined with privacy technology | [Launch](https://testnet.bscscan.com/tx/0x889e5a5911ef8fb29c6c85046129d3ed54a43f2ab76816220b577bee2502bbe9) from encrypted contributions · [launcher contract](contracts/src/ConfidentialCrowdLauncher.sol) · [Format-6 `vault-detail` UI package](flap-ui/vault-detail/) (SHA-256 `39410c9b…30c59`) |
-| Flap | A working prototype | [Run 15](evidence/testnet-run-15-auditor/): create, contribute, launch and claim on the live site · [90s Judge Portal](https://cipherraise.vercel.app/judges) · [guest raise](https://cipherraise.vercel.app/guest) |
+| Flap | A working prototype | [Run 15](evidence/testnet-run-15-auditor/): create, contribute, launch and claim on the live site · [Judge checks](https://cipherraise.vercel.app/judges) · [guest raise](https://cipherraise.vercel.app/guest) |
 | Flap | Pages made for Flap's own site | [Packages](flap-ui/) to create a raise, claim tokens, take a refund and claim dividends inside Flap. They already [run on our site](https://cipherraise.vercel.app/flap), the dividend panel with Flap's own components. All pass Flap's package checks, and each action worked on a local copy of BSC Testnet. Flap has not received or reviewed them yet |
 | Four.meme | Privacy and threat model, 30% | [Threat model](docs/threat-model.md) · [known limits](docs/limits.md) · [BSC Mainnet empirical benchmark](docs/empirical-benchmark.md) (805 live launches: 231 Four.meme + 574 Flap BCP) |
 | Four.meme | Ecosystem fit, 25% | [Our two OpenFour modules](evidence/testnet-run-22-openfour-modules/) · [Create page](https://cipherraise.vercel.app/create?target=fourmeme) ([Run 24](evidence/testnet-run-24-create-page/)) · [OpenFour preview & live sniper probe](https://cipherraise.vercel.app/openfour-preview) · [`OpenFourPriceLauncher`](contracts/src/adapters/OpenFourPriceLauncher.sol) (`21,510 B`) tested against Four.meme's official Testnet & Mainnet Core ([`OpenFourOfficialCore.fork.t.sol`](contracts/test/fork/OpenFourOfficialCore.fork.t.sol) · [`OpenFourPriceOfficialCore.fork.t.sol`](contracts/test/fork/OpenFourPriceOfficialCore.fork.t.sol)) · [submission notes](docs/openfour-submission.md) |
 | Four.meme | Innovation, 20% | A failed raise publishes a zero, never its total: [too little money](evidence/testnet-run-17-sealed-refund/transactions.md) and [too few wallets](evidence/testnet-run-18-sealed-crowd-miss/transactions.md) both ended this way |
 | Four.meme | Execution, tests and security reasoning, 15% | [CI runs](https://github.com/anhquan075/cipherraise/actions) · [Slither `0.11.6` triage](docs/security-audit.md) (263 raw, 0 confirmed exploitable High/Medium) · [`HCULimit v0.5.0` gas/HCU table](docs/gas-table.md) · [`scripts/seeded-bugs.py`](scripts/seeded-bugs.py) (66 mutants) |
-| Four.meme | User experience, 10% | [Judge Portal](https://cipherraise.vercel.app/judges) & [Sandbox tour](https://cipherraise.vercel.app/sandbox?tour=1), no wallet needed |
+| Four.meme | User experience, 10% | [Judge checks](https://cipherraise.vercel.app/judges) & [guided tour](https://cipherraise.vercel.app/sandbox?tour=1), no wallet needed |
 | Zama | Is confidentiality essential? | With public amounts, anyone could copy or front-run large contributors (we measured 23 Four.meme & 106 Flap cross-launch snipers and up to 4.76× spread in blocks 0–5 on [BSC Mainnet](docs/empirical-benchmark.md)). [Compare both views](https://cipherraise.vercel.app/sandbox?tour=1) |
 | Zama | What stays encrypted, and who can decrypt it? | [Table below](#what-stays-encrypted-and-who-can-decrypt-it) · [named auditor test](https://cipherraise.vercel.app/proof?row=auditor-read) · [sharing one amount, then stopping](evidence/testnet-run-26-shared-view/) · winner == loser `claim()` HCU/depth/log equality in [`AllSystemsCost.t.sol`](contracts/test/unit/AllSystemsCost.t.sol) |
 | Zama | Does it work end to end on BSC Testnet? | [Evidence](#evidence), including a [50-wallet run](evidence/testnet-run-14-large-crowd/) and 16/16 Sourcify-verified contracts (including `price-v0.1.0`) |

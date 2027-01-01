@@ -4,7 +4,7 @@ import { BrandMark, Wordmark } from "./BrandMark";
 import { FlapMark } from "./FlapMark";
 import { FourMemeMark } from "./FourMemeMark";
 import { addressUrl, DEPLOYMENTS, shortHex } from "../lib/contracts";
-import { PAGES } from "../lib/navigation";
+import { MAIN_PAGES, MORE_PAGES } from "../lib/navigation";
 
 interface StackEntry {
   name: string;
@@ -61,10 +61,15 @@ export function SiteFooter() {
 
           <nav className="footer-col footer-pages stack-xs" aria-label="Explore">
             <span className="label-txt">Explore</span>
-            {PAGES.map(({ label, path, to }) => (
-              <Link key={path} to={to ?? path} className="footer-link">
-                {label}
-              </Link>
+            {[{ label: "Home", path: "/" }, ...MAIN_PAGES].map(({ label, path }) => (
+              <Link key={path} to={path} className="footer-link">{label}</Link>
+            ))}
+          </nav>
+
+          <nav className="footer-col footer-pages stack-xs" aria-label="More pages">
+            <span className="label-txt">More</span>
+            {MORE_PAGES.flatMap(({ pages }) => pages).map(({ label, path }) => (
+              <Link key={path} to={path} className="footer-link">{label}</Link>
             ))}
           </nav>
 
@@ -117,9 +122,6 @@ export function SiteFooter() {
         <div className="footer-legal">
           <p className="meta-txt">Zama encrypts deposits. Wallet addresses remain public.</p>
           <div className="row-wrap" style={{ gap: "1rem" }}>
-            <Link to="/judges" className="footer-link">Judge Portal</Link>
-            <Link to="/flap" className="footer-link">Flap pages</Link>
-            <Link to="/openfour-preview" className="footer-link">OpenFour Preview</Link>
             <button type="button" className="btn btn--ghost btn--sm" onClick={scrollToTop}>
               <ArrowUp size={14} aria-hidden="true" />
               <span>Back to top</span>

@@ -2,18 +2,17 @@ import { HintButton } from "./HintButton";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { MotionConfig } from "motion/react";
-import { Wallet as WalletIcon, AlertTriangle, Menu, X } from "lucide-react";
+import { AlertTriangle, Menu, X } from "lucide-react";
 import { BrandMark, Wordmark } from "./BrandMark";
+import { DropMenu } from "./DropMenu";
 import { HeaderSearch } from "./HeaderSearch";
 import { SiteFooter } from "./SiteFooter";
 import { useAccount, useDisconnect, useSwitchChain } from "wagmi";
 import { ConnectButton, WalletConnection } from "./WalletConnection";
+import { WalletMenu } from "./WalletMenu";
 import { bscTestnet } from "wagmi/chains";
-import { shortHex } from "../lib/contracts";
-import { PAGES } from "../lib/navigation";
+import { isCurrent, MAIN_PAGES, MORE_PAGES, type PageLink } from "../lib/navigation";
 import { usePageTransition } from "../lib/use-page-transition";
-
-const HEADER_PAGES = PAGES.filter(({ path }) => path !== "/");
 
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
@@ -40,6 +39,9 @@ export function Layout({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
 
+  const pageLink = (page: PageLink) => (
+    <Link key={page.path} to={page.path} className="nav-link" aria-current={isCurrent(page, pathname) ? "page" : undefined}>{page.label}</Link>
+  );
   const wrongChain = isConnected && chainId !== bscTestnet.id;
 
   return (
@@ -62,17 +64,23 @@ export function Layout({ children }: { children: ReactNode }) {
                 }}
               >
                 <ul className="nav-links">
-                  {HEADER_PAGES.map(({ label, path, to }) => (
-                    <li key={path}>
-                      <Link
-                        to={to ?? path}
-                        className="nav-link"
-                        aria-current={pathname === path || pathname.startsWith(`${path}/`) ? "page" : undefined}
-                      >
-                        {label}
-                      </Link>
-                    </li>
-                  ))}
+                  {MAIN_PAGES.map((page) => <li key={page.path}>{pageLink(page)}</li>)}
+                  <li className="nav-more">
+                    <DropMenu
+                      name="More pages"
+                      label="More"
+                      className="nav-link"
+                      panelClassName="nav-more__panel"
+                      current={MORE_PAGES.some(({ pages }) => pages.some((page) => isCurrent(page, pathname)))}
+                    >
+                      {MORE_PAGES.map(({ group, pages }) => (
+                        <div key={group} className="nav-more__group" role="group" aria-label={group}>
+                          <span className="meta-txt" aria-hidden="true">{group}</span>
+                          {pages.map(pageLink)}
+                        </div>
+                      ))}
+                    </DropMenu>
+                  </li>
                 </ul>
               </nav>
             </div>
@@ -110,16 +118,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   <span>Switch<span className="nav-connect__more"> to testnet</span></span>
                 </HintButton>
               ) : isConnected && address ? (
-                <button
-                  type="button"
-                  className="btn btn--secondary btn--sm num"
-                  aria-label={`Disconnect wallet ${shortHex(address, 4, 4)}`}
-                  onClick={() => disconnect()}
-                  title="Disconnect wallet"
-                >
-                  <WalletIcon size={14} aria-hidden="true" />
-                  <span><span className="nav-address-prefix">{address.slice(0, 6)}</span>…{address.slice(-4)}</span>
-                </button>
+                <WalletMenu address={address} />
               ) : (
                 <ConnectButton header />
               )}

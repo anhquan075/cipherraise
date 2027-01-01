@@ -76,6 +76,8 @@ function Pages() {
         <Route path="/create" element={<Page name="create" />} />
         <Route path="/guest" element={<Page name="guest" />} />
         <Route path="/team" element={<Page name="team" />} />
+        <Route path="/raises" element={<Page name="raises" />} />
+        <Route path="/raise" element={<Navigate to="/raises" replace />} />
         <Route path="/raise/:address" element={<Page name="raise" />} />
         <Route path="/auditor/:address?" element={<Page name="auditor" />} />
         <Route path="/shared/:address/:owner" element={<Page name="shared" />} />
@@ -85,7 +87,7 @@ function Pages() {
         <Route path="/flap/:address?" element={<Page name="flap" />} />
         <Route path="/judges" element={<Page name="judges" />} />
         <Route path="/openfour-preview" element={<Page name="openfour-preview" />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Page name="not-found" />} />
       </Routes>
     </PageBoundary>
   );

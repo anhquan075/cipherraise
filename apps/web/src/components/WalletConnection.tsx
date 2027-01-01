@@ -22,7 +22,7 @@ export function ConnectButton({ header = false, primary = false, compact = false
   return (
     <button
       type="button"
-      className={`btn ${header || primary ? "btn--primary" : "btn--secondary"}${primary ? "" : " btn--sm"}`}
+      className={`btn ${primary ? "btn--primary" : "btn--secondary"}${primary ? "" : " btn--sm"}`}
       aria-label={header ? "Connect testnet" : "Connect testnet wallet"}
       aria-haspopup="dialog"
       onClick={wallet.open}

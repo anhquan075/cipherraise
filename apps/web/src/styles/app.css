@@ -181,6 +181,103 @@
   box-shadow: inset 0 0 0 var(--rule-hair) var(--accent-border);
 }
 
+button.nav-link {
+  gap: var(--space-2xs);
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* The menu that holds the current page is marked, so a visitor sees where they are before opening it. */
+.nav-link[data-current] {
+  color: var(--color-ink);
+  box-shadow: inset 0 0 0 var(--rule-hair) var(--accent-border);
+}
+
+/* ---------- Drop menu (More pages, connected wallet) ---------- */
+.drop {
+  position: relative;
+}
+
+.drop__chevron {
+  flex: none;
+  transition: transform var(--dur-short) var(--ease-out);
+}
+
+[aria-expanded="true"] > .drop__chevron {
+  transform: rotate(180deg);
+}
+
+.drop__panel {
+  position: absolute;
+  top: calc(100% + var(--space-sm));
+  right: 0;
+  z-index: 1;
+  display: none;
+  min-width: 13rem;
+  padding: var(--space-xs);
+  background: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-nav);
+}
+
+.drop__panel[data-open="true"] {
+  display: grid;
+}
+
+.drop__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  color: var(--color-ink-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nav-more__panel {
+  right: auto;
+  left: 0;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+}
+
+.nav-more__group {
+  display: grid;
+}
+
+.nav-more__group > span {
+  padding: var(--space-2xs) var(--space-sm);
+  font-size: var(--text-caption);
+}
+
+.nav-more__group .nav-link {
+  padding-inline: var(--space-sm);
+  color: var(--color-ink-2);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .drop__item:hover,
+  .nav-more__group .nav-link:hover {
+    background: var(--color-paper-3);
+    color: var(--color-ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop__chevron { transition: none; }
+}
+
 .nav-actions {
   display: flex;
   align-items: center;
@@ -1246,6 +1343,12 @@ textarea.input {
     padding: 0 var(--space-2xs);
     font-size: var(--text-label);
   }
+  /* "More" is the last link here, so its panel opens towards the left. */
+  .nav-more__panel {
+    right: 0;
+    left: auto;
+  }
+  .nav-more__group .nav-link { justify-content: flex-start; }
   .nav-connect__more {
     display: none;
   }
@@ -1280,8 +1383,28 @@ textarea.input {
   }
   .nav-link {
     width: 100%;
+    justify-content: flex-start;
+    padding-inline: var(--space-sm);
     border-radius: var(--radius-card);
   }
+  /* On a phone the menu is already open, so every page is listed in it under its group. */
+  .nav-more,
+  .nav-more .drop { display: contents; }
+  .nav-more .drop > button { display: none; }
+  .nav-more__panel {
+    position: static;
+    display: grid;
+    grid-column: 1 / -1;
+    gap: var(--space-xs);
+    padding: var(--space-xs) 0 0;
+    border: 0;
+    border-top: var(--rule-hair) solid var(--color-rule);
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+  }
+  .nav-more__group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nav-more__group > span { grid-column: 1 / -1; }
   .nav-actions .btn { padding-inline: var(--space-sm); gap: var(--space-2xs); white-space: nowrap; }
   .nav-address-prefix { display: none; }
   /* Tighter bar so brand, search, menu and Connect share one row. */
@@ -1295,7 +1418,7 @@ textarea.input {
   }
   @media (max-width: 24rem) {
     .nav-actions .btn { padding-inline: var(--space-xs); }
-    .nav-actions .btn--primary > svg { display: none; }
+    .nav-actions .btn > svg:first-child { display: none; }
   }
   @media (max-width: 21rem) {
     .nav-actions .btn { padding-inline: var(--space-2xs); }
@@ -1405,6 +1528,69 @@ textarea.input {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- Raises, judge checks, OpenFour modules ---------- */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: 44px;
+}
+
+.check-list,
+.fact-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-md);
+  padding-block: var(--space-md) var(--space-xs);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.check h3 {
+  max-width: none;
+  font-size: var(--text-title);
+}
+
+.check .advanced {
+  border-top: 0;
+}
+
+.check__icon {
+  margin-top: 0.2em;
+  color: var(--color-muted);
+}
+
+.check[data-status="pass"] .check__icon { color: var(--color-success); }
+.check[data-status="fail"] .check__icon { color: var(--color-error); }
+
+.check__raw {
+  overflow-wrap: anywhere;
+}
+
+.fact-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-md) var(--space-xl);
+}
+
+.fact-list li {
+  display: grid;
+  gap: var(--space-2xs);
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+
+.module-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-md);
+}
+
 /* ---------- Footer colophon ---------- */
 .footer-mast {
   border-top: var(--rule-hair) solid var(--color-rule);
@@ -1422,7 +1608,7 @@ textarea.input {
 
 .footer-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  grid-template-columns: minmax(0, 1fr) repeat(4, auto);
   gap: var(--gap-columns);
   align-items: start;
 }
@@ -3118,7 +3304,7 @@ button.status-row {
     grid-template-columns: minmax(0, 1fr);
   }
   .footer-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, auto));
   }
   .footer-brand {
     grid-column: 1 / -1;

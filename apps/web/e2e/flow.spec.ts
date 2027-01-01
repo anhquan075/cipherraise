@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import openRaise from "../src/data/open-raise.json" with { type: "json" };
 
 const VERIFIED_RUN1_LAUNCHER = "0xA379fB1eD945acd2859D83678e77009dC05D7bFa";
 
@@ -35,7 +34,7 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
         expect(a.y + a.height / 2).toBeCloseTo(b.y + b.height / 2, 0);
         expect(a.right).toBeLessThan(b.x);
       }, `Partner alignment at ${width}px`).toPass({ timeout: 3000 });
-      await expect(page.getByRole("link", { name: "Wallet-free demo" })).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(".hero-actions").getByRole("link", { name: "Try a raise" })).toBeInViewport({ ratio: 1 });
       await expect(page.locator(".hero-actions").getByRole("link", { name: "View proof" })).toBeInViewport({ ratio: 1 });
     }
   });
@@ -57,7 +56,7 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto("/");
       await expect(page.locator(".hero-console .signal-core")).toBeInViewport({ ratio: 1 });
-      const start = page.getByRole("link", { name: "Wallet-free demo" });
+      const start = page.getByRole("link", { name: "See how it works" });
       await expect(start).toBeInViewport({ ratio: 1 });
       await expect(page.locator(".hero-actions").getByRole("link", { name: "Create a raise" })).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -124,9 +123,9 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
 
     const heading = page.getByRole("heading", { name: /Raise in private/ });
     await expect(heading).toBeVisible();
-    await expect(page.getByRole("link", { name: "Wallet-free demo" })).toBeInViewport();
+    await expect(page.locator(".hero-actions").getByRole("link", { name: "Try a raise" })).toBeInViewport();
     await expect(page.getByText("Encrypted amounts. Public addresses.")).toBeInViewport();
-    await expect(page.locator(".hero-copy a")).toHaveCount(Date.now() < openRaise.closesAt * 1000 ? 4 : 3);
+    await expect(page.locator(".hero-copy a")).toHaveCount(4);
 
     const box = await heading.boundingBox();
     expect(box).not.toBeNull();
@@ -156,7 +155,7 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/sandbox");
 
-    await expect(page.getByRole("heading", { name: "Follow one raise in five steps" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "How it works, in five steps" })).toBeVisible();
     await expect(page.getByTestId("sandbox-banner")).toContainText("simulation");
 
     // The technical proofs show one panel at a time, starting on the threat model
@@ -342,7 +341,7 @@ test.describe("CipherRaise Phase 4 web app verification", () => {
     const primaryNav = page.getByRole("navigation", { name: "Primary navigation" });
     await expect(primaryNav).toBeHidden();
     await page.getByRole("button", { name: "Open menu" }).click();
-    await expect(primaryNav.getByRole("link", { name: "Raise" })).toBeVisible();
+    await expect(primaryNav.getByRole("link", { name: "Raises" })).toBeVisible();
     await page.getByRole("button", { name: "Close menu" }).click();
     await expect(primaryNav).toBeHidden();
 

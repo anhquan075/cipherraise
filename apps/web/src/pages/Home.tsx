@@ -1,21 +1,14 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useInView } from "motion/react";
-import { Lock, Play } from "lucide-react";
+import { Eye, Play } from "lucide-react";
 import { useMediaQuery } from "../lib/use-media-query";
-import { openRaise, openRaiseClosing } from "../lib/open-raise";
-import { findNewLaunches, listRaises, type RaiseListItem } from "../lib/new-launches";
+import { RaiseRows, useRaiseList } from "../components/RaiseList";
 import { SignalCore } from "../components/SignalCore";
 import { HeroReadout } from "../components/HeroReadout";
 import { PortalTelemetry } from "../components/PortalTelemetry";
 import { LeakComparator } from "../components/LeakComparator";
-import {
-  LAUNCHER_ABI,
-  RAISE_STATE_LABELS,
-} from "../lib/contracts";
 import { FlapMark } from "../components/FlapMark";
-import { FlapTokenLink } from "../components/FlapTokenLink";
-import { ForkTokenLinks } from "../components/ForkTokenLinks";
 import { FourMemeMark } from "../components/FourMemeMark";
 import { HomeHowItWorks, HomeProof, HomeVisibility } from "../components/HomeSections";
 
@@ -45,34 +38,13 @@ function HeroMotion() {
   );
 }
 
-const openRaiseNote = `Minimum crowd ${openRaise.minContributors} · Contributions close ${openRaiseClosing}`;
-const OPEN_RAISE: RaiseListItem = { ...openRaise, note: openRaiseNote };
-
 export function Home() {
-  const [raises, setRaises] = useState<RaiseListItem[]>(() => listRaises(OPEN_RAISE, []));
   const raisesRef = useRef<HTMLElement>(null);
   const portalRef = useRef<HTMLElement>(null);
   const showRaises = useInView(raisesRef, { once: true, margin: "480px" });
   const showPortal = useInView(portalRef, { once: true, margin: "480px" });
 
-  useEffect(() => {
-    if (!showRaises) return;
-    async function discoverRaises() {
-      const { testnetClient: client } = await import("../lib/public-reads");
-      const read = { address: openRaise.address, abi: LAUNCHER_ABI } as const;
-      // Either read can fail alone. The recorded raises stay listed whatever happens.
-      const [open, launches] = await Promise.all([
-        Promise.all([
-          client.readContract({ ...read, functionName: "state" }),
-          client.readContract({ ...read, functionName: "contributorCount" }),
-        ]).then(([state, contributorCount]) => ({ ...OPEN_RAISE, state: Number(state), contributorCount })).catch(() => OPEN_RAISE),
-        findNewLaunches(client, 3).catch(() => []),
-      ]);
-      setRaises(listRaises(open, launches));
-    }
-
-    discoverRaises().catch(() => undefined);
-  }, [showRaises]);
+  const raises = useRaiseList(showRaises, 3).slice(0, 4);
 
   return (
     <div>
@@ -99,13 +71,13 @@ export function Home() {
             </h1>
             <p className="lead">Encrypted amounts. Public addresses.</p>
             <div className="hero-actions">
-              <Link to="/sandbox?tour=1" className="btn btn--primary">
+              <Link to="/guest" className="btn btn--primary">
                 <Play size={14} aria-hidden="true" />
-                <span>Wallet-free demo</span>
+                <span>Try a raise</span>
               </Link>
-              <Link to="/guest" className="btn btn--secondary hero-join">
-                <Lock size={14} aria-hidden="true" />
-                <span>Start a guest raise</span>
+              <Link to="/sandbox?tour=1" className="btn btn--secondary">
+                <Eye size={14} aria-hidden="true" />
+                <span>See how it works</span>
               </Link>
               <Link to="/proof?run=23" className="accent-link hero-more">
                 <span>View proof</span>
@@ -127,26 +99,8 @@ export function Home() {
       <section className="band-2" ref={raisesRef}>
         <div className="container stack-lg">
           <h2>Raises on BSC Testnet</h2>
-          <div className="stack-xs">
-            {raises.map((item) => (
-              <div key={item.address} className="hair-row raise-row">
-                <div className="stack-xs">
-                  <Link to={`/raise/${item.address}`} className="accent-link">
-                    <strong>
-                      {item.name} ({item.symbol})
-                    </strong>
-                  </Link>
-                  <span className="meta-txt num">{item.note}</span>
-                </div>
-                <div className="row-wrap num">
-                  {item.flapToken && <FlapTokenLink token={item.flapToken} symbol={item.symbol} />}
-                  {item.fork && <ForkTokenLinks {...item.fork} symbol={item.symbol} short />}
-                  {item.contributorCount !== undefined && <span className="meta-txt">Wallets {item.contributorCount.toString()}</span>}
-                  <span>{item.state === undefined ? "Not checked yet" : RAISE_STATE_LABELS[item.state] ?? "Unknown"}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+          <RaiseRows raises={raises} />
+          <div><Link to="/raises" className="btn btn--secondary btn--sm">See all raises</Link></div>
         </div>
       </section>
 

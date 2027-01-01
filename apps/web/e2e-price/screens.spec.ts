@@ -28,7 +28,7 @@ const raise = `/raise/${LAUNCHER}`;
 async function connect(page: Page) {
   await page.getByRole("button", { name: "Connect testnet", exact: true }).click();
   await page.getByRole("dialog", { name: "Connect wallet" }).getByRole("button", { name: "Use a temporary wallet" }).click();
-  await expect(page.getByRole("button", { name: /^Disconnect wallet 0x/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Wallet 0x/ })).toBeVisible();
 }
 
 async function fits(page: Page) {

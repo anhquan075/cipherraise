@@ -3,6 +3,8 @@ import current from "../src/data/current-runs.json" with { type: "json" };
 import run23 from "../src/data/flap-run-23.json" with { type: "json" };
 
 const paths = ["/", "/sandbox", "/proof", `/raise/${current.run19.launcher}`, "/create", "/wallet", "/visible", "/auditor"];
+const main = ["/guest", "/raises", "/create", "/sandbox", "/proof"];
+const more = ["/wallet", "/auditor", "/visible", "/judges", "/flap", "/openfour-preview"];
 
 test("Wallet expands verified custom contracts and clears them on token change", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 820 });
@@ -114,7 +116,8 @@ test("reduced motion navigation ignores a late page and restores it on forward",
     await route.continue();
   });
   const nav = page.getByRole("navigation", { name: "Primary navigation" });
-  await nav.getByRole("link", { name: "Wallet" }).click();
+  await nav.getByRole("button", { name: "More pages" }).click();
+  await nav.getByRole("link", { name: "Token wallet" }).click();
   await expect(page.getByText("Loading page")).toBeVisible();
   await page.goBack();
   await expect(heading).toHaveText("Create a raise");
@@ -137,7 +140,8 @@ test("only pending routes show a loader, and a failed import offers a reload", a
     await gate;
     await route.continue();
   });
-  await nav.getByRole("link", { name: "Wallet" }).click();
+  await nav.getByRole("button", { name: "More pages" }).click();
+  await nav.getByRole("link", { name: "Token wallet" }).click();
   await expect(loader).toBeInViewport();
   await expect(nav).toBeVisible();
   release();
@@ -147,6 +151,7 @@ test("only pending routes show a loader, and a failed import offers a reload", a
   await expect(page).toHaveURL(/\/create$/);
   await expect(loader).toHaveCount(0);
   await page.route(/\/(?:assets\/Visible-[^/]+\.js|src\/pages\/Visible\.tsx)$/, (route) => route.abort());
+  await nav.getByRole("button", { name: "More pages" }).click();
   await nav.locator('[href="/visible"]').click();
   await expect(page.getByRole("link", { name: "Reload page" })).toBeVisible();
   await expect(loader).toHaveCount(0);
@@ -163,10 +168,15 @@ for (const width of [320, 390, 768, 1153, 1281, 1361, 1440]) {
     const toggle = page.getByRole("button", { name: "Open menu" });
     if (width <= 672) {
       await toggle.press("Enter");
-      await expect(primary.getByRole("link", { name: "Sandbox" })).toBeFocused();
+      await expect(primary.getByRole("link", { name: "Try a raise" })).toBeFocused();
     }
+    const moreButton = primary.getByRole("button", { name: "More pages" });
+    // A phone menu is already open, so it lists every page at once.
+    await expect(moreButton).toBeVisible({ visible: width > 672 });
+    if (width > 672) await moreButton.click();
     await page.evaluate(() => document.fonts.ready);
-    for (const [menu, expected] of [[primary, paths.slice(1)], [footer, paths]] as const) {
+    const footerMore = page.getByRole("contentinfo").getByRole("navigation", { name: "More pages" });
+    for (const [menu, expected] of [[primary, [...main, ...more]], [footer, ["/", ...main]], [footerMore, more]] as const) {
       const links = menu.getByRole("link");
       await expect(links).toHaveCount(expected.length);
       expect(await links.evaluateAll((items) => items.map((link) => link.getAttribute("href")))).toEqual(expected);
@@ -177,13 +187,14 @@ for (const width of [320, 390, 768, 1153, 1281, 1361, 1440]) {
     }
     await expect(primary.locator('[aria-current="page"]')).toHaveText("Create");
     if (width > 1152) {
-      const last = await primary.getByRole("link").last().boundingBox();
+      const last = await moreButton.boundingBox();
       const search = await page.getByRole("button", { name: "Find a raise" }).boundingBox();
       expect(last!.x + last!.width).toBeLessThan(search!.x);
     }
-    await primary.getByRole("link", { name: "Auditor" }).click();
+    await primary.getByRole("link", { name: "Auditor view" }).click();
     await expect(page).toHaveURL(/\/auditor$/);
     if (width <= 672) await expect(primary).toBeHidden();
+    else await expect(primary.getByRole("link", { name: "Auditor view" })).toBeHidden();
     await footer.getByRole("link", { name: "Proof" }).click();
     await expect(page).toHaveURL(/\/proof$/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

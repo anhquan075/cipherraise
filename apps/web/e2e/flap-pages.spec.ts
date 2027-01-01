@@ -68,7 +68,7 @@ const flap = (page: Page) => page.getByTestId("flap-page");
 async function connect(page: Page) {
   await flap(page).getByRole("button", { name: "Connect wallet" }).click();
   await page.getByRole("dialog", { name: "Connect wallet" }).getByRole("button", { name: "Use a temporary wallet" }).click();
-  await expect(page.getByRole("button", { name: /^Disconnect wallet 0x/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Wallet 0x/ })).toBeVisible();
 }
 
 test("a raise created on the Flap form reaches Flap's Portal with every setting the visitor typed", async ({ page }) => {

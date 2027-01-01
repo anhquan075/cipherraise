@@ -53,7 +53,7 @@ test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
 async function connectTemporaryWallet(page: Page) {
   await page.getByRole("button", { name: "Connect testnet", exact: true }).click();
   await page.getByRole("dialog", { name: "Connect wallet" }).getByRole("button", { name: "Use a temporary wallet" }).click();
-  const button = page.getByRole("button", { name: /^Disconnect wallet 0x/ });
+  const button = page.getByRole("button", { name: /^Wallet 0x/ });
   await expect(button).toBeVisible();
 }
 

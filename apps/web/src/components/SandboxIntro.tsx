@@ -5,7 +5,7 @@ export function SandboxIntro({ realRaiseHref, tour }: { realRaiseHref: string; t
   const Heading = tour ? "h2" : "h1";
   return (
     <header className="sandbox-intro" data-testid="sandbox-banner">
-      <Heading>Follow one raise in five steps</Heading>
+      <Heading>How it works, in five steps</Heading>
       <div className="sandbox-intro__links meta-txt">
         <span>Testnet simulation · Example amounts · No wallet</span>
         <Link to={realRaiseHref} className="accent-link">

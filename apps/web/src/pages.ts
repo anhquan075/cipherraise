@@ -21,6 +21,8 @@ export const pages = {
   create: page(() => import("./pages/Create").then(m => m.Create)),
   guest: page(() => import("./pages/Guest").then(m => m.Guest)),
   team: page(() => import("./pages/Team").then(m => m.Team)),
+  raises: page(() => import("./pages/Raises").then(m => m.Raises)),
+  "not-found": page(() => import("./pages/NotFound").then(m => m.NotFound)),
   raise: page(() => import("./pages/Raise").then(m => m.Raise)),
   wallet: page(() => import("./pages/Wallet").then(m => m.Wallet)),
   visible: page(() => import("./pages/Visible").then(m => m.Visible)),

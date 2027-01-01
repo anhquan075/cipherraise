@@ -9,9 +9,8 @@ import { recordedRaises } from "../src/lib/recorded-raises";
 test("the raise list links every token launched on Flap, and only those", async ({ page }) => {
   // Without the chain the list shows the recorded raises, so the rows are always the same.
   await page.route("https://bsc-testnet-rpc.publicnode.com/**", (route) => route.abort());
-  await page.goto("/");
-  const list = page.locator("section", { has: page.getByRole("heading", { name: "Raises on BSC Testnet" }) });
-  await list.scrollIntoViewIfNeeded();
+  await page.goto("/raises");
+  const list = page.getByRole("main");
   await expect(list.getByRole("link", { name: / on Flap$/ })).toHaveCount(5);
   for (const raise of recordedRaises) {
     const row = list.locator(".hair-row", { hasText: `(${raise.symbol})` });
@@ -48,7 +47,7 @@ test("a fork raise links its token and PancakeSwap pool, and says it is not on F
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await page.route("https://bsc-testnet-rpc.publicnode.com/**", (route) => route.abort());
-  await page.goto("/");
+  await page.goto("/raises");
   const row = page.locator(".hair-row", { hasText: "(CRSEAL)" });
   await expect(row.getByRole("link", { name: "CRSEAL token" })).toHaveAttribute("href", `https://testnet.bscscan.com/token/${supply.token}`);
   await expect(row.getByRole("link", { name: "CRSEAL pool" })).toHaveAttribute("href", `https://testnet.bscscan.com/address/${supply.pool}`);
@@ -63,9 +62,8 @@ test("a refunded fork raise has no token or pool to link", async ({ page }) => {
 });
 
 test("the raise list shows the three newest launches between the open raise and the recorded ones", async ({ page }) => {
-  await page.goto("/");
-  const list = page.locator("section", { has: page.getByRole("heading", { name: "Raises on BSC Testnet" }) });
-  await list.scrollIntoViewIfNeeded();
+  await page.goto("/raises");
+  const list = page.getByRole("main");
   const rows = list.locator(".hair-row");
   await expect(rows).toHaveCount(recordedRaises.length + 4, { timeout: 20_000 });
   await expect(rows.nth(0)).toContainText("(CROPEN)");

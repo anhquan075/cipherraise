@@ -379,9 +379,12 @@ test("mobile Connect stays labeled and detects late injection without requesting
   await expect(dialog(page)).toContainText("No wallet detected");
   await page.evaluate(() => window.dispatchEvent(new Event("test:inject")));
   await dialog(page).getByRole("button", { name: "Browser wallet" }).click();
-  const disconnect = page.getByRole("button", { name: /Disconnect wallet 0x1111/ });
-  await expect(disconnect).toHaveText(/1111$/);
+  const wallet = page.getByRole("button", { name: /^Wallet 0x1111/ });
+  await expect(wallet).toHaveText(/1111$/);
   expect((await page.locator(".nav-inner").boundingBox())!.height).toBeLessThan(76);
+  await wallet.click();
+  const disconnect = page.getByRole("button", { name: "Disconnect" });
+  await expect(disconnect).toBeInViewport({ ratio: 1 });
   await disconnect.click();
   await expect(connect(page)).toBeVisible();
 });
@@ -438,7 +441,8 @@ test("a single extension can reject, retry, switch to 97 and disconnect", async 
   await connect(page).click();
   await expect(dialog(page).getByRole("alert")).toContainText("cancelled");
   await dialog(page).getByText("Try again").click();
-  await page.getByRole("button", { name: /Disconnect wallet 0x1111/ }).click();
+  await page.getByRole("button", { name: /^Wallet 0x1111/ }).click();
+  await page.getByRole("button", { name: "Disconnect" }).click();
   await expect(connect(page)).toBeVisible();
 });
 
@@ -484,7 +488,7 @@ test("the inline prompt lists distinct wallets and connects the selected provide
   await expect(dialog(page).getByRole("button", { name: /^Wallet / })).toHaveCount(2);
   await expect(dialog(page).getByText("Browser wallet")).toHaveCount(0);
   await dialog(page).getByText("Wallet 1").click();
-  await expect(page.getByRole("button", { name: /Disconnect wallet 0x2222/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Wallet 0x2222/ })).toBeVisible();
 });
 
 test("a failed network change exposes a retry rather than claiming testnet is active", async ({ page }) => {
@@ -495,5 +499,5 @@ test("a failed network change exposes a retry rather than claiming testnet is ac
   await expect(page.getByText(/Wrong network\./)).toBeVisible();
   await expect(page.getByRole("button", { name: "Switch to BSC Testnet" }).locator("span").first()).toBeVisible();
   await page.getByRole("button", { name: "Switch to BSC Testnet" }).click();
-  await expect(page.getByRole("button", { name: /Disconnect wallet 0x1111/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Wallet 0x1111/ })).toBeVisible();
 });
