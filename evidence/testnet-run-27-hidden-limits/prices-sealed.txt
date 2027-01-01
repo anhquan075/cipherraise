@@ -1,0 +1,6 @@
+Zama's access list keeps the demand and the number of wallets closed at all eight levels: yes
+public decryption of the demand at the lowest level, which is the total of all wallets: refused
+public decryption of the number of counted wallets there: refused
+Zama's access list keeps every wallet's highest price closed to the public: yes
+each highest price can be read by its own wallet and none of the others: yes
+public decryption of a wallet's highest price: refused

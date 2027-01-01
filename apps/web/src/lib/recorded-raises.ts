@@ -1,7 +1,7 @@
 import type { Address } from "viem";
 import large from "../data/flap-run-14.json" with { type: "json" };
 import supply from "../data/openfour-run-25.json" with { type: "json" };
-import { currentRuns, type CurrentRun } from "./current-runs.ts";
+import { currentRuns, hiddenLimits, type CurrentRun } from "./current-runs.ts";
 import { flapDemo } from "./flap-demo.ts";
 
 export interface RecordedRaise {
@@ -34,6 +34,9 @@ export const refundedRaise = recorded(currentRuns.run17, "Minimum missed, total 
 /** Run 16: more came in than the hard cap, so every contributor got part of theirs back. */
 export const oversubscribedRaise = recorded(currentRuns.run16, "Above its hard cap, the rest returned", "0x65d223bc2f24D2454cfbA4BB50fCb173121d7777");
 
+/** Run 27: five wallets with hidden price limits, on the prototype factory. One was priced out and got its money back. */
+export const hiddenLimitsRaise = recorded(hiddenLimits, "Hidden price limits, one of five priced out · price-v0.1.0", hiddenLimits.token as Address);
+
 /** Run 14: fifty scripted wallets. */
 export const largeRaise: RecordedRaise = {
   address: large.launcher as Address, name: `CipherRaise ${large.wallets} test wallets`, symbol: "EVBIG", version: large.version,
@@ -44,6 +47,7 @@ export const largeRaise: RecordedRaise = {
 /** The raises the site points visitors to. An older version is named in its note. */
 export const recordedRaises: RecordedRaise[] = [
   currentRaise,
+  hiddenLimitsRaise,
   oversubscribedRaise,
   {
     address: supply.launcher as Address, name: supply.name, symbol: supply.symbol, version: supply.version,

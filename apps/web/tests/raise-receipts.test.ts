@@ -8,7 +8,7 @@ import crowd from "../src/data/flap-crowd-runs.json" with { type: "json" };
 import large from "../src/data/flap-run-14.json" with { type: "json" };
 import modules from "../src/data/openfour-run-13.json" with { type: "json" };
 import twentyTwo from "../src/data/openfour-run-22.json" with { type: "json" };
-import { currentRuns } from "../src/lib/current-runs.ts";
+import { currentRuns, hiddenLimits } from "../src/lib/current-runs.ts";
 import deployments from "../src/data/bsc-testnet.json" with { type: "json" };
 
 const launcher: Address = `0x${"a".repeat(40)}`;
@@ -128,6 +128,7 @@ test("recorded links stay scoped to the exact launcher on each target", () => {
 
 test("recent runs link every receipt of their own raise, and nothing else", () => {
   const paths = [
+    [hiddenLimits, ["Fund", "Close", "Finalize", "Unwrap", "Launch", "Claim"]],
     [large, ["Fund", "Close", "Finalize", "Unwrap", "Launch", "Claim"]],
     [crowd.run11, ["Fund", "Close", "Finalize", "Unwrap", "Launch", "Claim"]],
     [crowd.run12, ["Fund", "Close", "Refund"]],

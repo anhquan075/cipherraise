@@ -2,8 +2,8 @@
 //
 //   pnpm exec tsx apps/web/scripts/record-current-runs.ts
 //
-// Writes src/data/current-runs.json (Runs 16 to 21), src/data/openfour-run-22.json, src/data/openfour-run-25.json and
-// src/data/flap-run-23.json. Only hashes, addresses and values the contracts already publish go in. The amounts files in the evidence folders are never read.
+// Writes src/data/current-runs.json (Runs 16 to 21), src/data/openfour-run-22.json, src/data/openfour-run-25.json,
+// src/data/flap-run-23.json and src/data/flap-run-27.json. Only hashes, addresses and values the contracts already publish go in. The amounts files in the evidence folders are never read.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createPublicClient, http, parseAbi, parseEventLogs, type Address, type Hex } from "viem";
@@ -21,13 +21,15 @@ const RUNS = {
   run22: "testnet-run-22-openfour-modules",
   run23: "testnet-run-23-dividends",
   run25: "testnet-run-25-mainnet-supply",
+  run27: "testnet-run-27-hidden-limits",
 } as const;
-const KEPT = /^(create|close|finalize|finalizeUnwrap|launch|openCurve\.createToken|outsider\.buy|swap\.(buy|sell)|vault\.syncRevenue|wallet\d+\.(contribute|claimTo|claimLeftoverTo|refund|dividend))$/;
+const KEPT = /^(create|close|finalize|finalizeUnwrap|launch|openCurve\.createToken|outsider\.buy|swap\.(buy|sell)|vault\.syncRevenue|wallet\d+\.(setMaxPrice|contribute|claimTo|claimLeftoverTo|refund|dividend))$/;
 const abi = parseAbi([
   "function version() view returns (string)", "function name() view returns (string)", "function symbol() view returns (string)",
   "function state() view returns (uint8)", "function minRaise() view returns (uint64)", "function hardCap() view returns (uint64)",
   "function minContributors() view returns (uint32)", "function revealedTotal() view returns (uint64)",
   "function leftoverWei() view returns (uint256)", "function paramsHash() view returns (bytes32)",
+  "function clearingLevel() view returns (uint8)",
 ]);
 const launchAbi = parseAbi(["event TokenLaunched(address indexed token, address indexed pool, address indexed shareToken, address taxVault, uint256 poolQuoteWei)"]);
 const vaultAbi = parseAbi(["function cQuote() view returns (address)"]);
@@ -88,6 +90,8 @@ for (const [id, dir] of Object.entries(RUNS)) {
       results: results.map(({ claim, localCheck, receipt }) => ({ claim, localCheck, receipt })), rule: results[0].rule,
       permissionBlock: Number(/^block (\d+)/.exec(lines[5])![1]),
     });
+  } else if (id === "run27") {
+    write("flap-run-27.json", { chainId: 97, ...common, clearingLevel: await read("clearingLevel"), token: addresses.token, shareToken: addresses.shareToken, taxVault: addresses.taxVault, txHashes });
   } else {
     records[id] = { ...common, txHashes };
   }

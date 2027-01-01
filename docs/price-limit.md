@@ -1,6 +1,6 @@
 # Hidden price limits (prototype)
 
-- **Status:** the factory is live on BSC Testnet since 29 Dec 2026, and Create offers it as "Hidden limits". The first raise on it, [`0x8e029f64…3ad7`](https://testnet.bscscan.com/address/0x8e029f646f3d8a5fd405d48692bcdb156f8c3ad7), had one wallet, ours, and launched the same day.
+- **Status:** the factory is live on BSC Testnet since 29 Dec 2026, and Create offers it as "Hidden limits". The first raise on it, [`0x8e029f64…3ad7`](https://testnet.bscscan.com/address/0x8e029f646f3d8a5fd405d48692bcdb156f8c3ad7), had one wallet, ours, and launched the same day. In [Run 27](../evidence/testnet-run-27-hidden-limits/), on 1 Jan 2027, five wallets of ours had different limits. Four bought at one price, and one was priced out and got all its money back.
 - **What it adds:** each wallet sends an encrypted amount and an encrypted maximum price. Everyone who gets tokens pays one price. A wallet whose maximum is below that price gets all of its money back.
 - **Code:** `ConfidentialPriceLauncher.sol`, its factory, and two libraries, `PriceLevels.sol` (the encrypted search for the price) and `PortalLaunch.sol` (the Flap launch call). `v3.3.0` and the raises that use it are unchanged.
 
@@ -29,7 +29,7 @@ Observers also learn, without decryption:
 - which wallets set a maximum, contributed and claimed, and when;
 - that no level above the opened one filled with enough wallets.
 
-A claim runs the same encrypted operations and emits the same events for a wallet that won and one that lost.
+A claim runs the same encrypted operations and emits the same events for a wallet that won and one that lost. In Run 27 the five claims [used the same gas](../evidence/testnet-run-27-hidden-limits/gas-and-logs.txt) within 12 units.
 
 ## Measured cost
 

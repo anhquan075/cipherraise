@@ -26,13 +26,14 @@ const DEPLOYER = DEPLOYMENTS.cipherraise.shareTokenDeployer as Address;
 const LOOK_BACK = 24;
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const isRecorded = (address: string) => recordedRaises.some((raise) => same(raise.address, address));
 const clip = (text: string, limit: number) => text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
 const closed = (deadline: bigint) => `${new Date(Number(deadline) * 1000).toLocaleString("en-GB", {
   day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC",
 })} UTC`;
 
 /**
- * The newest raises that launched on Flap, newest first.
+ * The newest raises that launched on Flap and that the site does not already record, newest first.
  *
  * Every launch creates its share token through one deployer, whose creation counter gives the addresses in order. That
  * needs no log search, which public nodes limit to about an hour of blocks. Anyone can call the deployer, so a launch
@@ -42,7 +43,7 @@ export async function findNewLaunches(client: LaunchReader, limit: number): Prom
   const next = await client.getTransactionCount({ address: DEPLOYER });
   const nonces = Array.from({ length: Math.min(LOOK_BACK, Math.max(0, next - 1)) }, (_, i) => next - 1 - i);
   const raises = (await Promise.all(nonces.map((nonce) => raiseOf(client, nonce).catch(() => undefined))))
-    .filter((raise) => raise !== undefined).slice(0, limit);
+    .filter((raise) => raise !== undefined).filter(({ address }) => !isRecorded(address)).slice(0, limit);
   return Promise.all(raises.map(async ({ address, flapToken }) => {
     const read = { address, abi: LAUNCHER_ABI } as const;
     const [name, symbol, minRaise, contributorCount, deadline, creator] = await Promise.all([
@@ -79,6 +80,6 @@ async function raiseOf(client: LaunchReader, nonce: number): Promise<{ address: 
 
 /** The open raise, then new launches, then the recorded raises, each listed once. */
 export function listRaises(open: RaiseListItem, launches: RaiseListItem[]): RaiseListItem[] {
-  const fresh = launches.filter(({ address }) => !recordedRaises.some((raise) => same(raise.address, address)));
+  const fresh = launches.filter(({ address }) => !isRecorded(address));
   return [open, ...fresh, ...recordedRaises];
 }

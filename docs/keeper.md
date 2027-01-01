@@ -133,7 +133,8 @@ Wait for one pass, then send test BNB to `keeper.config.address`.
 
 Verified:
 
-- Price-limit raises only on a local copy of BSC Testnet, on 29 Dec 2026, with Zama's local test contracts: the step code took one, and a `v3.3.0` raise beside it, from the deadline to launch. The hosted keeper has not run one on BSC Testnet yet.
+- Price-limit raises only on a local copy of BSC Testnet, on 29 Dec 2026, with Zama's local test contracts: the step code took one, and a `v3.3.0` raise beside it, from the deadline to launch.
+- **The hosted keeper takes price-limit raises to launch on BSC Testnet.** On 1 Jan 2027 it sent close, finalize, finalizeUnwrap and launch for [Run 27](../evidence/testnet-run-27-hidden-limits/), a raise with five wallets of ours, within 73 seconds of the end of the sale.
 - Run `node --test scripts/*keeper*.test.ts` on Node 22.23.5. The offline step tests exercise simulation, receipt handling and both abort calls with mocked clients. They need no key or network and do not prove hosted recovery.
 - `abortStalledClose` still behaves as the keeper expects: `forge test --root contracts --match-test abortStalledClose` passes.
 - A real pass against BSC Testnet with an unfunded throwaway key: it found the watched launcher, read it as Refunding, and left it alone. In `--watch` mode `/healthz` returned 200 with the launcher counted, any other path returned 404, and `SIGTERM` stopped it cleanly.

@@ -12,7 +12,7 @@ test("the raise list links every token launched on Flap, and only those", async 
   await page.goto("/");
   const list = page.locator("section", { has: page.getByRole("heading", { name: "Raises on BSC Testnet" }) });
   await list.scrollIntoViewIfNeeded();
-  await expect(list.getByRole("link", { name: / on Flap$/ })).toHaveCount(4);
+  await expect(list.getByRole("link", { name: / on Flap$/ })).toHaveCount(5);
   for (const raise of recordedRaises) {
     const row = list.locator(".hair-row", { hasText: `(${raise.symbol})` });
     const link = row.getByRole("link", { name: `${raise.symbol} on Flap` });

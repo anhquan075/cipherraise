@@ -1,0 +1,7 @@
+the price and the demand are what the wallets' own numbers give: yes
+wallet1: one claim gave it exactly the tokens and the money back that its hidden limit entitles it to: yes
+wallet2: one claim gave it exactly the tokens and the money back that its hidden limit entitles it to: yes
+wallet3: one claim gave it exactly the tokens and the money back that its hidden limit entitles it to: yes
+wallet4: one claim gave it exactly the tokens and the money back that its hidden limit entitles it to: yes
+wallet5: one claim gave it exactly the tokens and the money back that its hidden limit entitles it to: yes
+4 of 5 wallets bought. 1 had set a lower price, got no tokens and got all of its money back.

@@ -11,14 +11,14 @@ import { recordedRaises } from "../src/lib/recorded-raises.ts";
 const addr = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as Address;
 const DEPLOYER = DEPLOYMENTS.cipherraise.shareTokenDeployer as Address;
 
-interface Launch { nonce: number; factory?: Address; vaultFactory?: Address; shareToken?: Address; guest?: boolean; name?: string }
+interface Launch { nonce: number; factory?: Address; vaultFactory?: Address; shareToken?: Address; guest?: boolean; name?: string; address?: Address }
 
 /** Just the reads the search makes, answered from a list of launches. Anything else reverts, as it would on chain. */
 function chain(nonce: number, launches: Launch[]): LaunchReader {
   const answers = new Map<string, unknown>();
   for (const l of launches) {
     const share = getContractAddress({ from: DEPLOYER, nonce: BigInt(l.nonce) });
-    const [token, vault, raise] = [addr(l.nonce + 1000), addr(l.nonce + 2000), addr(l.nonce + 3000)];
+    const [token, vault, raise] = [addr(l.nonce + 1000), addr(l.nonce + 2000), l.address ?? addr(l.nonce + 3000)];
     const set = (address: Address, name: string, value: unknown, arg = "") => answers.set(`${address}.${name}(${arg})`.toLowerCase(), value);
     set(share, "underlying", token);
     set(PORTAL_ADDRESS, "getLaunchVault", [vault, l.vaultFactory ?? VAULT_FACTORY_ADDRESS], token);
@@ -83,4 +83,10 @@ test("the open raise leads, new launches follow, and nothing is listed twice", (
 test("a raise with hidden price limits is listed like the others", async () => {
   const found = await findNewLaunches(chain(6, [{ nonce: 5, factory: PRICE_FACTORY_ADDRESS! }]), 3);
   assert.deepEqual(found.map(({ symbol }) => symbol), ["R5"]);
+});
+
+test("a launch the site already records does not take the place of a newer one", async () => {
+  const recorded = recordedRaises[1]!.address.toLowerCase() as Address;
+  const found = await findNewLaunches(chain(6, [{ nonce: 3 }, { nonce: 4 }, { nonce: 5, address: recorded }]), 2);
+  assert.deepEqual(found.map(({ symbol }) => symbol), ["R4", "R3"]);
 });

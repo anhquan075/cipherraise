@@ -15,7 +15,7 @@ import sharedView from "../data/shared-view.json" with { type: "json" };
 import modules from "../data/openfour-run-13.json" with { type: "json" };
 import twentyTwo from "../data/openfour-run-22.json" with { type: "json" };
 import twentyFive from "../data/openfour-run-25.json" with { type: "json" };
-import { currentRuns } from "./current-runs.ts";
+import { currentRuns, hiddenLimits } from "./current-runs.ts";
 import eight from "../data/openfour-run-8.json" with { type: "json" };
 import { demoHolders, flapRuns, holdersOf, type FlapRun } from "./flap-demo.ts";
 
@@ -214,6 +214,7 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
   for (const [run, { txHashes }] of Object.entries(currentRuns)) {
     for (const [step, hash] of Object.entries(txHashes)) hashes[`${run}.${step}`] = hash;
   }
+  for (const [step, hash] of Object.entries(hiddenLimits.txHashes)) hashes[`run27.${step}`] = hash;
   for (const [step, hash] of Object.entries(large.txHashes)) hashes[`run14.${step}`] = hash;
   for (const [step, hash] of Object.entries(audited.txHashes)) hashes[`run15.${step}`] = hash;
   for (const [step, hash] of Object.entries(sharedView.txHashes)) hashes[`share.${step}`] = hash;
@@ -287,6 +288,18 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: {
       kind: "tx", receipts: demoHolders.map(({ dividend, label, result }) => [`Wallet ${label} · ${result.claim}`, `run23.${dividend}`]),
       note: "Run 23 · v3.3.0 · One operator, five scripted wallets. Receipts confirm claims, not amounts.",
+    },
+  },
+  {
+    id: "hidden-limits",
+    title: "Hidden price limits, one price for everyone",
+    claim: "Five wallets each sealed a highest price. Four bought at one price. The fifth had set a lower one and got all its money back, with the same kind of claim.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Close", "run27.close"], ["Open price and demand", "run27.finalize"], ["Launch", "run27.launch"],
+        ...[1, 2, 3, 4, 5].map((n): [string, string] => [`Claim ${n}`, `run27.wallet${n}.claimTo`])],
+      note: "Run 27 · price-v0.1.0, a prototype · One operator, five scripted wallets. Each wallet checked its own claim locally. Zama refused to open a limit or the total of all wallets.",
     },
   },
   {

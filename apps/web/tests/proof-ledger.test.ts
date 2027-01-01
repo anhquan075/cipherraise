@@ -7,7 +7,8 @@ import { RUN_TEN, RUN_TWENTY_THREE, verifiedSources } from "../src/lib/proof-led
 import thirteen from "../src/data/openfour-run-13.json" with { type: "json" };
 import modules from "../src/data/openfour-run-22.json" with { type: "json" };
 import supply from "../src/data/openfour-run-25.json" with { type: "json" };
-import { currentRuns } from "../src/lib/current-runs.ts";
+import { currentRuns, hiddenLimits } from "../src/lib/current-runs.ts";
+import { PRICE_FACTORY_ADDRESS } from "../src/lib/price-limit.ts";
 import { flapDemo, flapRuns, flapTokenUrl, holdersOf, matchedDividends } from "../src/lib/flap-demo.ts";
 
 const record = JSON.parse(readFileSync(new URL("../src/data/bsc-testnet.json", import.meta.url), "utf8"));
@@ -95,6 +96,23 @@ test("each current run repeats its evidence folder and used the factory new rais
     const settled = run.outcome === "Refunded" ? "refund" : "claimTo";
     assert.equal(Object.keys(run.txHashes).filter(step => step.endsWith(`.${settled}`)).length, run.wallets.length, id);
   }
+});
+
+test("the run with hidden price limits repeats its evidence folder, and its Proof row names no wallet that lost", () => {
+  const dir = "testnet-run-27-hidden-limits";
+  assert.equal(hiddenLimits.factory, PRICE_FACTORY_ADDRESS);
+  const addresses = evidence(dir, "addresses.json");
+  for (const key of ["factory", "launcher", "wallets"] as const) assert.deepEqual(hiddenLimits[key], addresses[key], key);
+  const sent: { step: string; status: string; hash: string }[] = evidence(dir, "transactions.json");
+  for (const [step, hash] of Object.entries(hiddenLimits.txHashes)) assert.equal(sent.find(t => t.step === step && t.status === "ok")?.hash, hash, step);
+  for (const step of ["setMaxPrice", "contribute", "claimTo", "dividend"]) {
+    assert.equal(Object.keys(hiddenLimits.txHashes).filter(name => name.endsWith(`.${step}`)).length, 5, step);
+  }
+  const row = buildProofRows(realHashes).find(({ id }) => id === "hidden-limits");
+  assert.equal(row?.status, "testnet");
+  // All five claims are listed alike, so the row itself does not point at the wallet that was priced out.
+  for (const n of [1, 2, 3, 4, 5]) assert.ok(row.receipts.some(({ hash }) => hash === hiddenLimits.txHashes[`wallet${n}.claimTo`]), `wallet ${n}`);
+  assert.doesNotMatch(`${row.claim} ${row.note}`, /wallet [1-5A-E]\b/i);
 });
 
 test("a failed raise on the current version published a zero, and an oversubscribed one its real total", () => {

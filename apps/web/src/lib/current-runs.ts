@@ -1,4 +1,5 @@
 import data from "../data/current-runs.json" with { type: "json" };
+import limits from "../data/flap-run-27.json" with { type: "json" };
 
 /** Runs 16 to 21: the live scenarios recorded on the contracts new raises use. `scripts/record-current-runs.ts` writes the file. */
 export interface CurrentRun {
@@ -21,3 +22,6 @@ export interface CurrentRun {
 }
 
 export const currentRuns: Record<keyof typeof data, CurrentRun> = data as never;
+
+/** Run 27: five wallets with hidden price limits, on the price-limit factory. One of them was priced out, and nothing here says which. */
+export const hiddenLimits = limits as unknown as CurrentRun & { clearingLevel: number; token: string };
