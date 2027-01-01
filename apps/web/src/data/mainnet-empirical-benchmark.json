@@ -1,0 +1,541 @@
+{
+  "generatedAt": "2026-12-30T11:21:07.563Z",
+  "chainId": 56,
+  "windowBlocksAfterLaunch": 5,
+  "scanBlocksRequested": "4000",
+  "chunkSize": "100",
+  "cipherRaiseComparison": {
+    "bidVisibilityBeforeClose": "encrypted (Zama FHE euint64 / euint8)",
+    "clearingPriceSpreadRatio": 1,
+    "winnerVsLoserClaimObservableDiff": "none (branchless FHE.select, verified HCU/depth/logs in AllSystemsCost.t.sol)"
+  },
+  "venues": {
+    "fourmeme": {
+      "contract": "0x5c952063c7fc8610FFDB798152D69F0B9550762b",
+      "status": "ok",
+      "rpc": "https://bsc-rpc.publicnode.com",
+      "fromBlock": "142354766",
+      "toBlock": "142358766",
+      "chunksSucceeded": 41,
+      "rawLogsFound": 987,
+      "topicBreakdown": {
+        "0x7db52723a3b2cdd6164364b3b766e65e540d7be48ffa89582956d8eaebe62942": 231,
+        "0x48063b1239b68b5d50123408787a6df1f644d9160f0e5f702fefddb9a855954d": 231,
+        "0x0a5575b3648bae2210cee56bf33254cc1ddfbc7bf637c0af2ac18b14fb1bae19": 147,
+        "0x741ffc4605df23259462547defeab4f6e755bdc5fbb6d0820727d6d3400c7e0d": 147,
+        "0x396d5e902b675b032348d3d2e9517ee8f0c4a926603fbc075d3d282ff00cad20": 231
+      },
+      "perLaunchSampled": 25,
+      "metrics": {
+        "venue": "fourmeme",
+        "launchesSampled": 231,
+        "earlyBuyTxs": 103,
+        "uniqueEarlyBuyers": 70,
+        "repeatCrossLaunchSnipers": 23,
+        "avgTop3Concentration": 0.9973,
+        "medianPriceSpreadRatio": 1.294,
+        "maxPriceSpreadRatio": 1.422,
+        "perLaunch": [
+          {
+            "token": "0xa299b65258cc15b304c07ff9a937f835600f4444",
+            "launchBlock": "142356755",
+            "launchTx": "0x6c5968b63bab351dd22aa424fc3c5cd57bbf07811913348f9078e0bec2daebba",
+            "earlyBuyers": 6,
+            "earlyTxs": 6,
+            "top3Share": 0.7532,
+            "priceSpreadRatio": 1.422
+          },
+          {
+            "token": "0x79432047a7bedad04151237574eef395d466ffff",
+            "launchBlock": "142357245",
+            "launchTx": "0x060b3144fdc82eba7a675c94fc0dde26daed7209c6ad2646ab66d33d95ea5c69",
+            "earlyBuyers": 4,
+            "earlyTxs": 4,
+            "top3Share": 0.9938,
+            "priceSpreadRatio": 1.294
+          },
+          {
+            "token": "0x900c1aa3b6ad9d44b66bca8fdd4cb730e439ffff",
+            "launchBlock": "142356410",
+            "launchTx": "0xd3fda2ac098e587be56bd17c4e0878c1853a0e9b8ce6511094f2c4f6ff5e96b9",
+            "earlyBuyers": 2,
+            "earlyTxs": 3,
+            "top3Share": 1,
+            "priceSpreadRatio": 1.0541
+          },
+          {
+            "token": "0x4f6ab1c79e6e6e945bab2a4bc2b03882158affff",
+            "launchBlock": "142354820",
+            "launchTx": "0x713acb90382d4461b060b05c76d96800e97ec2a669c30474d8aa409cf534222a",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0xe0d3ef67aa18d061dab8661f38696e20f3bcffff",
+            "launchBlock": "142354943",
+            "launchTx": "0xe3d8b47adfcf0bc3b34b3e940ec614d1b10309f2847cdb873ffea09d8fbc5e17",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0x0acf0d20fa1924aeaa3015c825e1f64eaebeffff",
+            "launchBlock": "142354948",
+            "launchTx": "0x0999eaceccf32681c473d2a0bbc70ca0ddd62e58466527b2fc38f07aec726d9e",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0xab4cdcecfad643884fe72d47a8513aec96deffff",
+            "launchBlock": "142354951",
+            "launchTx": "0x9e0c104717afed3f1aa6385f16d443fdc0c1c5f478f93855c2d82aa94400d42a",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0xd341deb30f826ff80d569e9037a4e3d9e4ceffff",
+            "launchBlock": "142355299",
+            "launchTx": "0x14e02025ef9fdeec0bf75bf2c484628d7c617d5a4297bac5ff97fa3960785354",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0x66afa9a8904c8033bef6ad1aebae6d091729ffff",
+            "launchBlock": "142355600",
+            "launchTx": "0x0393c6f59ed6c0d39be7a1264b490a66d307e10bcc879404fd70bd746881bbcb",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0x1ac1d105351dcba271077a9cf9c2eecd1dccffff",
+            "launchBlock": "142355606",
+            "launchTx": "0x8fe3ad645ea14c80c9f824403e44d767e657d937ee418aa2859354790855040a",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0xb03cd2258f90a66c0cf23beb105e9770f1caffff",
+            "launchBlock": "142355664",
+            "launchTx": "0xff4ffe0fcee6823dda4baf02ef92ad6dc75aecfb93438c42b090dbf3eec1ac6d",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0xe60601319138a505570de9cecfce603f7e80ffff",
+            "launchBlock": "142355673",
+            "launchTx": "0x8f850c6fc23a84e676761504ce767babb1c462d93ba35c8d21672a368311aa9f",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0xb377c7a2d6a5d7ccf39f6d4be5c5049fe830ffff",
+            "launchBlock": "142355681",
+            "launchTx": "0xfb3ed8fc2378715859426c6632450ad2dd80c4caf261aff1f257044b4ec1619a",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0xe1305d7d33a4b5be27bbe1dae32ea54562a4ffff",
+            "launchBlock": "142355893",
+            "launchTx": "0xb2f4c12ea8c92963c137981318129d581f5e5c1fcd1578e837fcf9f4ea064475",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0x650d4e1c6ca6dd392565d69b4601e0774f4affff",
+            "launchBlock": "142356064",
+            "launchTx": "0x82ca474493f9ccb51fdd73cf1519302c56746a7f1dbe046870e0fd950990b5e3",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0x24aa2817bae77fb01892d9adc6da163264daffff",
+            "launchBlock": "142356072",
+            "launchTx": "0x6b2f1f7dd0c6882dbfada499d8e2e8a14dc2aa030c34ec9ba0cc590db2a75cd8",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0xf64dc2395b53a4bdf1264c9941d4abcccd52ffff",
+            "launchBlock": "142356111",
+            "launchTx": "0x694716cec5a3bb857ab2a0827ea359eb9ca100eff2b3a5e0d5d6ae9bc6d42110",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0x4a1be7f0d7bfe061682a8299076ebe8b31afffff",
+            "launchBlock": "142356116",
+            "launchTx": "0x8de25054e5b512e422d281f1c80d4907ac57fdfc36a033db409e38828c1181c5",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0x0116af5a06fa6306ea60bc97bd80d4cc2ce2ffff",
+            "launchBlock": "142356132",
+            "launchTx": "0x8afe280134a780a7a76972574a4a8f9d294a96ddda026527ab890926fa848042",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0x3068c401228551a4ecbe52457d4c1191dffbffff",
+            "launchBlock": "142356137",
+            "launchTx": "0xf0b8206808dc9dbddad5753c13dcbe18cb2404f923e881e6b41b49623f7d3089",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0xf8f8a7a2b11babae3ce22f019176660437b9ffff",
+            "launchBlock": "142356168",
+            "launchTx": "0xc8d469009fc9768862dd39773b7217390cbae74545afafbf30ae02e286ba6dae",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0x791160c8963622bf6fa23d38faf29b3cfef2ffff",
+            "launchBlock": "142356189",
+            "launchTx": "0x6b53a884f29e01e85a9c7ed2c0bc4572a190a6a7183744a33a74d491af010e10",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0xbe4f86a9a2294f691b10ef1e1369fbc93367ffff",
+            "launchBlock": "142356208",
+            "launchTx": "0xcb582257a6ac0b4f1cdd03e5dbe100e3730b0701e1629c0a87e9acbafec448cf",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0xca6919b430692d579a0cbbd6883939a03cebffff",
+            "launchBlock": "142356230",
+            "launchTx": "0xe02bb5176ced4bc8d1741d1a49fd20aa8561f4c664ed3446b6f883a4d075a4de",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          },
+          {
+            "token": "0xec06b5a25a357e2a404c34fc12af23d299d4ffff",
+            "launchBlock": "142356293",
+            "launchTx": "0x2eef5ba7fd49db44ea6ec8911610bc4e573c8673881cb4385d512226b493a720",
+            "earlyBuyers": 1,
+            "earlyTxs": 1,
+            "top3Share": 1,
+            "priceSpreadRatio": null
+          }
+        ]
+      },
+      "errors": []
+    },
+    "flap": {
+      "contract": "0xe2cE6ab80874Fa9Fa2aAE65D277Dd6B8e65C9De0",
+      "status": "ok",
+      "rpc": "https://bsc-rpc.publicnode.com",
+      "fromBlock": "142354766",
+      "toBlock": "142358766",
+      "chunksSucceeded": 41,
+      "rawLogsFound": 88280,
+      "topicBreakdown": {
+        "0x115c78ad17c4763fb97bca94f3e59dc8cb2e59c9d3862f24a694ec401200f562": 24843,
+        "0xb4aa5d6b2390b2b8892ff84cb0ef9a64e969e1af22d049fa61cc2cf66c6ab7bd": 7437,
+        "0xa800a2038683844fac66747f771bfdfae862eb28b16bcfa387afa9fbacce8ff7": 15451,
+        "0x4c35e20d1e9bce377c7d9ec1572d934e46d62961f4da8af5beb8002d5906742d": 24833,
+        "0x03a4693e592f5e75dc7c136acb39b146d2b4966c0e509c34f362dee02b3b861a": 9382,
+        "0x504e7f360b2e5fe33cbaaae4c593bc55305328341bf79009e43e0e3b7f699603": 574,
+        "0x71a10912a55f73d3cced0d1515c2b33c396c80342522bad0e295ccbede556f37": 574,
+        "0x6f10bbe11587431707df676556a0551025a4f66551acdddc5793389e20f0d46e": 574,
+        "0x37502bf23c59a12e1036e7580a8dc056803623dbcd0885abb882adfa069ac89e": 574,
+        "0xb8cee91dfd54d9e89b738e1730ab8e6613eb1132045c30ef21895ed16ca3b2e2": 574,
+        "0x3ceb902d3c555c21c3415b6aa839104b18e4825b2f8324011ff979089a507a8c": 574,
+        "0x445abee5118663000252294590bf99c9bfff216ed1e0cbf2192f552a5ba94860": 574,
+        "0xcf2372b9357f0d392563d2cedb11e2b3bf0c14d2b8b75eb8bad073bbea9b0ff9": 574,
+        "0x6b3125ac92c93333dab20ade84015b8cde845176b110057b49a81768c0cda374": 574,
+        "0x1546924f4680b1b2e093fd251c437c8781d81a21ed8ad1895e1f2c9b78db0cd0": 261,
+        "0x46cc246a238d1ca0951a15200994903e2d56cbb0389e63f09d66412a787aa3c0": 261,
+        "0x0994cdd214c32ba4b0bf528bb31bd5bc1d842106b4ab9f6bafbfb6bfc42cb6e4": 313,
+        "0x16f7f7185702757d3ae091c2aaad3cee3a5e0bb82ac2a51fbc9af44651b5080c": 313,
+        "0x325114fb533bfc4cffa883f4b9d31f82bf4d977d38112f80e382bbc7f5b39714": 1,
+        "0x6e4f47630b8745b8cacbd44f42a8a33e7eea7cc08ef22fc7630f4f385784ff7d": 10,
+        "0xb1acc4d02e54a5f769cd0b689d82b8b5d5be55f2557a17d9d202e227cff2d335": 8,
+        "0x62c3d276a0a60596ef9bc2d78900e00d8df2eb8101c1b1923e41425251e1d54f": 1
+      },
+      "perLaunchSampled": 25,
+      "metrics": {
+        "venue": "flap",
+        "launchesSampled": 574,
+        "earlyBuyTxs": 1281,
+        "uniqueEarlyBuyers": 292,
+        "repeatCrossLaunchSnipers": 106,
+        "avgTop3Concentration": 0.9816,
+        "medianPriceSpreadRatio": 1.2419,
+        "maxPriceSpreadRatio": 4.7602,
+        "perLaunch": [
+          {
+            "token": "0xca520000000000000000002caa12651254aa7777",
+            "launchBlock": "142356590",
+            "launchTx": "0xe52451590282e8645a32fb5551350ac8f2d8b792d878acd81a03ed441f21ed93",
+            "earlyBuyers": 15,
+            "earlyTxs": 21,
+            "top3Share": 0.7076,
+            "priceSpreadRatio": 2.1486
+          },
+          {
+            "token": "0xca5200000000000000000009e91f969e65277777",
+            "launchBlock": "142357396",
+            "launchTx": "0x7da0742536bcc8ceea0cd7ae375de5139c0167ea93c5bb02c606ce167dbafb5c",
+            "earlyBuyers": 3,
+            "earlyTxs": 19,
+            "top3Share": 1,
+            "priceSpreadRatio": 2.1161
+          },
+          {
+            "token": "0xca52000000000000000000201240a20596f87777",
+            "launchBlock": "142357444",
+            "launchTx": "0x017359f17c215bc5119041f730b596af6827d91e61782e576ea880510a8b1bb9",
+            "earlyBuyers": 3,
+            "earlyTxs": 16,
+            "top3Share": 1,
+            "priceSpreadRatio": 3.0144
+          },
+          {
+            "token": "0xca520000000000000000004e8ba5a639d9db7777",
+            "launchBlock": "142355570",
+            "launchTx": "0x7873939cea9379a9f1f23c1f4431948581866c9f3a6d5302ec37d6fe95cd5649",
+            "earlyBuyers": 8,
+            "earlyTxs": 15,
+            "top3Share": 0.8154,
+            "priceSpreadRatio": 2.7074
+          },
+          {
+            "token": "0xca5200000000000000000059d59ddd8dd34b7777",
+            "launchBlock": "142357708",
+            "launchTx": "0x50819d7b7b7d2982b71791a1964e0904dd6805d15ef229a73303dc1ce24a8aea",
+            "earlyBuyers": 11,
+            "earlyTxs": 15,
+            "top3Share": 0.6195,
+            "priceSpreadRatio": 1.7958
+          },
+          {
+            "token": "0xca520000000000000000006bd05a348568d47777",
+            "launchBlock": "142356150",
+            "launchTx": "0x94ba95378167911cd507896e0949b133ed9cc9d7f59bf15d1aa6f27b01896052",
+            "earlyBuyers": 5,
+            "earlyTxs": 14,
+            "top3Share": 0.8199,
+            "priceSpreadRatio": 2.5459
+          },
+          {
+            "token": "0xca520000000000000000006a6488798080397777",
+            "launchBlock": "142356917",
+            "launchTx": "0xf91aca6549e944ed7c995332134f0a280702a8ffdc67a07f4807a834aa00a8cc",
+            "earlyBuyers": 3,
+            "earlyTxs": 14,
+            "top3Share": 1,
+            "priceSpreadRatio": 3.3171
+          },
+          {
+            "token": "0xca520000000000000000005fd61100a9ea2f7777",
+            "launchBlock": "142357756",
+            "launchTx": "0xbade2892182ef2f0fc3f9e8109b7ec7dd08a7cd2ac52be567f0878faf077fa6a",
+            "earlyBuyers": 11,
+            "earlyTxs": 12,
+            "top3Share": 0.5448,
+            "priceSpreadRatio": 1.9933
+          },
+          {
+            "token": "0xca520000000000000000006cbb9bd6bc1f6a7777",
+            "launchBlock": "142355300",
+            "launchTx": "0xf8579db00c0788fed8de3f22e320151c3837417e8870939b1141527890196ce8",
+            "earlyBuyers": 10,
+            "earlyTxs": 11,
+            "top3Share": 0.5238,
+            "priceSpreadRatio": 1.7935
+          },
+          {
+            "token": "0xca5200000000000000000038eb6babda15ee7777",
+            "launchBlock": "142356705",
+            "launchTx": "0xa650d32789b1c55c16b98c4a667cdb23123f5c99e1d4d21cd4c8d4e2f239d9f7",
+            "earlyBuyers": 6,
+            "earlyTxs": 10,
+            "top3Share": 0.7931,
+            "priceSpreadRatio": 1.6352
+          },
+          {
+            "token": "0xca52000000000000000000504e182665f7c17777",
+            "launchBlock": "142357292",
+            "launchTx": "0x561c2688db5baa34212d730fe5b905cfe1d39796971a586add359f30f167f949",
+            "earlyBuyers": 6,
+            "earlyTxs": 10,
+            "top3Share": 0.7907,
+            "priceSpreadRatio": 2.0529
+          },
+          {
+            "token": "0xca52000000000000000000b4932f7f8c7c8c7777",
+            "launchBlock": "142356391",
+            "launchTx": "0x109cc120fe10c937746c4e9c80b0bc4fcc1e2c1d8677517c15f4000c20be237d",
+            "earlyBuyers": 3,
+            "earlyTxs": 9,
+            "top3Share": 1,
+            "priceSpreadRatio": 1.8204
+          },
+          {
+            "token": "0xca520000000000000000008e5568bfa839de7777",
+            "launchBlock": "142356936",
+            "launchTx": "0x2373d40b4b60f6afac424404373b18c4697468fca44443a753ce4de306e7fa56",
+            "earlyBuyers": 4,
+            "earlyTxs": 9,
+            "top3Share": 0.9891,
+            "priceSpreadRatio": 1.6202
+          },
+          {
+            "token": "0xca52000000000000000000e3f0cde5c332f47777",
+            "launchBlock": "142357645",
+            "launchTx": "0x0cd7428e653b0bf7e2818c802b9beab5ee7613adbf4547cd55ef028ed19e888e",
+            "earlyBuyers": 9,
+            "earlyTxs": 9,
+            "top3Share": 0.5735,
+            "priceSpreadRatio": 1.7268
+          },
+          {
+            "token": "0xca5200000000000000000032e49257732df37777",
+            "launchBlock": "142357896",
+            "launchTx": "0x3aa6168d3db17e13ccebfd6c2a133d725abbd59e781cf3b97ee5206faed07c1a",
+            "earlyBuyers": 4,
+            "earlyTxs": 9,
+            "top3Share": 0.9245,
+            "priceSpreadRatio": 1.7995
+          },
+          {
+            "token": "0xca520000000000000000002f38ef7bb134687777",
+            "launchBlock": "142358699",
+            "launchTx": "0x773c60f1aa47e16f4c825d66035eb535bd6c537a70c73b6442f10660180be97d",
+            "earlyBuyers": 8,
+            "earlyTxs": 9,
+            "top3Share": 0.6792,
+            "priceSpreadRatio": 1.6355
+          },
+          {
+            "token": "0xca5200000000000000000083b90ca9e9cd477777",
+            "launchBlock": "142355653",
+            "launchTx": "0x79270e7d1a5c4748b287ebe826a1622f00b04c38b634027cc2b6deee462503d1",
+            "earlyBuyers": 4,
+            "earlyTxs": 8,
+            "top3Share": 0.8978,
+            "priceSpreadRatio": 1.6542
+          },
+          {
+            "token": "0xca52000000000000000000a7ba01bfac9c677777",
+            "launchBlock": "142356308",
+            "launchTx": "0xbe7b67db6fb55cba0bac9f67fd21a7983eba480a80243eb2851687e2a02e1fd3",
+            "earlyBuyers": 3,
+            "earlyTxs": 8,
+            "top3Share": 1,
+            "priceSpreadRatio": 1.7759
+          },
+          {
+            "token": "0xca520000000000000000005066abaf3f5f477777",
+            "launchBlock": "142356344",
+            "launchTx": "0xb2328c8861d22e624c0293fcd71bcffd20a19792a8ec099a189aa97dcb07764b",
+            "earlyBuyers": 4,
+            "earlyTxs": 8,
+            "top3Share": 0.9394,
+            "priceSpreadRatio": 1.7842
+          },
+          {
+            "token": "0xca5200000000000000000018e1d55eaba02f7777",
+            "launchBlock": "142356637",
+            "launchTx": "0xa51575ab8fe98d4af37ed213a465b7117a3af969baf10c5d463c7728faaa70e7",
+            "earlyBuyers": 8,
+            "earlyTxs": 8,
+            "top3Share": 0.5993,
+            "priceSpreadRatio": 1.6286
+          },
+          {
+            "token": "0xca52000000000000000000cbd24c6afafeb57777",
+            "launchBlock": "142356795",
+            "launchTx": "0x374748edbd6999b64d556af47f0b45f3a9cff8519d4db723e8101779d5d4c807",
+            "earlyBuyers": 4,
+            "earlyTxs": 8,
+            "top3Share": 0.9764,
+            "priceSpreadRatio": 1.3911
+          },
+          {
+            "token": "0xca520000000000000000001507d0e6fa19647777",
+            "launchBlock": "142357196",
+            "launchTx": "0xd94eaee939671bf74704c1366bfe3aba99c660f655d90da626eb01f314efd5ea",
+            "earlyBuyers": 8,
+            "earlyTxs": 8,
+            "top3Share": 0.6277,
+            "priceSpreadRatio": 2.2206
+          },
+          {
+            "token": "0xca52000000000000000000fe5535e313eace7777",
+            "launchBlock": "142357556",
+            "launchTx": "0x2d6dbbf1455f702b10d964066651721e49c5586543fc706acf15152fc406ea9d",
+            "earlyBuyers": 8,
+            "earlyTxs": 8,
+            "top3Share": 0.5938,
+            "priceSpreadRatio": 1.5614
+          },
+          {
+            "token": "0xca52000000000000000000b117c9625edb887777",
+            "launchBlock": "142358401",
+            "launchTx": "0x0a19f9b8d58bbfd7942c359817d492877ac7f9672ccc84afe5692999ce0403bc",
+            "earlyBuyers": 8,
+            "earlyTxs": 8,
+            "top3Share": 0.6648,
+            "priceSpreadRatio": 2.3899
+          },
+          {
+            "token": "0xca520000000000000000004a13555fd413fd7777",
+            "launchBlock": "142358722",
+            "launchTx": "0x9de688ee0d47c420143390cb065f731df8f1d751e1a785bc7db765273a932876",
+            "earlyBuyers": 7,
+            "earlyTxs": 8,
+            "top3Share": 0.6633,
+            "priceSpreadRatio": 1.8742
+          }
+        ]
+      },
+      "errors": []
+    }
+  }
+}

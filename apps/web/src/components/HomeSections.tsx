@@ -85,9 +85,14 @@ export function HomeProof() {
         </p>
         <div className="row-wrap">
           <Link to={dividendDemo} className="btn btn--primary btn--sm">Inspect dividends</Link>
+          <Link to="/judges" className="btn btn--secondary btn--sm">90s Judge Portal</Link>
           <a href={flapTokenUrl(flapDemo.token)} target="_blank" rel="noreferrer" className="btn btn--secondary btn--sm">
             {flapDemo.symbol} on Flap <ExternalLink size={14} aria-hidden="true" />
           </a>
+          <Link to="/openfour-preview" className="accent-link row-wrap">
+            <span>OpenFour preview</span>
+            <ArrowRight size={14} aria-hidden="true" />
+          </Link>
           <Link to={`/raise/${flapDemo.launcher}`} className="accent-link row-wrap">
             <span>View raise</span>
             <ArrowRight size={14} aria-hidden="true" />

@@ -1,0 +1,20 @@
+{
+  "artifactId": "vaultui_cipherraise-crowd-tax-vault_01MB2TJNHJ3BVXT5ZHH9P1VCZX",
+  "name": "CipherRaise CrowdTaxVault",
+  "match": {
+    "bindings": [
+      {
+        "chainId": 97,
+        "factoryAddress": "0x6f60a8E869e278210B93fA43623DAa1F3a599936",
+        "tokenAddresses": [
+          "0x7eedc7d0Ff112Fe2D076FF1D00d59cE127F67777"
+        ]
+      }
+    ]
+  },
+  "i18n": [
+    "en",
+    "zh",
+    "ko"
+  ]
+}

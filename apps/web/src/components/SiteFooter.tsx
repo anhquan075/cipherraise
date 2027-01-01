@@ -116,10 +116,14 @@ export function SiteFooter() {
 
         <div className="footer-legal">
           <p className="meta-txt">Zama encrypts deposits. Wallet addresses remain public.</p>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={scrollToTop}>
-            <ArrowUp size={14} aria-hidden="true" />
-            <span>Back to top</span>
-          </button>
+          <div className="row-wrap" style={{ gap: "1rem" }}>
+            <Link to="/judges" className="footer-link">Judge Portal</Link>
+            <Link to="/openfour-preview" className="footer-link">OpenFour Preview</Link>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={scrollToTop}>
+              <ArrowUp size={14} aria-hidden="true" />
+              <span>Back to top</span>
+            </button>
+          </div>
         </div>
       </div>
     </footer>

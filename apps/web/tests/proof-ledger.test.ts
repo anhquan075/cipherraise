@@ -170,6 +170,7 @@ test("the ledger links only the matched contracts from the current deployments",
     record.openfour.launcherFactory,
     record.openfour.launcherImplementation,
     record.openfour.wbnbQuoteAdapter,
+    ...Object.values<{ address: string }>(record.priceLimit.verification.contracts).map(c => c.address),
   ];
   assert.deepEqual(links.map(link => link.url).sort(), expected.map(a => `https://repo.sourcify.dev/97/${a}`).sort());
 });

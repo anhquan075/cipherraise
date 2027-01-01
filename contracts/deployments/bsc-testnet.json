@@ -970,6 +970,36 @@
       "priceLevelsLibrary": "0x31b218f7c91e46d60abdb17999ba899c8e33fc1f3d0f933823f0298c9e267022",
       "launcherFactory": "0x1dc38efb416afbdcf87c80d4330623f7b022b42a03c55256c980713701324258"
     },
-    "note": "Create offers it as Hidden limits: apps/web/src/data/price-limit.json repeats the version, launcherFactory, blockNumber and vault factory. See docs/price-limit.md. Not submitted for source verification."
+    "verification": {
+      "verifier": "sourcify",
+      "checkedOn": "2026-12-30",
+      "launcherFactory": "match",
+      "launcherImplementation": "match",
+      "portalLaunchLibrary": "match",
+      "priceLevelsLibrary": "match",
+      "contracts": {
+        "priceLimitFactory": {
+          "contract": "ConfidentialPriceLauncherFactory",
+          "address": "0xe17AD2E8ddEEd9945841984BA3FE0D34c060EEBa",
+          "url": "https://repo.sourcify.dev/97/0xe17AD2E8ddEEd9945841984BA3FE0D34c060EEBa"
+        },
+        "priceLimitImplementation": {
+          "contract": "ConfidentialPriceLauncher",
+          "address": "0x8c58540379a8703de4b3CbB5dED7c2180965F4C2",
+          "url": "https://repo.sourcify.dev/97/0x8c58540379a8703de4b3CbB5dED7c2180965F4C2"
+        },
+        "portalLaunchLibrary": {
+          "contract": "PortalLaunch",
+          "address": "0xD81Eb48697D2a83Cc801A8f6F7C9Ce07D2310a66",
+          "url": "https://repo.sourcify.dev/97/0xD81Eb48697D2a83Cc801A8f6F7C9Ce07D2310a66"
+        },
+        "priceLevelsLibrary": {
+          "contract": "PriceLevels",
+          "address": "0x3994F8bBfCe8AbbBe766c508166fEB7f0f72Ee09",
+          "url": "https://repo.sourcify.dev/97/0x3994F8bBfCe8AbbBe766c508166fEB7f0f72Ee09"
+        }
+      }
+    },
+    "note": "Create offers it as Hidden limits: apps/web/src/data/price-limit.json repeats the version, launcherFactory, blockNumber and vault factory. See docs/price-limit.md. All four contracts verified on Sourcify (runtime match) on 30 Dec 2026."
   }
 }

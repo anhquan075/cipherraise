@@ -155,6 +155,7 @@ contract FlapLifecycleFuzzTest is LifecycleModel {
             vm.prank(_wallet(i));
             launcher.refund();
             acl.cleanTransientStorage();
+            assertEq(_clearContribution(launcher, _wallet(i)), 0, "refund zeros contribution");
         }
     }
 

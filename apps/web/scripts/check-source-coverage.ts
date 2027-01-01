@@ -16,13 +16,14 @@ const client = createPublicClient({
 });
 assert.equal(await client.getChainId(), bscTestnet.id);
 const blockNumber = await client.getBlockNumber();
-const { cipherraise: flap, openfour } = deployment;
+const { cipherraise: flap, openfour, priceLimit } = deployment;
 const abi = parseAbi(["function beacon() view returns (address)", "function implementation() view returns (address)"]);
 const read = (target: string, functionName: "beacon" | "implementation") =>
   client.readContract({ address: getAddress(target), abi, functionName, blockNumber });
 
 assert.equal(await read(flap.launcherFactory, "beacon"), getAddress(flap.launcherBeacon));
 assert.equal(await read(flap.crowdTaxVaultFactory, "beacon"), getAddress(flap.vaultBeacon));
+assert.equal(await read(priceLimit.launcherFactory, "beacon"), getAddress(priceLimit.launcherBeacon));
 assert.equal(await read(openfour.launcherFactory, "implementation"), getAddress(openfour.launcherImplementation));
 assert.equal(getAddress(openfour.shareTokenDeployer), getAddress(flap.shareTokenDeployer));
 const targets = {
@@ -38,13 +39,17 @@ const targets = {
   openFourFactory: openfour.launcherFactory,
   openFourImplementation: openfour.launcherImplementation,
   openFourWbnbAdapter: openfour.wbnbQuoteAdapter,
+  priceLimitFactory: priceLimit.launcherFactory,
+  priceLimitImplementation: await read(priceLimit.launcherBeacon, "implementation"),
+  portalLaunchLibrary: priceLimit.portalLaunchLibrary,
+  priceLevelsLibrary: priceLimit.priceLevelsLibrary,
 };
-console.log(`BSC Testnet block ${blockNumber}: both factory beacons and OpenFour implementation checked.`);
+console.log(`BSC Testnet block ${blockNumber}: all three factory beacons and OpenFour implementation checked.`);
 
 const { contracts } = verifiedSources(deployment);
 const unmatched = unmatchedSources(deployment);
 assert.deepEqual(Object.keys(contracts).sort(), Object.keys(targets).sort(), "Review the matched source list");
-assert.equal(unmatched.length, 4, "Review the unmatched source list");
+assert.equal(unmatched.length, 5, "Review the unmatched source list");
 const seen = new Set<string>();
 async function checkSource(address: string, expected: "match" | "exact_match" | null) {
   const target = getAddress(address);

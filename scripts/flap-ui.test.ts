@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { DEPLOYMENTS, LAUNCHER_ABI } from "../apps/web/src/lib/contracts.ts";
 
 const read = (name: string) => readFileSync(new URL(`../flap-ui/launcher-detail/${name}`, import.meta.url), "utf8");
+const readVault = (name: string) => readFileSync(new URL(`../flap-ui/vault-detail/${name}`, import.meta.url), "utf8");
+const readVaultBuf = (name: string) => readFileSync(new URL(`../flap-ui/vault-detail/${name}`, import.meta.url));
+const readVaultSol = () => readFileSync(new URL("../contracts/src/vault/CrowdTaxVault.sol", import.meta.url), "utf8");
 
 test("the package is bound to the factory new raises use, on testnet", () => {
   const manifest = JSON.parse(read("manifest.json"));
@@ -84,4 +88,48 @@ test("the dividend panel says who has a share, what stays public, and nothing it
   assert.match(text, /only wallets that joined the raise/i);
   assert.match(text, /encrypted zero/i);
   assert.match(text, /addresses are public/i);
+});
+
+test("vault-detail Format-6 manifest binds CrowdTaxVaultFactory and Run 23 token on chain 97", () => {
+  const manifest = JSON.parse(readVault("manifest.json"));
+  assert.match(manifest.artifactId, /^vaultui_cipherraise-crowd-tax-vault_/);
+  assert.deepEqual(manifest.i18n, ["en", "zh", "ko"]);
+  const binding = manifest.match?.bindings?.[0];
+  assert.ok(binding, "missing binding");
+  assert.equal(binding.chainId, 97);
+  assert.equal(binding.factoryAddress.toLowerCase(), DEPLOYMENTS.cipherraise.crowdTaxVaultFactory.toLowerCase());
+  assert.ok(binding.tokenAddresses.some((a: string) => a.toLowerCase() === "0x7eedc7d0ff112fe2d076ff1d00d59ce127f67777"));
+});
+
+test("vault-detail VaultABI signatures exist on CrowdTaxVault.sol", () => {
+  const abiSource = readVault("VaultABI.ts");
+  const sol = readVaultSol();
+  const fnNames = [...abiSource.matchAll(/"function (\w+)\(/g)].map(m => m[1]);
+  assert.ok(fnNames.length >= 8);
+  for (const fn of fnNames) {
+    const isStateGetter = new RegExp(`\\bpublic\\s+${fn}\\s*;`).test(sol);
+    const isFunction = new RegExp(`\\bfunction\\s+${fn}\\s*\\(`).test(sol);
+    assert.ok(isStateGetter || isFunction, `CrowdTaxVault.sol missing ${fn}`);
+  }
+});
+
+test("vault-detail i18n has en/zh/ko parity and honest privacy/non-approval copy", () => {
+  const messages = JSON.parse(readVault("i18n.json")) as Record<string, Record<string, string>>;
+  assert.deepEqual(Object.keys(messages).sort(), ["en", "ko", "zh"]);
+  const keys = Object.keys(messages.en).sort();
+  for (const [lang, dict] of Object.entries(messages)) {
+    assert.deepEqual(Object.keys(dict).sort(), keys, lang);
+    for (const [k, v] of Object.entries(dict)) assert.ok(v.trim(), `${lang}.${k}`);
+  }
+  const enText = Object.values(messages.en).join("\n");
+  assert.doesNotMatch(enText, /anonym|untraceable|approved|audited|verified by|endorsed/i);
+  assert.match(enText, /wallet addresses are public/i);
+});
+
+test("vault-detail Format-6 ZIP exists and matches SHA-256 recorded in README", () => {
+  const zip = readVaultBuf("dist/cipherraise-crowd-tax-vault.zip");
+  assert.ok(zip.byteLength > 5_000, "unexpectedly small ZIP");
+  const actual = createHash("sha256").update(zip).digest("hex");
+  const readme = readVault("README.md");
+  assert.match(readme, new RegExp(actual));
 });
