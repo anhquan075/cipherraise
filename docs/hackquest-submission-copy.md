@@ -74,5 +74,5 @@ Public presales leak who is bidding and how much, invite copy-trading and snipin
 3. **Run one real injected browser wallet flow (Run 29)** using MetaMask or Rabby on `https://cipherraise.vercel.app` and record the 2:45 demo video following the shot list above.
 4. **Send Flap UI packages** to Flap's developer group / Artifact Workbench:
    - `flap-ui/vault-detail/dist/cipherraise-crowd-tax-vault.zip` (Format 6, SHA-256 `39410c9bce6fa1172f203b9bf563bdbaa4dd8c4ea045ccc9b5b2c09b70630c59`)
-   - `cipherraise-launcher-detail-launcher.zip` (built from `flap-ui/launcher-detail/`)
+   - `cipherraise-launcher-launcher.zip` (built from `flap-ui/launcher/`)
 5. **Submit / update HackQuest form** before **15 Jan 2027 23:59 UTC**, fixing the title typo **`CiperRaise` → `CipherRaise`**, pasting the copy above, and linking the new demo video + live `/judges` URL.

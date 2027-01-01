@@ -27,6 +27,7 @@ export const pages = {
   proof: page(() => import("./pages/Proof").then(m => m.Proof)),
   shared: page(() => import("./pages/Shared").then(m => m.Shared)),
   auditor: page(() => import("./pages/Auditor").then(m => m.Auditor)),
+  flap: page(() => import("./pages/Flap").then(m => m.Flap)),
   judges: page(() => import("./pages/Judges").then(m => m.Judges)),
   "openfour-preview": page(() => import("./pages/OpenFourPreview").then(m => m.OpenFourPreview)),
 };

@@ -903,7 +903,8 @@ p.meta-txt {
   padding: var(--space-xs) var(--space-md);
 }
 
-.btn[aria-pressed="true"] {
+.btn[aria-pressed="true"],
+.flap-pages__bar .btn[aria-current="page"] {
   background: var(--color-paper-3);
   border-color: var(--color-ink-2);
   color: var(--color-ink);

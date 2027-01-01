@@ -211,6 +211,7 @@ export function Judges() {
           <Link to="/guest" className="btn btn--ghost btn--sm">Guest mode</Link>
           <Link to="/proof" className="btn btn--ghost btn--sm">Full proof ledger</Link>
           <Link to="/openfour-preview" className="btn btn--ghost btn--sm">OpenFour preview</Link>
+          <Link to="/flap" className="btn btn--ghost btn--sm">Flap pages</Link>
         </div>
       </section>
 

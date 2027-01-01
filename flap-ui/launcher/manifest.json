@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 2,
+  "kind": "launcher-ui",
+  "artifactId": "cipherraise-launcher",
+  "name": "CipherRaise",
+  "chainId": 97,
+  "factoryAddress": "0xb482E57d49991891b1fc01f4060D0474d13c1Ce0",
+  "configContract": "launcher-config-preview/v1",
+  "surfaces": ["launcher-config", "launcher-ui"],
+  "entry": "Component.tsx",
+  "reads": {
+    "state": { "functionName": "state", "returns": "uint256" },
+    "deadline": { "functionName": "saleDeadline", "returns": "uint256" },
+    "closedAt": { "functionName": "closedAt", "returns": "uint256" },
+    "finalizedAt": { "functionName": "finalizedAt", "returns": "uint256" },
+    "minRaise": { "functionName": "minRaise", "returns": "uint256" },
+    "hardCap": { "functionName": "hardCap", "returns": "uint256" },
+    "walletCap": { "functionName": "walletCap", "returns": "uint256" },
+    "minWallets": { "functionName": "minContributors", "returns": "uint256" },
+    "total": { "functionName": "revealedTotal", "returns": "uint256" },
+    "quote": { "functionName": "cQuote", "returns": "address" },
+    "token": { "functionName": "launchedToken", "returns": "address" },
+    "joined": { "functionName": "hasContributed", "returns": "bool", "account": true },
+    "claimed": { "functionName": "claimed", "returns": "bool", "account": true },
+    "refunded": { "functionName": "refunded", "returns": "bool", "account": true }
+  },
+  "transactions": {
+    "create": true,
+    "actions": {
+      "claim": "nonpayable",
+      "refund": "nonpayable",
+      "close": "nonpayable",
+      "launch": "nonpayable",
+      "abortStalledClose": "nonpayable",
+      "abortLaunch": "nonpayable"
+    }
+  }
+}

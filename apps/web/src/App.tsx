@@ -82,6 +82,7 @@ function Pages() {
         <Route path="/wallet" element={<Page name="wallet" />} />
         <Route path="/visible" element={<Page name="visible" />} />
         <Route path="/proof" element={<Page name="proof" />} />
+        <Route path="/flap/:address?" element={<Page name="flap" />} />
         <Route path="/judges" element={<Page name="judges" />} />
         <Route path="/openfour-preview" element={<Page name="openfour-preview" />} />
         <Route path="*" element={<Navigate to="/" replace />} />

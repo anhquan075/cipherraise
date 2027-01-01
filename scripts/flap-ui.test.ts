@@ -2,30 +2,84 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { DEPLOYMENTS, LAUNCHER_ABI } from "../apps/web/src/lib/contracts.ts";
+import { DEPLOYMENTS, LAUNCHER_ABI, PRICE_LAUNCHER_ABI } from "../apps/web/src/lib/contracts.ts";
+import { FLAP_RAISE_CONFIG } from "../apps/web/src/lib/create-request.ts";
+import { requiredMinimumRaise } from "../apps/web/src/lib/creation-floor.ts";
 
-const read = (name: string) => readFileSync(new URL(`../flap-ui/launcher-detail/${name}`, import.meta.url), "utf8");
+const read = (name: string) => readFileSync(new URL(`../flap-ui/launcher/${name}`, import.meta.url), "utf8");
 const readVault = (name: string) => readFileSync(new URL(`../flap-ui/vault-detail/${name}`, import.meta.url), "utf8");
 const readVaultBuf = (name: string) => readFileSync(new URL(`../flap-ui/vault-detail/${name}`, import.meta.url));
 const readVaultSol = () => readFileSync(new URL("../contracts/src/vault/CrowdTaxVault.sol", import.meta.url), "utf8");
 
-test("the package is bound to the factory new raises use, on testnet", () => {
+const contract = readFileSync(new URL("../contracts/src/ConfidentialCrowdLauncher.sol", import.meta.url), "utf8");
+const launcherAbi = [...LAUNCHER_ABI, ...PRICE_LAUNCHER_ABI.filter(({ name }) => name === "hasContributed")];
+/** `const NAME = …;` in the component, with the underscores taken out of its numbers. */
+const constant = (name: string) => {
+  const found = read("Component.tsx").match(new RegExp(`const ${name}(?:: [^=]+)? = ([^;]+);`));
+  assert.ok(found, name);
+  return found[1].replace(/(?<=\d)_(?=\d)/g, "");
+};
+
+test("the package creates raises from the factory new raises use, on testnet", () => {
   const manifest = JSON.parse(read("manifest.json"));
   assert.equal(manifest.chainId, 97);
   assert.equal(manifest.factoryAddress.toLowerCase(), DEPLOYMENTS.cipherraise.launcherFactory.toLowerCase());
-  assert.equal(manifest.configContract, "launcher-detail/v1");
+  assert.equal(manifest.configContract, "launcher-config-preview/v1");
+  assert.deepEqual(manifest.surfaces, ["launcher-config", "launcher-ui"]);
+  assert.equal(manifest.transactions.create, true);
 });
 
-test("every value it reads is a public getter of our launcher, and Flap allows at most eight", () => {
-  const reads = Object.values(JSON.parse(read("manifest.json")).reads) as { functionName: string; returns: string }[];
-  assert.ok(reads.length <= 8);
-  for (const { functionName, returns } of reads) {
-    const getter = LAUNCHER_ABI.find(item => item.type === "function" && item.name === functionName);
+test("every value it reads is a public getter of our launcher, and Flap allows at most sixteen", () => {
+  const reads = Object.values(JSON.parse(read("manifest.json")).reads) as { functionName: string; returns: string; account?: true }[];
+  assert.ok(reads.length <= 16);
+  for (const { functionName, returns, account } of reads) {
+    const getter = launcherAbi.find(item => item.type === "function" && item.name === functionName);
     assert.ok(getter && getter.type === "function", functionName);
-    assert.equal(getter.inputs.length, 0, functionName);
+    assert.deepEqual(getter.inputs.map(({ type }) => type), account ? ["address"] : [], functionName);
     assert.equal(getter.outputs.length, 1, functionName);
     assert.equal(getter.outputs[0].type.replace(/^uint\d+$/, "uint256"), returns, functionName);
   }
+});
+
+test("every button sends a function of our launcher that takes nothing and no money, and none is left without a button", () => {
+  const { actions } = JSON.parse(read("manifest.json")).transactions as { actions: Record<string, string> };
+  assert.deepEqual(Object.keys(actions).sort(), ["abortLaunch", "abortStalledClose", "claim", "close", "launch", "refund"]);
+  for (const [name, mutability] of Object.entries(actions)) {
+    const call = LAUNCHER_ABI.find(item => item.type === "function" && item.name === name);
+    assert.ok(call && call.type === "function", name);
+    assert.equal(call.inputs.length, 0, name);
+    assert.equal(call.stateMutability, mutability, name);
+  }
+  const offered = constant("ACTIONS").match(/\w+/g)!.filter(word => word !== "as" && word !== "const");
+  assert.deepEqual(offered.sort(), Object.keys(actions).sort());
+});
+
+test("the form sends the fields the contract reads, in its order", () => {
+  const fields = [...constant("RAISE_CONFIG").matchAll(/name: "(\w+)", type: "(\w+)"/g)].map(([, name, type]) => ({ name, type }));
+  const [config] = FLAP_RAISE_CONFIG as unknown as [{ components: { name: string; type: string }[] }];
+  assert.deepEqual(fields.slice(1), config.components.map(({ name, type }) => ({ name, type })));
+  assert.equal(fields[0].type, "tuple");
+});
+
+test("the form's limits and waiting times are the contract's", () => {
+  const unit: Record<string, number> = { hours: 3600, days: 86_400 };
+  const inContract = (name: string) => {
+    const [, value, size] = contract.match(new RegExp(`constant ${name} = ([\\d_ *]+?) ?(hours|days)?;`))!;
+    return value.replaceAll("_", "").split("*").reduce((total, part) => total * Number(part), 1) * (unit[size] ?? 1);
+  };
+  for (const name of ["MIN_SALE_DURATION", "MAX_SALE_DURATION", "MAX_NAME_LENGTH", "MAX_SYMBOL_LENGTH", "CLOSE_TIMEOUT",
+    "ABORT_LAUNCH_DELAY", "MAX_CREATOR_BPS", "MIN_VESTING_DURATION", "MAX_VESTING_DURATION"]) {
+    const here = constant(name).split("*").reduce((total, part) => total * Number(part), 1);
+    assert.equal(here, inContract(name), name);
+  }
+});
+
+test("the form uses the live addresses and the same smallest raise as our own Create page", () => {
+  const { erc20QuoteAdapter, nativeQuoteAdapter, crowdTaxVaultFactory } = DEPLOYMENTS.cipherraise;
+  assert.ok(constant("CURRENCIES").includes(erc20QuoteAdapter));
+  assert.ok(constant("CURRENCIES").includes(nativeQuoteAdapter));
+  assert.equal(constant("VAULT_FACTORY"), `"${crowdTaxVaultFactory}"`);
+  assert.equal(constant("SMALLEST_USD_RAISE"), `${requiredMinimumRaise(10_000)}n`);
 });
 
 test("the three languages have the same messages, and the component uses each one", () => {
@@ -38,6 +92,7 @@ test("the three languages have the same messages, and the component uses each on
     for (const [key, text] of Object.entries(texts)) assert.ok(text.trim(), `${language}.${key}`);
   }
   for (const key of keys) assert.match(source, new RegExp(`\\bmessages\\.${key}\\b`), key);
+  for (const [, key] of source.matchAll(/\bmessages\.(\w+)/g)) assert.ok(keys.includes(key), key);
 });
 
 test("the text does not promise anonymity or claim a review by Flap", () => {
@@ -45,6 +100,7 @@ test("the text does not promise anonymity or claim a review by Flap", () => {
   const text = Object.values(en).join("\n");
   assert.doesNotMatch(text, /anonym|untraceable|approved|audited|verified by|endorsed/i);
   assert.match(text, /addresses are public/i);
+  assert.match(text, /your browser encrypts the amount/i);
 });
 
 const readPanel = (name: string) => readFileSync(new URL(`../flap-ui/cipherraise-dividends/${name}`, import.meta.url), "utf8");

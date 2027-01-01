@@ -33,6 +33,13 @@ export function ConnectButton({ header = false, primary = false, compact = false
   );
 }
 
+/** Opens the same window from a button that is not ours to draw. */
+export function useWalletDialog() {
+  const wallet = useContext(WalletContext);
+  if (!wallet) throw new Error("useWalletDialog needs a WalletConnection");
+  return wallet.open;
+}
+
 /** For a visitor without a wallet extension. */
 export function TemporaryWalletButton() {
   const wallet = useContext(WalletContext);
