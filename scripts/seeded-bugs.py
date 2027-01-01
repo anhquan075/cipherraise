@@ -29,6 +29,8 @@ VAULT = "src/vault/CrowdTaxVault.sol"
 CANCEL = "src/quote/CancellableConfidentialQuoteToken.sol"
 PRICE = "src/ConfidentialPriceLauncher.sol"
 LEVELS = "src/PriceLevels.sol"
+LIST = "src/whitelist/PrivateWhitelist.sol"
+LIST_RAISE = "src/whitelist/WhitelistCrowdLauncher.sol"
 
 # name: (file, the line as it is, the line with the bug)
 BUGS = {
@@ -106,6 +108,16 @@ BUGS = {
     "openfour-price-excess-kept": (OPEN4_PRICE, "leftoverUnits = units + excessUnits();", "leftoverUnits = units;"),
     "openfour-price-whole-demand-enters-pool": (OPEN4_PRICE, "return revealedTotal == 0 ? 0 : poolUnitsAt(clearingLevel);", "return revealedTotal;"),
     "openfour-price-excess-part-skipped": (OPEN4_PRICE, "back = mayLose ? FHE.add(back, part) : part;", "back = mayLose ? back : part;"),
+    # --- private whitelist ---
+    "whitelist-not-checked-by-the-raise": (LIST_RAISE, "if (!whitelist.isAdmitted(address(this), from)) revert NotOnWhitelist();", ""),
+    "whitelist-hook-not-called": (FLAP, "        _checkContributor(from);\n", ""),
+    "whitelist-proof-ignored": (LIST, ")) revert InvalidProof();", ")) {}"),
+    "whitelist-wallet-not-in-the-proof": (LIST, "_signal(uint256(uint160(wallet)))", "_signal(uint256(uint160(msg.sender)))"),
+    "whitelist-raise-not-in-the-proof": (LIST, "abi.encode(block.chainid, address(this), raise)", "abi.encode(block.chainid, address(this), address(this))"),
+    "whitelist-member-joins-twice": (LIST, "nullifierUsed[raise][nullifier] = true;", ""),
+    "whitelist-wallet-joins-twice": (LIST, "if (isAdmitted[raise][wallet]) revert WalletAlreadyJoined();", ""),
+    "whitelist-anyone-sets-the-list": (LIST, "if (msg.sender != factory) revert OnlyFactory();", ""),
+    "whitelist-empty-fingerprint-accepted": (LIST, "if (root == 0 || root >= FIELD) revert InvalidRoot();", ""),
 }
 
 
@@ -169,6 +181,7 @@ for _name in (
 ):
     SUITE[_name] = "PriceGuardsFuzzTest"
 
+SUITE.update({name: "WhitelistFuzzTest" for name in BUGS if name.startswith("whitelist-")})
 SUITE.update({name: "PriceLimitFuzzTest" for name in BUGS if name.startswith("price-") and name not in SUITE})
 SUITE.update({name: "OpenFourPriceFuzzTest" for name in BUGS if name.startswith("openfour-price-")})
 
@@ -201,6 +214,9 @@ def stop_after_failure(work):
         source, tests = re.subn(
             r"(function testFuzz_\w+\([^)]*\) public)(?: pure| view)?(?= \{)", r"\1 stopAfterFailure", source
         )
+        # A skipped input would leave the marker of `STOP` behind, and every later run would pass without testing.
+        if "vm.assume(" in source:
+            raise SystemExit(f"{path.name}: use bound() instead of vm.assume(), or the planted bugs are not tested")
         if not tests:
             raise SystemExit(f"{path.name}: no random test found, update this script")
         # Only contracts that hold a random test need the modifier.
@@ -234,6 +250,7 @@ KEEP_TEST = {
     "test/unit/ShareMath.t.sol",
     "test/unit/TaxVault.t.sol",
     "test/unit/CreatorVesting.t.sol",
+    "test/unit/Whitelist.t.sol",
 }
 
 FORGE_ENV = {**os.environ, "FOUNDRY_LINT_LINT_ON_BUILD": "false"}

@@ -367,6 +367,7 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         if (msg.sender != cQuote) revert OnlyQuoteToken();
         if (state != RaiseState.Open || block.timestamp >= saleDeadline) revert SaleClosed();
         _nonZero(from);
+        _checkContributor(from);
 
         ok = _applyEncryptedContribution(from, amount);
         FHE.allowTransient(ok, msg.sender);
@@ -379,6 +380,9 @@ contract ConfidentialCrowdLauncher is LauncherBase, Initializable, ReentrancyGua
         }
         emit Contributed(from);
     }
+
+    /// @dev Empty here: anybody may contribute. `WhitelistCrowdLauncher` overrides it.
+    function _checkContributor(address from) internal view virtual {}
 
     function _grantContribAcl(euint64 handle, address user) private {
         FHE.allowThis(handle);

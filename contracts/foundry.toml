@@ -20,6 +20,7 @@ remappings = [
   "@openzeppelin/contracts-upgradeable/=../node_modules/@openzeppelin/contracts-upgradeable/",
   "@openzeppelin/=../node_modules/@openzeppelin/contracts/",
   "@openzeppelin-contracts-upgradeable/=../node_modules/@openzeppelin/contracts-upgradeable/",
+  "@semaphore-protocol/contracts/=../node_modules/@semaphore-protocol/contracts/",
   "solady/=../node_modules/solady/src/"
 ]
 fs_permissions = [{ access = "read", path = "./test/fixtures" }]

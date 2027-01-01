@@ -1,0 +1,44 @@
+# Private whitelist (prototype)
+
+- **Status:** built and tested on a local copy of BSC Testnet with Flap's real Portal. Not deployed, and the site does not offer it yet.
+- **What it adds:** only people on the creator's list can contribute, and the list is never published. A member proves in zero knowledge that they are on it and names one wallet to use.
+- **Code:** [`PrivateWhitelist.sol`](../contracts/src/whitelist/PrivateWhitelist.sol) checks the proofs, [`WhitelistCrowdLauncher.sol`](../contracts/src/whitelist/WhitelistCrowdLauncher.sol) is the `v3.3.0` raise with one extra check, and [`private-whitelist.ts`](../scripts/private-whitelist.ts) is the tool for members and creators. Raises that are already live run the same code as before.
+
+## How it works
+
+1. Each member makes a secret on their own machine and sends the creator the code made from it.
+2. The creator turns all codes into one number, the fingerprint of the list, and creates the raise with it. The list is fixed from then on.
+3. The creator sends the codes back to the members, who need them to make a proof. A code alone does not say whose it is.
+4. A member makes a proof for the wallet they want to use and calls `join`. Anybody can send it for them, because the proof names the wallet.
+5. That wallet contributes as in any other raise. Amounts, minimums, refunds, claims and dividends do not change.
+
+Each member gets one wallet per raise. The wallet limit becomes a limit per member, and the minimum crowd counts members instead of wallets.
+
+## What becomes public
+
+| Public | Not public |
+|---|---|
+| The fingerprint of the list | The list, and how long it is (members see the codes, without names) |
+| Which wallets joined, and when | Which member each wallet belongs to, also for the creator |
+| One number per member and raise that stops a second join | That two raises were joined by the same member, if the member used different wallets |
+
+## Limits
+
+- **Members must make their own secrets.** A creator who makes them can link every member to a wallet.
+- **Small lists hide little.** If everybody on a list of three joins, people can guess. The tool refuses a list of one.
+- **Other traces remain.** The wallet that paid for gas and the time of joining can point to a person.
+- **The creator decides who is a member.** They can put codes of their own on the list, so the minimum crowd is only as honest as the list.
+- **A lost secret or wallet cannot be replaced** during a raise.
+- **The circuits are Semaphore v4's**, with its public trusted setup, unchanged. We rely on that work and have not audited it. Our own contracts have had no outside audit.
+
+## Measured
+
+On 1 January 2027, on a local copy of BSC Testnet. Nothing was sent on chain.
+
+| | |
+|---|---|
+| Gas to join | about 330,000, of which the proof check and storage take 304,000 |
+| Raise contract | 24,455 of 24,576 bytes |
+| Making a proof | 1.5 seconds on our server, after a 5 MB download |
+
+The tests use real proofs. They cover a whole raise from joining to dividends, a failed raise with its refund, a copied proof, a second wallet, a proof for another raise and a proof from another list. Nine bugs planted on purpose were all caught ([random tests](../contracts/test/fuzz/Whitelist.t.sol)).

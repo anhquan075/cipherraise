@@ -43,7 +43,8 @@ contract ModulesAndTokenFuzzTest is SnapshotBase {
     }
 
     function testFuzz_tradeModuleAndCustomDataEnforceBinding(address caller, uint256 amt, bool isBuy) public {
-        vm.assume(caller != address(0) && caller != LAUNCHER && caller != CORE && caller != TOKEN);
+        // A hashed address is none of the four known ones. `vm.assume` would leave the marker of `seeded-bugs.py` behind.
+        caller = address(uint160(uint256(keccak256(abi.encode(caller)))));
         OpenFourModuleTypes.TradeContext memory ctx = OpenFourModuleTypes.TradeContext({
             token: TOKEN,
             trader: caller,
