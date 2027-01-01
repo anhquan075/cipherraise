@@ -175,7 +175,7 @@ function GuestStart({ guest }: { guest: GuestContract }) {
                   ? "Only you can open them. The total that opens also holds random amounts of ours, so it shows at most the range yours is in. If your limit was too low, it holds nothing of yours."
                   : "Nobody can open it but you. When the raise succeeds its total becomes public, and with only three wallets that total gives away the range your amount is in."}
               </Hint></span>],
-            [Timer, priced ? "About three minutes" : "About six minutes"],
+            [Timer, priced ? "About four minutes" : "About six minutes"],
           ]} />
         </header>
 
