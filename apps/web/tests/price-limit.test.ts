@@ -25,7 +25,7 @@ test("the deployed factory is known, and new raises still use v3.3.0 unless aske
   const { version, launcherFactory, blockNumber, crowdTaxVaultFactory: vaultFactory } = DEPLOYMENTS.priceLimit;
   assert.deepEqual(record, { version, launcherFactory, blockNumber, vaultFactory });
   assert.equal(PRICE_VAULT_FACTORY_ADDRESS, vaultFactory);
-  assert.equal(FLAP_FACTORIES.length, 2 + Object.keys(DEPLOYMENTS.previousDeployments).length);
+  assert.equal(FLAP_FACTORIES.length, 3 + Object.keys(DEPLOYMENTS.previousDeployments).length);
   assert.equal(FLAP_FACTORIES[0].factory, LAUNCHER_FACTORY_ADDRESS);
   const known = DEPLOYED_PROVENANCE.factories.find((f) => f.address === PRICE_FACTORY_ADDRESS);
   assert.deepEqual([known?.fromBlock, known?.toBlock, known?.name], [BigInt(record.blockNumber), undefined, "Flap price-v0.1.0"]);

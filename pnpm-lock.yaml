@@ -28,12 +28,6 @@ importers:
       '@semaphore-protocol/contracts':
         specifier: 4.14.5
         version: 4.14.5
-      '@semaphore-protocol/group':
-        specifier: 4.14.5
-        version: 4.14.5(bufferutil@4.2.0)(utf-8-validate@5.0.10)
-      '@semaphore-protocol/identity':
-        specifier: 4.14.5
-        version: 4.14.5
       '@semaphore-protocol/proof':
         specifier: 4.14.5
         version: 4.14.5(@semaphore-protocol/group@4.14.5(bufferutil@4.2.0)(utf-8-validate@5.0.10))(@semaphore-protocol/identity@4.14.5)(@types/snarkjs@0.7.9)(bufferutil@4.2.0)(commander@15.0.0)(utf-8-validate@5.0.10)
@@ -61,6 +55,15 @@ importers:
       '@nymproject/mix-fetch':
         specifier: 3.1.2
         version: 3.1.2
+      '@semaphore-protocol/group':
+        specifier: 4.14.5
+        version: 4.14.5(bufferutil@4.2.0)(utf-8-validate@5.0.10)
+      '@semaphore-protocol/identity':
+        specifier: 4.14.5
+        version: 4.14.5
+      '@semaphore-protocol/proof':
+        specifier: 4.14.5
+        version: 4.14.5(@semaphore-protocol/group@4.14.5(bufferutil@4.2.0)(utf-8-validate@5.0.10))(@semaphore-protocol/identity@4.14.5)(@types/snarkjs@0.7.9)(bufferutil@4.2.0)(commander@15.0.0)(utf-8-validate@5.0.10)
       '@tanstack/react-query':
         specifier: ^5.76.0
         version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
@@ -5135,7 +5138,7 @@ snapshots:
 
   '@semaphore-protocol/utils@4.14.5(bufferutil@4.2.0)(utf-8-validate@5.0.10)':
     dependencies:
-      ethers: 6.13.4(bufferutil@4.2.0)(utf-8-validate@5.0.10)
+      ethers: 6.13.5(bufferutil@4.2.0)(utf-8-validate@5.0.10)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -7609,7 +7612,7 @@ snapshots:
   ox@0.6.9(typescript@5.9.3)(zod@4.6.7):
     dependencies:
       '@adraffy/ens-normalize': 1.11.1
-      '@noble/curves': 1.9.1
+      '@noble/curves': 1.9.7
       '@noble/hashes': 1.8.0
       '@scure/bip32': 1.7.0
       '@scure/bip39': 1.6.0

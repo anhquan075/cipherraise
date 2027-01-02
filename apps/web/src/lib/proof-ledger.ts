@@ -739,7 +739,7 @@ export const PROOF_SPECS: ProofSpec[] = [
   },
 ];
 
-export function verifiedSources({ cipherraise, openfour, priceLimit }: typeof import("../data/bsc-testnet.json")) {
+export function verifiedSources({ cipherraise, openfour, priceLimit, whitelist }: typeof import("../data/bsc-testnet.json")) {
   return {
     contracts: {
       ...cipherraise.verification.contracts,
@@ -750,15 +750,17 @@ export function verifiedSources({ cipherraise, openfour, priceLimit }: typeof im
         url: `https://repo.sourcify.dev/97/${openfour.wbnbQuoteAdapter}`,
       },
       ...priceLimit.verification.contracts,
+      ...whitelist.verification.contracts,
     },
   };
 }
 
-export function unmatchedSources({ cipherraise, openfour, priceLimit }: typeof import("../data/bsc-testnet.json")) {
+export function unmatchedSources({ cipherraise, openfour, priceLimit, whitelist }: typeof import("../data/bsc-testnet.json")) {
   return [
     ["Flap launcher beacon", cipherraise.launcherBeacon],
     ["Flap vault beacon", cipherraise.vaultBeacon],
     ["Flap price-limit beacon", priceLimit.launcherBeacon],
+    ["Flap private-list beacon", whitelist.launcherBeacon],
     ["OpenFour Core", openfour.core],
     ["OpenFour Registry", openfour.registry],
   ] as const;

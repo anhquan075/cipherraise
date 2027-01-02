@@ -133,7 +133,7 @@ flowchart TD
 
 **Flap price-v0.1.0** (factory [`0xe17AD2E8…EEBa`](https://testnet.bscscan.com/address/0xe17AD2E8ddEEd9945841984BA3FE0D34c060EEBa), 23,527 of 24,576 bytes) is a prototype that Create offers as "Hidden limits". Each wallet also seals a highest price, everyone who gets tokens pays one price, and a wallet below it gets its money back. The keeper runs its steps too. In [Run 27](evidence/testnet-run-27-hidden-limits/), on 1 January 2027, five scripted wallets of ours each sealed a limit: four bought at one price, and the fifth got all its money back. [How it works](docs/price-limit.md)
 
-**Private whitelist** is a prototype that is not deployed yet. Only people on the creator's list can contribute, and the list is never published: a member proves in zero knowledge that they are on it, and gets one wallet per raise. It passes its tests on a local copy of BSC Testnet with Flap's real Portal. [How it works](docs/private-whitelist.md)
+**Private whitelist** is live on BSC Testnet: pick **Private list** on the [Create page](https://cipherraise.vercel.app/create?access=list). Only people on the creator's list can contribute, and the list is never published: a member proves in zero knowledge that they are on it, and gets one wallet per raise. The whole flow passed on a local copy of BSC Testnet with the deployed contracts; no such raise has run on the testnet itself yet. [How it works](docs/private-whitelist.md)
 
 Earlier raises keep the code they were created with. [What earlier versions reveal](docs/limits.md#3-limits-of-raises-made-before-this-version).
 

@@ -1001,5 +1001,55 @@
       }
     },
     "note": "Create offers it as Hidden limits: apps/web/src/data/price-limit.json repeats the version, launcherFactory, blockNumber and vault factory. See docs/price-limit.md. All four contracts verified on Sourcify (runtime match) on 30 Dec 2026."
+  },
+  "whitelist": {
+    "version": "v3.3.0",
+    "deployedOn": "2027-01-02",
+    "sourceCommit": "7d8e4869ecf38b761f4f34510db391b9562f931b",
+    "launcherFactory": "0x073f953F9064d3630878520037A9Dc2F50aDA983",
+    "launcherImplementation": "0xDa9F3bBA7C7e622c2605ad84B99092f544387f08",
+    "launcherBeacon": "0x6D27916BBd8346372d1179d01053c27121382bE7",
+    "privateWhitelist": "0x88012f02F0577567914943d47be7666cC40B0355",
+    "semaphoreVerifier": "0xb607F7f2F737B000A0A94aA2d1eD143f13a7B3BA",
+    "crowdTaxVaultFactory": "0x6f60a8E869e278210B93fA43623DAa1F3a599936",
+    "shareTokenDeployer": "0xDa2B359063429ec04A96F0FfB9585ff89d5Bf384",
+    "erc20QuoteAdapter": "0xd653343c8F3D4e4D8cC23efD0A2Da0bf8135c0f4",
+    "nativeQuoteAdapter": "0xd83F5A50904c2C1B216dff55725c5E17109b2815",
+    "blockNumber": 151998679,
+    "txHashes": {
+      "semaphoreVerifier": "0x672fcd74e385f78e567ffb928d3d3557b92bbc8e4d225b1df7b8111f9abd221a",
+      "launcherFactory": "0xba3842202d8ccbe917900245c2b2a3f918d24324d42b468bde355b96a8a882bb"
+    },
+    "verification": {
+      "verifier": "sourcify",
+      "checkedOn": "2027-01-02",
+      "launcherFactory": "exact_match",
+      "launcherImplementation": "exact_match",
+      "privateWhitelist": "exact_match",
+      "semaphoreVerifier": "exact_match",
+      "contracts": {
+        "whitelistFactory": {
+          "contract": "WhitelistCrowdLauncherFactory",
+          "address": "0x073f953F9064d3630878520037A9Dc2F50aDA983",
+          "url": "https://repo.sourcify.dev/97/0x073f953F9064d3630878520037A9Dc2F50aDA983"
+        },
+        "whitelistImplementation": {
+          "contract": "WhitelistCrowdLauncher",
+          "address": "0xDa9F3bBA7C7e622c2605ad84B99092f544387f08",
+          "url": "https://repo.sourcify.dev/97/0xDa9F3bBA7C7e622c2605ad84B99092f544387f08"
+        },
+        "privateWhitelist": {
+          "contract": "PrivateWhitelist",
+          "address": "0x88012f02F0577567914943d47be7666cC40B0355",
+          "url": "https://repo.sourcify.dev/97/0x88012f02F0577567914943d47be7666cC40B0355"
+        },
+        "semaphoreVerifier": {
+          "contract": "SemaphoreVerifier",
+          "address": "0xb607F7f2F737B000A0A94aA2d1eD143f13a7B3BA",
+          "url": "https://repo.sourcify.dev/97/0xb607F7f2F737B000A0A94aA2d1eD143f13a7B3BA"
+        }
+      }
+    },
+    "note": "Create offers it as Private list: apps/web/src/data/whitelist.json repeats launcherFactory, privateWhitelist and blockNumber. Its raises report version v3.3.0. See docs/private-whitelist.md. All four contracts verified on Sourcify (exact match) on 2 Jan 2027."
   }
 }

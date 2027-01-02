@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 import current from "../src/data/current-runs.json" with { type: "json" };
 import run23 from "../src/data/flap-run-23.json" with { type: "json" };
 
-const paths = ["/", "/sandbox", "/proof", `/raise/${current.run19.launcher}`, "/create", "/wallet", "/visible", "/auditor"];
+const paths = ["/", "/sandbox", "/proof", `/raise/${current.run19.launcher}`, "/create", "/wallet", "/visible", "/auditor", "/member"];
 const main = ["/guest", "/raises", "/create", "/sandbox", "/proof"];
-const more = ["/wallet", "/auditor", "/visible", "/judges", "/flap", "/openfour-preview"];
+const more = ["/wallet", "/auditor", "/member", "/visible", "/judges", "/flap", "/openfour-preview"];
 
 test("Wallet expands verified custom contracts and clears them on token change", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 820 });
@@ -30,7 +30,7 @@ test("the first action fits on each demo page without sideways scrolling", async
   test.setTimeout(75_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const actions = [".hero-actions a", ".flow-tab", ".payout-score", 'a[href*="testnet.flap.sh"]',
-    ".launch-target button", '[data-testid="wallet-workbench"] .quick-chip', '[aria-label="Example pool size"] button', ".auditor-lookup input"];
+    ".launch-target button", '[data-testid="wallet-workbench"] .quick-chip', '[aria-label="Example pool size"] button', ".auditor-lookup input", ".member-page .btn--primary"];
   for (const [index, path] of paths.entries()) {
     await page.goto(path);
     const first = page.locator(actions[index]).first();

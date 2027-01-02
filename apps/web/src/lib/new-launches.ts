@@ -3,6 +3,7 @@ import {
   CQUOTE_ABI, DEPLOYMENTS, LAUNCHER_ABI, LAUNCHER_FACTORY_ADDRESS, PORTAL_ABI, PORTAL_ADDRESS, VAULT_ABI, VAULT_FACTORY_ADDRESS,
 } from "./contracts.ts";
 import { guestContractOf } from "./guest-raise.ts";
+import { LIST_FACTORY_ADDRESS } from "./member-list.ts";
 import { PRICE_FACTORY_ADDRESS } from "./price-limit.ts";
 import { recordedRaises } from "./recorded-raises.ts";
 
@@ -74,7 +75,7 @@ async function raiseOf(client: LaunchReader, nonce: number): Promise<{ address: 
     client.readContract({ ...portal, functionName: "getLauncher", args: [address] }),
     client.readContract({ address, abi: LAUNCHER_ABI, functionName: "shareToken" }),
   ]);
-  const ours = [LAUNCHER_FACTORY_ADDRESS, PRICE_FACTORY_ADDRESS].some((factory) => factory && same(record.launcherFactory, factory));
+  const ours = [LAUNCHER_FACTORY_ADDRESS, PRICE_FACTORY_ADDRESS, LIST_FACTORY_ADDRESS].some((factory) => factory && same(record.launcherFactory, factory));
   return ours && same(itsShare, share) ? { address, flapToken } : undefined;
 }
 

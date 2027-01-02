@@ -205,6 +205,12 @@
   align-items: center;
 }
 
+@media (min-width: 48rem) {
+  [data-testid="pricing-choice"] .choice-grid {
+    grid-template-columns: 1fr auto 1fr auto;
+  }
+}
+
 .price-ladder {
   display: grid;
   gap: var(--space-xs);
@@ -1355,4 +1361,19 @@
 
 .auto-finish__switch input {
   accent-color: var(--color-accent);
+}
+
+/* The status can name a whole address. */
+.create-status {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Private list ---------- */
+.member-page {
+  max-width: 44rem;
+}
+
+.member-code {
+  overflow-wrap: anywhere;
+  font-size: var(--text-md);
 }

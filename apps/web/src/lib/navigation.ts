@@ -17,6 +17,7 @@ export const MAIN_PAGES: PageLink[] = [
 /** The rest, grouped by why someone would open them. */
 export const MORE_PAGES: { group: string; pages: PageLink[] }[] = [
   { group: "Your amounts", pages: [{ label: "Token wallet", path: "/wallet" }, { label: "Auditor view", path: "/auditor" }] },
+  { group: "Private lists", pages: [{ label: "Member code", path: "/member" }] },
   { group: "Check our claims", pages: [{ label: "What stays visible", path: "/visible" }, { label: "Judge checks", path: "/judges" }] },
   { group: "Built for partners", pages: [{ label: "Pages for Flap", path: "/flap" }, { label: "OpenFour modules", path: "/openfour-preview" }] },
 ];

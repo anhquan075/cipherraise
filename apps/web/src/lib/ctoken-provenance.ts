@@ -13,6 +13,7 @@ import {
 } from "./contracts.ts";
 import { LAUNCHER_CREATED_EVENT, OPENFOUR_LAUNCHER_CREATED_EVENT, scanFactoryLaunchers } from "./launcher-events.ts";
 import { launcherLabel } from "./launcher-kind.ts";
+import { LIST_FACTORY_ADDRESS, LIST_FACTORY_BLOCK } from "./member-list.ts";
 import { PRICE_FACTORY_ADDRESS, PRICE_FACTORY_BLOCK, PRICE_VERSION } from "./price-limit.ts";
 
 /** A confidential token the app may approve and wrap into, with the ERC-20 it must wrap. */
@@ -74,6 +75,7 @@ export const DEPLOYED_PROVENANCE: ProvenanceSource = {
     ...(PRICE_FACTORY_ADDRESS && PRICE_FACTORY_BLOCK
       ? factories([{ version: PRICE_VERSION, launcherFactory: PRICE_FACTORY_ADDRESS, blockNumber: PRICE_FACTORY_BLOCK }], LAUNCHER_CREATED_EVENT)
       : []),
+    ...factories([{ version: `${DEPLOYMENTS.cipherraise.version} private list`, launcherFactory: LIST_FACTORY_ADDRESS, blockNumber: LIST_FACTORY_BLOCK }], LAUNCHER_CREATED_EVENT),
     // Existing shares remain redeemable even when the signer no longer supports new launches.
     ...factories([openfour, ...Object.values(openfour.previousFactories)], OPENFOUR_LAUNCHER_CREATED_EVENT),
   ],

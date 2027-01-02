@@ -19,6 +19,7 @@ export const pages = {
   "": page(() => import("./pages/Home").then(m => m.Home)),
   sandbox: page(() => import("./pages/Sandbox").then(m => m.Sandbox)),
   create: page(() => import("./pages/Create").then(m => m.Create)),
+  member: page(() => import("./pages/Member").then(m => m.Member)),
   guest: page(() => import("./pages/Guest").then(m => m.Guest)),
   team: page(() => import("./pages/Team").then(m => m.Team)),
   raises: page(() => import("./pages/Raises").then(m => m.Raises)),

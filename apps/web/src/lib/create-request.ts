@@ -49,18 +49,28 @@ export const FLAP_RAISE_CONFIG = parseAbiParameters(
   "(string name, string symbol, string meta, bytes32 salt, uint64 minRaise, uint64 hardCap, uint64 walletCap, uint32 saleDuration, address quoteAdapter, address vaultFactory, address auditor, uint16 creatorBps, uint32 vestingDuration, uint16 minContributors)",
 );
 
-/** Both Flap factories take the same terms. `factory` decides whether wallets also set a hidden highest price. */
-export function flapRequest(form: Record<string, string>, account: Address, fee: bigint, factory = LAUNCHER_FACTORY_ADDRESS) {
-  const data = encodeAbiParameters(FLAP_RAISE_CONFIG, [{
+/** `WhitelistRaiseConfig` in WhitelistCrowdLauncherFactory.sol: the same terms, then the fingerprint of the private list. */
+const LISTED_RAISE_CONFIG = [{
+  type: "tuple", components: [...FLAP_RAISE_CONFIG[0].components, { name: "whitelistRoot", type: "uint256" }],
+}] as const;
+
+/**
+ * Every Flap factory takes the same terms. `factory` decides whether wallets also set a hidden highest price. The factory for
+ * private lists also takes `listRoot`, the fingerprint of the list.
+ */
+export function flapRequest(form: Record<string, string>, account: Address, fee: bigint, factory = LAUNCHER_FACTORY_ADDRESS, listRoot?: bigint) {
+  const config = {
     ...terms(form),
     meta: form.meta.trim(),
     salt: form.salt.trim() as Hex,
     quoteAdapter: form.quoteAdapter.trim() as Address,
     vaultFactory: (form.vaultFactory.trim() || zeroAddress) as Address,
-  }]);
+  };
+  const data = listRoot === undefined ? encodeAbiParameters(FLAP_RAISE_CONFIG, [config])
+    : encodeAbiParameters(LISTED_RAISE_CONFIG, [{ ...config, whitelistRoot: listRoot }]);
   return {
     account, address: PORTAL_ADDRESS, abi: PORTAL_ABI, functionName: "newLauncher",
-    args: [factory, data], value: fee, gas: 1_800_000n,
+    args: [factory, data], value: fee, gas: 1_900_000n,
   } as const;
 }
 

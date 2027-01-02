@@ -7,7 +7,7 @@ import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import { isAddress, zeroAddress, type Address } from "viem";
 import { bscTestnet } from "wagmi/chains";
 import { Hint, ActionBlock, HintButton } from "../components/HintButton";
-import { ADAPTER_ABI, ERC20_ABI, LAUNCHER_ABI, PRICE_LAUNCHER_ABI, shortHex, txUrl } from "../lib/contracts";
+import { ADAPTER_ABI, ERC20_ABI, LAUNCHER_ABI, PRICE_LAUNCHER_ABI, PRIVATE_WHITELIST_ABI, shortHex, txUrl } from "../lib/contracts";
 import { inspectLauncherStep, runPostDeadlineStep, type OpenFourLaunchInput, type PostDeadlineInspection } from "../lib/post-deadline-steps";
 import { RaiseDetails, RaiseStatus, type RaiseSnapshot } from "../components/RaiseStatus";
 import { RaiseActions } from "../components/RaiseActions";
@@ -36,6 +36,7 @@ import { GuestGuide } from "../components/GuestGuide";
 import { GUEST_RAISE_ABI, guestContractOf } from "../lib/guest-raise";
 import { AutoFinish } from "../components/AutoFinish";
 import { RaiseBlock } from "../components/RaiseBlock";
+import { PrivateList } from "../components/PrivateList";
 import { PrivacyFloor } from "../components/PrivacyFloor";
 import { AuditorNote } from "../components/AuditorNote";
 import { MotionSwap } from "../components/MotionSwap";
@@ -211,7 +212,8 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
       }
 
       const guestContract = guestContractOf(creator);
-      const [quoteSymbol, alreadyRefunded, guest] = await Promise.all([
+      const list = factory.whitelist && { address: factory.whitelist, abi: PRIVATE_WHITELIST_ABI } as const;
+      const [quoteSymbol, alreadyRefunded, guest, listRoot, admitted] = await Promise.all([
         isNativeQuote ? "BNB" : publicClient.readContract({ address: underlyingToken, abi: ERC20_ABI, functionName: "symbol" }),
         Number(state) === 2 && userAddr
           ? publicClient.readContract({ address: addr, abi: LAUNCHER_ABI, functionName: "refunded", args: [userAddr] })
@@ -219,6 +221,8 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         guestContract
           ? publicClient.readContract({ address: guestContract.address, abi: GUEST_RAISE_ABI, functionName: "guestOf", args: [addr] })
           : undefined,
+        list && publicClient.readContract({ ...list, functionName: "rootOf", args: [addr] }),
+        list && userAddr ? publicClient.readContract({ ...list, functionName: "isAdmitted", args: [addr, userAddr] }) : false,
       ]);
 
       if (inspection) setLoadStage(2);
@@ -266,6 +270,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
         launcherKind: kind,
         priced,
         clearingLevel,
+        list: listRoot === undefined ? undefined : { root: listRoot, admitted },
         guest,
         guestContract,
       });
@@ -550,7 +555,7 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                   )}
                   {actions}
                   {userAddr && !issue && stepInfo?.nextAction === "wait-deadline" && (
-                    <a className="btn btn--primary btn--sm" href="#contribute">Go to the contribution form</a>
+                    <a className="btn btn--primary btn--sm" href="#contribute">{raise.list && !raise.list.admitted ? "Join the private list" : "Go to the contribution form"}</a>
                   )}
                   {(raise.state === 0 || raise.state === 1 || raise.state === 3) && (
                     <HintButton type="button" className="btn btn--secondary btn--sm" reason={busy && "Wait for the current step to finish before refreshing."}
@@ -585,7 +590,9 @@ function RaiseWorkbench({ paramAddr, userAddr }: { paramAddr?: string; userAddr?
                       {raise.creatorBps > 0 && (
                         <TokenSplit bps={raise.creatorBps} seconds={raise.vestingDuration} />
                       )}
+                      {raise.list && <PrivateList raise={raise} list={raise.list} onJoined={() => void loadRaise()} />}
                       {issue ? <p className="meta-txt">Contributions are unavailable until the template check passes.</p>
+                        : raise.list && !raise.list.admitted ? null
                         : <ContributeSteps key={`${raise.address}:${userAddr}`} raise={raise} onSuccess={() => void loadRaise()} />}
                     </RaiseBlock>
                   )}

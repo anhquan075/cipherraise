@@ -62,6 +62,8 @@ export interface RaiseSnapshot {
   priced: boolean;
   /** The step that set the price. Meaningful only when `priced` and `revealedTotal` is not zero. */
   clearingLevel: number;
+  /** Set when only members of a private list can contribute: the fingerprint of the list, and whether the connected wallet is in. */
+  list?: { root: bigint; admitted: boolean };
   /** The visitor who started this guest raise. Unset for every other raise. */
   guest?: `0x${string}`;
   /** The contract of ours that made this guest raise. */
@@ -93,7 +95,7 @@ export function RaiseStatus({ data, children }: { data: RaiseSnapshot; children:
           </span>
         </div>
         <div className="row-wrap meta-txt">
-          <span>{launcherLabel(data.launcherVersion)}</span>
+          <span>{launcherLabel(data.launcherVersion)}{data.list && " · Private list"}</span>
           <a
             href={addressUrl(data.address)}
             target="_blank"

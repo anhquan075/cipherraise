@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import dividends from "../src/data/flap-run-23.json" with { type: "json" };
 import current from "../src/data/current-runs.json" with { type: "json" };
 import open from "../src/data/open-raise.json" with { type: "json" };
+import { MORE_PAGES } from "../src/lib/navigation";
 
 const nav = "Primary navigation";
 
@@ -21,7 +22,8 @@ test("the More menu works by keyboard and closes on Escape, a click outside and 
   await page.locator("main h1").click();
   await expect(wallet).toBeHidden();
   await button.press("Enter");
-  for (let i = 0; i < 7; i++) await page.keyboard.press("Tab");
+  const pages = MORE_PAGES.flatMap((group) => group.pages).length;
+  for (let i = 0; i <= pages; i++) await page.keyboard.press("Tab");
   await expect(wallet).toBeHidden();
 });
 

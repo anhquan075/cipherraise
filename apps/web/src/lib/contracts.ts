@@ -131,6 +131,18 @@ export const PRICE_LAUNCHER_ABI = parseAbi([
   "function finalize(uint8 level, uint64 demandUnits, bytes decryptionProof)",
 ]);
 
+/** Admits wallets to raises with a private list. See docs/private-whitelist.md. */
+export const PRIVATE_WHITELIST_ABI = parseAbi([
+  "function rootOf(address raise) view returns (uint256)",
+  "function isAdmitted(address raise, address wallet) view returns (bool)",
+  "function nullifierUsed(address raise, uint256 nullifier) view returns (bool)",
+  "function join(address raise, address wallet, uint256 nullifier, uint256[8] points)",
+  "error NoList()",
+  "error InvalidProof()",
+  "error MemberAlreadyJoined()",
+  "error WalletAlreadyJoined()",
+]);
+
 /** OpenZeppelin VestingWallet, which holds the creator share. `release(address)` is the ERC-20 overload; `release()` pays out BNB. */
 export const VESTING_WALLET_ABI = parseAbi([
   "function owner() view returns (address)",

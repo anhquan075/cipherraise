@@ -3,6 +3,7 @@ import { OPENFOUR_FACTORY_ABI } from "./openfour.ts";
 import { DEPLOYMENTS, PORTAL_ABI, PORTAL_ADDRESS } from "./contracts.ts";
 import { hasSealedClose } from "./contract-version.ts";
 import type { LauncherKind } from "./launcher-kind.ts";
+import { LIST_FACTORY_ADDRESS, WHITELIST_ADDRESS } from "./member-list.ts";
 import { PRICE_FACTORY_ADDRESS } from "./price-limit.ts";
 
 interface KnownAdapter {
@@ -19,6 +20,8 @@ export interface KnownFactory {
   adapters: KnownAdapter[];
   /** From openfour-v1.5.0 the factory records its raises, because a salted address cannot be derived from a nonce. */
   recordsLaunchers?: boolean;
+  /** Set when only members of a private list can contribute: the contract that admits them. */
+  whitelist?: Address;
 }
 
 interface FlapDeployment {
@@ -44,12 +47,13 @@ function flapFactory(d: FlapDeployment): KnownFactory {
 }
 
 /**
- * The current Flap factory first, then the earlier ones whose raises can still be refunded or claimed. The factory for
- * hidden price limits joins them once it has an address, and takes the current quote tokens.
+ * The current Flap factory first, then the earlier ones whose raises can still be refunded or claimed. The factories
+ * for hidden price limits and private lists take the current quote tokens.
  */
 export const FLAP_FACTORIES: KnownFactory[] = [
   ...[cipherraise, ...Object.values(previousDeployments)].map(flapFactory),
   ...(PRICE_FACTORY_ADDRESS ? [flapFactory({ ...cipherraise, launcherFactory: PRICE_FACTORY_ADDRESS })] : []),
+  { ...flapFactory({ ...cipherraise, launcherFactory: LIST_FACTORY_ADDRESS }), whitelist: WHITELIST_ADDRESS },
 ];
 
 interface OpenFourDeployment {

@@ -35,6 +35,8 @@ import { waitForSuccess } from "../lib/wait-for-success";
 import { receiptKey, saveReceipt } from "../lib/raise-receipts";
 import { CreateOpenFour } from "../components/CreateOpenFour";
 import { launcherLabel } from "../lib/launcher-kind";
+import { LIST_FACTORY_ADDRESS, codesProblem, parseCodes, saveCodes } from "../lib/member-list";
+import { localStorageOrNothing } from "../components/MemberCode";
 import { PRICE_FACTORY_ADDRESS, PRICE_VAULT_FACTORY_ADDRESS, PRICE_VERSION } from "../lib/price-limit";
 import { PriceLadder } from "../components/PriceLadder";
 import { MotionCollapse, MotionSwap } from "../components/MotionSwap";
@@ -109,11 +111,13 @@ export function Create() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const target = searchParams.get("target") === "fourmeme" ? "fourmeme" : "flap";
-  // Hidden price limits have a factory of their own. Until it has an address the page never mentions them.
+  // Hidden price limits and private lists have a factory each, so a raise has one of them at most.
   const priceFactory = target === "flap" && searchParams.get("pricing") === "limits" ? PRICE_FACTORY_ADDRESS : null;
-  const flapFactory = priceFactory ?? LAUNCHER_FACTORY_ADDRESS;
+  const listed = target === "flap" && !priceFactory && searchParams.get("access") === "list";
+  const flapFactory = priceFactory ?? (listed ? LIST_FACTORY_ADDRESS : LAUNCHER_FACTORY_ADDRESS);
   const deployment = target === "fourmeme" ? DEPLOYMENTS.openfour
-    : priceFactory ? { version: PRICE_VERSION, launcherFactory: priceFactory } : DEPLOYMENTS.cipherraise;
+    : priceFactory ? { version: PRICE_VERSION, launcherFactory: priceFactory }
+    : listed ? { version: DEPLOYMENTS.cipherraise.version, launcherFactory: LIST_FACTORY_ADDRESS } : DEPLOYMENTS.cipherraise;
   const { address } = useAccount();
   const publicClient = usePublicClient({ chainId: bscTestnet.id });
   const { data: walletClient } = useWalletClient({ chainId: bscTestnet.id });
@@ -154,9 +158,12 @@ export function Create() {
       });
   }, [publicClient, flapFactory]);
 
-  const pickPricing = (limits: boolean) => {
-    setSearchParams(limits ? { pricing: "limits" } : {});
-    setForm((p) => ({ ...p, vaultFactory: limits ? PRICE_VAULT_FACTORY_ADDRESS ?? zeroAddress : FLAP_DEFAULTS.vaultFactory }));
+  const pickKind = (kind: "plain" | "limits" | "list") => {
+    const limits = kind === "limits";
+    setSearchParams(limits ? { pricing: "limits" } : kind === "list" ? { access: "list" } : {});
+    setForm((p) => ({ ...p, vaultFactory: limits ? PRICE_VAULT_FACTORY_ADDRESS ?? zeroAddress : FLAP_DEFAULTS.vaultFactory,
+      // Members still have to open the link and join, so five minutes would be over too soon.
+      ...(kind === "list" && p.saleDuration === FLAP_DEFAULTS.saleDuration && { saleDuration: "86400" }) }));
   };
 
   useEffect(() => {
@@ -200,7 +207,10 @@ export function Create() {
     worker.postMessage({ portal: PORTAL_ADDRESS, tokenImpl: TOKEN_IMPL_ADDRESS });
   };
 
+  const codes = listed ? parseCodes(form.codes ?? "") : [];
   const errors = validateRaiseForm(form, !!priceFactory);
+  const listProblem = listed && codesProblem(codes);
+  if (listProblem) errors.codes = listProblem;
   if (!errors.salt && !predictToken(form.salt.trim() as Hex).endsWith("7777")) {
     errors.salt = "This salt does not produce a Flap address ending in 7777. Mine a new salt.";
   }
@@ -217,7 +227,7 @@ export function Create() {
       return;
     }
     setSubmitted(true);
-    const firstInvalid = fields.find((f) => errors[f.name]);
+    const firstInvalid = fields.find((f) => errors[f.name]) ?? (errors.codes ? { name: "codes" } : undefined);
     if (firstInvalid) {
       if (ADVANCED_FIELDS.has(firstInvalid.name) && !showAdvanced) {
         setShowAdvanced(true);
@@ -234,7 +244,8 @@ export function Create() {
         abi: PORTAL_ABI,
         functionName: "SALT_LOCK_FEE",
       });
-      const request = flapRequest(form, address, saltLockFee, flapFactory);
+      const root = listed ? BigInt((await import("../lib/private-whitelist")).listRoot(codes)) : undefined;
+      const request = flapRequest(form, address, saltLockFee, flapFactory, root);
       const { result } = await publicClient.simulateContract(request);
       if (result === zeroAddress) throw new Error("Flap returned no launcher address.");
       setStatus(`Review in your wallet. Salt fee: ${formatEther(saltLockFee)} tBNB plus gas.`);
@@ -259,6 +270,7 @@ export function Create() {
       }
       if (created) {
         saveReceipt(receiptKey(created, address), { action: "create", hash: receipt.transactionHash, status: "confirmed" });
+        if (listed) saveCodes(localStorageOrNothing(), created, codes);
         navigate(`/raise/${created}`);
       } else {
         setStatus(
@@ -282,6 +294,7 @@ export function Create() {
     { label: "Contract addresses", ok: !errors.quoteAdapter && !errors.vaultFactory && !errors.auditor },
     { label: "Creator share", ok: !errors.creatorBps && !errors.vestingDuration },
     { label: "Minimum crowd", ok: !errors.minContributors },
+    ...(listed ? [{ label: "Member codes", ok: !errors.codes }] : []),
   ];
   const readyCount = checks.filter((c) => c.ok).length;
   const duration = Number(form.saleDuration);
@@ -306,9 +319,7 @@ export function Create() {
     const hint =
       field.name === "saleDuration" && !errors.saleDuration
         ? formatDuration(duration)
-        : field.name === "salt" && !form.salt
-          ? "No wallet needed"
-          : field.name === "minContributors" && !error && Number(form.minContributors) === 0
+        : field.name === "minContributors" && !error && Number(form.minContributors) === 0
             ? NO_CROWD_NOTE
             : null;
     const helpId = `create-${field.name}-help`;
@@ -470,14 +481,43 @@ export function Create() {
                   </div>
                 )}
 
-                {group.key === "terms" && PRICE_FACTORY_ADDRESS && (
-                  <div className="stack-xs" data-testid="pricing-choice">
-                    <div className="choice-grid" role="group" aria-label="Pricing">
-                      <button type="button" className="quick-chip" aria-pressed={!!priceFactory} onClick={() => pickPricing(!priceFactory)}>Hidden limits</button>
+                {group.key === "terms" && (
+                  <div className="stack-sm" data-testid="pricing-choice">
+                    <div className="choice-grid" role="group" aria-label="Kind of raise">
+                      <button type="button" className="quick-chip" aria-pressed={!!priceFactory} onClick={() => pickKind(priceFactory ? "plain" : "limits")}>Hidden limits</button>
                       <Hint label="About hidden limits">
                         Each wallet also sets a hidden highest price. Everyone who buys pays one price, and a wallet below it gets all its money back.
                       </Hint>
+                      <button type="button" className="quick-chip" aria-pressed={listed} onClick={() => pickKind(listed ? "plain" : "list")}>Private list</button>
+                      <Hint label="About the private list">
+                        Only people on your list can contribute. They prove it without saying who they are. The chain stores one number made from the
+                        list, and you cannot change the list later. Collect the codes first. Each member makes their own.
+                      </Hint>
                     </div>
+                    {listed && (
+                      <div className="field-group">
+                        <div className="row-between">
+                          <label htmlFor="create-codes" className="label-txt">Member codes</label>
+                          <Link className="accent-link meta-txt" to="/member" target="_blank">Get a code</Link>
+                        </div>
+                        <textarea
+                          id="create-codes"
+                          className="input num"
+                          rows={4}
+                          placeholder="One code per line"
+                          value={form.codes ?? ""}
+                          onChange={(e) => setForm((p) => ({ ...p, codes: e.target.value }))}
+                          onBlur={() => setTouched((t) => ({ ...t, codes: true }))}
+                          aria-invalid={errors.codes && (touched.codes || submitted) ? true : undefined}
+                          aria-describedby="create-codes-help"
+                          autoComplete="off"
+                          spellCheck={false}
+                        />
+                        <p id="create-codes-help" className={`meta-txt${errors.codes && (touched.codes || submitted) ? " err-txt" : ""}`}>
+                          {!errors.codes ? `${codes.length} members` : (touched.codes || submitted) && errors.codes}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -562,7 +602,7 @@ export function Create() {
                     </div>
                   </>}
                   <div className="wb-facts__row">
-                    <dt>Per wallet, up to</dt>
+                    <dt>Per wallet</dt>
                     <dd className="num">{errors.walletCap ? "Needs a number" : `${form.walletCap.trim()} ${quoteSymbol}`}</dd>
                   </div>
                   <div className="wb-facts__row">
@@ -577,18 +617,18 @@ export function Create() {
                   <span className="meta-txt" aria-live="polite">{readyCount} of {checks.length} checks passed</span>
                   {checks.filter(c => !c.ok).map(c => (
                     <span key={c.label} className="row-wrap meta-txt">
-                      <Circle size={14} aria-hidden="true" />{c.label} required
+                      <Circle size={14} aria-hidden="true" />{c.label}
                     </span>
                   ))}
                 </div>
                 <FactStrip label="Public information" items={[[Wallet, priceFactory ? "Public: addresses and final price" : "Public: addresses and final total"]]} />
-                <ConnectPrompt primary>Deploy with a BSC Testnet wallet.</ConnectPrompt>
+                <ConnectPrompt primary>Deploy with a testnet wallet.</ConnectPrompt>
                 <HintButton type="submit" className="btn btn--primary" reason={busy ? "Wait for this raise to finish deploying." : walletHint(false, address)}>
                   <Rocket size={14} aria-hidden="true" />
                   <span>{busy ? "Creating launcher" : "Deploy via Flap Portal"}</span>
                 </HintButton>
                 {status && (
-                  <p className="meta-txt" role="status">
+                  <p className="meta-txt create-status" role="status">
                     {status}
                   </p>
                 )}

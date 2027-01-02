@@ -3,8 +3,9 @@ import {
   type AbiParameter, type Hex,
 } from "viem";
 import {
-  ADAPTER_ABI, CQUOTE_ABI, DEPLOYMENTS, ERC20_ABI, ERC20_ADAPTER_ADDRESS, LAUNCHER_ABI, LAUNCHER_FACTORY_ADDRESS, PORTAL_ABI, PRICE_LAUNCHER_ABI, VAULT_ABI,
+  ADAPTER_ABI, CQUOTE_ABI, DEPLOYMENTS, ERC20_ABI, ERC20_ADAPTER_ADDRESS, LAUNCHER_ABI, LAUNCHER_FACTORY_ADDRESS, PORTAL_ABI, PRICE_LAUNCHER_ABI, PRIVATE_WHITELIST_ABI, VAULT_ABI,
 } from "../src/lib/contracts.ts";
+import { LIST_FACTORY_ADDRESS } from "../src/lib/member-list.ts";
 
 /** Made up for these tests. No such contract exists on BSC Testnet. */
 export const FACTORY = "0x00000000000000000000000000000000000F4C7E";
@@ -21,6 +22,8 @@ export interface Chain {
   limited: boolean;
   sent: boolean;
   priced: boolean;
+  /** Set for a raise with a private list. */
+  list?: { root: bigint; admitted: boolean };
 }
 
 export const open: Chain = { state: 0, level: 0, demand: 0n, tried: 3n, limited: false, sent: false, priced: true };
@@ -30,9 +33,10 @@ const token = `0x${"7".repeat(40)}`;
 const now = () => BigInt(Math.floor(Date.now() / 1000));
 const abi = [
   ...PRICE_LAUNCHER_ABI.filter((f) => f.name !== "finalize"), ...LAUNCHER_ABI, ...ADAPTER_ABI, ...ERC20_ABI,
+  ...PRIVATE_WHITELIST_ABI,
   ...CQUOTE_ABI.filter((f) => f.name === "confidentialBalanceOf"),
   ...VAULT_ABI.filter((f) => ["totalRevenueSynced", "accRevenuePerUnit"].includes(f.name)),
-  ...PORTAL_ABI.filter((f) => ["getLauncher", "launcherFactoryMultiplier", "SALT_LOCK_FEE"].includes(f.name)),
+  ...PORTAL_ABI.filter((f) => ["getLauncher", "launcherFactoryMultiplier", "SALT_LOCK_FEE", "newLauncher"].includes(f.name)),
 ];
 
 function read(chain: Chain, data: Hex): Hex {
@@ -58,7 +62,8 @@ function read(chain: Chain, data: Hex): Hex {
     isNative: false, rate: 10n ** 12n, quoteAdapter: ERC20_ADAPTER_ADDRESS, cQuote: DEPLOYMENTS.cipherraise.confidentialQuoteToken,
     underlyingToken: DEPLOYMENTS.flap.quoteUsd, launchedToken: launched ? token : zeroAddress, launchedPool: launched ? `0x${"8".repeat(40)}` : zeroAddress,
     shareToken: launched ? `0x${"9".repeat(40)}` : zeroAddress, reservedUnits: launched ? 500_000_000_000000n : 0n,
-    getLauncher: { launcherFactory: chain.priced ? FACTORY : LAUNCHER_FACTORY_ADDRESS },
+    getLauncher: { launcherFactory: chain.priced ? FACTORY : chain.list ? LIST_FACTORY_ADDRESS : LAUNCHER_FACTORY_ADDRESS },
+    rootOf: chain.list?.root ?? 0n, isAdmitted: chain.list?.admitted ?? false, nullifierUsed: false,
   };
   if (functionName === "launcherFactoryMultiplier") return encodeAbiParameters([{ type: "bool" }, { type: "uint16" }], [true, 10_000]);
   const outputs = (abi.find((f) => f.name === functionName) as { outputs: readonly AbiParameter[] }).outputs;
