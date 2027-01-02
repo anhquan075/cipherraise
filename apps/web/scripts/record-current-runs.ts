@@ -3,8 +3,8 @@
 //   pnpm exec tsx apps/web/scripts/record-current-runs.ts
 //
 // Writes src/data/current-runs.json (Runs 16 to 21), src/data/openfour-run-22.json, src/data/openfour-run-25.json,
-// src/data/openfour-run-28.json, src/data/flap-run-23.json, src/data/flap-run-27.json and
-// src/data/flap-run-29.json. Only hashes, addresses and values the contracts already publish go in. The amounts files in the evidence folders are never read.
+// src/data/openfour-run-28.json, src/data/flap-run-23.json, src/data/flap-run-27.json,
+// src/data/flap-run-29.json and src/data/flap-run-30.json. Only hashes, addresses and values the contracts already publish go in. The amounts files in the evidence folders are never read.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createPublicClient, http, parseAbi, parseEventLogs, type Address, type Hex } from "viem";
@@ -25,6 +25,7 @@ const RUNS = {
   run27: "testnet-run-27-hidden-limits",
   run28: "testnet-run-28-preset-validator",
   run29: "testnet-run-29-private-list",
+  run30: "testnet-run-30-private-list-keeper",
 } as const;
 const KEPT = /^(create|close|finalize|finalizeUnwrap|launch|openCurve\.createToken|mismatched\.createToken|outsider\.buy|swap\.(buy|sell)|vault\.syncRevenue|wallet\d+\.(setMaxPrice|join|contribute|claimTo|claimLeftoverTo|refund|dividend))$/;
 /** Sent so that Core would refuse them. */
@@ -97,8 +98,8 @@ for (const [id, dir] of Object.entries(RUNS)) {
     });
   } else if (id === "run27") {
     write("flap-run-27.json", { chainId: 97, ...common, clearingLevel: await read("clearingLevel"), token: addresses.token, shareToken: addresses.shareToken, taxVault: addresses.taxVault, txHashes });
-  } else if (id === "run29") {
-    write("flap-run-29.json", { chainId: 97, ...common, token: addresses.token, shareToken: addresses.shareToken, taxVault: addresses.taxVault, txHashes });
+  } else if (id === "run29" || id === "run30") {
+    write(`flap-run-${common.number}.json`, { chainId: 97, ...common, token: addresses.token, shareToken: addresses.shareToken, taxVault: addresses.taxVault, txHashes });
   } else {
     records[id] = { ...common, txHashes };
   }

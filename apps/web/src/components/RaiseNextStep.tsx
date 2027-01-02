@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Clock3 } from "lucide-react";
 import type { PostDeadlineInspection } from "../lib/post-deadline-steps";
+import { keeperNote } from "../lib/keeper-note";
 import { refundReason } from "../lib/recovery";
 import { MotionSwap } from "./MotionSwap";
 import type { RaiseSnapshot } from "./RaiseStatus";
@@ -26,6 +27,7 @@ export function RaiseNextStep({ data, step, templateIssue, children }: {
       step?.nextAction === "launch" ? "Quote received. Ready to launch." :
       data.state === 2 ? (data.crowdFailed ? "Minimum crowd not met. Refunds are open." : "Refunds are open.") : data.state === 4 ? "Token launched." :
       data.state === 0 && step ? "Sealed contributions are open." : "Check the current state before signing.";
+  const keeper = templateIssue ? undefined : keeperNote(data, step?.nextAction);
   return (
     <section className="raise-card raise-next" aria-labelledby="raise-next-title" data-testid="raise-next-step">
       <h2 id="raise-next-title" className="raise-card__title">
@@ -34,6 +36,7 @@ export function RaiseNextStep({ data, step, templateIssue, children }: {
       <div className="raise-card__body">
         <MotionSwap swapKey={`${headline}:${available}`} className="stack-sm">
           <p className="raise-next__line">{headline}</p>
+          {keeper && <p className="meta-txt" data-testid="keeper-note">{keeper}</p>}
           {abortDate && (
             <div className="notice-band stack-xs" role="note">
               <span className="row-wrap label-txt"><Clock3 size={15} aria-hidden="true" />

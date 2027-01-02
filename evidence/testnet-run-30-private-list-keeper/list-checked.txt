@@ -1,0 +1,8 @@
+the raise holds the fingerprint of the list of 8: yes
+all 5 wallets joined with a zero-knowledge proof: yes
+before joining, a wallet's contribution is refused (NotOnWhitelist): yes
+a member who joined cannot bring a second wallet (MemberAlreadyJoined): yes
+a proof made for one wallet does not admit another (InvalidProof): yes
+a proof from another list does not admit anybody (InvalidProof): yes
+no member's code is in any of the 51 transactions of the whole run or their logs: yes
+The refusals were simulated against the live contracts, so they left no transaction.

@@ -78,6 +78,7 @@ test("while a raise settles, a wallet reads when its money would come back", asy
   const next = page.getByTestId("raise-next-step");
   await expect(next).toContainText("Open the final price", { timeout: 20_000 });
   await expect(page.getByTestId("price-wait")).toContainText("your money comes back with the claim after launch");
+  await expect(page.getByTestId("keeper-note")).toHaveText("Our keeper does this, usually within two minutes. You can also press the button.");
   await fits(page);
   await picture(page, "closing", (file) => info.outputPath(file));
 });

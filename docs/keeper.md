@@ -135,6 +135,7 @@ Verified:
 
 - Price-limit raises only on a local copy of BSC Testnet, on 29 Dec 2026, with Zama's local test contracts: the step code took one, and a `v3.3.0` raise beside it, from the deadline to launch.
 - **The hosted keeper takes price-limit raises to launch on BSC Testnet.** On 1 Jan 2027 it sent close, finalize, finalizeUnwrap and launch for [Run 27](../evidence/testnet-run-27-hidden-limits/), a raise with five wallets of ours, within 73 seconds of the end of the sale.
+- **The hosted keeper takes private-list raises to launch on BSC Testnet.** On 2 Jan 2027 it sent the same four calls for [Run 30](../evidence/testnet-run-30-private-list-keeper/), a raise with five wallets of ours, within 103 seconds of the end of the sale.
 - Run `node --test scripts/*keeper*.test.ts` on Node 22.23.5. The offline step tests exercise simulation, receipt handling and both abort calls with mocked clients. They need no key or network and do not prove hosted recovery.
 - `abortStalledClose` still behaves as the keeper expects: `forge test --root contracts --match-test abortStalledClose` passes.
 - A real pass against BSC Testnet with an unfunded throwaway key: it found the watched launcher, read it as Refunding, and left it alone. In `--watch` mode `/healthz` returned 200 with the launcher counted, any other path returned 404, and `SIGTERM` stopped it cleanly.
@@ -147,5 +148,4 @@ Verified:
 
 Not verified:
 
-- **A private-list raise settled by the hosted keeper.** It has watched that factory since 2 Jan 2027, and those raises use the same calls as other `v3.3.0` raises. A script of ours settled [Run 29](../evidence/testnet-run-29-private-list/).
 - **Months of hosted running, and recovery from a reverted launch.** On 19 Dec a local Docker container drove a funded BSC testnet raise from open to launched, using the creator's wallet. The 20 Dec launch abort used a separate script, not the keeper. Do not run a factory-wide keeper while the stalled-close test is pending.

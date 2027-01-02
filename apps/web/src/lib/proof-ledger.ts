@@ -16,7 +16,7 @@ import modules from "../data/openfour-run-13.json" with { type: "json" };
 import twentyTwo from "../data/openfour-run-22.json" with { type: "json" };
 import twentyFive from "../data/openfour-run-25.json" with { type: "json" };
 import twentyEight from "../data/openfour-run-28.json" with { type: "json" };
-import { currentRuns, hiddenLimits, privateList } from "./current-runs.ts";
+import { currentRuns, hiddenLimits, keeperList, privateList } from "./current-runs.ts";
 import eight from "../data/openfour-run-8.json" with { type: "json" };
 import { demoHolders, flapRuns, holdersOf, type FlapRun } from "./flap-demo.ts";
 
@@ -218,6 +218,7 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
   }
   for (const [step, hash] of Object.entries(hiddenLimits.txHashes)) hashes[`run27.${step}`] = hash;
   for (const [step, hash] of Object.entries(privateList.txHashes)) hashes[`run29.${step}`] = hash;
+  for (const [step, hash] of Object.entries(keeperList.txHashes)) hashes[`run30.${step}`] = hash;
   for (const [step, hash] of Object.entries(large.txHashes)) hashes[`run14.${step}`] = hash;
   for (const [step, hash] of Object.entries(audited.txHashes)) hashes[`run15.${step}`] = hash;
   for (const [step, hash] of Object.entries(sharedView.txHashes)) hashes[`share.${step}`] = hash;
@@ -315,6 +316,17 @@ export const PROOF_SPECS: ProofSpec[] = [
       receipts: [["Close", "run27.close"], ["Open price and demand", "run27.finalize"], ["Launch", "run27.launch"],
         ...[1, 2, 3, 4, 5].map((n): [string, string] => [`Claim ${n}`, `run27.wallet${n}.claimTo`])],
       note: "Run 27 · price-v0.1.0, a prototype · One operator, five scripted wallets. Each wallet checked its own claim locally. Zama refused to open a limit or the total of all wallets.",
+    },
+  },
+  {
+    id: "hosted-keeper",
+    title: "Closed and launched by our hosted keeper",
+    claim: "Five wallets joined a private-list raise and stopped. Our keeper found it, sent all four steps and launched the token 103 seconds after the sale ended.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Close", "run30.close"], ["Finalize", "run30.finalize"], ["Unwrap", "run30.finalizeUnwrap"], ["Launch", "run30.launch"]],
+      note: "Run 30 · v3.3.0 with a private list · One operator, five scripted wallets. The keeper’s own wallet, 0x3EEc…8E0A, sent the four calls.",
     },
   },
   {
@@ -608,7 +620,7 @@ export const PROOF_SPECS: ProofSpec[] = [
     },
   },
   {
-    title: "Automated launch by keeper",
+    title: "Earlier launch by a keeper on our computer",
     claim: "The keeper closed the raise, finalized the total, unwrapped the funds and launched the token.",
     status: "testnet",
     evidence: {

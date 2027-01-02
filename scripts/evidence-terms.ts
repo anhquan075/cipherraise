@@ -4,7 +4,7 @@ export { clearingOf, drawPriceRun } from "../apps/web/src/lib/price-run.ts";
 
 export type Mode = "launch" | "refund" | "abort" | "crowd" | "crowd-miss" | "large-crowd" | "oversubscribed" | "dividends" | "whitelist" | "price" | "price-miss";
 
-/** The modes that run on the factory with hidden price limits. The hosted keeper settles their raises. */
+/** The modes that run on the factory with hidden price limits. */
 export const isPriceMode = (mode: Mode) => mode === "price" || mode === "price-miss";
 
 const TOKEN = 1_000_000n; // one token at 6 decimals

@@ -21,7 +21,7 @@
 //   whitelist : like dividends, with a private list of eight members. Five of them prove in zero knowledge that they are on
 //            it and join with one wallet each. The script checks by simulation that a wallet that has not joined, a member's
 //            second wallet, a copied proof and somebody from another list are refused, and that no member code is on chain
-//            (list-checked.txt). The hosted keeper does not watch this factory, so the creator sends the settling steps.
+//            (list-checked.txt). The hosted keeper sends close, finalize, finalizeUnwrap and launch.
 //   large-crowd : like crowd, with 30 or more wallets against a minimum crowd of 30, a few at a time. The raise is named
 //            "CipherRaise N test wallets", so nobody takes the wallets for N people. Allow 900 seconds for 50 wallets.
 //   price  : a raise with hidden price limits, with exactly 5 wallets. Each stores an encrypted highest price, then contributes.
@@ -43,7 +43,7 @@
 //   members.private.json   in whitelist mode, the members' secrets and codes. Never commit.
 //   amounts.private.json   the plain contribution, wrap and (after the claims) share amounts of each wallet. git-ignored: read by check-no-amount-leak.ts
 // Amounts are never printed or written to a committed file (the wraps are public on chain but are kept out too). Every wallet wraps the same amount, the wallet limit, so a public wrap says nothing about
-// the contribution. Outside the two price modes, do not run a keeper on the factory during a recorded run: two senders
+// the contribution. Outside the whitelist and the two price modes, do not run a keeper on the factory during a recorded run: two senders
 // for one step make one of them revert.
 import { randomInt } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -140,6 +140,8 @@ const PRICE_ABI = parseAbi([
   "function levelHandles(uint8 k) view returns (bytes32 demand, bytes32 crowd)",
 ]);
 const SETTLE_EVENTS = parseAbi([
+  "event RaiseClosed(bytes32 indexed totalHandle)",
+  "event RaiseFinalized(uint64 plainTotal, uint8 indexed nextState)",
   "event RaiseClosed(bytes32 indexed levelHandle, bytes32 indexed demandHandle)",
   "event RaiseFinalized(uint8 level, uint64 demandUnits, uint8 indexed nextState)",
   "event TokenLaunched(address indexed token, address indexed pool, address indexed shareToken, address taxVault, uint256 poolQuoteWei)",
@@ -357,7 +359,7 @@ async function checkTotalSealed(run: Run, launcher: Address, sdk: ZamaSDK, seale
 }
 
 /**
- * Waits for the hosted keeper to take a raise with hidden limits from its deadline to launch or refunds, and records the
+ * Waits for the hosted keeper to take a raise from its deadline to launch or refunds, and records the
  * transactions it sent. Anyone may send them, so a raise the keeper misses can also be settled on its page.
  */
 async function settledByKeeper(run: Run, launcher: Address, createdAt: bigint) {
@@ -596,6 +598,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
 
   const priced = isPriceMode(mode);
   const listed = mode === "whitelist";
+  const byKeeper = priced || listed;
   const factory = (priced ? PRICE_FACTORY_ADDRESS : listed ? LIST_FACTORY_ADDRESS : deployments.cipherraise.launcherFactory) as Address;
   const fails = mode === "refund" || mode === "crowd-miss" || mode === "price-miss";
   const { hardCap, walletCap, minContributors, ...drawn } = raiseTerms(mode, n);
@@ -757,10 +760,14 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
 
   // 3. Close, finalize with the public total, and then either unwrap and launch or refund.
   await waitUntil(await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "saleDeadline" }), "sale deadline");
-  if (priced) {
+  if (byKeeper) {
     const created = await publicClient.getTransactionReceipt({ hash: run.steps.find((s) => s.step === "create")!.hash });
     await settledByKeeper(run, L, created.blockNumber);
-    await checkPricesSealed(run, L, wallets.map((w) => w.account!.address), creatorSdk, fails);
+    if (priced) await checkPricesSealed(run, L, wallets.map((w) => w.account!.address), creatorSdk, fails);
+    else {
+      const total = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "revealedTotal" });
+      if (total !== Object.values(amounts.contributions).reduce((sum, v) => sum + BigInt(v), 0n)) throw new Error("the opened value is not the sum of the contributions");
+    }
   } else {
     if (!addrs.sealedTotalHandle) {
       // The running total. close() replaces it with a new value, zero after a failed raise, and opens only that one.
@@ -783,7 +790,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
     run.writeJson("addresses.json", addrs);
   };
 
-  if (!fails && !priced) {
+  if (!fails && !byKeeper) {
     const state = await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "state" });
     const expected = mode === "abort" ? State.Refunding : State.Launched;
     if (state !== State.Unwrapping && state !== expected) throw new Error(`unexpected state ${state} for ${mode}`);
@@ -858,7 +865,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
     if (process.exitCode) throw new Error("a refund check failed; see the .txt files in the run folder");
     console.log("[proven] the raise ended in Refunding and every wallet's balance was restored");
   } else {
-    if (!priced) await run.tx("launch", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "launch", gas: LAUNCH_GAS_LIMIT }));
+    if (!byKeeper) await run.tx("launch", "creator", call(creator, { address: L, abi: LAUNCHER_ABI, functionName: "launch", gas: LAUNCH_GAS_LIMIT }));
     const [token, shareToken, taxVault] = await Promise.all([
       publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "launchedToken" }),
       publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "shareToken" }),

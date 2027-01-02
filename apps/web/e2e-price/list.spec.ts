@@ -69,6 +69,12 @@ test("a wallet that joined sees the contribution form, and a reload keeps the li
   expect(await page.evaluate((key) => localStorage.getItem(key), `cipherraise.list:${LAUNCHER}`)).toBe(JSON.stringify(codes));
 });
 
+test("after the sale a raise with a private list says that our keeper takes the next step", async ({ page }) => {
+  await visit(page, raise, { state: 1, priced: false, list: { root, admitted: true } });
+  await expect(page.getByTestId("keeper-note")).toHaveText("Our keeper does this, usually within two minutes. You can also press the button.", { timeout: 20_000 });
+  await fits(page);
+});
+
 test("somebody without a code, without the list or with another list is told what to do", async ({ page }) => {
   await visit(page, raise, listed);
   const list = page.getByTestId("private-list");

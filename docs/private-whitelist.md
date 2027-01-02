@@ -41,7 +41,7 @@ The source of all four is verified on Sourcify. As with our other Flap raises, F
 - **The creator decides who is a member.** They can put codes of their own on the list, so the minimum crowd is only as honest as the list.
 - **A lost secret or wallet cannot be replaced** during a raise. The secret lives in the member's browser, so the page offers a backup file.
 - **One code for several lists shows creators that it is the same member.** The proofs of different raises still cannot be linked.
-- **Our hosted keeper has watched these raises since 2 January 2027, but has not settled one yet.** If it stops, anybody can press each step on the raise page.
+- **Our hosted keeper closes and launches these raises.** In [Run 30](../evidence/testnet-run-30-private-list-keeper/) the token was live 103 seconds after the sale ended. If the keeper stops, anybody can press each step on the raise page.
 - **The circuits are Semaphore v4's**, with its public trusted setup, unchanged. We rely on that work and have not audited it. Our own contracts have had no outside audit.
 
 ## Measured

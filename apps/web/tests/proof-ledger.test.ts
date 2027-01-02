@@ -7,7 +7,7 @@ import { RUN_TEN, RUN_TWENTY_THREE, verifiedSources } from "../src/lib/proof-led
 import thirteen from "../src/data/openfour-run-13.json" with { type: "json" };
 import modules from "../src/data/openfour-run-22.json" with { type: "json" };
 import supply from "../src/data/openfour-run-25.json" with { type: "json" };
-import { currentRuns, hiddenLimits, privateList } from "../src/lib/current-runs.ts";
+import { currentRuns, hiddenLimits, keeperList, privateList } from "../src/lib/current-runs.ts";
 import { LIST_FACTORY_ADDRESS } from "../src/lib/member-list.ts";
 import { PRICE_FACTORY_ADDRESS } from "../src/lib/price-limit.ts";
 import { flapDemo, flapRuns, flapTokenUrl, holdersOf, matchedDividends } from "../src/lib/flap-demo.ts";
@@ -113,6 +113,21 @@ test("the run with a private list repeats its evidence folder, and its Proof row
   assert.equal(row?.status, "testnet");
   for (const n of [1, 2, 3, 4, 5]) assert.ok(row.receipts.some(({ hash }) => hash === privateList.txHashes[`wallet${n}.join`]), `wallet ${n}`);
   assert.match(row.note, /scripted wallets/);
+});
+
+test("the private-list run that our hosted keeper settled repeats its evidence folder, and its Proof row links the keeper's four calls", () => {
+  const dir = "testnet-run-30-private-list-keeper";
+  assert.equal(keeperList.factory, LIST_FACTORY_ADDRESS);
+  const addresses = evidence(dir, "addresses.json");
+  for (const key of ["factory", "launcher", "wallets"] as const) assert.deepEqual(keeperList[key], addresses[key], key);
+  const sent: { step: string; wallet: string; status: string; hash: string }[] = evidence(dir, "transactions.json");
+  for (const [step, hash] of Object.entries(keeperList.txHashes)) assert.equal(sent.find(t => t.step === step && t.status === "ok")?.hash, hash, step);
+  const row = buildProofRows(realHashes).find(({ id }) => id === "hosted-keeper");
+  assert.equal(row?.status, "testnet");
+  for (const step of ["close", "finalize", "finalizeUnwrap", "launch"]) {
+    assert.equal(sent.find(t => t.step === step)?.wallet, "keeper", step);
+    assert.ok(row.receipts.some(({ hash }) => hash === keeperList.txHashes[step]), step);
+  }
 });
 
 test("the run with hidden price limits repeats its evidence folder, and its Proof row names no wallet that lost", () => {
