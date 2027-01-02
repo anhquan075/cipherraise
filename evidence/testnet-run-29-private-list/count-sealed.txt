@@ -1,0 +1,2 @@
+Zama's access list keeps the number of counted wallets closed: yes
+public decryption of the number of counted wallets: refused

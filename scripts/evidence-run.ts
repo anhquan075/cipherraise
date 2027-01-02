@@ -1,6 +1,6 @@
 // A recorded run on BSC Testnet (chain 97) with N funded wallets, for the evidence folder.
 //
-//   PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund|abort|crowd|crowd-miss|large-crowd|oversubscribed|dividends|price|price-miss> <run-dir> [wallets=3] [saleSeconds=300]
+//   PRIVATE_KEY=0x... tsx scripts/evidence-run.ts <launch|refund|abort|crowd|crowd-miss|large-crowd|oversubscribed|dividends|whitelist|price|price-miss> <run-dir> [wallets=3] [saleSeconds=300]
 //
 //   launch : N wallets contribute different amounts (total between the minimum and the hard cap), then close, finalize,
 //            finalizeUnwrap, launch, and each wallet claims its share to its own address.
@@ -18,6 +18,10 @@
 //   dividends : like crowd, with 5 wallets. Then wallet 4 buys and sells the token, the vault takes in the trading tax, and
 //            all five wallets claim a dividend. Wallet 2 signs and wallet 1 pays its gas. Each wallet checks that its cUSD
 //            went up by exactly its part (dividends-checked.txt), and that it holds its part of the token (shares-checked.txt).
+//   whitelist : like dividends, with a private list of eight members. Five of them prove in zero knowledge that they are on
+//            it and join with one wallet each. The script checks by simulation that a wallet that has not joined, a member's
+//            second wallet, a copied proof and somebody from another list are refused, and that no member code is on chain
+//            (list-checked.txt). The hosted keeper does not watch this factory, so the creator sends the settling steps.
 //   large-crowd : like crowd, with 30 or more wallets against a minimum crowd of 30, a few at a time. The raise is named
 //            "CipherRaise N test wallets", so nobody takes the wallets for N people. Allow 900 seconds for 50 wallets.
 //   price  : a raise with hidden price limits, with exactly 5 wallets. Each stores an encrypted highest price, then contributes.
@@ -36,6 +40,7 @@
 //   transactions.json      step, wallet label, hash, status. Safe to commit.
 //   transactions.md        the same as a table with explorer links.
 //   accounts.private.json  run salt and addresses. Resume with the same deployer. Never commit.
+//   members.private.json   in whitelist mode, the members' secrets and codes. Never commit.
 //   amounts.private.json   the plain contribution, wrap and (after the claims) share amounts of each wallet. git-ignored: read by check-no-amount-leak.ts
 // Amounts are never printed or written to a committed file (the wraps are public on chain but are kept out too). Every wallet wraps the same amount, the wallet limit, so a public wrap says nothing about
 // the contribution. Outside the two price modes, do not run a keeper on the factory during a recorded run: two senders
@@ -48,6 +53,8 @@ import { createConfig } from "@zama-fhe/sdk/viem";
 import { bscTestnet, node } from "@zama-fhe/sdk/node";
 import { ZamaSDK } from "@zama-fhe/sdk";
 import {
+  BaseError,
+  ContractFunctionRevertedError,
   createPublicClient,
   createWalletClient,
   decodeEventLog,
@@ -70,10 +77,14 @@ import { gasPriceWithFloor, LAUNCH_GAS_LIMIT, RaiseState as State } from "../sup
 import { claimTypedData } from "../apps/web/src/lib/claim-typed-data.ts";
 import { payoutMatches } from "../apps/web/src/lib/payout-check.ts";
 import { classifyDecrypt } from "./amount-leak.ts";
+import { evidenceMembers, listSpots } from "./evidence-list.ts";
 import { abortBudget, prepareAbort } from "./evidence-abort.ts";
 import { clearingOf, drawPriceRun, forEachLimit, isPriceMode, raiseTerms, type Mode } from "./evidence-terms.ts";
 import { PRICE_FACTORY_ADDRESS, PRICE_LEVEL_LIST, priceOutcome } from "../apps/web/src/lib/price-limit.ts";
-import { FLAP_RAISE_CONFIG } from "../apps/web/src/lib/create-request.ts";
+import { FLAP_RAISE_CONFIG, LISTED_RAISE_CONFIG } from "../apps/web/src/lib/create-request.ts";
+import { PRIVATE_WHITELIST_ABI } from "../apps/web/src/lib/contracts.ts";
+import { LIST_FACTORY_ADDRESS, WHITELIST_ADDRESS, type Member } from "../apps/web/src/lib/member-list.ts";
+import { listRoot, newMember, proveMembership } from "../apps/web/src/lib/private-whitelist.ts";
 import { MAX_SALE_SECONDS, MIN_SALE_SECONDS } from "../apps/web/src/lib/raise-form-validation.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -404,6 +415,69 @@ async function checkPricesSealed(run: Run, launcher: Address, wallets: Address[]
   }
 }
 
+const SEMAPHORE = resolve(here, "../apps/web/public/semaphore/semaphore-16");
+
+/** The `join` call for one member and one wallet, with a real proof made on this machine from the files the site serves. */
+async function joinCall(raise: Address, codes: string[], secret: string, wallet: Address) {
+  const proof = await proveMembership({
+    secret, codes, wallet, chainId: 97, whitelist: WHITELIST_ADDRESS, raise, artifacts: { wasm: `${SEMAPHORE}.wasm`, zkey: `${SEMAPHORE}.zkey` },
+  });
+  return {
+    address: WHITELIST_ADDRESS, abi: PRIVATE_WHITELIST_ABI, functionName: "join", gas: 500_000n,
+    args: [raise, wallet, BigInt(proof.nullifier), proof.points.map(BigInt) as unknown as readonly [bigint, bigint, bigint, bigint, bigint, bigint, bigint, bigint]],
+  } as const;
+}
+
+/** The name of the error a call ends with, or "accepted". Nothing is sent. */
+const refusal = (request: Record<string, unknown>) => publicClient.simulateContract(request as never).then(() => "accepted", (error) => {
+  const reverted = error instanceof BaseError && error.walk((e) => e instanceof ContractFunctionRevertedError);
+  if (!reverted) throw error;
+  return (reverted as ContractFunctionRevertedError).data?.errorName ?? "another error";
+});
+
+/** Where the run's transactions and their logs hold a member's code. */
+async function codesOnChain(run: Run, codes: string[]) {
+  const blobs: { where: string; hex: string }[] = [];
+  for (const { step, hash } of run.steps) {
+    const [tx, receipt] = await Promise.all([publicClient.getTransaction({ hash }), publicClient.getTransactionReceipt({ hash })]);
+    blobs.push({ where: `${step} input`, hex: tx.input }, ...receipt.logs.map((log, i) => ({ where: `${step} log ${i}`, hex: [...log.topics, log.data].join("") })));
+  }
+  return listSpots(blobs, codes);
+}
+
+/** After the five joined: who is still refused, and that the chain saw no member's code. Only yes or no is written. */
+async function checkList(run: Run, raise: Address, members: Member[], wallets: Address[], outsider: Address, earlyRefusal: string) {
+  const codes = members.map((m) => m.code);
+  const list = { address: WHITELIST_ADDRESS, abi: PRIVATE_WHITELIST_ABI } as const;
+  const [root, ...joined] = await Promise.all([
+    publicClient.readContract({ ...list, functionName: "rootOf", args: [raise] }),
+    ...wallets.map((wallet) => publicClient.readContract({ ...list, functionName: "isAdmitted", args: [raise, wallet] })),
+  ]);
+  const from = (request: Awaited<ReturnType<typeof joinCall>>) => refusal({ ...request, account: outsider });
+  const second = await from(await joinCall(raise, codes, members[0].secret, outsider));
+  // A proof of a member who has not joined, made for one wallet and sent for another.
+  const unused = await joinCall(raise, codes, members[wallets.length].secret, wallets[0]);
+  const copied = await from({ ...unused, args: [raise, outsider, unused.args[2], unused.args[3]] });
+  const stranger = newMember();
+  const other = await from(await joinCall(raise, [stranger.code, newMember().code], stranger.secret, outsider));
+
+  const spots = await codesOnChain(run, codes);
+  const yes = (ok: boolean) => (ok ? "yes" : "NO");
+  const lines = [
+    `the raise holds the fingerprint of the list of ${codes.length}: ${yes(String(root) === listRoot(codes))}`,
+    `all ${wallets.length} wallets joined with a zero-knowledge proof: ${yes(!joined.includes(false))}`,
+    `before joining, a wallet's contribution is refused (NotOnWhitelist): ${yes(earlyRefusal === "NotOnWhitelist")}`,
+    `a member who joined cannot bring a second wallet (MemberAlreadyJoined): ${yes(second === "MemberAlreadyJoined")}`,
+    `a proof made for one wallet does not admit another (InvalidProof): ${yes(copied === "InvalidProof")}`,
+    `a proof from another list does not admit anybody (InvalidProof): ${yes(other === "InvalidProof")}`,
+    `no member's code is in the ${run.steps.length} transactions or their logs up to the last contribution: ${yes(spots.length === 0)}`,
+    "The refusals were simulated against the live contracts, so they left no transaction.",
+  ];
+  writeFileSync(run.file("list-checked.txt"), `${lines.join("\n")}\n`);
+  console.log(lines.join("\n"));
+  if (lines.some((line) => line.endsWith("NO"))) throw new Error("a list check failed; see list-checked.txt");
+}
+
 /** A contract write, as the function `Run.tx` calls with the gas price it chose. */
 const call = (wallet: Wallet, params: Record<string, unknown>) => (gasPrice: bigint) =>
   wallet.writeContract({ ...params, gasPrice } as never);
@@ -521,7 +595,8 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
   run.writeJson("run.json", meta);
 
   const priced = isPriceMode(mode);
-  const factory = (priced ? PRICE_FACTORY_ADDRESS : deployments.cipherraise.launcherFactory) as Address;
+  const listed = mode === "whitelist";
+  const factory = (priced ? PRICE_FACTORY_ADDRESS : listed ? LIST_FACTORY_ADDRESS : deployments.cipherraise.launcherFactory) as Address;
   const fails = mode === "refund" || mode === "crowd-miss" || mode === "price-miss";
   const { hardCap, walletCap, minContributors, ...drawn } = raiseTerms(mode, n);
   let { minRaise, low, high } = drawn;
@@ -541,8 +616,12 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
   const caller = mode === "abort" ? wallets.pop() : undefined;
   // Every wallet has its own nonce, so a large crowd can act a few wallets at a time. The small runs keep one at a time.
   const atOnce = mode === "large-crowd" ? 5 : 1;
-  const gasMoney = parseEther(mode === "large-crowd" ? "0.0012" : priced ? "0.0025" : "0.006");
+  const gasMoney = parseEther(mode === "large-crowd" ? "0.0012" : priced ? "0.0025" : listed ? "0.003" : "0.006");
   const names = wallets.map((_, i) => `wallet${i + 1}`);
+
+  // Three more members than wallets, so the list stays longer than the crowd that joined.
+  const members = listed ? evidenceMembers(run.dir, n + 3, run.steps.length > 0) : [];
+  const codes = members.map((m) => m.code);
 
   type Amounts = { contributions: Record<string, string>; wraps: Record<string, string>; shares?: Record<string, string>; dividends?: Record<string, string>; totals?: Record<string, string>; levels?: Record<string, number> };
   let amounts = run.readJson<Amounts>("amounts.private.json", { contributions: {}, wraps: {} });
@@ -568,34 +647,31 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
   if (!launcher) {
     const saltLockFee = await publicClient.readContract({ address: portal, abi: PORTAL_ABI, functionName: "SALT_LOCK_FEE" });
     if (saltLockFee > parseEther("0.005")) throw new Error("Salt fee exceeds the testnet evidence budget");
-    const cfg = encodeAbiParameters(
-      FLAP_RAISE_CONFIG,
-      [
-        {
-          name: mode === "large-crowd" ? `CipherRaise ${n} test wallets` : { dividends: "CipherRaise Dividends", price: "CipherRaise Hidden Limits", "price-miss": "CipherRaise Limits Miss" }[mode as string] ?? `CipherRaise ${mode}`,
-          symbol: { launch: "EVLCH", refund: "EVRFD", abort: "EVABT", crowd: "EVCRD", "crowd-miss": "EVMIS", "large-crowd": "EVBIG", oversubscribed: "EVOVR", dividends: "CRDIV", price: "CRHID", "price-miss": "CRHMS" }[mode],
-          meta: "ipfs://cipherraise-evidence-run",
-          salt: mineTaxTokenSalt(),
-          minRaise,
-          hardCap,
-          walletCap,
-          saleDuration: saleSeconds,
-          quoteAdapter,
-          vaultFactory,
-          auditor: zeroAddress,
-          creatorBps: 0,
-          vestingDuration: 0,
-          minContributors,
-        },
-      ],
-    );
+    const terms = {
+      name: mode === "large-crowd" ? `CipherRaise ${n} test wallets` : { dividends: "CipherRaise Dividends", whitelist: "CipherRaise Private List", price: "CipherRaise Hidden Limits", "price-miss": "CipherRaise Limits Miss" }[mode as string] ?? `CipherRaise ${mode}`,
+      symbol: { launch: "EVLCH", refund: "EVRFD", abort: "EVABT", crowd: "EVCRD", "crowd-miss": "EVMIS", "large-crowd": "EVBIG", oversubscribed: "EVOVR", dividends: "CRDIV", whitelist: "CRLIST", price: "CRHID", "price-miss": "CRHMS" }[mode],
+      meta: "ipfs://cipherraise-evidence-run",
+      salt: mineTaxTokenSalt(),
+      minRaise,
+      hardCap,
+      walletCap,
+      saleDuration: saleSeconds,
+      quoteAdapter,
+      vaultFactory,
+      auditor: zeroAddress,
+      creatorBps: 0,
+      vestingDuration: 0,
+      minContributors,
+    };
+    const cfg = listed ? encodeAbiParameters(LISTED_RAISE_CONFIG, [{ ...terms, whitelistRoot: BigInt(listRoot(codes)) }])
+      : encodeAbiParameters(FLAP_RAISE_CONFIG, [terms]);
     const created = await run.tx("create", "creator", call(creator, {
       address: portal,
       abi: PORTAL_ABI,
       functionName: "newLauncher",
       args: [factory, cfg],
       value: saltLockFee,
-      gas: 1_800_000n,
+      gas: listed ? 1_900_000n : 1_800_000n,
     }));
     for (const log of created.logs) {
       if (log.address.toLowerCase() !== factory.toLowerCase()) continue;
@@ -647,18 +723,37 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
       const enc = await withSdk(i, (sdk) => sdk.encrypt({ values: [{ value: BigInt(amounts.levels![name]), type: "euint8" }], contractAddress: L, userAddress: addr }));
       return call(w, { address: L, abi: PRICE_ABI, functionName: "setMaxPrice", args: [enc.encryptedValues[0], enc.inputProof], gas: 700_000n })(gasPrice);
     });
-    await run.tx(`${name}.contribute`, name, async (gasPrice) => {
-      if (await pastDeadline()) throw new Error(`the sale deadline passed before ${name} contributed: start a new folder`);
+    const contribution = async () => {
       const enc = await withSdk(i, (sdk) => sdk.encrypt({ values: [{ value: BigInt(amounts.contributions[name]), type: "euint64" }], contractAddress: cUsd, userAddress: addr }));
-      return call(w, {
+      return {
         address: cUsd,
         abi: WRAPPER_ABI,
         functionName: "confidentialTransferAndCall",
         args: [L, enc.encryptedValues[0], enc.inputProof, "0x"],
         gas: priced ? 4_000_000n : 3_500_000n,
-      })(gasPrice);
+      } as const;
+    };
+    if (listed) {
+      if (i === 0 && !addrs.earlyRefusal) {
+        const early = await contribution();
+        const earlyRefusal = await refusal({ ...early, abi: [...WRAPPER_ABI, ...parseAbi(["error NotOnWhitelist()"])], account: addr });
+        if (earlyRefusal !== "NotOnWhitelist") throw new Error(`a wallet that had not joined was not refused as expected: ${earlyRefusal}`);
+        addrs = { ...addrs, whitelist: WHITELIST_ADDRESS, earlyRefusal };
+        run.writeJson("addresses.json", addrs);
+      }
+      await run.tx(`${name}.join`, name, async (gasPrice) => {
+        if (await pastDeadline()) throw new Error(`the sale deadline passed before ${name} joined: start a new folder`);
+        return call(w, await joinCall(L, codes, members[i].secret, addr))(gasPrice);
+      });
+    }
+    await run.tx(`${name}.contribute`, name, async (gasPrice) => {
+      if (await pastDeadline()) throw new Error(`the sale deadline passed before ${name} contributed: start a new folder`);
+      return call(w, await contribution())(gasPrice);
     });
   });
+  if (listed && !existsSync(run.file("list-checked.txt"))) {
+    await checkList(run, L, members, wallets.map((w) => w.account!.address), creatorAddr, String(addrs.earlyRefusal));
+  }
 
   // 3. Close, finalize with the public total, and then either unwrap and launch or refund.
   await waitUntil(await publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName: "saleDeadline" }), "sale deadline");
@@ -861,7 +956,7 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
       const save = () => run.writeJson("amounts.private.json", amounts);
       await payDividends(run, wallets, names, token as Address, taxVault as Address, bought, amounts.dividends, save, withSdk);
     }
-    if (mode === "dividends") {
+    if (mode === "dividends" || listed) {
       const [reserved, total] = await Promise.all((["reservedUnits", "revealedTotal"] as const)
         .map((functionName) => publicClient.readContract({ address: L, abi: LAUNCHER_ABI, functionName })));
       const right = names.map((name) => BigInt(shares[name]) === (BigInt(amounts.contributions[name]) * reserved) / total);
@@ -872,13 +967,20 @@ async function main(mode: Mode, dir: string, n: number, saleSeconds: number, pk:
       await payDividends(run, wallets, names, token as Address, taxVault as Address, amounts.contributions, amounts.dividends, save, withSdk);
     }
   }
+  if (listed) {
+    const spots = await codesOnChain(run, codes);
+    const line = `no member's code is in any of the ${run.steps.length} transactions of the whole run or their logs: ${spots.length ? "NO" : "yes"}`;
+    const lines = readFileSync(run.file("list-checked.txt"), "utf8").split("\n").filter((l) => l && !l.startsWith("no member's code"));
+    writeFileSync(run.file("list-checked.txt"), `${[...lines.slice(0, -1), line, lines.at(-1)].join("\n")}\n`);
+    if (spots.length) throw new Error("a member's code is on chain; see list-checked.txt");
+  }
 
   run.markdown();
   creatorSdk.terminate();
   console.log(`record written to ${run.dir}. Next: tsx scripts/check-no-amount-leak.ts ${run.dir}`);
 }
 
-const MODES: Mode[] = ["launch", "refund", "abort", "crowd", "crowd-miss", "large-crowd", "oversubscribed", "dividends", "price", "price-miss"];
+const MODES: Mode[] = ["launch", "refund", "abort", "crowd", "crowd-miss", "large-crowd", "oversubscribed", "dividends", "whitelist", "price", "price-miss"];
 const [mode, dir, wallets = "3", seconds = "300"] = process.argv.slice(2);
 const key = process.env.PRIVATE_KEY as Hex | undefined;
 if (!key || !dir || !MODES.includes(mode as Mode)) {

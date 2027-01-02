@@ -1,6 +1,6 @@
 # Private whitelist (prototype)
 
-- **Status:** live on BSC Testnet since 2 January 2027, and the site offers it. No raise with a private list has run on the testnet yet: the whole flow was tested on a local copy of it, with the deployed contracts and Flap's real Portal.
+- **Status:** live on BSC Testnet since 2 January 2027, and the site offers it. In [Run 29](../evidence/testnet-run-29-private-list/) five scripted wallets of ours joined from a list of eight and took a raise from creation to dividends. Creating and joining through the site were tested on a local copy of the testnet.
 - **What it adds:** only people on the creator's list can contribute, and the list is never published. A member proves in zero knowledge that they are on it and names one wallet to use.
 - **Code:** [`PrivateWhitelist.sol`](../contracts/src/whitelist/PrivateWhitelist.sol) checks the proofs, [`WhitelistCrowdLauncher.sol`](../contracts/src/whitelist/WhitelistCrowdLauncher.sol) is the `v3.3.0` raise with one extra check, and [`private-whitelist.ts`](../scripts/private-whitelist.ts) is the same tool for the command line. Raises that are already live run the same code as before.
 
@@ -46,12 +46,12 @@ The source of all four is verified on Sourcify. As with our other Flap raises, F
 
 ## Measured
 
-On 2 January 2027, on a local copy of BSC Testnet.
+On 2 January 2027.
 
 | | |
 |---|---|
-| Gas to join | about 295,000 in the run through the site |
+| Gas to join | 295,638 to 295,674 in the five joins of [Run 29](../evidence/testnet-run-29-private-list/) |
 | Raise contract | 24,455 of 24,576 bytes |
-| Joining through the site | 1.9 seconds in a desktop-sized browser on our server, with the 5 MB of proving files served from the same machine |
+| Joining through the site | 1.9 seconds on a local copy of BSC Testnet, in a desktop-sized browser on our server, with the 5 MB of proving files served from the same machine |
 
 The tests use real proofs. They cover a whole raise from joining to dividends, a failed raise with its refund, a copied proof, a second wallet, a proof for another raise and a proof from another list. Nine bugs planted on purpose were all caught ([random tests](../contracts/test/fuzz/Whitelist.t.sol)).

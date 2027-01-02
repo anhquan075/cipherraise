@@ -4,7 +4,7 @@ import crowd from "../data/flap-crowd-runs.json" with { type: "json" };
 import large from "../data/flap-run-14.json" with { type: "json" };
 import modules from "../data/openfour-run-13.json" with { type: "json" };
 import twentyTwo from "../data/openfour-run-22.json" with { type: "json" };
-import { currentRuns, hiddenLimits } from "./current-runs.ts";
+import { currentRuns, hiddenLimits, privateList } from "./current-runs.ts";
 import { flapRuns, holdersOf } from "./flap-demo.ts";
 import type { RaiseAction } from "./raise-receipts";
 import type { PostDeadlineActionKind } from "./post-deadline-steps";
@@ -77,13 +77,13 @@ export function recordedSteps(address: string): Recording {
       Unwrap: [["Unwrap", h.finalizeUnwrap]], Launch: [["Launch", h.launch]], Claim: each("Share", "claimTo"),
     };
   }
-  for (const { launcher, wallets, txHashes: h } of [...Object.values(currentRuns), hiddenLimits]) {
+  for (const { launcher, wallets, txHashes: h } of [...Object.values(currentRuns), hiddenLimits, privateList]) {
     if (!matches({ launcher })) continue;
     const each = (label: string, step: string) => wallets.flatMap((_, i): [string, string][] =>
       h[`wallet${i + 1}.${step}`] ? [[`${label} ${i + 1}`, h[`wallet${i + 1}.${step}`]]] : []);
     const one = (label: string, step: string): [string, string][] => h[step] ? [[label, h[step]]] : [];
     const recorded: Recording = {
-      Fund: [["Create", h.create], ...each("Highest price", "setMaxPrice"), ...each("Contribution", "contribute")],
+      Fund: [["Create", h.create], ...each("Highest price", "setMaxPrice"), ...each("Join list", "join"), ...each("Contribution", "contribute")],
       Close: one("Close", "close"), Finalize: one("Finalize", "finalize"),
       Unwrap: one("Unwrap", "finalizeUnwrap"), Launch: one("Launch", "launch"),
       Claim: [...each("Share", "claimTo"), ...each("Return", "claimLeftoverTo"),

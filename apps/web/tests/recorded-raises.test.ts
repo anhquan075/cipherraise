@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import deployment from "../src/data/bsc-testnet.json" with { type: "json" };
-import { hiddenLimits } from "../src/lib/current-runs.ts";
+import { hiddenLimits, privateList } from "../src/lib/current-runs.ts";
 import { currentRaise, largeRaise, recordedRaises, refundedRaise } from "../src/lib/recorded-raises.ts";
 
 test("featured raises lead with the current contracts and say so when one is older", () => {
@@ -20,6 +20,12 @@ test("the large crowd is listed, and its note says the wallets are ours", () => 
   assert.ok(recordedRaises.includes(largeRaise));
   assert.match(largeRaise.name, /test wallets/);
   assert.match(largeRaise.note, /test wallets/);
+});
+
+test("the run with a private list is listed third, as our own wallets", () => {
+  assert.equal(recordedRaises[2]?.address, privateList.launcher);
+  assert.equal(recordedRaises[2]?.flapToken, privateList.token);
+  assert.match(recordedRaises[2]!.note, /^Run 29 · Private list/);
 });
 
 test("the run with hidden price limits is listed second, and its note says it is a prototype with our wallets", () => {

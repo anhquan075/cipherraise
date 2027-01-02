@@ -11,7 +11,7 @@ test("the raise list links every token launched on Flap, and only those", async 
   await page.route("https://bsc-testnet-rpc.publicnode.com/**", (route) => route.abort());
   await page.goto("/raises");
   const list = page.getByRole("main");
-  await expect(list.getByRole("link", { name: / on Flap$/ })).toHaveCount(5);
+  await expect(list.getByRole("link", { name: / on Flap$/ })).toHaveCount(6);
   for (const raise of recordedRaises) {
     const row = list.locator(".hair-row", { hasText: `(${raise.symbol})` });
     const link = row.getByRole("link", { name: `${raise.symbol} on Flap` });

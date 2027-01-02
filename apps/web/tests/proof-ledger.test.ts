@@ -7,7 +7,8 @@ import { RUN_TEN, RUN_TWENTY_THREE, verifiedSources } from "../src/lib/proof-led
 import thirteen from "../src/data/openfour-run-13.json" with { type: "json" };
 import modules from "../src/data/openfour-run-22.json" with { type: "json" };
 import supply from "../src/data/openfour-run-25.json" with { type: "json" };
-import { currentRuns, hiddenLimits } from "../src/lib/current-runs.ts";
+import { currentRuns, hiddenLimits, privateList } from "../src/lib/current-runs.ts";
+import { LIST_FACTORY_ADDRESS } from "../src/lib/member-list.ts";
 import { PRICE_FACTORY_ADDRESS } from "../src/lib/price-limit.ts";
 import { flapDemo, flapRuns, flapTokenUrl, holdersOf, matchedDividends } from "../src/lib/flap-demo.ts";
 
@@ -96,6 +97,22 @@ test("each current run repeats its evidence folder and used the factory new rais
     const settled = run.outcome === "Refunded" ? "refund" : "claimTo";
     assert.equal(Object.keys(run.txHashes).filter(step => step.endsWith(`.${settled}`)).length, run.wallets.length, id);
   }
+});
+
+test("the run with a private list repeats its evidence folder, and its Proof row says what the chain shows", () => {
+  const dir = "testnet-run-29-private-list";
+  assert.equal(privateList.factory, LIST_FACTORY_ADDRESS);
+  const addresses = evidence(dir, "addresses.json");
+  for (const key of ["factory", "launcher", "wallets"] as const) assert.deepEqual(privateList[key], addresses[key], key);
+  const sent: { step: string; status: string; hash: string }[] = evidence(dir, "transactions.json");
+  for (const [step, hash] of Object.entries(privateList.txHashes)) assert.equal(sent.find(t => t.step === step && t.status === "ok")?.hash, hash, step);
+  for (const step of ["join", "contribute", "claimTo", "dividend"]) {
+    assert.equal(Object.keys(privateList.txHashes).filter(name => name.endsWith(`.${step}`)).length, 5, step);
+  }
+  const row = buildProofRows(realHashes).find(({ id }) => id === "private-list");
+  assert.equal(row?.status, "testnet");
+  for (const n of [1, 2, 3, 4, 5]) assert.ok(row.receipts.some(({ hash }) => hash === privateList.txHashes[`wallet${n}.join`]), `wallet ${n}`);
+  assert.match(row.note, /scripted wallets/);
 });
 
 test("the run with hidden price limits repeats its evidence folder, and its Proof row names no wallet that lost", () => {

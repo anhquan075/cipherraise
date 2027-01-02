@@ -16,7 +16,7 @@ import modules from "../data/openfour-run-13.json" with { type: "json" };
 import twentyTwo from "../data/openfour-run-22.json" with { type: "json" };
 import twentyFive from "../data/openfour-run-25.json" with { type: "json" };
 import twentyEight from "../data/openfour-run-28.json" with { type: "json" };
-import { currentRuns, hiddenLimits } from "./current-runs.ts";
+import { currentRuns, hiddenLimits, privateList } from "./current-runs.ts";
 import eight from "../data/openfour-run-8.json" with { type: "json" };
 import { demoHolders, flapRuns, holdersOf, type FlapRun } from "./flap-demo.ts";
 
@@ -217,6 +217,7 @@ export function proofHashes(record: typeof import("../data/bsc-testnet.json")): 
     for (const [step, hash] of Object.entries(txHashes)) hashes[`${run}.${step}`] = hash;
   }
   for (const [step, hash] of Object.entries(hiddenLimits.txHashes)) hashes[`run27.${step}`] = hash;
+  for (const [step, hash] of Object.entries(privateList.txHashes)) hashes[`run29.${step}`] = hash;
   for (const [step, hash] of Object.entries(large.txHashes)) hashes[`run14.${step}`] = hash;
   for (const [step, hash] of Object.entries(audited.txHashes)) hashes[`run15.${step}`] = hash;
   for (const [step, hash] of Object.entries(sharedView.txHashes)) hashes[`share.${step}`] = hash;
@@ -291,6 +292,17 @@ export const PROOF_SPECS: ProofSpec[] = [
     evidence: {
       kind: "tx", receipts: demoHolders.map(({ dividend, label, result }) => [`Wallet ${label} · ${result.claim}`, `run23.${dividend}`]),
       note: "Run 23 · v3.3.0 · One operator, five scripted wallets. Receipts confirm claims, not amounts.",
+    },
+  },
+  {
+    id: "private-list",
+    title: "Private list, proven without naming the member",
+    claim: "The creator put eight codes on a list, and the chain got one number made from it. Five members proved they are on it, without saying which one, then contributed.",
+    status: "testnet",
+    evidence: {
+      kind: "tx",
+      receipts: [["Create", "run29.create"], ...[1, 2, 3, 4, 5].map((n): [string, string] => [`Join ${n}`, `run29.wallet${n}.join`]), ["Launch", "run29.launch"]],
+      note: "Run 29 · v3.3.0 with a private list · One operator, five scripted wallets. We made all eight members, so this shows the proofs work, not that strangers stayed hidden.",
     },
   },
   {

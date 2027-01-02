@@ -50,7 +50,7 @@ export const FLAP_RAISE_CONFIG = parseAbiParameters(
 );
 
 /** `WhitelistRaiseConfig` in WhitelistCrowdLauncherFactory.sol: the same terms, then the fingerprint of the private list. */
-const LISTED_RAISE_CONFIG = [{
+export const LISTED_RAISE_CONFIG = [{
   type: "tuple", components: [...FLAP_RAISE_CONFIG[0].components, { name: "whitelistRoot", type: "uint256" }],
 }] as const;
 

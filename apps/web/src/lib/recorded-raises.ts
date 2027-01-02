@@ -1,7 +1,7 @@
 import type { Address } from "viem";
 import large from "../data/flap-run-14.json" with { type: "json" };
 import supply from "../data/openfour-run-25.json" with { type: "json" };
-import { currentRuns, hiddenLimits, type CurrentRun } from "./current-runs.ts";
+import { currentRuns, hiddenLimits, privateList, type CurrentRun } from "./current-runs.ts";
 import { flapDemo } from "./flap-demo.ts";
 
 export interface RecordedRaise {
@@ -37,6 +37,9 @@ export const oversubscribedRaise = recorded(currentRuns.run16, "Above its hard c
 /** Run 27: five wallets with hidden price limits, on the prototype factory. One was priced out and got its money back. */
 export const hiddenLimitsRaise = recorded(hiddenLimits, "Hidden price limits, one of five priced out · price-v0.1.0", hiddenLimits.token as Address);
 
+/** Run 29: a private list of eight, and five members who joined it. */
+export const privateListRaise = recorded(privateList, "Private list, five of eight members joined", privateList.token as Address);
+
 /** Run 14: fifty scripted wallets. */
 export const largeRaise: RecordedRaise = {
   address: large.launcher as Address, name: `CipherRaise ${large.wallets} test wallets`, symbol: "EVBIG", version: large.version,
@@ -48,6 +51,7 @@ export const largeRaise: RecordedRaise = {
 export const recordedRaises: RecordedRaise[] = [
   currentRaise,
   hiddenLimitsRaise,
+  privateListRaise,
   oversubscribedRaise,
   {
     address: supply.launcher as Address, name: supply.name, symbol: supply.symbol, version: supply.version,
