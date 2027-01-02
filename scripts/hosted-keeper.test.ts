@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import type { StepResult } from "../supabase/functions/_shared/keeper-step.ts";
 import { publicDecrypt } from "../supabase/functions/keeper/public-decrypt.ts";
@@ -120,4 +121,13 @@ test("two values opened together share one request and one proof, in order", asy
   });
   assert.deepEqual(JSON.parse(asked).ciphertextHandles, [handle, other]);
   assert.deepEqual(result.clearValues, { [handle]: 5n, [other]: 42n });
+});
+
+test("the migrations add the price-limit and private-list factories Create uses, each from the block it was deployed in", () => {
+  const dir = new URL("../supabase/migrations/", import.meta.url);
+  const sql = readdirSync(dir).map((name) => readFileSync(new URL(name, dir), "utf8")).join("\n");
+  for (const name of ["price-limit", "whitelist"]) {
+    const { launcherFactory, blockNumber } = JSON.parse(readFileSync(new URL(`../apps/web/src/data/${name}.json`, import.meta.url), "utf8"));
+    assert.ok(sql.includes(`insert into keeper.factories (factory, from_block) values ('${launcherFactory}', ${blockNumber});`), name);
+  }
 });

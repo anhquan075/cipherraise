@@ -62,7 +62,7 @@ The image runs as a non-root user and contains no key. Its health check calls `/
 
 ## The hosted keeper (Supabase)
 
-A Supabase Edge Function, [`supabase/functions/keeper`](../supabase/functions/keeper/index.ts), runs the same step code as the container. The database calls it every minute. It watches the factories in `keeper.factories`: the Flap launcher factory and the [price-limit](price-limit.md) one. OpenFour raises are not covered.
+A Supabase Edge Function, [`supabase/functions/keeper`](../supabase/functions/keeper/index.ts), runs the same step code as the container. The database calls it every minute. It watches the factories in `keeper.factories`: the Flap launcher factory, the [price-limit](price-limit.md) one and the [private-list](private-whitelist.md) one. OpenFour raises are not covered.
 
 - **A pass is short.** It sends at most three transactions, starts nothing new after 45 seconds, and leaves the rest for the next minute. A lease in the database keeps two passes from overlapping.
 - **It asks Zama's relayer directly** instead of loading the full SDK, which does not fit the function's CPU limit. The contract checks the returned proof, so a wrong answer reverts and changes nothing.
@@ -147,4 +147,5 @@ Verified:
 
 Not verified:
 
+- **A private-list raise settled by the hosted keeper.** It has watched that factory since 2 Jan 2027, and those raises use the same calls as other `v3.3.0` raises. A script of ours settled [Run 29](../evidence/testnet-run-29-private-list/).
 - **Months of hosted running, and recovery from a reverted launch.** On 19 Dec a local Docker container drove a funded BSC testnet raise from open to launched, using the creator's wallet. The 20 Dec launch abort used a separate script, not the keeper. Do not run a factory-wide keeper while the stalled-close test is pending.
