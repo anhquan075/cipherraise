@@ -32,7 +32,7 @@ struct WhitelistRaiseConfig {
 }
 
 /// @title WhitelistCrowdLauncherFactory
-/// @notice PROTOTYPE, not deployed. Flap `lf-v1` factory for raises that only members of a private list can join. It
+/// @notice Testnet prototype. Flap `lf-v1` factory for raises that only members of a private list can join. It
 ///         deploys the `PrivateWhitelist` its raises share and otherwise follows `ConfidentialCrowdLauncherFactory`.
 contract WhitelistCrowdLauncherFactory is LauncherFactoryBase {
     address public immutable hub;

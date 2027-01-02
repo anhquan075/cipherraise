@@ -5,7 +5,7 @@ import {ConfidentialCrowdLauncher} from "src/ConfidentialCrowdLauncher.sol";
 import {PrivateWhitelist} from "src/whitelist/PrivateWhitelist.sol";
 
 /// @title WhitelistCrowdLauncher
-/// @notice PROTOTYPE, not deployed. `ConfidentialCrowdLauncher` that takes money only from wallets a `PrivateWhitelist`
+/// @notice Testnet prototype. `ConfidentialCrowdLauncher` that takes money only from wallets a `PrivateWhitelist`
 ///         admitted. Everything else, from the encrypted amounts to the refunds, is the inherited raise.
 contract WhitelistCrowdLauncher is ConfidentialCrowdLauncher {
     /// @custom:oz-upgrades-unsafe-allow state-variable-immutable
